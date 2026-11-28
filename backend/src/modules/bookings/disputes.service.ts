@@ -942,19 +942,27 @@ export class DisputesService {
     const { booking, reason } = row;
     const { bookingId, hotelId, customerId } = booking;
     const lines: Fact[] = [];
-    const roomOf = { roomType: { hotelId } };
+    const night = booking.checkInDate;
 
-    const [rooms, maintenance, sold, events, hotelPast, customerPast] =
+    const [items, rooms, nights, events, hotelPast, customerPast] =
       await Promise.all([
-        this.prisma.room.count({ where: roomOf }),
-        this.prisma.room.count({ where: { ...roomOf, status: 'MAINTENANCE' } }),
-        this.prisma.roomCalendars.count({
+        this.prisma.bookingItem.findMany({
+          where: { bookingId },
+          select: { roomTypeId: true, roomType: { select: { name: true } } },
+        }),
+        this.prisma.room.findMany({
+          where: { roomType: { hotelId } },
+          select: { roomTypeId: true, status: true },
+        }),
+        // Every room of the hotel taken that night, with the booking that holds it.
+        this.prisma.roomCalendars.findMany({
           where: {
-            date: booking.checkInDate,
+            date: night,
             bookingId: { not: null },
-            room: roomOf,
+            room: { roomType: { hotelId } },
             booking: { status: { notIn: ['CANCELLED', 'EXPIRED'] } },
           },
+          select: { bookingId: true, room: { select: { roomTypeId: true } } },
         }),
         this.prisma.auditLog.findMany({
           where: {
@@ -995,13 +1003,41 @@ export class DisputesService {
     const value = (e: { newValue: string | null }) =>
       JSON.parse(e.newValue ?? '{}') as Record<string, unknown>;
 
-    // Occupancy of the first night: a full house that turned a paid guest away is overbooking.
-    const usable = rooms - maintenance;
-    const full = sold >= usable;
-    lines.push({
-      text: `Đêm nhận phòng ${toCalendarDate(booking.checkInDate)}: khách sạn đã bán ${sold}/${usable} phòng còn dùng được${maintenance ? ` (thêm ${maintenance} phòng đang bảo trì)` : ''}${full ? ', tức là kín phòng' : ''}.`,
-      favours: reason === 'NO_ROOM' && full ? 'CUSTOMER' : null,
-    });
+    // Occupancy of the first night, for the room type the guest booked: rooms free in a cheaper type are not the room
+    // that was paid for. A type sold out is where a hotel that also sells elsewhere turns a paid guest away.
+    const day = toCalendarDate(night);
+    const bookedTypes = new Set(items.map((i) => i.roomTypeId));
+    for (const item of items) {
+      const ofType = rooms.filter((r) => r.roomTypeId === item.roomTypeId);
+      const maintenance = ofType.filter(
+        (r) => r.status === 'MAINTENANCE',
+      ).length;
+      const usable = ofType.length - maintenance;
+      const taken = nights.filter((n) => n.room.roomTypeId === item.roomTypeId);
+      const held = taken.filter((n) => n.bookingId === bookingId).length;
+      const full = taken.length >= usable;
+      const heldText = held
+        ? ` ${held} phòng trong số đó đang được StayReco giữ cho đơn này${reason === 'NO_ROOM' ? ': nếu khách tới mà bị báo hết phòng, phòng giữ cho khách đã bị giao cho người khác' : ''}.`
+        : ' Phòng của đơn này không còn được giữ (đã trả lại khi đơn bị huỷ hoặc ghi không đến).';
+      lines.push({
+        text: `Đêm ${day}, loại ${item.roomType.name}: đã bán ${taken.length}/${usable} phòng${maintenance ? ` (thêm ${maintenance} phòng đang bảo trì)` : ''}${full ? ', tức là kín loại phòng này' : ''}.${heldText}`,
+        favours: reason === 'NO_ROOM' && full ? 'CUSTOMER' : null,
+      });
+    }
+    if (reason === 'NO_ROOM') {
+      const others = rooms.filter(
+        (r) => !bookedTypes.has(r.roomTypeId) && r.status !== 'MAINTENANCE',
+      ).length;
+      const othersTaken = nights.filter(
+        (n) => !bookedTypes.has(n.room.roomTypeId),
+      ).length;
+      if (others) {
+        lines.push({
+          text: `Các loại phòng khác còn ${Math.max(others - othersTaken, 0)} phòng trống đêm đó: khách sạn có thể đã đổi phòng cho khách, xem giải trình.`,
+          favours: null,
+        });
+      }
+    }
 
     // The front desk. A lookup shows the guest was at the desk only if it came before the no-show was marked (or,
     // with no no-show, before the complaint); lookups minutes apart are one visit.

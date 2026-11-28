@@ -575,6 +575,10 @@ describe('Booking disputes (e2e)', () => {
     expect(full.evidence.map((e) => e.side)).toEqual(['CUSTOMER', 'HOTEL']);
     expect(full.facts!.lines.map((l) => l.text)).toEqual(
       expect.arrayContaining([
+        // The type booked, not the whole hotel, with the room held for this booking.
+        expect.stringMatching(
+          /loại .+: đã bán 1\/4 phòng\. 1 phòng .+ giữ cho đơn này/,
+        ),
         expect.stringContaining('Khách gửi 1 tệp'),
         expect.stringContaining('kèm 1 tệp'),
       ]),
