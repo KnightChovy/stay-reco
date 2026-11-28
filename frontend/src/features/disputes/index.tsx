@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import * as disputesService from "@/services/disputes.service";
 import { EvidenceList, SupplementForm } from "./evidence";
-export { EVIDENCE_HINTS, EvidenceHints, EvidencePicker, type PickedFile } from "./evidence";
+export { EVIDENCE_HINTS, EvidenceHints, EvidenceList, EvidencePicker, type PickedFile } from "./evidence";
 import { disputeKeys } from "./keys";
 
 /**
@@ -127,7 +127,9 @@ export function DisputeSummary({
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {viewer === "hotel"
             ? "Tiền của đơn này được giữ lại, chưa chuyển sang số dư có thể rút, cho tới khi StayReco phân xử."
-            : "Tiền của đơn được giữ lại cho tới khi StayReco phân xử. Bạn sẽ nhận thông báo khi có kết quả."}
+            : viewer === "manager"
+              ? "Tiền của đơn đang được giữ lại, chưa quyết toán cho khách sạn, cho tới khi bạn phân xử."
+              : "Tiền của đơn được giữ lại cho tới khi StayReco phân xử. Bạn sẽ nhận thông báo khi có kết quả."}
         </p>
       ) : (
         <Block title="Kết quả phân xử">
@@ -156,7 +158,7 @@ const stampOf = (iso: string) =>
  * What one side sent when StayReco asked for more, apart from what came with the report or the answer: one block per
  * time it was asked, with its note and its files (matched by the time they were sent).
  */
-function Supplements({ dispute, side, title }: { dispute: BookingDispute; side: DisputeSide; title: string }) {
+export function Supplements({ dispute, side, title }: { dispute: BookingDispute; side: DisputeSide; title: string }) {
   const text = side === "CUSTOMER" ? dispute.customerAddendum : dispute.hotelAddendum;
   const files = dispute.evidence.filter((e) => e.side === side && e.supplement);
   if (!text && !files.length) return null;

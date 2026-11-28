@@ -17,7 +17,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
-import { DisputeSummary, disputeKeys } from "@/features/disputes";
+import { EvidenceList, Supplements, disputeKeys, disputeReasonLabels, disputeStatusLabels } from "@/features/disputes";
 import * as disputesService from "@/services/disputes.service";
 import { ErrorPanel, ManagerPanel, ManagerTitle } from "../components";
 import { formatDateTime, formatMoney } from "../lib/labels";
@@ -93,93 +93,238 @@ export default function ManagerDisputes() {
 }
 
 function DisputeItem({ dispute }: { dispute: BookingDispute }) {
+  const open = dispute.status === "OPEN";
+  const status = disputeStatusLabels[dispute.status];
   return (
     <li>
-      <ManagerPanel className="space-y-4 border-l-4 border-l-primary p-5">
+      <ManagerPanel className="space-y-4 p-5">
+        {/* 1. What it is about: the booking, the complaint, the money at stake. */}
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <p className="font-mono text-sm font-bold text-primary">{dispute.bookingCode}</p>
-            <p className="flex items-center gap-1.5 text-sm text-foreground">
-              <Building2 className="size-4 text-muted-foreground" aria-hidden /> {dispute.hotelName} · khách{" "}
-              {dispute.customerName}
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-base font-bold text-primary">{dispute.bookingCode}</span>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                {disputeReasonLabels[dispute.reason].label}
+              </span>
+              {!open && (
+                <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", status.className)}>
+                  {status.label}
+                </span>
+              )}
+            </div>
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Building2 className="size-4 shrink-0" aria-hidden /> {dispute.hotelName}
+              <span aria-hidden>·</span>
+              <User className="size-4 shrink-0" aria-hidden /> {dispute.customerName}
             </p>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <CalendarDays className="size-3.5" aria-hidden /> {dispute.checkInDate} → {dispute.checkOutDate} · báo lúc{" "}
-              {formatDateTime(dispute.createdAt)}
+              <CalendarDays className="size-3.5 shrink-0" aria-hidden /> Ở {formatDay(dispute.checkInDate)} →{" "}
+              {formatDay(dispute.checkOutDate)} · báo lúc {formatDateTime(dispute.createdAt)}
             </p>
           </div>
-          <div className="text-right text-xs text-muted-foreground">
-            <p>
-              Khách đã trả <strong className="text-foreground">{formatMoney(dispute.paid)}</strong>
-            </p>
-            <p>
-              Còn có thể hoàn <strong className="text-foreground">{formatMoney(dispute.refundable)}</strong>
-            </p>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Số tiền tranh chấp</p>
+            <p className="text-lg font-bold text-foreground">{formatMoney(dispute.refundable)}</p>
+            {dispute.refundable !== dispute.paid && (
+              <p className="text-xs text-muted-foreground">đã trả {formatMoney(dispute.paid)}</p>
+            )}
           </div>
         </div>
-        <DisputeSummary dispute={dispute} viewer="manager" />
+
+        {/* 2. The answer first: which side the records point to. */}
+        {dispute.facts && <Verdict facts={dispute.facts} />}
+
+        {/* 3. Both accounts side by side. */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <Account
+            side="CUSTOMER"
+            dispute={dispute}
+            text={dispute.description}
+            at={dispute.createdAt}
+          />
+          <Account
+            side="HOTEL"
+            dispute={dispute}
+            text={dispute.hotelResponse}
+            at={dispute.hotelRespondedAt}
+          />
+        </div>
+
+        {dispute.evidenceRequest && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <FileQuestion className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              <strong>
+                Đang chờ {dispute.evidenceRequest.from === "CUSTOMER" ? "khách" : "khách sạn"} bổ sung, hạn{" "}
+                {formatDateTime(dispute.evidenceRequest.dueAt)}:
+              </strong>{" "}
+              {dispute.evidenceRequest.note}
+            </span>
+          </p>
+        )}
+
+        {/* 4. The facts behind the verdict, by side. */}
         {dispute.facts && <FactsPanel facts={dispute.facts} />}
-        {dispute.status === "OPEN" && <RequestEvidenceForm dispute={dispute} />}
-        {dispute.status === "OPEN" && <ResolveForm dispute={dispute} />}
+
+        {/* 5. Decide, or the decision. */}
+        {open ? (
+          <>
+            <RequestEvidenceForm dispute={dispute} />
+            <ResolveForm dispute={dispute} />
+          </>
+        ) : (
+          <div className="rounded-xl bg-muted/50 p-4 text-sm">
+            <p className="font-semibold text-foreground">
+              {dispute.status === "RESOLVED_FOR_CUSTOMER" && dispute.refundAmount !== null
+                ? `Đã hoàn ${formatMoney(dispute.refundAmount)} cho khách`
+                : "Giữ nguyên đơn, không hoàn tiền"}
+              {dispute.resolvedAt && (
+                <span className="font-normal text-muted-foreground"> · {formatDateTime(dispute.resolvedAt)}</span>
+              )}
+            </p>
+            {dispute.resolutionNote && <p className="mt-1 text-foreground">{dispute.resolutionNote}</p>}
+          </div>
+        )}
       </ManagerPanel>
     </li>
   );
 }
 
+const formatDay = (date: string) => date.split("-").reverse().join("/");
+
 const SIDE = {
-  CUSTOMER: { label: "Ủng hộ khách", icon: User, className: "bg-sky-50 text-sky-800 border-sky-200" },
-  HOTEL: { label: "Ủng hộ khách sạn", icon: Hotel, className: "bg-violet-50 text-violet-800 border-violet-200" },
+  CUSTOMER: {
+    label: "Ủng hộ khách",
+    who: "Khách",
+    icon: User,
+    badge: "bg-sky-50 text-sky-800 border-sky-200",
+    card: "border-sky-200 bg-sky-50/40",
+    title: "text-sky-900",
+    strong: "border-sky-300 bg-sky-50 text-sky-950",
+  },
+  HOTEL: {
+    label: "Ủng hộ khách sạn",
+    who: "Khách sạn",
+    icon: Hotel,
+    badge: "bg-violet-50 text-violet-800 border-violet-200",
+    card: "border-violet-200 bg-violet-50/40",
+    title: "text-violet-900",
+    strong: "border-violet-300 bg-violet-50 text-violet-950",
+  },
 } as const;
 
-/**
- * What the platform's own records say about the booking, each fact tagged with the side it supports, and the side
- * most of them point to. A hint to decide faster and the same way each time; the manager still decides.
- */
-function FactsPanel({ facts }: { facts: DisputeFacts }) {
-  const lean = facts.suggestion ? SIDE[facts.suggestion] : null;
+/** One side's account: what it wrote, its files, what it added on request. */
+function Account({
+  side,
+  dispute,
+  text,
+  at,
+}: {
+  side: DisputeSide;
+  dispute: BookingDispute;
+  text: string | null;
+  at: string | null;
+}) {
+  const look = SIDE[side];
+  const files = dispute.evidence.filter((e) => e.side === side && !e.supplement);
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-background p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-bold text-foreground">
-          <Database className="size-4 text-primary" aria-hidden /> Dữ kiện từ hệ thống
+    <div className={cn("space-y-2 rounded-xl border p-4", look.card)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className={cn("flex items-center gap-1.5 text-sm font-bold", look.title)}>
+          <look.icon className="size-4" aria-hidden /> {side === "CUSTOMER" ? "Khách nói" : "Khách sạn nói"}
         </p>
-        <span
-          className={cn(
-            "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-            lean ? lean.className : "border-border bg-muted text-muted-foreground",
-          )}
-        >
-          {lean ? `Dữ kiện nghiêng về ${facts.suggestion === "CUSTOMER" ? "khách" : "khách sạn"}` : "Dữ kiện chưa nghiêng về bên nào"}
+        <span className="text-xs text-muted-foreground">
+          {files.length ? `${files.length} tệp` : "không kèm tệp"}
         </span>
       </div>
-      <ul className="space-y-2">
-        {facts.lines.map((line) => {
-          const side = line.favours ? SIDE[line.favours] : null;
+      {text ? (
+        <>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{text}</p>
+          {at && <p className="text-xs text-muted-foreground">{formatDateTime(at)}</p>}
+        </>
+      ) : (
+        <p className="text-sm italic text-muted-foreground">
+          Chưa giải trình. Im lặng quá {DISPUTE_LIMITS.answerHours} giờ được tính cho khách (xem dữ kiện).
+        </p>
+      )}
+      <EvidenceList bookingId={dispute.bookingId} files={files} />
+      <Supplements dispute={dispute} side={side} title={`${look.who} bổ sung theo yêu cầu`} />
+    </div>
+  );
+}
+
+/** The side the records point to, in one line, with the count on each side. */
+function Verdict({ facts }: { facts: DisputeFacts }) {
+  const count = (side: DisputeSide) => facts.lines.filter((l) => l.favours === side).length;
+  const lean = facts.suggestion ? SIDE[facts.suggestion] : null;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3",
+        lean ? lean.strong : "border-border bg-muted/60 text-foreground",
+      )}
+    >
+      <p className="flex items-center gap-2 text-base font-bold">
+        <Scale className="size-5 shrink-0" aria-hidden />
+        {lean ? `Dữ kiện nghiêng về ${lean.who.toLowerCase()}` : "Dữ kiện chưa nghiêng về bên nào"}
+      </p>
+      <p className="text-sm">
+        <strong>{count("CUSTOMER")}</strong> ủng hộ khách · <strong>{count("HOTEL")}</strong> ủng hộ khách sạn
+      </p>
+    </div>
+  );
+}
+
+/**
+ * What the platform's own records say, split by the side each fact supports, the neutral ones apart and quieter.
+ * A hint to decide faster and the same way each time; the manager still decides.
+ */
+function FactsPanel({ facts }: { facts: DisputeFacts }) {
+  const of = (side: DisputeSide) => facts.lines.filter((l) => l.favours === side);
+  const neutral = facts.lines.filter((l) => !l.favours);
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-background p-4" aria-label="Dữ kiện từ hệ thống">
+      <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+        <Database className="size-4 text-primary" aria-hidden /> Dữ kiện từ hệ thống
+      </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        {(["CUSTOMER", "HOTEL"] as const).map((side) => {
+          const look = SIDE[side];
+          const lines = of(side);
           return (
-            <li key={line.text} className="flex items-start gap-2 text-sm">
-              {side ? (
-                <span
-                  className={cn(
-                    "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                    side.className,
-                  )}
-                >
-                  <side.icon className="size-3" aria-hidden /> {side.label}
-                </span>
+            <div key={side} className={cn("rounded-lg border p-3", look.card)}>
+              <p className={cn("mb-2 flex items-center gap-1.5 text-xs font-bold uppercase", look.title)}>
+                <look.icon className="size-3.5" aria-hidden /> {look.label} ({lines.length})
+              </p>
+              {lines.length ? (
+                <ul className="space-y-2">
+                  {lines.map((line) => (
+                    <li key={line.text} className="text-sm leading-snug text-foreground">
+                      {line.text}
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <span className="mt-0.5 inline-flex shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                  Thông tin
-                </span>
+                <p className="text-sm text-muted-foreground">Không có.</p>
               )}
-              <span className="text-foreground">{line.text}</span>
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
+      {neutral.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Thông tin thêm</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+            {neutral.map((line) => (
+              <li key={line.text}>{line.text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">
         Nguyên tắc: bên giữ hồ sơ (khách sạn giữ quầy lễ tân và phòng) phải chứng minh. Đây là gợi ý; bạn quyết định.
       </p>
-    </div>
+    </section>
   );
 }
 
