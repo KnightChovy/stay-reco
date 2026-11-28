@@ -1602,6 +1602,8 @@ model DisputeEvidence {
   sha256      String          @db.Char(64)
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   attachedAt  DateTime?       @map("attached_at") @db.Timestamptz(6)
+  /// Sent when StayReco asked for more, not with the report or the answer.
+  supplement  Boolean         @default(false)
   dispute     BookingDispute? @relation(fields: [disputeId], references: [disputeId], onDelete: Cascade)
 
   @@index([disputeId])

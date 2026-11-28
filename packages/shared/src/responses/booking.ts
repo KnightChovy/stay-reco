@@ -161,6 +161,8 @@ export const disputeEvidenceResponseSchema = z
     sizeBytes: z.number().int(),
     sha256: z.string().describe("Fingerprint taken at upload: the file the manager opens is the one that was sent."),
     uploadedAt: isoDateTime(),
+    attachedAt: isoDateTime().nullable().describe("When it was sent with the report, the answer or a supplement."),
+    supplement: z.boolean().describe("Sent when StayReco asked for more, not with the report or the answer."),
   })
   .register(responseSchemas, { id: "DisputeEvidence" });
 export type DisputeEvidence = z.infer<typeof disputeEvidenceResponseSchema>;

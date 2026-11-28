@@ -516,7 +516,7 @@ describe('Booking disputes (e2e)', () => {
           .expect(200)
       ).body.data as {
         id: string;
-        evidence: { id: string; side: string }[];
+        evidence: { id: string; side: string; supplement: boolean }[];
         evidenceRequest: { from: string; dueAt: string } | null;
         hotelAddendum: string | null;
         facts: { lines: { text: string; favours: string | null }[] } | null;
@@ -624,7 +624,8 @@ describe('Booking disputes (e2e)', () => {
     const after = await read(h.token);
     expect(after.evidenceRequest).toBeNull();
     expect(after.hotelAddendum).toContain('Ảnh camera sảnh lúc 15:05');
-    expect(after.evidence).toHaveLength(2);
+    // Kept apart from what came with the answer.
+    expect(after.evidence.map((e) => e.supplement)).toEqual([false, true]);
 
     // Asked again and silent for two days: that counts against the hotel.
     await askHotel();

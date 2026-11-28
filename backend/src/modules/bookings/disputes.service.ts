@@ -228,6 +228,7 @@ export class DisputesService {
         'CUSTOMER',
         input.evidence,
         now,
+        false,
       );
       await tx.auditLog.create({
         data: {
@@ -284,6 +285,7 @@ export class DisputesService {
           'HOTEL',
           input.evidence,
           now,
+          false,
         );
         await tx.auditLog.create({
           data: {
@@ -425,6 +427,7 @@ export class DisputesService {
           viewer,
           input.evidence,
           now,
+          true,
         );
         await tx.auditLog.create({
           data: {
@@ -612,6 +615,7 @@ export class DisputesService {
     side: DisputeSide,
     ids: string[] | undefined,
     now: Date,
+    supplement: boolean,
   ) {
     if (!ids?.length) return;
     const rows = await tx.disputeEvidence.findMany({
@@ -642,7 +646,7 @@ export class DisputesService {
     }
     await tx.disputeEvidence.updateMany({
       where: { evidenceId: { in: ids }, disputeId: null },
-      data: { disputeId, side, attachedAt: now },
+      data: { disputeId, side, attachedAt: now, supplement },
     });
   }
 
@@ -1246,6 +1250,8 @@ const toEvidence = (row: {
   sizeBytes: number;
   sha256: string;
   createdAt: Date;
+  attachedAt: Date | null;
+  supplement: boolean;
 }): DisputeEvidence => ({
   id: row.evidenceId,
   side: row.side,
@@ -1253,6 +1259,8 @@ const toEvidence = (row: {
   sizeBytes: row.sizeBytes,
   sha256: row.sha256,
   uploadedAt: row.createdAt.toISOString(),
+  attachedAt: row.attachedAt?.toISOString() ?? null,
+  supplement: row.supplement,
 });
 
 /** What the booking paid into the hotel wallet, what the customer got back so far, and that hotel wallet. */

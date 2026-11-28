@@ -89,7 +89,7 @@ export function DisputeSummary({
   canSupplement?: boolean;
 }) {
   const status = disputeStatusLabels[dispute.status];
-  const filesOf = (side: DisputeSide) => dispute.evidence.filter((e) => e.side === side);
+  const filesOf = (side: DisputeSide) => dispute.evidence.filter((e) => e.side === side && !e.supplement);
   const request = dispute.evidenceRequest;
   const Icon = dispute.status === "OPEN" ? AlertTriangle : dispute.status === "RESOLVED_FOR_CUSTOMER" ? CheckCircle2 : Scale;
   return (
@@ -103,12 +103,16 @@ export function DisputeSummary({
       </div>
       <Block title={viewer === "customer" ? "Bạn đã viết" : "Khách viết"}>{dispute.description}</Block>
       <EvidenceList bookingId={dispute.bookingId} files={filesOf("CUSTOMER")} />
-      {dispute.customerAddendum && <Block title="Khách bổ sung">{dispute.customerAddendum}</Block>}
+      <Supplements
+        dispute={dispute}
+        side="CUSTOMER"
+        title={viewer === "customer" ? "Bạn đã bổ sung theo yêu cầu" : "Khách bổ sung theo yêu cầu"}
+      />
       <Block title="Giải trình của khách sạn">
         {dispute.hotelResponse ?? <span className="text-muted-foreground">Chưa có.</span>}
       </Block>
       <EvidenceList bookingId={dispute.bookingId} files={filesOf("HOTEL")} />
-      {dispute.hotelAddendum && <Block title="Khách sạn bổ sung">{dispute.hotelAddendum}</Block>}
+      <Supplements dispute={dispute} side="HOTEL" title="Khách sạn bổ sung theo yêu cầu" />
       {viewer === "manager" && request && (
         <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
           Đang chờ {request.from === "CUSTOMER" ? "khách" : "khách sạn"} bổ sung bằng chứng, hạn{" "}
@@ -133,6 +137,56 @@ export function DisputeSummary({
           {dispute.resolutionNote}
         </Block>
       )}
+    </div>
+  );
+}
+
+/** "HH:mm dd/MM/yyyy" in Vietnam, the stamp the backend writes in front of each supplement. */
+const stampOf = (iso: string) =>
+  new Date(iso).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+/**
+ * What one side sent when StayReco asked for more, apart from what came with the report or the answer: one block per
+ * time it was asked, with its note and its files (matched by the time they were sent).
+ */
+function Supplements({ dispute, side, title }: { dispute: BookingDispute; side: DisputeSide; title: string }) {
+  const text = side === "CUSTOMER" ? dispute.customerAddendum : dispute.hotelAddendum;
+  const files = dispute.evidence.filter((e) => e.side === side && e.supplement);
+  if (!text && !files.length) return null;
+
+  const rounds = (text ?? "")
+    .split(/\n\n(?=\[)/)
+    .filter(Boolean)
+    .map((entry) => {
+      const match = /^\[([^\]]+)\] ([\s\S]*)$/.exec(entry);
+      return { at: match?.[1] ?? null, note: match?.[2] ?? entry };
+    });
+  const matched = new Set<string>();
+  const groups = rounds.map((round) => {
+    const own = files.filter((f) => f.attachedAt && round.at && stampOf(f.attachedAt) === round.at);
+    own.forEach((f) => matched.add(f.id));
+    return { ...round, files: own };
+  });
+  const rest = files.filter((f) => !matched.has(f.id));
+  if (rest.length) groups.push({ at: null, note: "", files: rest });
+
+  return (
+    <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/50 p-3">
+      <p className="text-xs font-semibold uppercase text-sky-900">{title}</p>
+      {groups.map((group, index) => (
+        <div key={`${group.at}-${index}`} className={cn("space-y-1.5", index > 0 && "border-t border-sky-100 pt-2")}>
+          {group.at && <p className="text-xs font-semibold text-sky-800">Lần {index + 1} · gửi lúc {group.at}</p>}
+          {group.note && <p className="whitespace-pre-line text-sm text-foreground">{group.note}</p>}
+          <EvidenceList bookingId={dispute.bookingId} files={group.files} />
+        </div>
+      ))}
     </div>
   );
 }
