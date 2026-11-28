@@ -133,6 +133,25 @@ export const filterSuggestionResponseSchema = z
   .register(responseSchemas, { id: "FilterSuggestion" });
 export type FilterSuggestion = z.infer<typeof filterSuggestionResponseSchema>;
 
+/** One fact the platform holds about a disputed booking, and which side it points to (null: neither). */
+const disputeFactSchema = z.object({
+  text: z.string().describe("In Vietnamese, ready to show."),
+  favours: z.enum(["CUSTOMER", "HOTEL"]).nullable(),
+});
+
+/**
+ * What the platform's own records say about a disputed booking (money-rules §7.4): occupancy that night, the front
+ * desk's lookups, check-in and no-show, the cancellation against the policy, how long the hotel has been silent, and
+ * both sides' past disputes. `suggestion` is the side most facts point to; the manager decides.
+ */
+export const disputeFactsResponseSchema = z
+  .object({
+    lines: z.array(disputeFactSchema),
+    suggestion: z.enum(["CUSTOMER", "HOTEL"]).nullable(),
+  })
+  .register(responseSchemas, { id: "DisputeFacts" });
+export type DisputeFacts = z.infer<typeof disputeFactsResponseSchema>;
+
 /** A customer's complaint about a booking and how the platform decided it (money-rules §7.4). */
 export const bookingDisputeResponseSchema = z
   .object({
@@ -156,6 +175,9 @@ export const bookingDisputeResponseSchema = z
     resolutionNote: z.string().nullable(),
     createdAt: isoDateTime(),
     resolvedAt: isoDateTime().nullable(),
+    facts: disputeFactsResponseSchema
+      .nullable()
+      .describe("For platform managers only (null for the customer and the hotel): what the records say."),
   })
   .register(responseSchemas, { id: "BookingDispute" });
 export type BookingDispute = z.infer<typeof bookingDisputeResponseSchema>;

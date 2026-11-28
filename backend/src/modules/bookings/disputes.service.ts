@@ -8,6 +8,7 @@ import {
 import {
   DISPUTE_LIMITS,
   type BookingDispute,
+  type DisputeFacts,
   type DisputeListQuery,
   type OpenDisputeInput,
   type ResolveDisputeInput,
@@ -39,6 +40,22 @@ import { bookingNotFound } from './booking-access';
 import { closePendingChange, loadBookingHistory } from './booking-history';
 
 const ENTITY = 'booking_dispute';
+
+/** A hotel that has not answered after this long lets the customer's account stand (whoever holds the records proves). */
+const SILENT_HOURS = 48;
+
+const at = (date: Date) =>
+  date.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+
+type Fact = DisputeFacts['lines'][number];
 
 const DISPUTE_STATUSES_OF_BOOKING = [
   'CONFIRMED',
@@ -240,7 +257,7 @@ export class DisputesService {
       : null;
     if (user.role === 'PLATFORM_MANAGER') {
       if (!row) throw disputeNotFound();
-      return this.toDispute(row);
+      return this.toDispute(row, true);
     }
     if (user.role === 'CUSTOMER') {
       const booking = isUuid(bookingId)
@@ -275,7 +292,9 @@ export class DisputesService {
       }),
       this.prisma.bookingDispute.count({ where }),
     ]);
-    const disputes = await Promise.all(rows.map((r) => this.toDispute(r)));
+    const disputes = await Promise.all(
+      rows.map((r) => this.toDispute(r, true)),
+    );
     return Paginated.of(disputes, { ...query, total });
   }
 
@@ -375,7 +394,7 @@ export class DisputesService {
       message: `${outcome} ${input.note}`,
       link: `/partner/bookings?booking=${booking.bookingId}`,
     });
-    return this.toDispute(await this.load(disputeId));
+    return this.toDispute(await this.load(disputeId), true);
   }
 
   private async refundForCustomer(
@@ -555,9 +574,13 @@ export class DisputesService {
     return row;
   }
 
-  private async toDispute(row: DisputeRow): Promise<BookingDispute> {
+  private async toDispute(
+    row: DisputeRow,
+    withFacts = false,
+  ): Promise<BookingDispute> {
     const { booking } = row;
     const { paid, refunded } = await moneyOf(this.prisma, booking.bookingId);
+    const facts = withFacts ? await this.facts(row, refunded.toNumber()) : null;
     return {
       id: row.disputeId,
       bookingId: booking.bookingId,
@@ -579,6 +602,214 @@ export class DisputesService {
       resolutionNote: row.resolutionNote,
       createdAt: row.createdAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
+      facts,
+    };
+  }
+
+  /**
+   * What the platform's own records say (money-rules §7.4), each fact marked with the side it points to. The rule of
+   * thumb is that whoever holds the records proves: the hotel keeps the front desk, so a hotel silent for 48 hours, or a
+   * desk that looked the booking up, counts for the customer. `suggestion` is the side with more facts; never a verdict.
+   */
+  private async facts(
+    row: DisputeRow,
+    refunded: number,
+    now = new Date(),
+  ): Promise<DisputeFacts> {
+    const { booking, reason } = row;
+    const { bookingId, hotelId, customerId } = booking;
+    const lines: Fact[] = [];
+    const roomOf = { roomType: { hotelId } };
+
+    const [rooms, maintenance, sold, events, hotelPast, customerPast] =
+      await Promise.all([
+        this.prisma.room.count({ where: roomOf }),
+        this.prisma.room.count({ where: { ...roomOf, status: 'MAINTENANCE' } }),
+        this.prisma.roomCalendars.count({
+          where: {
+            date: booking.checkInDate,
+            bookingId: { not: null },
+            room: roomOf,
+            booking: { status: { notIn: ['CANCELLED', 'EXPIRED'] } },
+          },
+        }),
+        this.prisma.auditLog.findMany({
+          where: {
+            entityType: 'booking',
+            entityId: bookingId,
+            action: {
+              in: [
+                AuditAction.BOOKING_LOOKED_UP,
+                AuditAction.BOOKING_CHECKED_IN,
+                AuditAction.BOOKING_NO_SHOW,
+                AuditAction.BOOKING_CANCEL_REQUESTED,
+                AuditAction.REFUND_REJECTED,
+              ],
+            },
+          },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            action: true,
+            createdAt: true,
+            newValue: true,
+            hotelStaffId: true,
+            hotelPartnerId: true,
+          },
+        }),
+        this.prisma.bookingDispute.groupBy({
+          by: ['status'],
+          where: { booking: { hotelId }, disputeId: { not: row.disputeId } },
+          _count: true,
+        }),
+        this.prisma.bookingDispute.groupBy({
+          by: ['status'],
+          where: { booking: { customerId }, disputeId: { not: row.disputeId } },
+          _count: true,
+        }),
+      ]);
+    const of = (action: AuditAction) =>
+      events.filter((e) => e.action === String(action));
+    const value = (e: { newValue: string | null }) =>
+      JSON.parse(e.newValue ?? '{}') as Record<string, unknown>;
+
+    // Occupancy of the first night: a full house that turned a paid guest away is overbooking.
+    const usable = rooms - maintenance;
+    const full = sold >= usable;
+    lines.push({
+      text: `Đêm nhận phòng ${toCalendarDate(booking.checkInDate)}: khách sạn đã bán ${sold}/${usable} phòng còn dùng được${maintenance ? ` (thêm ${maintenance} phòng đang bảo trì)` : ''}${full ? ', tức là kín phòng' : ''}.`,
+      favours: reason === 'NO_ROOM' && full ? 'CUSTOMER' : null,
+    });
+
+    // The front desk: lookups, check-in, no-show.
+    const lookups = of(AuditAction.BOOKING_LOOKED_UP);
+    if (lookups.length) {
+      lines.push({
+        text: `Lễ tân đã tra cứu hoặc quét mã của đơn ${lookups.length} lần, lần đầu lúc ${at(lookups[0].createdAt)}: khách đã có mặt ở quầy.`,
+        favours:
+          reason === 'WRONG_NO_SHOW' || reason === 'NO_ROOM'
+            ? 'CUSTOMER'
+            : null,
+      });
+    } else if (reason === 'WRONG_NO_SHOW' || reason === 'NO_ROOM') {
+      lines.push({
+        text: 'Lễ tân chưa từng tra cứu hay quét mã của đơn này.',
+        favours: reason === 'WRONG_NO_SHOW' ? 'HOTEL' : null,
+      });
+    }
+    const [checkedIn] = of(AuditAction.BOOKING_CHECKED_IN);
+    if (checkedIn) {
+      lines.push({
+        text: `Đơn đã được nhận phòng lúc ${at(checkedIn.createdAt)}.`,
+        favours:
+          reason === 'NO_ROOM'
+            ? 'HOTEL'
+            : reason === 'WRONG_NO_SHOW'
+              ? 'CUSTOMER'
+              : null,
+      });
+    }
+    const [noShow] = of(AuditAction.BOOKING_NO_SHOW);
+    if (noShow) {
+      const by = noShow.hotelStaffId
+        ? 'nhân viên khách sạn'
+        : noShow.hotelPartnerId
+          ? 'chủ khách sạn'
+          : 'hệ thống (tới giờ trả phòng mà chưa nhận phòng)';
+      lines.push({
+        text: `Đơn bị ghi "không đến" lúc ${at(noShow.createdAt)}, bởi ${by}.`,
+        favours: null,
+      });
+    }
+
+    // A refused refund against the policy fixed on the booking.
+    const cancels = of(AuditAction.BOOKING_CANCEL_REQUESTED);
+    const cancel = cancels[cancels.length - 1];
+    if (cancel) {
+      const v = value(cancel);
+      const free = Number(v.fee) === 0;
+      lines.push({
+        text: free
+          ? `Khách huỷ lúc ${at(cancel.createdAt)}, trong hạn huỷ miễn phí: theo chính sách được hoàn ${vnd(Number(v.refund))}.`
+          : `Khách huỷ lúc ${at(cancel.createdAt)}, sau hạn miễn phí: theo chính sách được hoàn ${vnd(Number(v.refund))} (phí ${vnd(Number(v.fee))}).`,
+        favours:
+          reason === 'REFUND_REFUSED' && Number(v.refund) > 0
+            ? 'CUSTOMER'
+            : null,
+      });
+    }
+    const rejections = of(AuditAction.REFUND_REJECTED);
+    const rejection = rejections[rejections.length - 1];
+    if (rejection) {
+      const v = value(rejection);
+      if (v.code === 'DUPLICATE') {
+        lines.push({
+          text:
+            refunded > 0
+              ? `Khách sạn từ chối vì "đã hoàn hoặc trùng yêu cầu", và đơn đúng là đã được hoàn ${vnd(refunded)} trước đó.`
+              : 'Khách sạn từ chối vì "đã hoàn hoặc trùng yêu cầu", nhưng đơn chưa từng được hoàn đồng nào.',
+          favours: refunded > 0 ? 'HOTEL' : 'CUSTOMER',
+        });
+      } else if (v.code === 'FRAUD_SUSPECTED') {
+        lines.push({
+          text: 'Khách sạn từ chối vì nghi gian lận: cần xem bằng chứng khách sạn nêu.',
+          favours: null,
+        });
+      } else {
+        lines.push({
+          text: `Khách sạn từ chối bằng lý do tự do (trước khi có danh sách lý do): "${String(v.reason)}".`,
+          favours: null,
+        });
+      }
+    }
+
+    // Whoever holds the records proves: the hotel has the desk and the rooms.
+    const hours = Math.floor(
+      (now.getTime() - row.createdAt.getTime()) / 3_600_000,
+    );
+    if (row.hotelResponse) {
+      lines.push({ text: 'Khách sạn đã gửi giải trình.', favours: null });
+    } else if (hours >= SILENT_HOURS) {
+      lines.push({
+        text: `Khách sạn chưa giải trình sau ${hours} giờ: người giữ hồ sơ không chứng minh được.`,
+        favours: 'CUSTOMER',
+      });
+    } else {
+      lines.push({
+        text: `Khách sạn chưa giải trình (còn ${SILENT_HOURS - hours} giờ trước khi được tính là im lặng).`,
+        favours: null,
+      });
+    }
+
+    // Both sides' track records.
+    const count = (
+      groups: { status: string; _count: number }[],
+      status: string,
+    ) => groups.find((g) => g.status === status)?._count ?? 0;
+    const hotelLost = count(hotelPast, 'RESOLVED_FOR_CUSTOMER');
+    if (hotelLost) {
+      lines.push({
+        text: `Khách sạn này đã thua ${hotelLost} khiếu nại khác.`,
+        favours: 'CUSTOMER',
+      });
+    }
+    const customerLost = count(customerPast, 'RESOLVED_FOR_HOTEL');
+    if (customerLost) {
+      lines.push({
+        text: `Khách này đã ${customerLost} lần khiếu nại không thành ở các đơn khác.`,
+        favours: 'HOTEL',
+      });
+    }
+
+    const forCustomer = lines.filter((l) => l.favours === 'CUSTOMER').length;
+    const forHotel = lines.filter((l) => l.favours === 'HOTEL').length;
+    return {
+      lines,
+      suggestion:
+        forCustomer > forHotel
+          ? 'CUSTOMER'
+          : forHotel > forCustomer
+            ? 'HOTEL'
+            : null,
     };
   }
 }

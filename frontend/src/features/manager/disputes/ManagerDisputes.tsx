@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CalendarDays, Loader2, Scale } from "lucide-react";
-import { DISPUTE_LIMITS, type BookingDispute, type DisputeStatus } from "@stayreco/shared";
+import { Building2, CalendarDays, Database, Hotel, Loader2, Scale, User } from "lucide-react";
+import { DISPUTE_LIMITS, type BookingDispute, type DisputeFacts, type DisputeStatus } from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,9 +112,67 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
           </div>
         </div>
         <DisputeSummary dispute={dispute} viewer="manager" />
+        {dispute.facts && <FactsPanel facts={dispute.facts} />}
         {dispute.status === "OPEN" && <ResolveForm dispute={dispute} />}
       </ManagerPanel>
     </li>
+  );
+}
+
+const SIDE = {
+  CUSTOMER: { label: "Ủng hộ khách", icon: User, className: "bg-sky-50 text-sky-800 border-sky-200" },
+  HOTEL: { label: "Ủng hộ khách sạn", icon: Hotel, className: "bg-violet-50 text-violet-800 border-violet-200" },
+} as const;
+
+/**
+ * What the platform's own records say about the booking, each fact tagged with the side it supports, and the side
+ * most of them point to. A hint to decide faster and the same way each time; the manager still decides.
+ */
+function FactsPanel({ facts }: { facts: DisputeFacts }) {
+  const lean = facts.suggestion ? SIDE[facts.suggestion] : null;
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+          <Database className="size-4 text-primary" aria-hidden /> Dữ kiện từ hệ thống
+        </p>
+        <span
+          className={cn(
+            "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+            lean ? lean.className : "border-border bg-muted text-muted-foreground",
+          )}
+        >
+          {lean ? `Dữ kiện nghiêng về ${facts.suggestion === "CUSTOMER" ? "khách" : "khách sạn"}` : "Dữ kiện chưa nghiêng về bên nào"}
+        </span>
+      </div>
+      <ul className="space-y-2">
+        {facts.lines.map((line) => {
+          const side = line.favours ? SIDE[line.favours] : null;
+          return (
+            <li key={line.text} className="flex items-start gap-2 text-sm">
+              {side ? (
+                <span
+                  className={cn(
+                    "mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+                    side.className,
+                  )}
+                >
+                  <side.icon className="size-3" aria-hidden /> {side.label}
+                </span>
+              ) : (
+                <span className="mt-0.5 inline-flex shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  Thông tin
+                </span>
+              )}
+              <span className="text-foreground">{line.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Nguyên tắc: bên giữ hồ sơ (khách sạn giữ quầy lễ tân và phòng) phải chứng minh. Đây là gợi ý; bạn quyết định.
+      </p>
+    </div>
   );
 }
 

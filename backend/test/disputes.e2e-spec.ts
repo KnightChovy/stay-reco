@@ -381,6 +381,101 @@ describe('Booking disputes (e2e)', () => {
     }).expect(201);
   });
 
+  it('shows the manager what the records say, and which side they point to', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const factsOf = async (bookingId: string) => {
+      const res = await t
+        .api()
+        .get(`/api/v1/bookings/${bookingId}/dispute`)
+        .set(auth(manager.token))
+        .expect(200);
+      return res.body.data.facts as {
+        lines: { text: string; favours: string | null }[];
+        suggestion: string | null;
+      };
+    };
+
+    // The desk looked the booking up, then the owner marked a no-show: the guest was there.
+    const seen = await paidBooking(me.token, h.roomTypeId);
+    await shift(seen.id, 31); // checked in yesterday
+    await t
+      .api()
+      .get(`/api/v1/hotels/${h.hotelId}/bookings/lookup`)
+      .query({ code: seen.code })
+      .set(auth(h.token))
+      .expect(200);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${seen.id}/no-show`)
+      .set(auth(h.token))
+      .expect(200);
+    await dispute(me.token, seen.id, {
+      reason: 'WRONG_NO_SHOW',
+      description: 'Lễ tân đã quét mã của tôi rồi bảo chờ.',
+    }).expect(201);
+    const forGuest = await factsOf(seen.id);
+    expect(forGuest.suggestion).toBe('CUSTOMER');
+    expect(forGuest.lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          favours: 'CUSTOMER',
+          text: expect.stringContaining('quét mã của đơn 1 lần'),
+        }),
+        expect.objectContaining({
+          text: expect.stringContaining('chủ khách sạn'),
+        }),
+      ]),
+    );
+    // The customer and the hotel never see the facts.
+    const mine = await t
+      .api()
+      .get(`/api/v1/bookings/${seen.id}/dispute`)
+      .set(auth(me.token))
+      .expect(200);
+    expect(mine.body.data.facts).toBeNull();
+
+    // Nobody ever looked it up and the hotel answered: the records point to the hotel.
+    const other = await t.signIn('CUSTOMER', 'other@mail.test');
+    const unseen = await paidBooking(other.token, h.roomTypeId);
+    await shift(unseen.id, 33); // left yesterday, nights clear of the first booking
+    await t.app.get(NoShowService).markDue(vietnamDateTime(day(0), '12:00'));
+    await dispute(other.token, unseen.id, {
+      reason: 'WRONG_NO_SHOW',
+      description: 'Tôi đã tới nhưng bị ghi không đến.',
+    }).expect(201);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${unseen.id}/dispute/respond`)
+      .set(auth(h.token))
+      .send({ response: 'Không có ai tới quầy với mã đơn này.' })
+      .expect(200);
+    const forHotel = await factsOf(unseen.id);
+    expect(forHotel.suggestion).toBe('HOTEL');
+    expect(forHotel.lines.map((l) => l.text)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('chưa từng tra cứu'),
+        expect.stringContaining('hệ thống'),
+      ]),
+    );
+
+    // A hotel silent for two days lets the customer's account stand.
+    await t.prisma.bookingDispute.updateMany({
+      where: { bookingId: seen.id },
+      data: { createdAt: new Date(Date.now() - 50 * 3_600_000) },
+    });
+    const silent = await factsOf(seen.id);
+    expect(silent.lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          favours: 'CUSTOMER',
+          text: expect.stringContaining('chưa giải trình sau 50 giờ'),
+        }),
+      ]),
+    );
+  });
+
   it('closes a week after the check-out date', async () => {
     const h = await hotel();
     const me = await t.signIn('CUSTOMER', 'guest@mail.test');

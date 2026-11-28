@@ -131,6 +131,11 @@ export enum AuditAction {
    * by a platform manager (`new_value` holds the decision and any refund).
    */
   DISPUTE_OPENED = 'DISPUTE_OPENED',
+  /**
+   * The front desk found a booking by its code or its voucher QR (UC37): kept as evidence that the guest came, read
+   * by the facts of a dispute. Not part of the booking timeline.
+   */
+  BOOKING_LOOKED_UP = 'BOOKING_LOOKED_UP',
   DISPUTE_RESPONDED = 'DISPUTE_RESPONDED',
   DISPUTE_RESOLVED = 'DISPUTE_RESOLVED',
   VIOLATION_OPENED = 'VIOLATION_OPENED',

@@ -160,6 +160,18 @@ export class FrontDeskService {
         })
       : null;
     if (!invoice) throw bookingNotFound();
+    // Evidence that the guest stood at the desk: a dispute over a no-show reads it (money-rules §7.4).
+    await this.prisma.auditLog.create({
+      data: {
+        action: AuditAction.BOOKING_LOOKED_UP,
+        ...(access.role === 'STAFF'
+          ? { hotelStaffId: user.accountId }
+          : { hotelPartnerId: user.accountId }),
+        entityType: 'booking',
+        entityId: invoice.bookingId,
+        newValue: JSON.stringify({ via: query.qrToken ? 'QR' : 'CODE' }),
+      },
+    });
     return this.bookings.findOne(user, invoice.bookingId);
   }
 
