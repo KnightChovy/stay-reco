@@ -1,0 +1,392 @@
+import { vietnamDateTime } from '../src/common/http/calendar-date';
+import { NoShowService } from '../src/modules/bookings/no-show.service';
+import { SettlementService } from '../src/modules/bookings/settlement.service';
+import { PaymentConfirmationService } from '../src/modules/payments/payment-confirmation.service';
+import { createTestApp } from './helpers';
+
+/** Booking disputes (money-rules §7.4): the customer reports, the hotel answers, a platform manager decides. */
+describe('Booking disputes (e2e)', () => {
+  let t: Awaited<ReturnType<typeof createTestApp>>;
+  let king: string;
+
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const day = (days: number) =>
+    new Date(Date.now() + 7 * 3_600_000 + days * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  const DAY = 86_400_000;
+
+  /** An ACTIVE hotel (check-in 14:00, check-out 12:00) with one room type (1,000,000 a night, 4 rooms). */
+  const hotel = async (email = 'owner@hotel.test') => {
+    const partner = await t.signIn('HOTEL_PARTNER', email);
+    const res = await t
+      .api()
+      .post('/api/v1/hotels')
+      .set(auth(partner.token))
+      .send({
+        name: 'Riverside',
+        address: '1 Bạch Đằng',
+        city: 'Đà Nẵng',
+        email: `contact-${email}`,
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+      })
+      .expect(201);
+    const hotelId = res.body.data.id as string;
+    await t
+      .api()
+      .put(`/api/v1/hotels/${hotelId}/room-config`)
+      .set(auth(partner.token))
+      .send({ totalRooms: 20, basePrice: 1000000 })
+      .expect(200);
+    const rt = await t
+      .api()
+      .post(`/api/v1/hotels/${hotelId}/room-types`)
+      .set(auth(partner.token))
+      .send({
+        name: 'Deluxe',
+        maxOccupancy: 2,
+        areaSqm: 30,
+        basePrice: 1000000,
+        beds: [{ bedTypeId: king, quantity: 1 }],
+      })
+      .expect(201);
+    const roomTypeId = rt.body.data.id as string;
+    for (let n = 1; n <= 4; n++) {
+      await t
+        .api()
+        .post(`/api/v1/hotels/${hotelId}/rooms`)
+        .set(auth(partner.token))
+        .send({ roomTypeId, roomNumber: `10${n}` })
+        .expect(201);
+    }
+    await t.prisma.hotel.update({
+      where: { hotelId },
+      data: { status: 'ACTIVE' },
+    });
+    return { ...partner, hotelId, roomTypeId };
+  };
+
+  /** A paid booking of 2 nights (2,000,000) starting 30 days ahead. */
+  const paidBooking = async (token: string, roomTypeId: string) => {
+    const res = await t
+      .api()
+      .post('/api/v1/bookings')
+      .set(auth(token))
+      .send({
+        roomTypeId,
+        checkIn: day(30),
+        checkOut: day(32),
+        guests: 1,
+        guestName: 'Nguyễn Văn A',
+        contactPhone: '0905123456',
+        expectedTotal: 2000000,
+      })
+      .expect(201);
+    const booking = res.body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 2000000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+    return booking;
+  };
+
+  /** Moves a booking's stay `days` earlier, nights included, so it can be checked in, marked or disputed today. */
+  const shift = async (bookingId: string, days: number) => {
+    await t.prisma.$executeRaw`
+      UPDATE booking SET check_in_date = check_in_date - ${days}::int,
+        check_out_date = check_out_date - ${days}::int
+      WHERE booking_id = ${bookingId}::uuid`;
+    await t.prisma.$executeRaw`
+      UPDATE room_calendars SET date = date - ${days}::int
+      WHERE booking_id = ${bookingId}::uuid`;
+  };
+
+  const dispute = (token: string, id: string, body: object) =>
+    t.api().post(`/api/v1/bookings/${id}/dispute`).set(auth(token)).send(body);
+  const resolve = (token: string, id: string, body: object) =>
+    t.api().post(`/api/v1/disputes/${id}/resolve`).set(auth(token)).send(body);
+  const noRoom = {
+    reason: 'NO_ROOM',
+    description: 'Tới khách sạn lúc 15:00, lễ tân báo hết phòng.',
+  };
+
+  const wallets = async (hotelId: string, customerId: string) => {
+    const [h, c] = await Promise.all([
+      t.prisma.wallet.findUnique({ where: { hotelId } }),
+      t.prisma.wallet.findUnique({ where: { customerId } }),
+    ]);
+    return {
+      hotelPending: Number(h?.balancePending ?? 0),
+      hotelAvailable: Number(h?.balanceAvailable ?? 0),
+      customerAvailable: Number(c?.balanceAvailable ?? 0),
+    };
+  };
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    await t.prisma.$executeRawUnsafe(
+      'TRUNCATE TABLE amenity, bed_type RESTART IDENTITY CASCADE',
+    );
+    king = (
+      await t.prisma.bedType.create({
+        data: { name: 'Giường King', capacity: 2 },
+      })
+    ).bedTypeId;
+  });
+
+  beforeEach(async () => {
+    await t.reset();
+  });
+
+  afterAll(async () => {
+    await t.app.close();
+  });
+
+  it('sends a customer who has not arrived yet to cancelling, and keeps other customers out', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+
+    const early = await dispute(me.token, booking.id, noRoom).expect(409);
+    expect(early.body.code).toBe('DISPUTE_NOT_ALLOWED');
+
+    const other = await t.signIn('CUSTOMER', 'other@mail.test');
+    await shift(booking.id, 30);
+    const hidden = await dispute(other.token, booking.id, noRoom).expect(404);
+    expect(hidden.body.code).toBe('BOOKING_NOT_FOUND');
+    // Too short to tell the platform anything.
+    await dispute(me.token, booking.id, {
+      reason: 'NO_ROOM',
+      description: 'hết',
+    }).expect(400);
+  });
+
+  it('refunds a guest who found no room, from the money still held, and records it on the partner', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await shift(booking.id, 30); // arrives today
+
+    const opened = await dispute(me.token, booking.id, noRoom).expect(201);
+    expect(opened.body.data).toMatchObject({
+      status: 'OPEN',
+      reason: 'NO_ROOM',
+      paid: 2000000,
+      refundable: 2000000,
+      hotelResponse: null,
+    });
+    const again = await dispute(me.token, booking.id, noRoom).expect(409);
+    expect(again.body.code).toBe('DISPUTE_EXISTS');
+    // The partner hears about it in the app.
+    expect(
+      await t.prisma.notification.count({
+        where: { userAccountId: h.id, title: { contains: 'sự cố' } },
+      }),
+    ).toBe(1);
+
+    // The hotel's side: the owner or staff with REFUND, once.
+    const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+      'FRONT_DESK',
+    ]);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/dispute/respond`)
+      .set(auth(desk.token))
+      .send({ response: 'Khách tới muộn, phòng đã giao cho đoàn khác.' })
+      .expect(403);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/dispute/respond`)
+      .set(auth(h.token))
+      .send({ response: 'Khách tới muộn, phòng đã giao cho đoàn khác.' })
+      .expect(200);
+    const twice = await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/dispute/respond`)
+      .set(auth(h.token))
+      .send({ response: 'Một lần nữa cho chắc chắn.' })
+      .expect(409);
+    expect(twice.body.code).toBe('DISPUTE_STATUS_CONFLICT');
+
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const queue = await t
+      .api()
+      .get('/api/v1/disputes')
+      .set(auth(manager.token))
+      .expect(200);
+    expect(queue.body.data).toHaveLength(1);
+    const id = queue.body.data[0].id as string;
+    expect(queue.body.data[0].hotelResponse).toContain('đoàn khác');
+
+    // More than was paid is refused; the hotel cannot decide its own case.
+    await resolve(manager.token, id, {
+      decision: 'CUSTOMER',
+      refundAmount: 2000001,
+      note: 'Hoàn toàn bộ',
+    }).expect(400);
+    await resolve(h.token, id, { decision: 'HOTEL', note: 'Không' }).expect(
+      403,
+    );
+
+    const decided = await resolve(manager.token, id, {
+      decision: 'CUSTOMER',
+      refundAmount: 2000000,
+      note: 'Khách sạn xác nhận đã giao phòng cho người khác.',
+    }).expect(200);
+    expect(decided.body.data).toMatchObject({
+      status: 'RESOLVED_FOR_CUSTOMER',
+      refundAmount: 2000000,
+      refundable: 0,
+      bookingStatus: 'CANCELLED',
+    });
+    expect(await wallets(h.hotelId, me.id)).toEqual({
+      hotelPending: 0,
+      hotelAvailable: 0,
+      customerAvailable: 2000000,
+    });
+    const invoice = await t.prisma.invoice.findUniqueOrThrow({
+      where: { bookingId: booking.id },
+    });
+    expect(invoice.paymentStatus).toBe('REFUNDED');
+    // The nights go back on sale, and the partner has a compliance case.
+    expect(
+      await t.prisma.roomCalendars.count({ where: { bookingId: booking.id } }),
+    ).toBe(0);
+    const cases = await t.prisma.policyViolation.findMany({
+      where: { hotelPartnerId: h.id },
+    });
+    expect(cases).toMatchObject([
+      { violationType: 'BOOKING_DISPUTE', severity: 'HIGH' },
+    ]);
+
+    const late = await resolve(manager.token, id, {
+      decision: 'HOTEL',
+      note: 'Đổi ý',
+    }).expect(409);
+    expect(late.body.code).toBe('DISPUTE_STATUS_CONFLICT');
+    const mine = await t
+      .api()
+      .get(`/api/v1/bookings/${booking.id}/dispute`)
+      .set(auth(me.token))
+      .expect(200);
+    expect(mine.body.data.resolutionNote).toContain('giao phòng');
+  });
+
+  it('holds back the settlement of a disputed no-show until the platform decides', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await shift(booking.id, 32); // checks out today
+    expect(
+      await t.app.get(NoShowService).markDue(vietnamDateTime(day(0), '12:00')),
+    ).toBe(1);
+
+    await dispute(me.token, booking.id, {
+      reason: 'WRONG_NO_SHOW',
+      description: 'Tôi đã ở 2 đêm, lễ tân quên bấm nhận phòng.',
+    }).expect(201);
+    const settlement = t.app.get(SettlementService);
+    const later = new Date(Date.now() + 3 * DAY);
+    expect(await settlement.settleDue(later)).toBe(0);
+
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const { body } = await t
+      .api()
+      .get(`/api/v1/bookings/${booking.id}/dispute`)
+      .set(auth(manager.token))
+      .expect(200);
+    await resolve(manager.token, body.data.id as string, {
+      decision: 'HOTEL',
+      note: 'Camera cho thấy khách không tới.',
+    }).expect(200);
+    // Decided for the hotel: nothing moved, and the booking settles as usual (2,000,000 - 8 % commission).
+    expect(await settlement.settleDue(later)).toBe(1);
+    expect(await wallets(h.hotelId, me.id)).toEqual({
+      hotelPending: 0,
+      hotelAvailable: 1840000,
+      customerAvailable: 0,
+    });
+    expect(await t.prisma.policyViolation.count()).toBe(0);
+  });
+
+  it('takes a refund decided after settlement from the available balance, below zero if it must', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await shift(booking.id, 32);
+    await t.app.get(NoShowService).markDue(vietnamDateTime(day(0), '12:00'));
+    await t.app
+      .get(SettlementService)
+      .settleDue(new Date(Date.now() + 2 * DAY));
+    expect((await wallets(h.hotelId, me.id)).hotelAvailable).toBe(1840000);
+
+    await dispute(me.token, booking.id, noRoom).expect(201);
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const { body } = await t
+      .api()
+      .get('/api/v1/disputes')
+      .set(auth(manager.token))
+      .expect(200);
+    await resolve(manager.token, body.data[0].id as string, {
+      decision: 'CUSTOMER',
+      refundAmount: 2000000,
+      note: 'Khách sạn bán trùng phòng.',
+    }).expect(200);
+
+    // The hotel paid the commission and gives back the whole stay: 160,000 below zero, so it cannot withdraw
+    // until later stays cover it. The ledger still balances.
+    expect(await wallets(h.hotelId, me.id)).toEqual({
+      hotelPending: 0,
+      hotelAvailable: -160000,
+      customerAvailable: 2000000,
+    });
+    const hotelWallet = await t.prisma.wallet.findUniqueOrThrow({
+      where: { hotelId: h.hotelId },
+    });
+    const { _sum } = await t.prisma.walletTransaction.aggregate({
+      where: { walletId: hotelWallet.walletId },
+      _sum: { amount: true },
+    });
+    expect(Number(_sum.amount)).toBe(-160000);
+  });
+
+  it('lets a customer whose refund was refused before the stay take it to the platform', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/cancel`)
+      .set(auth(me.token))
+      .send({ reason: 'Plans changed' })
+      .expect(200);
+    // Waiting for the hotel: not yet.
+    await dispute(me.token, booking.id, {
+      reason: 'REFUND_REFUSED',
+      description: 'Khách sạn không trả lời yêu cầu hoàn tiền.',
+    }).expect(409);
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/reject-refund`)
+      .set(auth(h.token))
+      .send({ code: 'FRAUD_SUSPECTED', note: 'Không có bằng chứng gì cả' })
+      .expect(200);
+
+    await dispute(me.token, booking.id, {
+      reason: 'REFUND_REFUSED',
+      description: 'Tôi huỷ trong hạn miễn phí mà bị từ chối.',
+    }).expect(201);
+  });
+
+  it('closes a week after the check-out date', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await shift(booking.id, 32 + 8);
+    const res = await dispute(me.token, booking.id, noRoom).expect(409);
+    expect(res.body.code).toBe('DISPUTE_NOT_ALLOWED');
+  });
+});

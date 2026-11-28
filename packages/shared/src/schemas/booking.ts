@@ -233,11 +233,75 @@ export const forwardRefundSchema = z.strictObject({
 });
 export type ForwardRefundInput = z.infer<typeof forwardRefundSchema>;
 
-/** `POST /bookings/:id/reject-refund` (owner): one of the BR-20 reasons, sent to the customer. */
+/**
+ * The reasons BR-20 allows for refusing a refund that is still waiting (money-rules §7.3). "The booking no longer
+ * allows a refund" cannot happen here: a request waits only on a CONFIRMED booking. Anything else is not a reason
+ * to refuse, and a customer refused without one can report it (`POST /bookings/:id/dispute`).
+ */
+export const REFUND_REJECT_REASONS = ["DUPLICATE", "FRAUD_SUSPECTED"] as const;
+export type RefundRejectReason = (typeof REFUND_REJECT_REASONS)[number];
+
+/** `POST /bookings/:id/reject-refund` (owner): a BR-20 reason and the details behind it, both sent to the customer. */
 export const rejectRefundSchema = z.strictObject({
-  reason: z.string().trim().min(1).max(BOOKING_LIMITS.refundNoteMax),
+  code: z.enum(REFUND_REJECT_REASONS),
+  /** What was already refunded or which request it repeats; for fraud, the evidence. */
+  note: z.string().trim().min(10).max(BOOKING_LIMITS.refundNoteMax),
 });
 export type RejectRefundInput = z.infer<typeof rejectRefundSchema>;
+
+// ── Disputes (money-rules §7.4) ─────────────────────────────
+
+/** Same values as the `dispute_reason` enum. */
+export const DISPUTE_REASONS = ["NO_ROOM", "WRONG_NO_SHOW", "REFUND_REFUSED", "OTHER"] as const;
+export type DisputeReason = (typeof DISPUTE_REASONS)[number];
+/** Same values as the `dispute_status` enum. */
+export const DISPUTE_STATUSES = ["OPEN", "RESOLVED_FOR_CUSTOMER", "RESOLVED_FOR_HOTEL"] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+export const DISPUTE_LIMITS = {
+  /** A dispute may be opened until this many days after the check-out date. */
+  daysAfterCheckOut: 7,
+  textMax: 1000,
+} as const;
+
+/** `POST /bookings/:id/dispute` (customer): what went wrong, in their words. */
+export const openDisputeSchema = z.strictObject({
+  reason: z.enum(DISPUTE_REASONS),
+  description: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+});
+export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
+
+/** `POST /bookings/:id/dispute/respond` (owner, staff with REFUND): the hotel's side, once. */
+export const respondDisputeSchema = z.strictObject({
+  response: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+});
+export type RespondDisputeInput = z.infer<typeof respondDisputeSchema>;
+
+/**
+ * `POST /disputes/:id/resolve` (platform manager). `CUSTOMER` refunds `refundAmount` (whole dong, at most what is
+ * still refundable) from the hotel wallet to the customer wallet; `HOTEL` moves nothing. The note goes to both.
+ */
+export const resolveDisputeSchema = z
+  .strictObject({
+    decision: z.enum(["CUSTOMER", "HOTEL"]),
+    refundAmount: z.number().int().positive().optional(),
+    note: z.string().trim().min(1).max(DISPUTE_LIMITS.textMax),
+  })
+  .superRefine((v, ctx) => {
+    if (v.decision === "CUSTOMER" && v.refundAmount === undefined) {
+      ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "required when deciding for the customer" });
+    }
+    if (v.decision === "HOTEL" && v.refundAmount !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "nothing is refunded when deciding for the hotel" });
+    }
+  });
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
+
+/** `GET /disputes` (platform manager): `OPEN` by default, oldest first. */
+export const disputeListQuerySchema = listQuerySchema.extend({
+  status: z.enum(DISPUTE_STATUSES).default("OPEN"),
+});
+export type DisputeListQuery = z.infer<typeof disputeListQuerySchema>;
 
 // ── Front desk (staff with FRONT_DESK, the owner) ───────────
 

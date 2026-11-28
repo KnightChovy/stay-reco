@@ -5,6 +5,10 @@ import {
   checkInSchema,
   checkOutSchema,
   createBookingSchema,
+  disputeListQuerySchema,
+  openDisputeSchema,
+  resolveDisputeSchema,
+  respondDisputeSchema,
   forwardRefundSchema,
   hotelBookingsQuerySchema,
   myBookingsQuerySchema,
@@ -24,3 +28,7 @@ export class CheckInDto extends zodDto(checkInSchema) {}
 export class CheckOutDto extends zodDto(checkOutSchema) {}
 export class ChangeRequestDto extends zodDto(changeRequestSchema) {}
 export class RejectChangeDto extends zodDto(rejectChangeSchema) {}
+export class OpenDisputeDto extends zodDto(openDisputeSchema) {}
+export class RespondDisputeDto extends zodDto(respondDisputeSchema) {}
+export class ResolveDisputeDto extends zodDto(resolveDisputeSchema) {}
+export class DisputeListQueryDto extends zodDto(disputeListQuerySchema) {}

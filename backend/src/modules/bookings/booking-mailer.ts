@@ -253,7 +253,7 @@ export class BookingMailer {
           `Khách sạn đã từ chối yêu cầu hủy và hoàn tiền của đơn ${code(b)}.`,
           `Lý do: ${reason}`,
           '',
-          'Đơn đặt phòng vẫn được giữ nguyên. Nếu có thắc mắc, vui lòng liên hệ khách sạn.',
+          'Đơn đặt phòng vẫn được giữ nguyên. Nếu bạn cho rằng lý do này không đúng, hãy bấm "Báo sự cố" trên đơn: StayReco sẽ xem xét và phân xử.',
           `Xem đơn: ${this.customerLink(b)}`,
         ],
         'PAYMENT',

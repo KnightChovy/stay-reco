@@ -244,13 +244,19 @@ Slide "08. Cancellation And Refund": when a customer cancels a paid booking with
 | GET | `/hotels/:hotelId/bookings?paymentStatus=REFUND_PENDING` | owner; staff with `REFUND` | | the refund queue |
 | POST | `/bookings/:id/forward-refund` | staff with `REFUND` | `{ note }` | `Booking` |
 | POST | `/bookings/:id/approve-refund` | owner | | `Booking` |
-| POST | `/bookings/:id/reject-refund` | owner | `{ reason }` | `Booking` |
+| POST | `/bookings/:id/reject-refund` | owner | `{ code, note }` (`rejectRefundSchema`) | `Booking` |
+| GET | `/bookings/:id/dispute` | owner; any staff of the hotel | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none) |
+| POST | `/bookings/:id/dispute/respond` | owner; staff with `REFUND` | `{ response }` (10–1000) | `BookingDispute` |
 
 - **Staff** with `REFUND` check the request against the fixed policy and forward it with a note (written to the booking history, shown as `REFUND_FORWARDED` in the timeline). Forwarding is optional: the owner can decide at any time; the owner and staff without `REFUND` get `403 FORBIDDEN` on this route.
 - **Approve**: the booking becomes `CANCELLED`, its nights are released, the refund fixed when the customer cancelled (amount paid − cancellation fee) moves from the hotel wallet's pending balance to the customer wallet's available balance (two `REFUND` wallet transactions, keys `refund:<bookingId>:hotel` and `refund:<bookingId>:customer`), the invoice becomes `REFUNDED` or `PARTIALLY_REFUNDED`, and the customer is emailed.
-- **Reject**: only for the reasons in BR-20 (already refunded or duplicate, booking status no longer allows it, suspected fraud with evidence); `reason` required. The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
+- **Reject**: only for a BR-20 reason, sent as `code`: `DUPLICATE` (already refunded, or a repeated request) or `FRAUD_SUSPECTED` (with the evidence), plus `note` (10–500 characters) with the details. "The booking no longer allows a refund" cannot occur, since a request only waits on a `CONFIRMED` booking. The customer reads the reason and the note (`Booking.refundRejection.reason`), and may take a rejection to StayReco with a dispute (below). The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
 - A request made **before** the hotel's check-in time on the check-in date and still undecided at that time is approved automatically; a request made after it waits for the partner.
 - Deciding a booking that is not `REFUND_PENDING` returns `409 REFUND_STATUS_CONFLICT`. A suspended partner can still approve (money goes back to the customer) but not reject.
+
+### Disputes (money-rules §7.4)
+
+A customer who says the hotel did wrong (no room on arrival, a no-show marked on a guest who came, a refund refused) opens a dispute; StayReco decides it. While it is open **the booking is not settled**, so its money stays in the hotel's pending balance. The partner is notified in the app and answers once (`dispute/respond`); a platform manager reads both sides and decides. If StayReco finds for the customer, the refund leaves the hotel wallet (what the booking still holds in pending first, then the available balance, which may go below zero and then holds back withdrawals until later stays cover it), and a compliance case `BOOKING_DISPUTE` is opened on the partner.
 
 ## Wallet
 

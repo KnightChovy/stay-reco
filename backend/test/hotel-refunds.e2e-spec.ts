@@ -340,20 +340,24 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
       });
     });
 
-    it('rejects with a reason the customer sees, and allows a new request', async () => {
+    it('rejects with a BR-20 reason the customer sees, and allows a new request', async () => {
       const h = await hotel();
       const me = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await paidBooking(me.token, h.roomTypeId);
       await cancel(me.token, booking.id);
 
       const res = await post(h.token, `${booking.id}/reject-refund`, {
-        reason: 'Duplicate request',
+        code: 'DUPLICATE',
+        note: 'Same request as last week',
       }).expect(200);
       expect(res.body.data).toMatchObject({
         status: 'CONFIRMED',
         paymentStatus: 'PAID',
         refund: null,
-        refundRejection: { reason: 'Duplicate request' },
+        refundRejection: {
+          reason:
+            'Đơn đã được hoàn hoặc yêu cầu bị trùng: Same request as last week',
+        },
       });
       expect(events(res.body)).toEqual([
         'CREATED',
@@ -372,8 +376,17 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         paymentStatus: 'REFUND_PENDING',
         refundRejection: null,
       });
+      // Only a BR-20 reason, with its details: "I do not want to" is not one.
       await post(h.token, `${booking.id}/reject-refund`, {
-        reason: '',
+        reason: 'Không thích',
+      }).expect(400);
+      await post(h.token, `${booking.id}/reject-refund`, {
+        code: 'CHANGED_MIND',
+        note: 'Không muốn hoàn tiền',
+      }).expect(400);
+      await post(h.token, `${booking.id}/reject-refund`, {
+        code: 'FRAUD_SUSPECTED',
+        note: 'short',
       }).expect(400);
     });
 
@@ -390,7 +403,8 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
       });
 
       const rejected = await post(h.token, `${first.id}/reject-refund`, {
-        reason: 'Fraud',
+        code: 'FRAUD_SUSPECTED',
+        note: 'Card reported stolen by the bank',
       }).expect(403);
       expect(rejected.body.code).toBe('PARTNER_SUSPENDED');
       await post(h.token, `${second.id}/approve-refund`).expect(200);
@@ -413,7 +427,10 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
 
       const results = await Promise.all([
         post(h.token, `${booking.id}/approve-refund`),
-        post(h.token, `${booking.id}/reject-refund`, { reason: 'Fraud' }),
+        post(h.token, `${booking.id}/reject-refund`, {
+          code: 'FRAUD_SUSPECTED',
+          note: 'Card reported stolen by the bank',
+        }),
       ]);
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
       expect(

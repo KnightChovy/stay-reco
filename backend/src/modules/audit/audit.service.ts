@@ -126,6 +126,13 @@ export enum AuditAction {
    * Compliance cases (BR-15, M8): events of a `policy_violation`. OPENED holds the hotel concerned and the evidence
    * file ids; UPDATED the status or severity set and the manager's note.
    */
+  /**
+   * Booking disputes (money-rules §7.4) on `booking_dispute`: opened by the customer, answered by the hotel, decided
+   * by a platform manager (`new_value` holds the decision and any refund).
+   */
+  DISPUTE_OPENED = 'DISPUTE_OPENED',
+  DISPUTE_RESPONDED = 'DISPUTE_RESPONDED',
+  DISPUTE_RESOLVED = 'DISPUTE_RESOLVED',
   VIOLATION_OPENED = 'VIOLATION_OPENED',
   VIOLATION_UPDATED = 'VIOLATION_UPDATED',
   /** A platform manager asks the admin to suspend the partner of a case; `new_value` holds the reason. */

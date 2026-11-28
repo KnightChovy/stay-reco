@@ -27,6 +27,10 @@ const TAGS: [name: string, description: string][] = [
     'Bookings with a 15-minute hold, payment details and the booking page. Guide: docs/api/customer.md#bookings',
   ],
   [
+    'disputes',
+    'Booking disputes: the customer reports a hotel fault, the hotel answers, a platform manager decides and may refund from the hotel wallet. Guide: docs/api/manager.md#disputes, rules: docs/money-rules.md (7.4)',
+  ],
+  [
     'front-desk',
     'Booking lookup, room assignment and check-in by the front desk. Guide: docs/api/staff.md#front-desk-phase-3',
   ],

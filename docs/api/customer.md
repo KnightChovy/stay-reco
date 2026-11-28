@@ -56,6 +56,10 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 | GET | `/bookings/:id/cancellation-quote` | the customer who booked | | `CancellationQuote` |
 | POST | `/bookings/:id/cancel` | the customer who booked | `{ reason }` (`cancelBookingSchema`) | `Booking` |
 | GET | `/bookings/:id/voucher` | the customer who booked | | `BookingVoucher` |
+| POST | `/bookings/:id/dispute` | the customer who booked | `{ reason, description }` (`openDisputeSchema`) | `BookingDispute` (201) |
+| GET | `/bookings/:id/dispute` | the customer who booked | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none) |
+
+**Report a problem** ("Báo sự cố", money-rules §7.4): `reason` is `NO_ROOM`, `WRONG_NO_SHOW`, `REFUND_REFUSED` or `OTHER`, `description` 10–1000 characters. Allowed on a paid booking (`PAID` or `PARTIALLY_REFUNDED`) that is `CONFIRMED`, `CHECKED_IN`, `COMPLETED` or `NO_SHOW`, until 7 days after the check-out date; before the check-in date only after the hotel refused a refund (otherwise the customer cancels); not while a refund request waits. Otherwise `409 DISPUTE_NOT_ALLOWED`; a second one `409 DISPUTE_EXISTS`. The money of the booking is held until StayReco decides; the customer is notified of the decision, and a refund lands in the StayReco wallet.
 
 **Create a booking** (`createBookingSchema`):
 

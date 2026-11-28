@@ -17,6 +17,7 @@ Sources: the SRS business rules (Report 3, section 5.1, BR-01 to BR-29), the pre
 | Refund amount | Paid − cancellation fee − already refunded, never more than paid | BR-08 |
 | Refund approver | The partner (hotel owner), after staff with the Refund permission check it | Slide 08 |
 | Refund destination | The customer's StayReco wallet | Slide 08 |
+| Disputes | The customer reports a hotel's fault (no room, wrong no-show, refused refund); the money is held, StayReco decides and refunds from the hotel wallet | Decision 2026-11-28 (§7.4) |
 | Commission | Rate at booking time, default 8%, admin can set 8–15%; a platform discount (at most 8 % of the rooms) is paid out of it | BR-13, decision 2026-11-22 |
 | Hotel share on payment | The **full** amount goes to the hotel wallet's pending balance; the commission is taken at check-out | BR-22, team decision |
 | Platform revenue | Kept in the **platform wallet**; the sum of all wallets reconciles with the platform's bank account | Team decision |
@@ -212,6 +213,22 @@ A suspended partner can still approve a refund (the money goes back to the custo
 
 Per BR-20, only when: the booking was already refunded or the request is a duplicate; the booking status no longer allows a refund (checked in or no-show); or fraud is suspected with evidence. The reason is logged and sent to the customer.
 
+Since 2026-11-28 the owner picks the reason from a fixed list (`DUPLICATE`, `FRAUD_SUSPECTED`) and writes the details; free text is no longer accepted. "The status no longer allows it" is not offered: a request only waits on a `CONFIRMED` booking. A customer who thinks the rejection is wrong opens a dispute (§7.4).
+
+### 7.4 Disputes (decision 2026-11-28)
+
+Without this, a hotel that sold rooms it does not have could turn a guest away and mark a no-show the next day: it kept the payment, and the guest had no way to complain and could not even review the stay. A dispute is the customer's way to the platform, modelled on how Booking.com and Airbnb customer service step in.
+
+- **Who and when**: the customer of a paid booking (`PAID` or `PARTIALLY_REFUNDED`) that is `CONFIRMED`, `CHECKED_IN`, `COMPLETED` or `NO_SHOW`, until **7 days after the check-out date**. Before the check-in date only after a refused refund (before the stay the customer cancels). Not while a refund request waits for the hotel. One per booking.
+- **Reasons**: no room on arrival (`NO_ROOM`), marked as a no-show although the guest came (`WRONG_NO_SHOW`), a refund refused without a BR-20 reason (`REFUND_REFUSED`), other (`OTHER`), with the customer's account of what happened.
+- **Money held**: while a dispute is open the booking is **not settled** (§5.4), so its net amount stays in the hotel's pending balance and cannot be withdrawn.
+- **The hotel's side**: the owner or staff with the Refund permission answer once; the partner is notified in the app.
+- **Decision** by a platform manager, with a note both sides receive:
+  - **For the customer**: a refund of up to what is still refundable (paid − refunded so far) moves from the hotel wallet to the customer wallet's available balance. It comes first out of what the booking still holds in the hotel's pending balance, then out of the available balance, which **may go below zero**: the hotel then cannot withdraw until later stays bring it back up, the way large platforms take it from the next payout. A booking still `CONFIRMED` (no room on arrival) is cancelled and its nights released. A commission already taken stays taken: the hotel at fault does not get it back. A compliance case `BOOKING_DISPUTE` is opened on the partner (severity HIGH for no room), so repeated faults lead to a suspension through the existing process.
+  - **For the hotel**: nothing moves.
+  - Either way the booking is settled as usual afterwards.
+- The reconciliation of §5.3 is unchanged: every movement is a pair of wallet transactions.
+
 ## 8. Differences from the SRS (to update the report)
 
 - UC28, UC29, UC34, UC35, screens 3.6.4, 3.8.2, 3.8.3, BR-20: the partner approves (staff check and forward); the booking is only cancelled after approval; refunds go to the customer wallet instead of a bank transfer; a zero refund cancels at once; automatic approval at check-in time for requests made before it.
@@ -256,3 +273,4 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 | 2026-11-16 | A hotel's own loyalty rules (§2.1, §9, L8–L11): earning rate 1–3× the platform rate, `acceptsPoints`, `maxRedeemPercent` of the stay after the discount (rounded down to whole dong); one balance and one point value unchanged. The stale duplicate line of §2.1 removed |
 | 2026-11-18 | Hotel earning rate held at the platform rate (§2.1, §9, L9) until the hotel that gives bonus points also pays for them: otherwise the hotel where they are spent pays, which a hotel could turn into a cash-back on other hotels' money |
 | 2026-11-22 | Platform campaigns (§2.1, §5.4, §9): at most 8 % of the room subtotal, always code-only, and paid by the platform out of its commission: commission = (total + platform discount) × rate − platform discount, so the hotel nets the same as without it. The welcome voucher for finishing onboarding (5 %, at most 200,000 ₫, from 500,000 ₫, 30 days). Code-only campaigns are marked by `requires_code` |
+| 2026-11-28 | Refund rejection reasons fixed to the BR-20 list (`DUPLICATE`, `FRAUD_SUSPECTED`) with details (§7.3). Disputes (§7.4): the customer reports a hotel's fault, the booking is not settled meanwhile, a platform manager decides; for the customer the refund comes from the hotel wallet (pending first, then available, possibly below zero) and a compliance case is opened |

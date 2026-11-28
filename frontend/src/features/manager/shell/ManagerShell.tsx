@@ -9,6 +9,7 @@ import {
   ChartNoAxesCombined,
   Landmark,
   LayoutDashboard,
+  Scale,
   ShieldAlert,
   WalletCards,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import Navbar from "@/components/common/navbar/Navbar";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useAuthStore } from "@/lib/auth-store";
 import { usePendingPayoutCount, usePendingVerificationCount } from "../api/manager-queries";
+import { useOpenDisputeCount } from "../disputes/ManagerDisputes";
 
 
 const navigation: Omit<SidebarItem, "isActive">[] = [
@@ -41,6 +43,12 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     href: "/manager/verifications",
     label: "Xác minh đối tác",
     icon: BadgeCheck,
+    section: "ĐỐI TÁC & RỦI RO",
+  },
+  {
+    href: "/manager/disputes",
+    label: "Khiếu nại đặt phòng",
+    icon: Scale,
     section: "ĐỐI TÁC & RỦI RO",
   },
   {
@@ -81,7 +89,9 @@ export function ManagerShell({ children }: { children: ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const { count: pendingVerifications } = usePendingVerificationCount();
   const { count: pendingPayouts } = usePendingPayoutCount();
+  const openDisputes = useOpenDisputeCount();
   const counts: Record<string, number> = {
+    "/manager/disputes": openDisputes,
     "/manager/verifications": pendingVerifications,
     "/manager/payouts": pendingPayouts,
   };

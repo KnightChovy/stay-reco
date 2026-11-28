@@ -39,6 +39,20 @@ Every route on this page is for `PLATFORM_MANAGER` only; every other role gets `
 
 `VerificationRequest` (detail) and `VerificationFileLink`: see [partner.md](./partner.md#types).
 
+## Disputes
+
+Customers' complaints about a booking (money-rules §7.4), decided here. The customer and partner sides are in [customer.md](./customer.md) and [partner.md](./partner.md#disputes-money-rules-74).
+
+| Method | Path | Body / Query | Response |
+|---|---|---|---|
+| GET | `/disputes` | `?status=&page=&pageSize=` (`disputeListQuerySchema`; `OPEN` by default, oldest first) | `BookingDispute[]` + `meta` |
+| GET | `/bookings/:id/dispute` | | `BookingDispute` |
+| POST | `/disputes/:id/resolve` | `{ decision: "CUSTOMER", refundAmount, note }` or `{ decision: "HOTEL", note }` (`resolveDisputeSchema`) | `BookingDispute` |
+
+`BookingDispute`: `id`, `bookingId`, `bookingCode`, `hotelId`, `hotelName`, `customerName`, `bookingStatus`, `checkInDate`, `checkOutDate`, `paid`, `refundable` (paid minus refunded so far: the most a decision can give back), `reason`, `description`, `hotelResponse`, `hotelRespondedAt`, `status` (`OPEN`, `RESOLVED_FOR_CUSTOMER`, `RESOLVED_FOR_HOTEL`), `refundAmount`, `resolutionNote`, `createdAt`, `resolvedAt`.
+
+**For the customer**: `refundAmount` (whole dong, 1 to `refundable`, else `400`) moves from the hotel wallet to the customer wallet's available balance as `REFUND` rows (keys `dispute:<id>:hotel:pending`, `dispute:<id>:hotel:available`, `dispute:<id>:customer`): first what the booking still holds in the hotel's pending balance, then the available balance, which may go below zero (the hotel then cannot withdraw until later stays cover it). The invoice becomes `REFUNDED` or `PARTIALLY_REFUNDED`; a booking still `CONFIRMED` (no room on arrival) is cancelled and its nights released. A commission already taken stays taken. A compliance case `BOOKING_DISPUTE` is opened on the partner (severity `HIGH` for `NO_ROOM`, `MEDIUM` for a wrong no-show or refused refund, `LOW` otherwise). **For the hotel**: nothing moves. Either way the booking can be settled again, and both sides are notified with the note. Deciding twice: `409 DISPUTE_STATUS_CONFLICT`.
+
 ## Withdrawals
 
 The withdrawal queue (UC74, SRS 3.15.5, BR-22, decisions M1–M3). Status: `BE Done`. The partner side and the `Payout` type are in [partner.md](./partner.md#withdrawals).

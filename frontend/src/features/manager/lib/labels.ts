@@ -69,6 +69,7 @@ export const violationTypeLabels: Record<ViolationType, string> = {
   LICENSE_EXPIRED: "Giấy phép hết hiệu lực",
   PAYMENT_ABUSE: "Lạm dụng thanh toán",
   REVIEW_MANIPULATION: "Thao túng đánh giá",
+  BOOKING_DISPUTE: "Thua khiếu nại của khách",
   OTHER: "Khác",
 };
 

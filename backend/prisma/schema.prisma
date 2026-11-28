@@ -333,6 +333,29 @@ enum ViolationSeverity {
   @@map("violation_severity")
 }
 
+/// What the customer reports about a booking (money-rules §7.4).
+enum DisputeReason {
+  /// Arrived and the hotel had no room for the booking.
+  NO_ROOM
+  /// Marked as a no-show although the guest came.
+  WRONG_NO_SHOW
+  /// A refund the policy allowed was refused by the hotel.
+  REFUND_REFUSED
+  OTHER
+
+  @@map("dispute_reason")
+}
+
+enum DisputeStatus {
+  OPEN
+  /// The platform found for the customer and refunded from the hotel wallet.
+  RESOLVED_FOR_CUSTOMER
+  /// The platform found for the hotel; nothing moved.
+  RESOLVED_FOR_HOTEL
+
+  @@map("dispute_status")
+}
+
 enum ViolationStatus {
   OPEN
   INVESTIGATING
@@ -477,6 +500,7 @@ model Booking {
   roomCalendars      RoomCalendars[]
   invoice            Invoice?
   walletTransactions WalletTransaction[]
+  dispute            BookingDispute?
   review             Review?
   conversations      Conversation[]
   aiFunctionCalls    AiFunctionCall[]
@@ -956,7 +980,8 @@ model PlatformManager {
   policyViolations          PolicyViolation[]
   walletTransactions        WalletTransaction[]
 
-  contentReports ContentReport[]
+  bookingDisputes BookingDispute[]
+  contentReports  ContentReport[]
 
   @@map("platform_manager")
 }
@@ -1522,4 +1547,28 @@ model BookingAddOn {
 
   @@index([bookingId])
   @@map("booking_add_on")
+}
+
+/// A customer's complaint about a booking, decided by a platform manager (money-rules §7.4). One per booking. While
+/// it is OPEN the booking is not settled, so the money stays where the platform can still give it back.
+model BookingDispute {
+  disputeId        String           @id @default(dbgenerated("gen_random_uuid()")) @map("dispute_id") @db.Uuid
+  bookingId        String           @unique @map("booking_id") @db.Uuid
+  reason           DisputeReason
+  description      String           @db.VarChar(1000)
+  /// The hotel's side, written once by the owner or staff with REFUND.
+  hotelResponse    String?          @map("hotel_response") @db.VarChar(1000)
+  hotelRespondedAt DateTime?        @map("hotel_responded_at") @db.Timestamptz(6)
+  status           DisputeStatus    @default(OPEN)
+  /// What the platform gave back to the customer when it found for them.
+  refundAmount     Decimal?         @map("refund_amount") @db.Decimal(14, 2)
+  resolutionNote   String?          @map("resolution_note") @db.VarChar(1000)
+  resolvedById     String?          @map("resolved_by_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt       DateTime?        @map("resolved_at") @db.Timestamptz(6)
+  booking          Booking          @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+  resolvedBy       PlatformManager? @relation(fields: [resolvedById], references: [platformManagerId])
+
+  @@index([status, createdAt])
+  @@map("booking_dispute")
 }

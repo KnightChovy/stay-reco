@@ -100,6 +100,14 @@ export const ErrorCode = {
   ADD_ON_NOT_FOUND: 'ADD_ON_NOT_FOUND',
   /** Deciding a refund that is not pending. */
   REFUND_STATUS_CONFLICT: 'REFUND_STATUS_CONFLICT',
+  /** The booking cannot be disputed now: wrong status, nothing paid, a refund still waiting, or the window closed. */
+  DISPUTE_NOT_ALLOWED: 'DISPUTE_NOT_ALLOWED',
+  /** The booking already has a dispute (one per booking). */
+  DISPUTE_EXISTS: 'DISPUTE_EXISTS',
+  /** No dispute with that id, or none on that booking. */
+  DISPUTE_NOT_FOUND: 'DISPUTE_NOT_FOUND',
+  /** The dispute was decided already, or the hotel has answered it already. */
+  DISPUTE_STATUS_CONFLICT: 'DISPUTE_STATUS_CONFLICT',
 
   // Front desk and change requests
   /** The voucher QR token was edited or is not a StayReco voucher (MSG20). */
