@@ -5,14 +5,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import {
   DISPUTE_LIMITS,
   type BookingDispute,
+  type DisputeEvidence,
   type DisputeFacts,
   type DisputeListQuery,
+  type DisputeSide,
+  type EvidenceLink,
   type OpenDisputeInput,
+  type RequestDisputeEvidenceInput,
   type ResolveDisputeInput,
   type RespondDisputeInput,
+  type SupplementDisputeInput,
 } from '@stayreco/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { ErrorCode } from '../../common/errors/error-code';
@@ -28,6 +34,7 @@ import {
   isUuid,
 } from '../../common/hotel-access/hotel-access.service';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
+import { sniffMimeType } from '../../common/upload/upload-file';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
@@ -35,14 +42,27 @@ import { LoyaltyService } from '../loyalty/loyalty.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CASE_ENTITY } from '../platform/compliance-events';
 import { DiscountService } from '../promotions/discount.service';
+import { StorageService } from '../storage/storage.service';
 import { WalletLedger } from '../wallets/wallet-ledger';
 import { bookingNotFound } from './booking-access';
 import { closePendingChange, loadBookingHistory } from './booking-history';
 
 const ENTITY = 'booking_dispute';
 
-/** A hotel that has not answered after this long lets the customer's account stand (whoever holds the records proves). */
-const SILENT_HOURS = 48;
+/** A side that has not answered after this long lets the other side's account stand (whoever holds the records proves). */
+const SILENT_HOURS = DISPUTE_LIMITS.answerHours;
+
+/** Signed evidence links live 5 minutes, like compliance evidence and verification documents. */
+const LINK_SECONDS = 300;
+/** An upload not attached within a day can no longer be: it was a draft the person gave up on. */
+const UNATTACHED_MS = 24 * 3_600_000;
+/** Lookups closer than this are one visit to the desk (the screen may look a booking up more than once). */
+const VISIT_GAP_MS = 15 * 60_000;
+const evidenceFolder = (accountId: string) => `stayreco/disputes/${accountId}`;
+
+/** Who reads a dispute: a platform manager sees everything, each side only its own files and never the facts. */
+type Viewer = 'MANAGER' | DisputeSide;
+const SIDE_LABEL = { CUSTOMER: 'Khách', HOTEL: 'Khách sạn' } as const;
 
 const at = (date: Date) =>
   date.toLocaleString('vi-VN', {
@@ -73,6 +93,12 @@ const disputeNotFound = () =>
   });
 const statusConflict = (message: string) =>
   new ConflictException({ code: ErrorCode.DISPUTE_STATUS_CONFLICT, message });
+const invalidEvidence = (field: string, message: string) =>
+  new BadRequestException({
+    code: ErrorCode.VALIDATION_ERROR,
+    message: 'Validation failed',
+    details: [{ field, message }],
+  });
 
 const disputeInclude = {
   booking: {
@@ -89,6 +115,7 @@ const disputeInclude = {
       invoice: { select: { invoiceNumber: true } },
     },
   },
+  evidence: { orderBy: [{ attachedAt: 'asc' }, { createdAt: 'asc' }] },
 } satisfies Prisma.BookingDisputeInclude;
 type DisputeRow = Prisma.BookingDisputeGetPayload<{
   include: typeof disputeInclude;
@@ -128,7 +155,29 @@ export class DisputesService {
     private readonly notifications: NotificationsService,
     private readonly discounts: DiscountService,
     private readonly loyalty: LoyaltyService,
+    private readonly storage: StorageService,
   ) {}
+
+  /**
+   * One proof file (JPG, PNG or PDF, 10 MB), stored privately with its SHA-256. It belongs to the uploader until it is
+   * attached to a dispute by opening, answering or supplementing it (within a day).
+   */
+  async uploadEvidence(user: AuthUser, file: Buffer): Promise<DisputeEvidence> {
+    const fileId = await this.storage.uploadPrivate(
+      file,
+      evidenceFolder(user.accountId),
+    );
+    const row = await this.prisma.disputeEvidence.create({
+      data: {
+        uploadedBy: user.accountId,
+        fileId,
+        contentType: sniffMimeType(file) ?? 'application/octet-stream',
+        sizeBytes: file.length,
+        sha256: createHash('sha256').update(file).digest('hex'),
+      },
+    });
+    return toEvidence(row);
+  }
 
   /** The customer of the booking opens it (one per booking). */
   async open(
@@ -172,13 +221,25 @@ export class DisputesService {
         },
         select: { disputeId: true },
       });
+      await this.attach(
+        tx,
+        user.accountId,
+        row.disputeId,
+        'CUSTOMER',
+        input.evidence,
+        now,
+      );
       await tx.auditLog.create({
         data: {
           action: AuditAction.DISPUTE_OPENED,
           customerId: user.accountId,
           entityType: ENTITY,
           entityId: row.disputeId,
-          newValue: JSON.stringify({ bookingId, reason: input.reason }),
+          newValue: JSON.stringify({
+            bookingId,
+            reason: input.reason,
+            evidence: input.evidence?.length ?? 0,
+          }),
           ipAddress: meta.ip,
         },
       });
@@ -193,29 +254,19 @@ export class DisputesService {
       message: `${REASON_LABEL[input.reason]}. Tiền của đơn được giữ lại tới khi StayReco phân xử; hãy gửi phần giải trình của khách sạn.`,
       link: `/partner/bookings?booking=${bookingId}`,
     });
-    return this.toDispute(await this.load(created.disputeId));
+    return this.toDispute(await this.load(created.disputeId), 'CUSTOMER');
   }
 
-  /** The hotel's side: the owner or staff with REFUND, once, while the dispute is open. */
+  /** The hotel's side: the owner or staff with REFUND, once, while the dispute is open, with its proof files. */
   async respond(
     user: AuthUser,
     bookingId: string,
     input: RespondDisputeInput,
     meta: RequestMeta = {},
+    now = new Date(),
   ): Promise<BookingDispute> {
     const dispute = await this.forHotel(user, bookingId);
-    const access = await this.access.assertResource(
-      user,
-      dispute.booking.hotelId,
-      'member',
-      bookingNotFound,
-    );
-    if (access.role === 'STAFF' && !access.permissions.includes('REFUND')) {
-      throw new ForbiddenException({
-        code: ErrorCode.FORBIDDEN,
-        message: 'Only the owner or staff with REFUND answer a dispute',
-      });
-    }
+    const role = await this.assertCanAnswer(user, dispute.booking.hotelId);
     const { count } = await this.prisma.$transaction(async (tx) => {
       const result = await tx.bookingDispute.updateMany({
         where: {
@@ -223,18 +274,29 @@ export class DisputesService {
           status: 'OPEN',
           hotelResponse: null,
         },
-        data: { hotelResponse: input.response, hotelRespondedAt: new Date() },
+        data: { hotelResponse: input.response, hotelRespondedAt: now },
       });
       if (result.count) {
+        await this.attach(
+          tx,
+          user.accountId,
+          dispute.disputeId,
+          'HOTEL',
+          input.evidence,
+          now,
+        );
         await tx.auditLog.create({
           data: {
             action: AuditAction.DISPUTE_RESPONDED,
-            ...(access.role === 'STAFF'
+            ...(role === 'STAFF'
               ? { hotelStaffId: user.accountId }
               : { hotelPartnerId: user.accountId }),
             entityType: ENTITY,
             entityId: dispute.disputeId,
-            newValue: JSON.stringify({ bookingId }),
+            newValue: JSON.stringify({
+              bookingId,
+              evidence: input.evidence?.length ?? 0,
+            }),
             ipAddress: meta.ip,
           },
         });
@@ -244,35 +306,177 @@ export class DisputesService {
     if (!count) {
       throw statusConflict('The dispute is decided or already answered');
     }
-    return this.toDispute(await this.load(dispute.disputeId));
+    return this.toDispute(await this.load(dispute.disputeId), 'HOTEL');
   }
 
   /** The dispute of a booking, for its customer, a member of its hotel, or a platform manager. */
   async ofBooking(user: AuthUser, bookingId: string): Promise<BookingDispute> {
-    const row = isUuid(bookingId)
-      ? await this.prisma.bookingDispute.findUnique({
-          where: { bookingId },
-          include: disputeInclude,
-        })
-      : null;
-    if (user.role === 'PLATFORM_MANAGER') {
-      if (!row) throw disputeNotFound();
-      return this.toDispute(row, true);
-    }
-    if (user.role === 'CUSTOMER') {
-      const booking = isUuid(bookingId)
-        ? await this.prisma.booking.findUnique({
-            where: { bookingId },
-            select: { customerId: true },
-          })
-        : null;
-      if (!booking || booking.customerId !== user.accountId) {
-        throw bookingNotFound();
+    const { row, viewer } = await this.visible(user, bookingId);
+    return this.toDispute(row, viewer);
+  }
+
+  /**
+   * A platform manager asks one side for more proof, saying what is missing (the way Shopee and PayPal ask). The side
+   * is notified and has 48 hours; past that the facts count its silence against it. A new request replaces the last.
+   */
+  async requestEvidence(
+    user: AuthUser,
+    disputeId: string,
+    input: RequestDisputeEvidenceInput,
+    meta: RequestMeta = {},
+    now = new Date(),
+  ): Promise<BookingDispute> {
+    if (!isUuid(disputeId)) throw disputeNotFound();
+    const dispute = await this.load(disputeId);
+    const { count } = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.bookingDispute.updateMany({
+        where: { disputeId, status: 'OPEN' },
+        data: {
+          evidenceRequestedFrom: input.from,
+          evidenceRequestNote: input.note,
+          evidenceRequestedAt: now,
+        },
+      });
+      if (result.count) {
+        await tx.auditLog.create({
+          data: {
+            action: AuditAction.DISPUTE_EVIDENCE_REQUESTED,
+            platformManagerId: user.accountId,
+            entityType: ENTITY,
+            entityId: disputeId,
+            newValue: JSON.stringify({
+              bookingId: dispute.bookingId,
+              from: input.from,
+            }),
+            ipAddress: meta.ip,
+          },
+        });
       }
-      if (!row) throw disputeNotFound();
-      return this.toDispute(row);
+      return result;
+    });
+    if (!count) throw statusConflict('The dispute is already decided');
+
+    const { booking } = dispute;
+    const code = booking.invoice!.invoiceNumber;
+    await this.notifications.create({
+      userAccountId:
+        input.from === 'CUSTOMER'
+          ? booking.customerId
+          : booking.hotel.hotelPartnerId,
+      type: 'ALERT',
+      title: `StayReco cần thêm bằng chứng cho khiếu nại đơn ${code}`,
+      message: `${input.note} Hãy gửi trong ${SILENT_HOURS} giờ; quá hạn StayReco phân xử với những gì đã có.`,
+      link:
+        input.from === 'CUSTOMER'
+          ? `/account/bookings/${booking.bookingId}`
+          : `/partner/bookings?booking=${booking.bookingId}`,
+    });
+    return this.toDispute(await this.load(disputeId), 'MANAGER');
+  }
+
+  /**
+   * The side a platform manager asked sends what it has: a note and up to 5 more files. Only while that request is
+   * open, which this closes. On the hotel's side the owner or staff with REFUND.
+   */
+  async supplement(
+    user: AuthUser,
+    bookingId: string,
+    input: SupplementDisputeInput,
+    meta: RequestMeta = {},
+    now = new Date(),
+  ): Promise<BookingDispute> {
+    const { row, viewer } = await this.visible(user, bookingId);
+    if (viewer === 'MANAGER') throw disputeNotFound();
+    const role =
+      viewer === 'HOTEL'
+        ? await this.assertCanAnswer(user, row.booking.hotelId)
+        : 'CUSTOMER';
+    const entry = `[${at(now)}] ${input.note}`;
+    const { count } = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.bookingDispute.findUniqueOrThrow({
+        where: { disputeId: row.disputeId },
+        select: { customerAddendum: true, hotelAddendum: true },
+      });
+      const before =
+        viewer === 'CUSTOMER'
+          ? current.customerAddendum
+          : current.hotelAddendum;
+      const addendum = (before ? `${before}\n\n${entry}` : entry).slice(-4000);
+      const result = await tx.bookingDispute.updateMany({
+        where: {
+          disputeId: row.disputeId,
+          status: 'OPEN',
+          evidenceRequestedFrom: viewer,
+        },
+        data: {
+          evidenceRequestedFrom: null,
+          evidenceRequestNote: null,
+          evidenceRequestedAt: null,
+          ...(viewer === 'CUSTOMER'
+            ? { customerAddendum: addendum }
+            : { hotelAddendum: addendum }),
+        },
+      });
+      if (result.count) {
+        await this.attach(
+          tx,
+          user.accountId,
+          row.disputeId,
+          viewer,
+          input.evidence,
+          now,
+        );
+        await tx.auditLog.create({
+          data: {
+            action: AuditAction.DISPUTE_EVIDENCE_ADDED,
+            ...(role === 'CUSTOMER'
+              ? { customerId: user.accountId }
+              : role === 'STAFF'
+                ? { hotelStaffId: user.accountId }
+                : { hotelPartnerId: user.accountId }),
+            entityType: ENTITY,
+            entityId: row.disputeId,
+            newValue: JSON.stringify({
+              bookingId,
+              side: viewer,
+              evidence: input.evidence?.length ?? 0,
+            }),
+            ipAddress: meta.ip,
+          },
+        });
+      }
+      return result;
+    });
+    if (!count) {
+      throw statusConflict(
+        'StayReco has not asked this side for more evidence, or the dispute is decided',
+      );
     }
-    return this.toDispute(await this.forHotel(user, bookingId));
+    return this.toDispute(await this.load(row.disputeId), viewer);
+  }
+
+  /** A 5-minute link to one proof file: a platform manager opens any, each side only its own. */
+  async evidenceLink(
+    user: AuthUser,
+    bookingId: string,
+    evidenceId: string,
+  ): Promise<EvidenceLink> {
+    const { row, viewer } = await this.visible(user, bookingId);
+    const file = row.evidence.find(
+      (e) =>
+        e.evidenceId === evidenceId &&
+        (viewer === 'MANAGER' || e.side === viewer),
+    );
+    if (!file) {
+      throw new NotFoundException({
+        code: ErrorCode.DISPUTE_NOT_FOUND,
+        message: 'Evidence not found',
+      });
+    }
+    return {
+      url: this.storage.signedUrl(file.fileId, LINK_SECONDS),
+      expiresAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString(),
+    };
   }
 
   /** The platform's queue: OPEN by default, oldest first; decided ones newest first. */
@@ -293,7 +497,7 @@ export class DisputesService {
       this.prisma.bookingDispute.count({ where }),
     ]);
     const disputes = await Promise.all(
-      rows.map((r) => this.toDispute(r, true)),
+      rows.map((r) => this.toDispute(r, 'MANAGER')),
     );
     return Paginated.of(disputes, { ...query, total });
   }
@@ -394,7 +598,104 @@ export class DisputesService {
       message: `${outcome} ${input.note}`,
       link: `/partner/bookings?booking=${booking.bookingId}`,
     });
-    return this.toDispute(await this.load(disputeId), true);
+    return this.toDispute(await this.load(disputeId), 'MANAGER');
+  }
+
+  /**
+   * Attaches files the account uploaded (within a day, not attached yet) to one side of the dispute, at most 10 per
+   * side. Inside the caller's transaction, so a bad id undoes the whole submission.
+   */
+  private async attach(
+    tx: Prisma.TransactionClient,
+    accountId: string,
+    disputeId: string,
+    side: DisputeSide,
+    ids: string[] | undefined,
+    now: Date,
+  ) {
+    if (!ids?.length) return;
+    const rows = await tx.disputeEvidence.findMany({
+      where: {
+        evidenceId: { in: ids },
+        uploadedBy: accountId,
+        disputeId: null,
+        createdAt: { gte: new Date(now.getTime() - UNATTACHED_MS) },
+      },
+      select: { evidenceId: true },
+    });
+    const found = new Set(rows.map((r) => r.evidenceId));
+    const missing = ids.findIndex((id) => !found.has(id));
+    if (missing >= 0) {
+      throw invalidEvidence(
+        `evidence.${missing}`,
+        'Upload the file with POST /disputes/evidence first, from the same account, within a day',
+      );
+    }
+    const already = await tx.disputeEvidence.count({
+      where: { disputeId, side },
+    });
+    if (already + ids.length > DISPUTE_LIMITS.evidencePerSide) {
+      throw invalidEvidence(
+        'evidence',
+        `At most ${DISPUTE_LIMITS.evidencePerSide} files per side (${already} sent already)`,
+      );
+    }
+    await tx.disputeEvidence.updateMany({
+      where: { evidenceId: { in: ids }, disputeId: null },
+      data: { disputeId, side, attachedAt: now },
+    });
+  }
+
+  /** The owner, or staff with REFUND, speak for the hotel. */
+  private async assertCanAnswer(user: AuthUser, hotelId: string) {
+    const access = await this.access.assertResource(
+      user,
+      hotelId,
+      'member',
+      bookingNotFound,
+    );
+    if (access.role === 'STAFF' && !access.permissions.includes('REFUND')) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Only the owner or staff with REFUND answer a dispute',
+      });
+    }
+    return access.role;
+  }
+
+  /** The booking's dispute and who is reading it; outsiders get BOOKING_NOT_FOUND. */
+  private async visible(
+    user: AuthUser,
+    bookingId: string,
+  ): Promise<{ row: DisputeRow; viewer: Viewer }> {
+    if (user.role === 'PLATFORM_MANAGER') {
+      const row = isUuid(bookingId)
+        ? await this.prisma.bookingDispute.findUnique({
+            where: { bookingId },
+            include: disputeInclude,
+          })
+        : null;
+      if (!row) throw disputeNotFound();
+      return { row, viewer: 'MANAGER' };
+    }
+    if (user.role === 'CUSTOMER') {
+      const booking = isUuid(bookingId)
+        ? await this.prisma.booking.findUnique({
+            where: { bookingId },
+            select: { customerId: true },
+          })
+        : null;
+      if (!booking || booking.customerId !== user.accountId) {
+        throw bookingNotFound();
+      }
+      const row = await this.prisma.bookingDispute.findUnique({
+        where: { bookingId },
+        include: disputeInclude,
+      });
+      if (!row) throw disputeNotFound();
+      return { row, viewer: 'CUSTOMER' };
+    }
+    return { row: await this.forHotel(user, bookingId), viewer: 'HOTEL' };
   }
 
   private async refundForCustomer(
@@ -576,11 +877,23 @@ export class DisputesService {
 
   private async toDispute(
     row: DisputeRow,
-    withFacts = false,
+    viewer: Viewer,
   ): Promise<BookingDispute> {
     const { booking } = row;
     const { paid, refunded } = await moneyOf(this.prisma, booking.bookingId);
-    const facts = withFacts ? await this.facts(row, refunded.toNumber()) : null;
+    const facts =
+      viewer === 'MANAGER' ? await this.facts(row, refunded.toNumber()) : null;
+    const request =
+      row.evidenceRequestedFrom && row.evidenceRequestedAt
+        ? {
+            from: row.evidenceRequestedFrom,
+            note: row.evidenceRequestNote ?? '',
+            requestedAt: row.evidenceRequestedAt.toISOString(),
+            dueAt: new Date(
+              row.evidenceRequestedAt.getTime() + SILENT_HOURS * 3_600_000,
+            ).toISOString(),
+          }
+        : null;
     return {
       id: row.disputeId,
       bookingId: booking.bookingId,
@@ -602,6 +915,16 @@ export class DisputesService {
       resolutionNote: row.resolutionNote,
       createdAt: row.createdAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
+      evidence: row.evidence
+        .filter((e) => viewer === 'MANAGER' || e.side === viewer)
+        .map(toEvidence),
+      // A side sees a request meant for it; the manager sees any.
+      evidenceRequest:
+        request && (viewer === 'MANAGER' || request.from === viewer)
+          ? request
+          : null,
+      customerAddendum: row.customerAddendum,
+      hotelAddendum: row.hotelAddendum,
       facts,
     };
   }
@@ -680,11 +1003,24 @@ export class DisputesService {
       favours: reason === 'NO_ROOM' && full ? 'CUSTOMER' : null,
     });
 
-    // The front desk: lookups, check-in, no-show.
+    // The front desk. A lookup shows the guest was at the desk only if it came before the no-show was marked (or,
+    // with no no-show, before the complaint); lookups minutes apart are one visit.
+    const [noShow] = of(AuditAction.BOOKING_NO_SHOW);
+    const cutoff = noShow?.createdAt ?? row.createdAt;
+    const until = noShow
+      ? 'trước khi đơn bị ghi "không đến"'
+      : 'trước khi khách khiếu nại';
     const lookups = of(AuditAction.BOOKING_LOOKED_UP);
-    if (lookups.length) {
+    const counted = lookups.filter((e) => e.createdAt <= cutoff);
+    const visits = counted.filter(
+      (e, i) =>
+        i === 0 ||
+        e.createdAt.getTime() - counted[i - 1].createdAt.getTime() >
+          VISIT_GAP_MS,
+    ).length;
+    if (visits) {
       lines.push({
-        text: `Lễ tân đã tra cứu hoặc quét mã của đơn ${lookups.length} lần, lần đầu lúc ${at(lookups[0].createdAt)}: khách đã có mặt ở quầy.`,
+        text: `Lễ tân đã tra cứu hoặc quét mã của đơn ${visits} lượt ${until}, lượt đầu lúc ${at(counted[0].createdAt)}: khách đã có mặt ở quầy.`,
         favours:
           reason === 'WRONG_NO_SHOW' || reason === 'NO_ROOM'
             ? 'CUSTOMER'
@@ -692,8 +1028,15 @@ export class DisputesService {
       });
     } else if (reason === 'WRONG_NO_SHOW' || reason === 'NO_ROOM') {
       lines.push({
-        text: 'Lễ tân chưa từng tra cứu hay quét mã của đơn này.',
+        text: `Lễ tân chưa từng tra cứu hay quét mã của đơn ${until}.`,
         favours: reason === 'WRONG_NO_SHOW' ? 'HOTEL' : null,
+      });
+    }
+    const late = lookups.length - counted.length;
+    if (late) {
+      lines.push({
+        text: `Có ${late} lần tra cứu sau thời điểm đó: không tính, vì không cho thấy khách có mặt lúc cần.`,
+        favours: null,
       });
     }
     const [checkedIn] = of(AuditAction.BOOKING_CHECKED_IN);
@@ -708,7 +1051,6 @@ export class DisputesService {
               : null,
       });
     }
-    const [noShow] = of(AuditAction.BOOKING_NO_SHOW);
     if (noShow) {
       const by = noShow.hotelStaffId
         ? 'nhân viên khách sạn'
@@ -762,12 +1104,33 @@ export class DisputesService {
       }
     }
 
-    // Whoever holds the records proves: the hotel has the desk and the rooms.
-    const hours = Math.floor(
-      (now.getTime() - row.createdAt.getTime()) / 3_600_000,
-    );
+    // Whoever holds the records proves: the hotel has the desk and the rooms. Words alone are not proof, except on a
+    // no-show, where the desk's own record (no lookup) is the hotel's evidence.
+    const hoursSince = (date: Date) =>
+      Math.floor((now.getTime() - date.getTime()) / 3_600_000);
+    const hours = hoursSince(row.createdAt);
+    const files = (side: DisputeSide) =>
+      row.evidence.filter((e) => e.side === side).length;
+    const customerFiles = files('CUSTOMER');
+    const hotelFiles = files('HOTEL');
+    lines.push({
+      text: customerFiles
+        ? `Khách gửi ${customerFiles} tệp bằng chứng: mở xem bên dưới.`
+        : 'Khách chưa gửi tệp bằng chứng nào.',
+      favours: null,
+    });
     if (row.hotelResponse) {
-      lines.push({ text: 'Khách sạn đã gửi giải trình.', favours: null });
+      lines.push(
+        hotelFiles
+          ? {
+              text: `Khách sạn đã gửi giải trình kèm ${hotelFiles} tệp bằng chứng: mở xem bên dưới.`,
+              favours: null,
+            }
+          : {
+              text: 'Khách sạn giải trình nhưng không kèm tệp bằng chứng nào: bên giữ hồ sơ chỉ đưa lời nói.',
+              favours: reason === 'WRONG_NO_SHOW' ? null : 'CUSTOMER',
+            },
+      );
     } else if (hours >= SILENT_HOURS) {
       lines.push({
         text: `Khách sạn chưa giải trình sau ${hours} giờ: người giữ hồ sơ không chứng minh được.`,
@@ -776,6 +1139,32 @@ export class DisputesService {
     } else {
       lines.push({
         text: `Khách sạn chưa giải trình (còn ${SILENT_HOURS - hours} giờ trước khi được tính là im lặng).`,
+        favours: null,
+      });
+    }
+
+    // More evidence the platform asked for.
+    const asked = row.evidenceRequestedFrom;
+    if (asked && row.evidenceRequestedAt) {
+      const waited = hoursSince(row.evidenceRequestedAt);
+      lines.push(
+        waited >= SILENT_HOURS
+          ? {
+              text: `${SIDE_LABEL[asked]} chưa bổ sung bằng chứng StayReco yêu cầu sau ${waited} giờ.`,
+              favours: asked === 'CUSTOMER' ? 'HOTEL' : 'CUSTOMER',
+            }
+          : {
+              text: `Đang chờ ${SIDE_LABEL[asked].toLowerCase()} bổ sung bằng chứng (còn ${SILENT_HOURS - waited} giờ).`,
+              favours: null,
+            },
+      );
+    }
+    if (row.customerAddendum) {
+      lines.push({ text: 'Khách đã bổ sung theo yêu cầu.', favours: null });
+    }
+    if (row.hotelAddendum) {
+      lines.push({
+        text: 'Khách sạn đã bổ sung theo yêu cầu.',
         favours: null,
       });
     }
@@ -813,6 +1202,22 @@ export class DisputesService {
     };
   }
 }
+
+const toEvidence = (row: {
+  evidenceId: string;
+  side: DisputeSide | null;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: Date;
+}): DisputeEvidence => ({
+  id: row.evidenceId,
+  side: row.side,
+  contentType: row.contentType,
+  sizeBytes: row.sizeBytes,
+  sha256: row.sha256,
+  uploadedAt: row.createdAt.toISOString(),
+});
 
 /** What the booking paid into the hotel wallet, what the customer got back so far, and that hotel wallet. */
 async function moneyOf(

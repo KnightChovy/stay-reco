@@ -19,7 +19,15 @@ import {
   BookingPageLoading,
   linkButton,
 } from '@/features/account/booking-detail/BookingPageParts';
-import { canDispute, disputeKeys, disputeReasonLabels, useBookingDispute } from '@/features/disputes';
+import {
+  EvidenceHints,
+  EvidencePicker,
+  canDispute,
+  disputeKeys,
+  disputeReasonLabels,
+  useBookingDispute,
+  type PickedFile,
+} from '@/features/disputes';
 import { formatDate, formatMoney } from '@/features/stays/lib/format';
 import * as disputesService from '@/services/disputes.service';
 
@@ -35,10 +43,16 @@ export default function DisputeBookingPage() {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState<DisputeReason | null>(null);
   const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const open = useMutation({
-    mutationFn: () => disputesService.openDispute(params.id, { reason: reason!, description }),
+    mutationFn: () =>
+      disputesService.openDispute(params.id, {
+        reason: reason!,
+        description,
+        ...(files.length ? { evidence: files.map((f) => f.id) } : {}),
+      }),
     onSuccess: (dispute) => queryClient.setQueryData(disputeKeys.ofBooking(params.id), dispute),
     onError: (err) => setError(getApiErrorMessage(err, 'Không gửi được. Vui lòng thử lại.')),
   });
@@ -169,6 +183,15 @@ export default function DisputeBookingPage() {
           />
           <p className="text-xs text-muted-foreground">
             Ghi rõ thời gian, người bạn đã gặp. StayReco sẽ đọc cả phần giải trình của khách sạn trước khi phân xử.
+          </p>
+        </Card>
+
+        <Card className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs">
+          <p className="text-sm font-semibold text-foreground">Bằng chứng (không bắt buộc)</p>
+          {reason && <EvidenceHints reason={reason} side="CUSTOMER" />}
+          <EvidencePicker value={files} onChange={setFiles} />
+          <p className="text-xs text-muted-foreground">
+            Chỉ StayReco xem được tệp của bạn; khách sạn không thấy.
           </p>
         </Card>
 

@@ -346,6 +346,13 @@ enum DisputeReason {
   @@map("dispute_reason")
 }
 
+enum DisputeSide {
+  CUSTOMER
+  HOTEL
+
+  @@map("dispute_side")
+}
+
 enum DisputeStatus {
   OPEN
   /// The platform found for the customer and refunded from the hotel wallet.
@@ -1568,7 +1575,36 @@ model BookingDispute {
   resolvedAt       DateTime?        @map("resolved_at") @db.Timestamptz(6)
   booking          Booking          @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
   resolvedBy       PlatformManager? @relation(fields: [resolvedById], references: [platformManagerId])
+  /// A platform manager asked one side for more evidence; cleared when that side sends it.
+  evidenceRequestedFrom DisputeSide?  @map("evidence_requested_from")
+  evidenceRequestNote   String?       @map("evidence_request_note") @db.VarChar(1000)
+  evidenceRequestedAt   DateTime?     @map("evidence_requested_at") @db.Timestamptz(6)
+  /// What each side added when asked for more, each entry stamped with its time.
+  customerAddendum      String?       @map("customer_addendum") @db.VarChar(4000)
+  hotelAddendum         String?       @map("hotel_addendum") @db.VarChar(4000)
+  evidence              DisputeEvidence[]
 
   @@index([status, createdAt])
   @@map("booking_dispute")
+}
+
+/// A file one side of a dispute sends as proof (photo or PDF), stored privately. Uploaded first (no dispute yet), then
+/// attached when the dispute is opened, answered or supplemented. The SHA-256 taken at upload shows it was not changed.
+model DisputeEvidence {
+  evidenceId  String          @id @default(dbgenerated("gen_random_uuid()")) @map("evidence_id") @db.Uuid
+  disputeId   String?         @map("dispute_id") @db.Uuid
+  side        DisputeSide?
+  /// The account that uploaded it: only that account can attach it.
+  uploadedBy  String          @map("uploaded_by") @db.Uuid
+  fileId      String          @map("file_id") @db.VarChar(300)
+  contentType String          @map("content_type") @db.VarChar(50)
+  sizeBytes   Int             @map("size_bytes")
+  sha256      String          @db.Char(64)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  attachedAt  DateTime?       @map("attached_at") @db.Timestamptz(6)
+  dispute     BookingDispute? @relation(fields: [disputeId], references: [disputeId], onDelete: Cascade)
+
+  @@index([disputeId])
+  @@index([uploadedBy, createdAt])
+  @@map("dispute_evidence")
 }

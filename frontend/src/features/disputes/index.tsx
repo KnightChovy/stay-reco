@@ -3,19 +3,25 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Scale } from "lucide-react";
-import { DISPUTE_LIMITS, type Booking, type BookingDispute, type DisputeReason, type DisputeStatus } from "@stayreco/shared";
+import {
+  DISPUTE_LIMITS,
+  type Booking,
+  type BookingDispute,
+  type DisputeReason,
+  type DisputeSide,
+  type DisputeStatus,
+} from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import * as disputesService from "@/services/disputes.service";
+import { EvidenceList, SupplementForm } from "./evidence";
+export { EVIDENCE_HINTS, EvidenceHints, EvidencePicker, type PickedFile } from "./evidence";
+import { disputeKeys } from "./keys";
 
 /**
  * Booking disputes (docs/money-rules.md §7.4), shared by the customer, partner and manager screens: the query of a
  * booking's dispute and how one reads.
  */
-export const disputeKeys = {
-  all: ["disputes"] as const,
-  ofBooking: (bookingId: string) => ["disputes", "booking", bookingId] as const,
-  queue: (status: DisputeStatus, page: number) => ["disputes", "queue", status, page] as const,
-};
+export { disputeKeys };
 
 export function useBookingDispute(bookingId: string | undefined, enabled = true) {
   return useQuery({
@@ -68,9 +74,23 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A dispute as everyone reads it: what the customer said, the hotel's side, and the decision. */
-export function DisputeSummary({ dispute, viewer }: { dispute: BookingDispute; viewer: "customer" | "hotel" | "manager" }) {
+/**
+ * A dispute as everyone reads it: what the customer said, the hotel's side, their files (each side sees its own, the
+ * manager both), what they added when asked, and the decision. `canSupplement` shows the form to the side StayReco
+ * asked for more evidence (the hotel's owner; the customer always).
+ */
+export function DisputeSummary({
+  dispute,
+  viewer,
+  canSupplement = viewer === "customer",
+}: {
+  dispute: BookingDispute;
+  viewer: "customer" | "hotel" | "manager";
+  canSupplement?: boolean;
+}) {
   const status = disputeStatusLabels[dispute.status];
+  const filesOf = (side: DisputeSide) => dispute.evidence.filter((e) => e.side === side);
+  const request = dispute.evidenceRequest;
   const Icon = dispute.status === "OPEN" ? AlertTriangle : dispute.status === "RESOLVED_FOR_CUSTOMER" ? CheckCircle2 : Scale;
   return (
     <div className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -82,9 +102,23 @@ export function DisputeSummary({ dispute, viewer }: { dispute: BookingDispute; v
         <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", status.className)}>{status.label}</span>
       </div>
       <Block title={viewer === "customer" ? "Bạn đã viết" : "Khách viết"}>{dispute.description}</Block>
+      <EvidenceList bookingId={dispute.bookingId} files={filesOf("CUSTOMER")} />
+      {dispute.customerAddendum && <Block title="Khách bổ sung">{dispute.customerAddendum}</Block>}
       <Block title="Giải trình của khách sạn">
         {dispute.hotelResponse ?? <span className="text-muted-foreground">Chưa có.</span>}
       </Block>
+      <EvidenceList bookingId={dispute.bookingId} files={filesOf("HOTEL")} />
+      {dispute.hotelAddendum && <Block title="Khách sạn bổ sung">{dispute.hotelAddendum}</Block>}
+      {viewer === "manager" && request && (
+        <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
+          Đang chờ {request.from === "CUSTOMER" ? "khách" : "khách sạn"} bổ sung bằng chứng, hạn{" "}
+          {new Date(request.dueAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}
+          : {request.note}
+        </p>
+      )}
+      {viewer !== "manager" && canSupplement && (
+        <SupplementForm dispute={dispute} side={viewer === "customer" ? "CUSTOMER" : "HOTEL"} />
+      )}
       {dispute.status === "OPEN" ? (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {viewer === "hotel"

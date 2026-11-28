@@ -8,7 +8,7 @@ import {
   PriceRuleType,
   RoomStatus,
 } from "../enums";
-import { CHANGE_REQUEST_STATUSES, DISPUTE_REASONS, DISPUTE_STATUSES } from "../schemas/booking";
+import { CHANGE_REQUEST_STATUSES, DISPUTE_REASONS, DISPUTE_SIDES, DISPUTE_STATUSES } from "../schemas/booking";
 import { bookingAddOnResponseSchema, hotelAddOnResponseSchema } from "./add-on";
 import {
   amenityResponseSchema,
@@ -152,6 +152,19 @@ export const disputeFactsResponseSchema = z
   .register(responseSchemas, { id: "DisputeFacts" });
 export type DisputeFacts = z.infer<typeof disputeFactsResponseSchema>;
 
+/** One proof file of a dispute; open it with `GET /bookings/:id/dispute/evidence/:evidenceId`. */
+export const disputeEvidenceResponseSchema = z
+  .object({
+    id: z.uuid(),
+    side: z.enum(DISPUTE_SIDES).nullable().describe("Null until it is attached to a dispute."),
+    contentType: z.string().describe("image/jpeg, image/png or application/pdf."),
+    sizeBytes: z.number().int(),
+    sha256: z.string().describe("Fingerprint taken at upload: the file the manager opens is the one that was sent."),
+    uploadedAt: isoDateTime(),
+  })
+  .register(responseSchemas, { id: "DisputeEvidence" });
+export type DisputeEvidence = z.infer<typeof disputeEvidenceResponseSchema>;
+
 /** A customer's complaint about a booking and how the platform decided it (money-rules §7.4). */
 export const bookingDisputeResponseSchema = z
   .object({
@@ -175,6 +188,20 @@ export const bookingDisputeResponseSchema = z
     resolutionNote: z.string().nullable(),
     createdAt: isoDateTime(),
     resolvedAt: isoDateTime().nullable(),
+    evidence: z
+      .array(disputeEvidenceResponseSchema)
+      .describe("Every file for a platform manager; each side sees only its own."),
+    evidenceRequest: z
+      .object({
+        from: z.enum(DISPUTE_SIDES),
+        note: z.string(),
+        requestedAt: isoDateTime(),
+        dueAt: isoDateTime().describe("48 hours later: past it, the silence counts against that side."),
+      })
+      .nullable()
+      .describe("More evidence a platform manager asked for and has not received yet."),
+    customerAddendum: z.string().nullable().describe("What the customer added when asked, each entry with its time."),
+    hotelAddendum: z.string().nullable().describe("What the hotel added when asked, each entry with its time."),
     facts: disputeFactsResponseSchema
       .nullable()
       .describe("For platform managers only (null for the customer and the hotel): what the records say."),

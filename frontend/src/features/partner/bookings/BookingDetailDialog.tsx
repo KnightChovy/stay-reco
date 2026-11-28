@@ -11,7 +11,14 @@ import {
   type RefundRejectReason,
 } from "@stayreco/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { DisputeSummary, disputeKeys, useBookingDispute } from "@/features/disputes";
+import {
+  DisputeSummary,
+  EvidenceHints,
+  EvidencePicker,
+  disputeKeys,
+  useBookingDispute,
+  type PickedFile,
+} from "@/features/disputes";
 import * as disputesService from "@/services/disputes.service";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -511,17 +518,25 @@ function DisputePanel({ bookingId, canAnswer }: { bookingId: string; canAnswer: 
   const dispute = useBookingDispute(bookingId).data;
   const queryClient = useQueryClient();
   const [response, setResponse] = useState("");
+  const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string>();
-  const answer = usePartnerMutation((text: string) => disputesService.respondDispute(bookingId, { response: text }), {
+  const answer = usePartnerMutation(
+    (text: string) =>
+      disputesService.respondDispute(bookingId, {
+        response: text,
+        ...(files.length ? { evidence: files.map((f) => f.id) } : {}),
+      }),
+    {
     invalidate: () => [disputeKeys.ofBooking(bookingId)],
     successMessage: "Đã gửi giải trình tới StayReco.",
     onSuccess: (updated) => queryClient.setQueryData(disputeKeys.ofBooking(bookingId), updated),
-  });
+    },
+  );
   if (!dispute) return null;
   const waiting = dispute.status === "OPEN" && dispute.hotelResponse === null;
   return (
     <div className="space-y-3">
-      <DisputeSummary dispute={dispute} viewer="hotel" />
+      <DisputeSummary dispute={dispute} viewer="hotel" canSupplement={canAnswer} />
       {waiting && canAnswer && (
         <div className="space-y-2 rounded-xl bg-muted/50 p-3">
           <FormField label="Giải trình của khách sạn (gửi một lần)" required error={error}>
@@ -533,6 +548,8 @@ function DisputePanel({ bookingId, canAnswer }: { bookingId: string; canAnswer: 
               placeholder="Chuyện gì đã xảy ra từ phía khách sạn, kèm thời gian và người xử lý."
             />
           </FormField>
+          <EvidenceHints reason={dispute.reason} side="HOTEL" />
+          <EvidencePicker value={files} onChange={setFiles} />
           <div className="flex justify-end">
             <Button
               disabled={answer.isPending}

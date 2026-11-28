@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CalendarDays, Database, Hotel, Loader2, Scale, User } from "lucide-react";
-import { DISPUTE_LIMITS, type BookingDispute, type DisputeFacts, type DisputeStatus } from "@stayreco/shared";
+import { Building2, CalendarDays, Database, FileQuestion, Hotel, Loader2, Scale, User } from "lucide-react";
+import {
+  DISPUTE_LIMITS,
+  type BookingDispute,
+  type DisputeFacts,
+  type DisputeSide,
+  type DisputeStatus,
+} from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,6 +119,7 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
         </div>
         <DisputeSummary dispute={dispute} viewer="manager" />
         {dispute.facts && <FactsPanel facts={dispute.facts} />}
+        {dispute.status === "OPEN" && <RequestEvidenceForm dispute={dispute} />}
         {dispute.status === "OPEN" && <ResolveForm dispute={dispute} />}
       </ManagerPanel>
     </li>
@@ -172,6 +179,101 @@ function FactsPanel({ facts }: { facts: DisputeFacts }) {
       <p className="text-xs text-muted-foreground">
         Nguyên tắc: bên giữ hồ sơ (khách sạn giữ quầy lễ tân và phòng) phải chứng minh. Đây là gợi ý; bạn quyết định.
       </p>
+    </div>
+  );
+}
+
+/**
+ * Asks one side for more proof, saying what is missing (the way Shopee and PayPal ask). That side is notified and
+ * has 48 hours; past that the facts count its silence against it.
+ */
+function RequestEvidenceForm({ dispute }: { dispute: BookingDispute }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState<DisputeSide>(dispute.hotelResponse ? "HOTEL" : "CUSTOMER");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const request = useMutation({
+    mutationFn: () => disputesService.requestDisputeEvidence(dispute.id, { from, note: note.trim() }),
+    onSuccess: () => {
+      setOpen(false);
+      setNote("");
+      void queryClient.invalidateQueries({ queryKey: disputeKeys.all });
+    },
+    onError: (err) => setError(getApiErrorMessage(err, "Không gửi được yêu cầu. Vui lòng thử lại.")),
+  });
+
+  if (!open) {
+    return (
+      <div className="flex justify-end">
+        <Button variant="outline" className="gap-1.5" onClick={() => setOpen(true)}>
+          <FileQuestion className="size-4" aria-hidden /> Yêu cầu bổ sung bằng chứng
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-border p-4">
+      <p className="text-sm font-bold text-foreground">Yêu cầu bổ sung bằng chứng</p>
+      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Gửi yêu cầu cho">
+        {(
+          [
+            ["CUSTOMER", "Khách"],
+            ["HOTEL", "Khách sạn"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={from === value}
+            onClick={() => setFrom(value)}
+            className={cn(
+              "min-h-10 rounded-lg border bg-card px-4 py-2 text-left text-sm font-semibold",
+              from === value ? "border-primary ring-1 ring-primary" : "border-border hover:bg-muted/50",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <Textarea
+        rows={3}
+        maxLength={DISPUTE_LIMITS.textMax}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        placeholder={
+          from === "HOTEL"
+            ? "Ví dụ: Gửi ảnh camera sảnh từ 14:00 đến 16:00 ngày nhận phòng và sổ giao ca."
+            : "Ví dụ: Gửi ảnh chụp bạn ở khách sạn hoặc tin nhắn với lễ tân hôm đó."
+        }
+        aria-label="Cần bổ sung gì"
+      />
+      <p className="text-xs text-muted-foreground">
+        Bên được yêu cầu nhận thông báo và có {DISPUTE_LIMITS.answerHours} giờ. Quá hạn, dữ kiện tính sự im lặng cho
+        bên còn lại.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" onClick={() => setOpen(false)}>
+          Huỷ
+        </Button>
+        <Button
+          disabled={request.isPending}
+          className="gap-1.5"
+          onClick={() => {
+            setError(null);
+            if (note.trim().length < 10) return setError("Ghi rõ cần bổ sung gì, ít nhất 10 ký tự.");
+            request.mutate();
+          }}
+        >
+          {request.isPending && <Loader2 className="size-4 animate-spin" />} Gửi yêu cầu
+        </Button>
+      </div>
     </div>
   );
 }

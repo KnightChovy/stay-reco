@@ -138,6 +138,9 @@ export enum AuditAction {
   BOOKING_LOOKED_UP = 'BOOKING_LOOKED_UP',
   DISPUTE_RESPONDED = 'DISPUTE_RESPONDED',
   DISPUTE_RESOLVED = 'DISPUTE_RESOLVED',
+  /** A platform manager asked one side of a dispute for more evidence; that side sent it. */
+  DISPUTE_EVIDENCE_REQUESTED = 'DISPUTE_EVIDENCE_REQUESTED',
+  DISPUTE_EVIDENCE_ADDED = 'DISPUTE_EVIDENCE_ADDED',
   VIOLATION_OPENED = 'VIOLATION_OPENED',
   VIOLATION_UPDATED = 'VIOLATION_UPDATED',
   /** A platform manager asks the admin to suspend the partner of a case; `new_value` holds the reason. */

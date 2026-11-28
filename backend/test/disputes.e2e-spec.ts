@@ -2,7 +2,7 @@ import { vietnamDateTime } from '../src/common/http/calendar-date';
 import { NoShowService } from '../src/modules/bookings/no-show.service';
 import { SettlementService } from '../src/modules/bookings/settlement.service';
 import { PaymentConfirmationService } from '../src/modules/payments/payment-confirmation.service';
-import { createTestApp } from './helpers';
+import { FILES, createTestApp } from './helpers';
 
 /** Booking disputes (money-rules §7.4): the customer reports, the hotel answers, a platform manager decides. */
 describe('Booking disputes (e2e)', () => {
@@ -415,13 +415,24 @@ describe('Booking disputes (e2e)', () => {
       reason: 'WRONG_NO_SHOW',
       description: 'Lễ tân đã quét mã của tôi rồi bảo chờ.',
     }).expect(201);
+    // A lookup after the no-show proves nothing about the guest being there in time.
+    await t
+      .api()
+      .get(`/api/v1/hotels/${h.hotelId}/bookings/lookup`)
+      .query({ code: seen.code })
+      .set(auth(h.token))
+      .expect(200);
     const forGuest = await factsOf(seen.id);
     expect(forGuest.suggestion).toBe('CUSTOMER');
     expect(forGuest.lines).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           favours: 'CUSTOMER',
-          text: expect.stringContaining('quét mã của đơn 1 lần'),
+          text: expect.stringContaining('quét mã của đơn 1 lượt'),
+        }),
+        expect.objectContaining({
+          favours: null,
+          text: expect.stringContaining('1 lần tra cứu sau thời điểm đó'),
         }),
         expect.objectContaining({
           text: expect.stringContaining('chủ khách sạn'),
@@ -472,6 +483,157 @@ describe('Booking disputes (e2e)', () => {
           favours: 'CUSTOMER',
           text: expect.stringContaining('chưa giải trình sau 50 giờ'),
         }),
+      ]),
+    );
+  });
+
+  it('takes proof files from both sides, shows each side its own, and asks for more', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const booking = await paidBooking(me.token, h.roomTypeId);
+    await shift(booking.id, 30); // arrives today
+    const upload = async (token: string, file: Buffer, name: string) => {
+      const res = await t
+        .api()
+        .post('/api/v1/disputes/evidence')
+        .set(auth(token))
+        .attach('file', file, name)
+        .expect(201);
+      return res.body.data as {
+        id: string;
+        side: string | null;
+        sha256: string;
+        contentType: string;
+      };
+    };
+    const read = async (token: string) =>
+      (
+        await t
+          .api()
+          .get(`/api/v1/bookings/${booking.id}/dispute`)
+          .set(auth(token))
+          .expect(200)
+      ).body.data as {
+        id: string;
+        evidence: { id: string; side: string }[];
+        evidenceRequest: { from: string; dueAt: string } | null;
+        hotelAddendum: string | null;
+        facts: { lines: { text: string; favours: string | null }[] } | null;
+      };
+    const link = (token: string, evidenceId: string) =>
+      t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}/dispute/evidence/${evidenceId}`)
+        .set(auth(token));
+
+    // A text file is not proof.
+    await t
+      .api()
+      .post('/api/v1/disputes/evidence')
+      .set(auth(me.token))
+      .attach('file', FILES.text, 'note.txt')
+      .expect(400);
+    const photo = await upload(me.token, FILES.jpg, 'quay-le-tan.jpg');
+    expect(photo).toMatchObject({ side: null, contentType: 'image/jpeg' });
+    expect(photo.sha256).toMatch(/^[0-9a-f]{64}$/);
+
+    const opened = await dispute(me.token, booking.id, {
+      ...noRoom,
+      evidence: [photo.id],
+    }).expect(201);
+    expect(opened.body.data.evidence).toEqual([
+      expect.objectContaining({ id: photo.id, side: 'CUSTOMER' }),
+    ]);
+
+    // The hotel cannot attach the customer's file, nor the same file twice.
+    const respond = (body: object) =>
+      t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/dispute/respond`)
+        .set(auth(h.token))
+        .send(body);
+    const stolen = await respond({
+      response: 'Khách tới lúc phòng đã giao cho người khác.',
+      evidence: [photo.id],
+    }).expect(400);
+    expect(stolen.body.details[0].field).toBe('evidence.0');
+    const shift1 = await upload(h.token, FILES.pdf, 'so-giao-ca.pdf');
+    await respond({
+      response: 'Sổ giao ca cho thấy khách không tới quầy.',
+      evidence: [shift1.id],
+    }).expect(200);
+
+    // Each side sees only its own files; the manager sees both and opens any.
+    expect((await read(me.token)).evidence.map((e) => e.id)).toEqual([
+      photo.id,
+    ]);
+    expect((await read(h.token)).evidence.map((e) => e.id)).toEqual([
+      shift1.id,
+    ]);
+    const full = await read(manager.token);
+    expect(full.evidence.map((e) => e.side)).toEqual(['CUSTOMER', 'HOTEL']);
+    expect(full.facts!.lines.map((l) => l.text)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Khách gửi 1 tệp'),
+        expect.stringContaining('kèm 1 tệp'),
+      ]),
+    );
+    await link(manager.token, shift1.id).expect(200);
+    await link(me.token, photo.id).expect(200);
+    await link(me.token, shift1.id).expect(404);
+
+    // Nothing asked yet: nothing to supplement.
+    const supplement = (token: string, body: object) =>
+      t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/dispute/evidence`)
+        .set(auth(token))
+        .send(body);
+    const unasked = await supplement(h.token, {
+      note: 'Gửi thêm ảnh camera sảnh.',
+    }).expect(409);
+    expect(unasked.body.code).toBe('DISPUTE_STATUS_CONFLICT');
+
+    // The manager asks the hotel: only the hotel sees the request, only it can answer.
+    const askHotel = () =>
+      t
+        .api()
+        .post(`/api/v1/disputes/${full.id}/request-evidence`)
+        .set(auth(manager.token))
+        .send({
+          from: 'HOTEL',
+          note: 'Gửi ảnh camera sảnh từ 14:00 đến 16:00 ngày nhận phòng.',
+        })
+        .expect(200);
+    await askHotel();
+    expect((await read(me.token)).evidenceRequest).toBeNull();
+    expect((await read(h.token)).evidenceRequest).toMatchObject({
+      from: 'HOTEL',
+    });
+    await supplement(me.token, { note: 'Tôi gửi thêm ảnh.' }).expect(409);
+    const camera = await upload(h.token, FILES.png, 'camera.png');
+    await supplement(h.token, {
+      note: 'Ảnh camera sảnh lúc 15:05, không có khách nào tới quầy.',
+      evidence: [camera.id],
+    }).expect(200);
+    const after = await read(h.token);
+    expect(after.evidenceRequest).toBeNull();
+    expect(after.hotelAddendum).toContain('Ảnh camera sảnh lúc 15:05');
+    expect(after.evidence).toHaveLength(2);
+
+    // Asked again and silent for two days: that counts against the hotel.
+    await askHotel();
+    await t.prisma.bookingDispute.update({
+      where: { disputeId: full.id },
+      data: { evidenceRequestedAt: new Date(Date.now() - 50 * 3_600_000) },
+    });
+    expect((await read(manager.token)).facts!.lines).toEqual(
+      expect.arrayContaining([
+        {
+          favours: 'CUSTOMER',
+          text: expect.stringContaining('chưa bổ sung bằng chứng'),
+        },
       ]),
     );
   });

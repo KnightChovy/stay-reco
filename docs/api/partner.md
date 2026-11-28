@@ -246,7 +246,10 @@ Slide "08. Cancellation And Refund": when a customer cancels a paid booking with
 | POST | `/bookings/:id/approve-refund` | owner | | `Booking` |
 | POST | `/bookings/:id/reject-refund` | owner | `{ code, note }` (`rejectRefundSchema`) | `Booking` |
 | GET | `/bookings/:id/dispute` | owner; any staff of the hotel | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none) |
-| POST | `/bookings/:id/dispute/respond` | owner; staff with `REFUND` | `{ response }` (10–1000) | `BookingDispute` |
+| POST | `/disputes/evidence` | owner; staff | multipart `file` (JPG, PNG, PDF, 10 MB) | `DisputeEvidence` (201): send its `id` within a day, from the same account |
+| POST | `/bookings/:id/dispute/respond` | owner; staff with `REFUND` | `{ response, evidence? }` (10–1000; up to 5 ids) | `BookingDispute` |
+| GET | `/bookings/:id/dispute/evidence/:evidenceId` | owner; any staff of the hotel | | `EvidenceLink` (5 minutes), the hotel's own files only |
+| POST | `/bookings/:id/dispute/evidence` | owner; staff with `REFUND`, when `evidenceRequest.from` is `HOTEL` | `{ note, evidence? }` | `BookingDispute`; `409 DISPUTE_STATUS_CONFLICT` when nothing was asked |
 
 - **Staff** with `REFUND` check the request against the fixed policy and forward it with a note (written to the booking history, shown as `REFUND_FORWARDED` in the timeline). Forwarding is optional: the owner can decide at any time; the owner and staff without `REFUND` get `403 FORBIDDEN` on this route.
 - **Approve**: the booking becomes `CANCELLED`, its nights are released, the refund fixed when the customer cancelled (amount paid − cancellation fee) moves from the hotel wallet's pending balance to the customer wallet's available balance (two `REFUND` wallet transactions, keys `refund:<bookingId>:hotel` and `refund:<bookingId>:customer`), the invoice becomes `REFUNDED` or `PARTIALLY_REFUNDED`, and the customer is emailed.
@@ -257,6 +260,8 @@ Slide "08. Cancellation And Refund": when a customer cancels a paid booking with
 ### Disputes (money-rules §7.4)
 
 A customer who says the hotel did wrong (no room on arrival, a no-show marked on a guest who came, a refund refused) opens a dispute; StayReco decides it. While it is open **the booking is not settled**, so its money stays in the hotel's pending balance. The partner is notified in the app and answers once (`dispute/respond`); a platform manager reads both sides and decides. If StayReco finds for the customer, the refund leaves the hotel wallet (what the booking still holds in pending first, then the available balance, which may go below zero and then holds back withdrawals until later stays cover it), and a compliance case `BOOKING_DISPUTE` is opened on the partner.
+
+The hotel holds the desk and the rooms, so it is the side that proves: attach files to the answer (registration or check-in record, the shift log, a lobby camera still for the time the guest says they came). An answer without a file counts as words only. Each side sees only its own files. When StayReco asks the hotel for more (`evidenceRequest`, notified in the app), the hotel has 48 hours to send a note and files; past that the silence counts for the customer.
 
 ## Wallet
 

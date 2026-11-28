@@ -50,7 +50,7 @@ const errorMessages: Record<string, string> = {
   DISPUTE_NOT_ALLOWED: "Chưa thể báo sự cố cho đơn này lúc này.",
   DISPUTE_EXISTS: "Đơn này đã được báo sự cố. Mỗi đơn chỉ báo một lần.",
   DISPUTE_NOT_FOUND: "Không tìm thấy khiếu nại.",
-  DISPUTE_STATUS_CONFLICT: "Khiếu nại đã được phân xử hoặc khách sạn đã giải trình.",
+  DISPUTE_STATUS_CONFLICT: "Khiếu nại vừa thay đổi (đã phân xử, đã giải trình hoặc không còn chờ bổ sung). Tải lại để xem.",
   CHECK_IN_NOT_OPEN: "Chưa đến thời gian check-in của đơn này (từ ngày nhận phòng đến trước ngày trả phòng).",
   CHECK_OUT_NOT_ALLOWED: "Đơn này chưa ở trạng thái có thể check-out.",
   REFUND_DECISION_PENDING: "Đơn đang chờ xử lý yêu cầu hoàn tiền. Hãy xử lý hoàn tiền trước.",

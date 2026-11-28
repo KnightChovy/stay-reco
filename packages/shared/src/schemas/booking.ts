@@ -262,20 +262,53 @@ export const DISPUTE_LIMITS = {
   /** A dispute may be opened until this many days after the check-out date. */
   daysAfterCheckOut: 7,
   textMax: 1000,
+  /** Files attached at once (opening, answering, or supplementing). */
+  evidencePerSubmission: 5,
+  /** Files one side can send over the whole dispute. */
+  evidencePerSide: 10,
+  /** A side silent this long (the hotel's answer, or more evidence asked by the platform) counts against it. */
+  answerHours: 48,
 } as const;
+
+/** The two sides of a dispute. Same values as the `dispute_side` enum. */
+export const DISPUTE_SIDES = ["CUSTOMER", "HOTEL"] as const;
+export type DisputeSide = (typeof DISPUTE_SIDES)[number];
+
+/** Ids from `POST /disputes/evidence`, uploaded by the same account and not attached yet. */
+const evidenceIdsSchema = z
+  .array(z.uuid())
+  .max(DISPUTE_LIMITS.evidencePerSubmission)
+  .refine((ids) => new Set(ids).size === ids.length, "the same file twice")
+  .optional();
 
 /** `POST /bookings/:id/dispute` (customer): what went wrong, in their words. */
 export const openDisputeSchema = z.strictObject({
   reason: z.enum(DISPUTE_REASONS),
   description: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
 });
 export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
 
 /** `POST /bookings/:id/dispute/respond` (owner, staff with REFUND): the hotel's side, once. */
 export const respondDisputeSchema = z.strictObject({
   response: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
 });
 export type RespondDisputeInput = z.infer<typeof respondDisputeSchema>;
+
+/** `POST /disputes/:id/request-evidence` (platform manager): ask one side for more, with what is missing. */
+export const requestDisputeEvidenceSchema = z.strictObject({
+  from: z.enum(DISPUTE_SIDES),
+  note: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+});
+export type RequestDisputeEvidenceInput = z.infer<typeof requestDisputeEvidenceSchema>;
+
+/** `POST /bookings/:id/dispute/evidence` (the side asked): what it adds, in words and files. */
+export const supplementDisputeSchema = z.strictObject({
+  note: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
+});
+export type SupplementDisputeInput = z.infer<typeof supplementDisputeSchema>;
 
 /**
  * `POST /disputes/:id/resolve` (platform manager). `CUSTOMER` refunds `refundAmount` (whole dong, at most what is
