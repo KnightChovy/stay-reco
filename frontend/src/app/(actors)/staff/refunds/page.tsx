@@ -1,4 +1,5 @@
 "use client";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -215,7 +216,7 @@ function RefundRow({ booking, onOpen }: { booking: BookingSummary; onOpen: () =>
         <div className="text-xs text-muted-foreground">{booking.guestName}</div>
       </td>
       <td className="p-3">
-        <div className="font-semibold text-foreground">{booking.roomType.name}</div>
+        <div className="font-semibold text-foreground">{bookingRoomsLabel(booking.items)}</div>
         <div className="text-xs text-muted-foreground">
           {formatCalendarDate(booking.checkIn)} – {formatCalendarDate(booking.checkOut)} · {booking.nights} đêm ·{" "}
           {booking.rooms} phòng
@@ -303,7 +304,7 @@ function RefundDetail({ bookingId, onClose }: { bookingId: string; onClose: () =
       <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 text-sm">
         <div>
           <dt className="text-muted-foreground">Hạng phòng</dt>
-          <dd className="font-semibold text-foreground">{booking.roomType.name}</dd>
+          <dd className="font-semibold text-foreground">{bookingRoomsLabel(booking.items)}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Kỳ nghỉ</dt>

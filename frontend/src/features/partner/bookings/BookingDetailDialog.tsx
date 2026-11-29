@@ -1,4 +1,5 @@
 "use client";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 import { useState, type ReactNode } from "react";
 import { Check, LogOut, X } from "lucide-react";
@@ -48,7 +49,7 @@ export function BookingDetailDialog({
         <DialogHeader>
           <DialogTitle>Booking {booking?.code ?? ""}</DialogTitle>
           <DialogDescription>
-            {booking ? `${booking.roomType.name} · ${booking.rooms} phòng · ${booking.guests} khách` : "Đang tải..."}
+            {booking ? `${bookingRoomsLabel(booking.items)} · ${booking.guests} khách` : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
         {bookingQuery.isLoading ? (

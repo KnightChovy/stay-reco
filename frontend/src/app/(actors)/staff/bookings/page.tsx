@@ -24,6 +24,7 @@ import {
 import { todayInVietnam } from "@/features/booking/lib/stay-calendar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 type StatusTab = "all" | "arrivals" | "pending" | "confirmed" | "staying" | "completed" | "cancelled";
 
@@ -141,7 +142,7 @@ function StaffBookingsContent() {
       "Số đêm", "Phòng", "Khách", "Tổng tiền", "Thanh toán", "Trạng thái",
     ];
     const lines = bookings.map((booking) => [
-      booking.code, booking.guestName, booking.contactPhone, booking.bookedBy.name, booking.roomType.name,
+      booking.code, booking.guestName, booking.contactPhone, booking.bookedBy.name, bookingRoomsLabel(booking.items),
       booking.checkIn, booking.checkOut, booking.nights, booking.rooms, booking.guests, booking.totalAmount,
       paymentStatusLabels[booking.paymentStatus].label, bookingStatusLabels[booking.status].label,
     ]);
@@ -334,7 +335,7 @@ function StaffBookingsContent() {
                       <span className="text-xs text-muted-foreground">{booking.nights} đêm</span>
                     </td>
                     <td className="px-3 py-3">
-                      <span className="block font-medium text-foreground">{booking.roomType.name}</span>
+                      <span className="block font-medium text-foreground">{bookingRoomsLabel(booking.items)}</span>
                       <span className="text-xs text-muted-foreground">
                         {booking.rooms} phòng · {booking.guests} khách
                       </span>
@@ -374,7 +375,7 @@ function StaffBookingsContent() {
                   {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)} · {booking.nights} đêm
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {booking.roomType.name} · {booking.rooms} phòng · {booking.guests} khách
+                  {bookingRoomsLabel(booking.items)} · {booking.guests} khách
                 </p>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <StatusPill booking={booking} />

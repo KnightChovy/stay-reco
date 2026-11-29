@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { CheckCircle2, ChevronDown, Info, ShieldCheck } from "lucide-react";
-import type { HotelListing, RoomTypeOffer, StayQuery } from "@stayreco/shared";
+import { CheckCircle2, ChevronDown, Info, Minus, Plus, ShieldCheck } from "lucide-react";
+import type { HotelListing, RoomTypeListing, RoomTypeOffer, StayQuery } from "@stayreco/shared";
 import { addOnTimingLabels } from "@/features/booking/lib/booking-labels";
 import { TonePill } from "@/features/booking/components/StatusPill";
 import { cn } from "@/lib/utils";
@@ -84,6 +84,67 @@ export function OfferPrice({
       <p className={cn("font-bold text-primary", size === "lg" ? "text-2xl" : "text-xl")}>{formatMoney(offer.total)}</p>
       {query.rooms > 1 && <p className="text-xs text-muted-foreground">{formatMoney(offer.perRoomTotal)} / phòng</p>}
       <p className="text-xs text-muted-foreground">Đã gồm thuế và phí</p>
+    </div>
+  );
+}
+
+/** Rooms picked per room type on the hotel page (room type id → rooms). */
+export type RoomPicks = Record<string, number>;
+
+/**
+ * What the room steppers add up to for one booking (docs/design/booking-items.md), and why it cannot be booked yet:
+ * the backend's rules are one guest per room at least and no more guests than the rooms hold. The steppers already keep
+ * to `BOOKING_LIMITS.maxRooms` / `maxItems` and to each room type's free rooms; a change of dates can still leave too few.
+ */
+export function summarizePicks(picks: RoomPicks, roomTypes: RoomTypeListing[], guests: number) {
+  const lines = roomTypes
+    .filter((room) => room.offer && (picks[room.roomType.id] ?? 0) > 0)
+    .map((room) => ({ room, rooms: picks[room.roomType.id] }));
+  const rooms = lines.reduce((n, line) => n + line.rooms, 0);
+  const total = lines.reduce((n, line) => n + line.room.offer!.perRoomTotal * line.rooms, 0);
+  const capacity = lines.reduce((n, line) => n + line.room.roomType.maxOccupancy * line.rooms, 0);
+  const short = lines.find((line) => line.rooms > line.room.offer!.available);
+  const problem = short
+    ? `${short.room.roomType.name} chỉ còn ${short.room.offer!.available} phòng cho ngày này.`
+    : rooms > 0 && guests < rooms
+      ? `Mỗi phòng cần ít nhất 1 khách: ${rooms} phòng cho ${guests} khách. Tăng số khách ở “Kỳ nghỉ của bạn” hoặc bớt phòng.`
+      : rooms > 0 && guests > capacity
+        ? `${rooms} phòng chỉ đủ cho ${capacity} khách, bạn có ${guests} khách. Thêm phòng hoặc chọn hạng rộng hơn.`
+        : null;
+  return {
+    lines,
+    items: lines.map((line) => ({ roomTypeId: line.room.roomType.id, rooms: line.rooms })),
+    rooms,
+    total,
+    problem,
+  };
+}
+
+/** − n + for the rooms of one room type. */
+export function RoomStepper({
+  name,
+  value,
+  canAdd,
+  onChange,
+}: {
+  name: string;
+  value: number;
+  canAdd: boolean;
+  onChange: (value: number) => void;
+}) {
+  const button =
+    "flex size-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-2" role="group" aria-label={`Số phòng ${name}`}>
+      <button type="button" className={button} disabled={value === 0} onClick={() => onChange(value - 1)} aria-label={`Bớt một phòng ${name}`}>
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <span className="w-6 text-center text-base font-bold tabular-nums" aria-live="polite">
+        {value}
+      </span>
+      <button type="button" className={button} disabled={!canAdd} onClick={() => onChange(value + 1)} aria-label={`Thêm một phòng ${name}`}>
+        <Plus className="size-4" aria-hidden />
+      </button>
     </div>
   );
 }

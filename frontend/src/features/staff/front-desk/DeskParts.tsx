@@ -10,6 +10,7 @@ import { QrScannerDialog } from "@/features/staff/components/QrScannerDialog";
 import { cn } from "@/lib/utils";
 import { dateInput } from "@/features/stays/lib/params";
 import { formatCalendarDate, toneClasses, type StatusTone } from "@/features/staff/lib/labels";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 /** Page title block shared by check-in and check-out. */
 export function DeskHeader({
@@ -146,7 +147,7 @@ export function DeskRow({ booking, pill, onPick }: { booking: BookingSummary; pi
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">{booking.guestName}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            <span className="font-mono">{booking.code}</span> · {booking.roomType.name} · {booking.rooms} phòng ·{" "}
+            <span className="font-mono">{booking.code}</span> · {bookingRoomsLabel(booking.items)} ·{" "}
             {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)}
           </span>
         </span>

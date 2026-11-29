@@ -14,7 +14,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { formatDate } from '@/lib/stay';
+import { itemsLabel, formatDate } from '@/lib/stay';
 import { getBooking } from '@/services/bookings.service';
 import {
   createReview,
@@ -210,7 +210,7 @@ export default function WriteReviewScreen() {
         <View className="gap-1 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <Text variant="h3">{b.hotel.name}</Text>
           <Text variant="caption" color={colors.onSurfaceVariant}>
-            {formatDate(b.checkIn)} - {formatDate(b.checkOut)} • {b.roomType.name}
+            {formatDate(b.checkIn)} - {formatDate(b.checkOut)} • {itemsLabel(b.items)}
           </Text>
           {elig.closesAt && (
             <Text variant="caption" color={colors.onSurfaceVariant}>

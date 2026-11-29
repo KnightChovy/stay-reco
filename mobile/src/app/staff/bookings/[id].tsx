@@ -13,7 +13,7 @@ import type { Tone } from '@/features/staff/data';
 import { BookingInvoice, addOnTimingLabel, bookingEventLabel } from '@/features/booking/BookingInvoice';
 import { Card, FilterChips, KV, StaffScreen, accent, s } from '@/features/staff/ui';
 import { alert } from '@/lib/alert';
-import { bookingStatusLabel, dateInput, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, dateInput, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getBooking } from '@/services/bookings.service';
 import { acceptBookingChange, addBookingAddOn, forwardRefund, getHotelAddOns, markNoShow, rejectBookingChange, removeBookingAddOn } from '@/services/staff.service';
@@ -129,7 +129,7 @@ export default function StaffBookingDetailScreen() {
         <KV label="Số đêm" value={`${b.nights} đêm`} />
         <KV label="Số khách" value={`${b.guests} khách`} />
         <KV label="Số phòng đặt" value={`${b.rooms} phòng`} />
-        <KV label="Hạng phòng" value={b.roomType.name} strong />
+        <KV label="Hạng phòng" value={itemsLabel(b.items)} strong />
       </Card>
 
       <Card>

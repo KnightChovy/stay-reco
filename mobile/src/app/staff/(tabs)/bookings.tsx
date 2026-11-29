@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { Card, FilterChips, StaffTabScreen, accent, s, useStaffHotel } from '@/features/staff/ui';
-import { bookingStatusLabel, dateInput, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, dateInput, formatDate, formatVnd } from '@/lib/stay';
 import { getHotelBookings } from '@/services/staff.service';
 
 // `CHANGES`: đơn có yêu cầu đổi thông tin chờ khách sạn duyệt.
@@ -102,7 +102,7 @@ export default function StaffBookingsScreen() {
                   </View>
                 </View>
                 <Text variant="caption" color={colors.onSurfaceVariant}>
-                  {b.roomType.name} · {b.rooms} phòng · {b.guests} khách
+                  {itemsLabel(b.items)} · {b.guests} khách
                 </Text>
                 <View className="flex-row gap-2 rounded-md bg-surface-container-low p-2.5">
                   <Text variant="caption" weight="semibold" className={s.flex}>

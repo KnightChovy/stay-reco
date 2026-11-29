@@ -13,7 +13,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { PriceLine } from '@/features/booking/PriceLine';
-import { formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, formatDate, formatVnd } from '@/lib/stay';
 import { cancelBooking, getBooking, getCancellationQuote } from '@/services/bookings.service';
 
 type ApiError = AxiosError<{ code?: string; message?: string }>;
@@ -111,7 +111,7 @@ export default function CancelBookingScreen() {
           </Text>
           <Text variant="h3">{b.hotel.name}</Text>
           <Text variant="small" color={colors.onSurfaceVariant}>
-            {b.roomType.name} • {b.rooms} phòng • {b.guests} khách
+            {itemsLabel(b.items)} • {b.guests} khách
           </Text>
           <Text variant="small" color={colors.onSurfaceVariant}>
             {formatDate(b.checkIn)} - {formatDate(b.checkOut)} ({b.nights} đêm)

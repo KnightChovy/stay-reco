@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { BookingInvoice, bookingEventLabel } from '@/features/booking/BookingInvoice';
-import { bookingStatusLabel, formatDate } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate } from '@/lib/stay';
 import { getBooking } from '@/services/bookings.service';
 
 const card = 'gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card';
@@ -56,7 +56,7 @@ export default function BookingDetailScreen() {
             {formatDate(b.checkIn)} – {formatDate(b.checkOut)} · {b.nights} đêm
           </Text>
           <Text variant="small" color={colors.onSurfaceVariant}>
-            {b.roomType.name} · {b.rooms} phòng · {b.guests} khách · {b.guestName}
+            {itemsLabel(b.items)} · {b.guests} khách · {b.guestName}
           </Text>
           {b.status === 'PENDING' && <Button label="Tiếp tục thanh toán" leadingIcon="payments" onPress={() => router.push({ pathname: '/booking/payment', params: { id: b.id } })} />}
           {hasVoucher && <Button label="Voucher check-in" leadingIcon="qr_code_2" variant="secondary" onPress={() => router.push({ pathname: '/confirmation', params: { id: b.id } })} />}

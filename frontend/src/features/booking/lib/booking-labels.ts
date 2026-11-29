@@ -43,3 +43,8 @@ export const addOnPaymentLabels: Record<AddOnPayment, string> = {
   PREPAID: "Đã trả cùng tiền phòng",
   FRONT_DESK: "Thu tại quầy khi trả phòng",
 };
+
+/** "3 × Deluxe, 4 × Suite": every room type of a booking (docs/design/booking-items.md), not only the first. */
+export function bookingRoomsLabel(items: { rooms: number; roomType: { name: string } }[]) {
+  return items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(", ");
+}

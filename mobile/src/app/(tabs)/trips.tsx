@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { getMyBookings } from '@/services/bookings.service';
 import { getReviewEligibility } from '@/services/reviews.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -136,7 +136,7 @@ function TripCard({ booking }: { booking: BookingSummary }) {
           <View className="flex-row items-center gap-1.5">
             <Icon name="bed" size={16} color={colors.primaryContainer} />
             <Text variant="small" className="shrink">
-              {booking.roomType.name} • {booking.rooms} phòng • {booking.guests} khách
+              {itemsLabel(booking.items)} • {booking.guests} khách
             </Text>
           </View>
         </View>

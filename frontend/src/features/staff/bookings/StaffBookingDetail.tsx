@@ -1,4 +1,5 @@
 "use client";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -258,7 +259,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
               <Field label="Số phòng đặt" value={`${booking.rooms} phòng`} />
               <Field label="Số khách" value={`${booking.guests} khách`} />
               <Field label="Số đêm" value={`${booking.nights} đêm`} />
-              <Field label="Hạng phòng" value={booking.roomType.name} />
+              <Field label="Hạng phòng" value={bookingRoomsLabel(booking.items)} />
             </div>
 
             <div className="space-y-1 rounded-xl border border-orange-200/70 bg-orange-50/80 p-4">
@@ -298,7 +299,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   </div>
                 )}
                 <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-transparent to-transparent p-3 text-white">
-                  <span className="text-xs font-bold uppercase">{booking.roomType.name}</span>
+                  <span className="text-xs font-bold uppercase">{bookingRoomsLabel(booking.items)}</span>
                   <span className="text-xs font-semibold">{booking.hotel.name}</span>
                 </div>
               </div>
