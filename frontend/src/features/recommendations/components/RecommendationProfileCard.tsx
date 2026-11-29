@@ -28,13 +28,6 @@ export function RecommendationProfileCard({
   onShowStyle?: (style: NonNullable<RecommendationQuery["style"]>) => void;
 }) {
   const { stays, weights, preferences, excluded, budgetConflict } = profile;
-  // In words, not shares: what the list leans on. A new customer has only their answers; a regular mostly their trips.
-  const basis =
-    stays === 0
-      ? "Bạn chưa có chuyến đi nào trên StayReco, nên gợi ý dựa trên những gì bạn chọn khi đăng ký."
-      : weights.history >= 0.5
-        ? `Gợi ý chủ yếu dựa trên ${stays} chuyến đi bạn đã đánh giá, và những khách có cùng sở thích với bạn.`
-        : `Gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những gì bạn chọn khi đăng ký.`;
   const liked = [
     ...preferences.travelStyles.map(styleLabel),
     ...preferences.cities,
@@ -45,6 +38,16 @@ export function RecommendationProfileCard({
     excluded.disliked > 0 && `${excluded.disliked} nơi bạn không hài lòng`,
     excluded.upcoming > 0 && `${excluded.upcoming} nơi bạn sắp đến ở`,
   ].filter(Boolean) as string[];
+  // In words, not shares: what the list leans on. A new customer has only their answers; a regular mostly their trips;
+  // a customer who chose nothing only their trips and guests like them.
+  const basis =
+    stays === 0
+      ? "Bạn chưa có chuyến đi nào trên StayReco, nên gợi ý dựa trên những gì bạn chọn khi đăng ký."
+      : weights.history >= 0.5
+        ? `Gợi ý chủ yếu dựa trên ${stays} chuyến đi bạn đã đánh giá, và những khách có cùng sở thích với bạn.`
+        : liked.length
+          ? `Gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những gì bạn chọn khi đăng ký.`
+          : `Bạn chưa chọn sở thích nào, nên gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những khách có gu giống bạn.`;
 
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5" aria-labelledby="reco-profile">
