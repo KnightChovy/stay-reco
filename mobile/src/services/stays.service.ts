@@ -1,5 +1,14 @@
-import type { Amenity, APIResponse, HotelListing, HotelSearchQuery, HotelSearchResult, PageMeta, StayQuery } from "@stayreco/shared";
+import type { Amenity, APIResponse, FilterSuggestion, HotelListing, HotelSearchQuery, HotelSearchResult, PageMeta, StayQuery } from "@stayreco/shared";
 import { apiService } from "./ApiService";
+
+/** Chỉ khách hàng: tối đa 4 bộ lọc gợi ý cho lượt tìm này, tốt nhất trước (`GET /me/filter-suggestions`). */
+export const getFilterSuggestions = async (query: HotelSearchQuery) => {
+  const { data } = await apiService.get<APIResponse<FilterSuggestion[]>>("/me/filter-suggestions", {
+    params: query,
+    paramsSerializer: { indexes: null },
+  });
+  return data.data;
+};
 
 /** Tìm kiếm và trang khách sạn công khai (docs/api/customer.md), giống frontend/src/services/stays.service.ts. */
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { alert } from '@/lib/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,7 +26,9 @@ const errorText: Record<string, string> = {
 function diffChanges(b: Booking, form: Record<keyof ChangeRequestInput, string>): Partial<ChangeRequestInput> {
   const out: Partial<ChangeRequestInput> = {};
   if (form.guestName.trim() !== b.guestName) out.guestName = form.guestName;
-  if (form.contactPhone.trim() !== b.contactPhone) out.contactPhone = form.contactPhone;
+  // Bỏ khoảng trắng ("091 234 5678"): schema chỉ nhận chữ số.
+  const phone = form.contactPhone.replace(/\s/g, '');
+  if (phone !== b.contactPhone) out.contactPhone = phone;
   const arrival = form.arrivalTime.trim() || null;
   if (arrival !== b.arrivalTime) out.arrivalTime = arrival;
   const special = form.specialRequests.trim() || null;
@@ -112,7 +114,7 @@ export default function ChangeBookingScreen() {
   const rejected = b.changeRequest?.status === 'REJECTED' ? b.changeRequest : null;
 
   return (
-    <View className="flex-1 bg-surface">
+    <KeyboardAvoidingView className="flex-1 bg-surface" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Đổi thông tin đơn" />
       <ScrollView contentContainerClassName="gap-4 p-4 pb-8" keyboardShouldPersistTaps="handled">
         <View className="gap-1.5 rounded-lg bg-surface-container-lowest p-4 shadow-card">
@@ -183,6 +185,6 @@ export default function ChangeBookingScreen() {
           />
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

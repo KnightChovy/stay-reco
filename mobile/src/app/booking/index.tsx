@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { alert } from '@/lib/alert';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -248,11 +248,12 @@ export default function BookingInfoScreen() {
   const { hotel } = data;
 
   return (
-    <View className="flex-1 bg-surface">
+    // Ô mã giảm giá và số điểm nằm cuối màn: không đẩy lên thì bàn phím iOS che mất.
+    <KeyboardAvoidingView className="flex-1 bg-surface" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Thông Tin Đặt Phòng" />
       <BookingProgress current={1} />
 
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center gap-2">
             <View>
@@ -560,6 +561,6 @@ export default function BookingInfoScreen() {
           onPress={() => void submit(total)}
         />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

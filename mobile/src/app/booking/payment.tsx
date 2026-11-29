@@ -137,7 +137,7 @@ export default function PaymentScreen() {
               Phòng đang được giữ cho bạn
             </Text>
             <Text variant="small" weight="bold" color={colors.secondary}>
-              Còn {mm}:{ss} để chuyển khoản
+              {secondsLeft > 0 ? `Còn ${mm}:${ss} để chuyển khoản` : 'Đã hết thời gian giữ phòng, đừng chuyển khoản nữa'}
             </Text>
           </View>
         </View>

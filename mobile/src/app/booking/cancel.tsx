@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { alert } from '@/lib/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -91,9 +91,9 @@ export default function CancelBookingScreen() {
   const free = q.fee === 0;
 
   return (
-    <View className="flex-1 bg-surface">
+    <KeyboardAvoidingView className="flex-1 bg-surface" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Hủy Đặt Phòng" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="rounded-lg p-4 flex-row items-center gap-2" style={{ backgroundColor: free ? colors.tertiaryFixed : colors.surfaceContainerHigh }}>
           <Icon name={free ? 'check_circle' : 'info'} size={22} color={free ? colors.tertiaryContainer : colors.secondary} />
           <Text variant="small" className="flex-1">
@@ -181,6 +181,6 @@ export default function CancelBookingScreen() {
           onPress={() => void submit()}
         />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

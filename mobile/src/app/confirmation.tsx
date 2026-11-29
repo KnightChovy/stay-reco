@@ -188,6 +188,7 @@ export default function ConfirmationScreen() {
             </View>
           ))}
         </View>
+        <Button label="Về chuyến đi của tôi" leadingIcon="luggage" variant="secondary" onPress={() => router.navigate('/trips')} />
       </ScrollView>
     </View>
   );

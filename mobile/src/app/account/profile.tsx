@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { formatDate } from '@/lib/stay';
+import { formatDate, parseDate } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { deleteAvatar, updateProfile, uploadAvatar } from '@/services/auth.service';
 import { pickImageForm } from '@/lib/pick-image';
@@ -23,13 +23,6 @@ const genders: { key: Gender; label: string }[] = [
   { key: 'FEMALE', label: 'Nữ' },
   { key: 'OTHER', label: 'Khác' },
 ];
-
-/** "dd/MM/yyyy" → "YYYY-MM-DD"; chuỗi rỗng → null (xóa); sai định dạng → undefined. */
-function parseDate(input: string): string | null | undefined {
-  if (!input.trim()) return null;
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.trim());
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
-}
 
 function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
@@ -84,7 +77,7 @@ export default function EditProfileScreen() {
 
   const submit = () => {
     if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.');
-    const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.trim() || null };
+    const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.replace(/\s/g, '') || null };
     if (isCustomer) {
       const dateOfBirth = parseDate(birthday);
       if (dateOfBirth === undefined) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');

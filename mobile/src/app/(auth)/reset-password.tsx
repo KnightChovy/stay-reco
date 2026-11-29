@@ -12,7 +12,7 @@ import { colors } from '@/constants/theme';
 import { apiErrorMessage } from '@/services/ApiService';
 import { resetPassword } from '@/services/auth.service';
 
-/** Mở từ liên kết trong email (`mobile://reset-password?token=…`), giống /reset-password bên web. */
+/** Mở từ liên kết trong email (`stayreco://reset-password?token=…`), giống /reset-password bên web. */
 export default function ResetPasswordScreen() {
   const { token } = useLocalSearchParams<{ token?: string }>();
   const [newPassword, setNew] = useState('');

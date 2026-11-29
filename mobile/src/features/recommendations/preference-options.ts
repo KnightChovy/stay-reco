@@ -38,6 +38,8 @@ export const PREF_KEYS = {
   styles: 'travelStyles',
   amenities: 'roomAmenities',
   city: 'favouriteCity',
+  /** Tối đa 5 thành phố, cách nhau bởi dấu phẩy; recommender đọc key này trước `favouriteCity`. */
+  cities: 'preferredCities',
   budget: 'budgetPerNight',
 } as const;
 

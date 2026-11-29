@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,13 +58,25 @@ export default function AssistantScreen() {
   const [error, setError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const voice = useVoiceInput(draft, setDraft);
 
   // Đề xuất hết hạn sau 30 phút: đọc lại đồng hồ thỉnh thoảng thay vì mỗi lần render.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
+  }, []);
+
+  // iOS: bàn phím che tab bar nổi, nên bỏ khoảng chừa cho tab bar kẻo ô nhập lơ lửng cách bàn phím ~100px.
+  // Android không có sự kiện "Will" và tab bar vẫn nằm trên bàn phím, nên giữ nguyên khoảng chừa.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
   }, []);
 
   const conversations = useQuery({ queryKey: keys.list, queryFn: getConversations, enabled: isCustomer, staleTime: 30_000 });
@@ -276,7 +288,7 @@ export default function AssistantScreen() {
           </Text>
         </Pressable>
       )}
-      <View className="mx-4 flex-row items-end gap-1.5 rounded-xl bg-surface-container-lowest p-1.5 shadow-floating" style={{ marginBottom: Math.max(insets.bottom, 12) + 84 }}>
+      <View className="mx-4 flex-row items-end gap-1.5 rounded-xl bg-surface-container-lowest p-1.5 shadow-floating" style={{ marginBottom: keyboardUp ? 8 : Math.max(insets.bottom, 12) + 84 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={voice.listening ? 'Dừng nghe' : 'Nói câu hỏi'}

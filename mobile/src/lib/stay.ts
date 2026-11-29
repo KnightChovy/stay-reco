@@ -32,6 +32,13 @@ export function formatDate(date: string) {
   return `${day}/${month}/${year}`;
 }
 
+/** "dd/MM/yyyy" → "YYYY-MM-DD"; chuỗi rỗng → null (xóa); sai định dạng → undefined. */
+export function parseDate(input: string): string | null | undefined {
+  if (!input.trim()) return null;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.trim());
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
+}
+
 export function defaultStay(): Stay {
   return { destination: DEFAULT_DESTINATION, checkIn: dateInput(1), checkOut: dateInput(3), guests: 2, rooms: 1 };
 }

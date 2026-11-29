@@ -19,11 +19,13 @@ type Props = {
   icon?: IconName;
   tone?: keyof typeof tones;
   onPress?: () => void;
+  onLongPress?: () => void;
+  accessibilityHint?: string;
   className?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Chip({ label, icon, tone = 'neutral', onPress, className = '', style }: Props) {
+export function Chip({ label, icon, tone = 'neutral', onPress, onLongPress, accessibilityHint, className = '', style }: Props) {
   const t = tones[tone];
   const content = (
     <>
@@ -35,7 +37,7 @@ export function Chip({ label, icon, tone = 'neutral', onPress, className = '', s
   );
   const cls = `flex-row items-center self-start gap-1 px-2.5 py-[5px] rounded-full ${t.bg} ${className}`;
   return onPress ? (
-    <Pressable accessibilityRole="button" onPress={onPress} className={cls} style={style}>
+    <Pressable accessibilityRole="button" accessibilityHint={accessibilityHint} onPress={onPress} onLongPress={onLongPress} className={cls} style={style}>
       {content}
     </Pressable>
   ) : (
