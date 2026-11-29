@@ -85,7 +85,7 @@ A failure before the first event (not the customer's conversation, budget used u
 
 ### Confirming a cancellation
 
-`POST /conversations/:id/confirm-cancellation { proposalId }` cancels the booking exactly as `POST /bookings/:id/cancel`, with the reason the customer gave the assistant. The same rules as the website: only a paid `CONFIRMED` booking not checked in; a refund becomes a request the hotel approves (`REFUND_PENDING`), nothing to refund cancels at once. The proposal records the `outcome` and a `SYSTEM` message says it, including that the refund goes to the StayReco wallet. Once only (`BOOKING_PROPOSAL_INVALID` on a second click), for 30 minutes; `BOOKING_STATUS_CONFLICT` or `CANCELLATION_NOT_ALLOWED` if the booking changed meanwhile.
+`POST /conversations/:id/confirm-cancellation { proposalId }` cancels the booking exactly as `POST /bookings/:id/cancel`, with the reason the customer gave the assistant. The same rules as the website: only a paid `CONFIRMED` booking not checked in; a refund becomes a request the hotel approves (`REFUND_PENDING`), nothing to refund cancels at once. The proposal records the `outcome` and a `SYSTEM` message says it, including that the refund goes to the StayReco wallet. Once only (`BOOKING_PROPOSAL_INVALID` on a second click), for 30 minutes; `BOOKING_STATUS_CONFLICT` or `CANCELLATION_NOT_ALLOWED` if the booking changed meanwhile. It cancels only for the refund the proposal showed (sent as `expectedRefund`): if the free period ended between the proposal and the click, `409 CANCELLATION_QUOTE_CHANGED`, nothing changes and no note is written; the customer asks the assistant again and sees the new fee.
 
 ### Cost
 

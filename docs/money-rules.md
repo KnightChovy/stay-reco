@@ -188,6 +188,8 @@ When the customer books, the booking stores the **free-cancellation deadline** (
 
 The fee and the refund are **fixed when the customer cancels**: the hotel later approves exactly that amount, even if the free-cancellation deadline passes while the request waits. The reason, fee and refund are recorded with the request (`audit_log`, no extra table).
 
+The customer is only ever charged the fee they were shown. The website and the assistant send the refund of the quote the customer confirmed; if cancelling at that moment would give back a different amount (the free-cancellation deadline passed between the quote and the click), nothing is cancelled and the customer is shown the new quote to confirm again.
+
 Example. Booking of 5,000,000 ₫, free cancellation until 14:00 on 15/11, fee 30%.
 
 - Cancelled on 10/11: fee 0 → refund 5,000,000 ₫.
@@ -256,3 +258,4 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 | 2026-11-16 | A hotel's own loyalty rules (§2.1, §9, L8–L11): earning rate 1–3× the platform rate, `acceptsPoints`, `maxRedeemPercent` of the stay after the discount (rounded down to whole dong); one balance and one point value unchanged. The stale duplicate line of §2.1 removed |
 | 2026-11-18 | Hotel earning rate held at the platform rate (§2.1, §9, L9) until the hotel that gives bonus points also pays for them: otherwise the hotel where they are spent pays, which a hotel could turn into a cash-back on other hotels' money |
 | 2026-11-22 | Platform campaigns (§2.1, §5.4, §9): at most 8 % of the room subtotal, always code-only, and paid by the platform out of its commission: commission = (total + platform discount) × rate − platform discount, so the hotel nets the same as without it. The welcome voucher for finishing onboarding (5 %, at most 200,000 ₫, from 500,000 ₫, 30 days). Code-only campaigns are marked by `requires_code` |
+| 2026-11-29 | Refunds (§7.1): a cancel goes through only for the refund the customer was shown; if the free-cancellation deadline passed in between, nothing is cancelled and the new quote is shown (`CANCELLATION_QUOTE_CHANGED`) |

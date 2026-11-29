@@ -195,9 +195,14 @@ export const myBookingsQuerySchema = listQuerySchema.omit({ sort: true }).extend
 });
 export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 
-/** `POST /bookings/:id/cancel`: the reason is required (slide 08) and shown to the hotel. */
+/**
+ * `POST /bookings/:id/cancel`: the reason is required (slide 08) and shown to the hotel. `expectedRefund` is the
+ * refund the customer was shown (`GET /bookings/:id/cancellation-quote`); sent, the cancel goes through only if
+ * cancelling now still gives exactly that back, otherwise `CANCELLATION_QUOTE_CHANGED` and nothing changes.
+ */
 export const cancelBookingSchema = z.strictObject({
   reason: z.string().trim().min(1).max(BOOKING_LIMITS.cancelReasonMax),
+  expectedRefund: z.number().nonnegative().optional(),
 });
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 

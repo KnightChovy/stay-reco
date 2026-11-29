@@ -182,7 +182,7 @@ export class AssistantController {
   @ApiOperation({
     summary: 'Cancel a booking the assistant proposed to cancel',
     description:
-      'The customer\x27s click on "Xác nhận huỷ". Cancels exactly as `POST /bookings/:id/cancel` does, with the reason the customer gave: nothing to refund cancels at once; a refund becomes a request the hotel approves, after which the money reaches the customer wallet (the booking stays CONFIRMED until then). The proposal records the outcome (`CANCELLED` or `REFUND_PENDING`) and a system note says it. A proposal cancels once and expires after 30 minutes.',
+      'The customer\x27s click on "Xác nhận huỷ". Cancels exactly as `POST /bookings/:id/cancel` does, with the reason the customer gave: nothing to refund cancels at once; a refund becomes a request the hotel approves, after which the money reaches the customer wallet (the booking stays CONFIRMED until then). The proposal records the outcome (`CANCELLED` or `REFUND_PENDING`) and a system note says it. A proposal cancels once and expires after 30 minutes. It cancels only for the refund it showed: if the free period ended since, `CANCELLATION_QUOTE_CHANGED` and nothing changes (ask the assistant again for the new fee).',
   })
   @ApiData(bookingResponseSchema, HttpStatus.CREATED)
   @ApiErrors(
@@ -191,6 +191,7 @@ export class AssistantController {
     ErrorCode.BOOKING_PROPOSAL_INVALID,
     ErrorCode.BOOKING_STATUS_CONFLICT,
     ErrorCode.CANCELLATION_NOT_ALLOWED,
+    ErrorCode.CANCELLATION_QUOTE_CHANGED,
   )
   @Post('conversations/:id/confirm-cancellation')
   confirmCancellation(

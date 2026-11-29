@@ -338,8 +338,10 @@ export class AssistantService {
 
     let booking: Booking;
     try {
+      // Only for the refund the customer was shown: past the free period it answers CANCELLATION_QUOTE_CHANGED.
       booking = await this.cancellations.cancel(user, proposal.bookingId, {
         reason: proposal.reason,
+        expectedRefund: proposal.refund,
       });
     } catch (err) {
       await this.prisma.$executeRaw`

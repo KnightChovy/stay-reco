@@ -151,6 +151,7 @@ room_calendars:  (free) ──hold──► HELD ──paid──► BOOKED ─�
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-11-29 | Khiêm | Cancelling keeps to the quote the customer saw: `POST /bookings/:id/cancel` takes `expectedRefund` and answers `409 CANCELLATION_QUOTE_CHANGED` (nothing changed) when the free period ended in between; the assistant's confirm-cancellation always sends the proposal's refund, so a 30-minute-old proposal can no longer cancel at a fee the customer never saw. 2 e2e |
 | 2026-11-09 | BE | Bookings with several room types built: `booking_item` and `booking.hotel_id` (migration `booking_items`, every existing booking becomes one item); `POST /bookings` takes `items`, the one-room-type body and fields stay during the transition |
 | 2026-11-09 | BE | API status `BE Done`. Bookings with several room types proposed in [design/booking-items.md](../design/booking-items.md) (not built; it will change the "1–8 rooms of one type" limit) |
 | 2026-10-27 | BE | Backend scope done; Definition of Done updated (SePay webhook tests ticked; end-to-end booking waits for FE integration and a real booking transfer) |
