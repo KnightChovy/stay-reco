@@ -168,7 +168,7 @@ export class FacebookOauthService {
     return Boolean(this.appId && this.appSecret && this.redirectUri);
   }
 
-  /** Step one. `hotelId` was checked by `HotelAccessRequired('member', MARKETING)`. */
+  /** Step one. `hotelId` was checked by `HotelAccessRequired('owner')`. */
   authorize(hotelId: string): FacebookAuthorize {
     const app = this.app();
     const params = new URLSearchParams({

@@ -3,22 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link2, Loader2, Share2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import type { FacebookExchange } from "@stayreco/shared";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { marketingKeys } from "@/features/staff/api/marketing-queries";
+import { getApiErrorMessage } from "@/lib/api-error";
 import * as marketingService from "@/services/marketing.service";
-import { useStaffHotel } from "../components/StaffHotelProvider";
-import { marketingKeys } from "../api/marketing-queries";
-import { getMarketingErrorMessage } from "../lib/marketing-errors";
-import { MarketingHeader } from "./MarketingParts";
-import { FACEBOOK_CONNECT_HOTEL_KEY } from "./SocialPagesPanel";
+import { usePartnerMutation } from "../api/partner-queries";
+import { FormAlert, PartnerPanel, PartnerTitle, SubmitButton, usePartnerHotel } from "../components";
+import { FACEBOOK_CONNECT_HOTEL_KEY } from "./SocialAccountsPanel";
 
 type Pick = { page: boolean; instagram: boolean };
-
-const BACK = "/staff/marketing/calendar";
 
 function readStoredHotel() {
   try {
@@ -28,15 +25,10 @@ function readStoredHotel() {
   }
 }
 
-/**
- * Where Facebook sends the browser back (`META_OAUTH_REDIRECT_URI`): posts `code` and `state` to `facebook/exchange`
- * inside the staff member's session, then lets them pick which of the pages they administer to connect.
- */
-export function FacebookCallback() {
+export default function FacebookCallback() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { hotel } = useStaffHotel();
+  const { hotel } = usePartnerHotel();
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const denied = searchParams.get("error_description") ?? searchParams.get("error");
@@ -44,11 +36,10 @@ export function FacebookCallback() {
   const [exchangeError, setExchangeError] = useState<string>();
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const started = useRef(false);
-  const hotelId = hotel?.summary.id;
 
   useEffect(() => {
     if (started.current || denied || !code || !state) return;
-    const targetHotel = readStoredHotel() ?? hotelId;
+    const targetHotel = readStoredHotel() ?? hotel?.id;
     if (!targetHotel) return;
     started.current = true;
     marketingService
@@ -57,25 +48,29 @@ export function FacebookCallback() {
         setResult({ hotelId: targetHotel, exchange });
         setPicks(Object.fromEntries(exchange.pages.map((page) => [page.pageId, { page: false, instagram: false }])));
       })
-      .catch((error: unknown) => setExchangeError(getMarketingErrorMessage(error)));
-  }, [code, state, denied, hotelId]);
+      .catch((error: unknown) => setExchangeError(getApiErrorMessage(error)));
+  }, [code, state, denied, hotel?.id]);
 
-  const connect = useMutation({
-    mutationFn: () =>
+  const connect = usePartnerMutation(
+    () =>
       marketingService.connectFacebookPages(result!.hotelId, {
         connectionToken: result!.exchange.connectionToken,
         pages: Object.entries(picks)
           .filter(([, pick]) => pick.page)
           .map(([pageId, pick]) => ({ pageId, instagram: pick.instagram })),
       }),
-    onSuccess: () => {
-      try {
-        window.sessionStorage.removeItem(FACEBOOK_CONNECT_HOTEL_KEY);
-      } catch {}
-      void queryClient.invalidateQueries({ queryKey: marketingKeys.accounts(result?.hotelId ?? "") });
-      router.replace(BACK);
+    {
+      invalidate: () => [marketingKeys.accounts(result?.hotelId ?? "")],
+      successMessage: (accounts) => `Đã kết nối ${accounts.length} tài khoản.`,
+      errorNotice: false,
+      onSuccess: () => {
+        try {
+          window.sessionStorage.removeItem(FACEBOOK_CONNECT_HOTEL_KEY);
+        } catch {}
+        router.replace("/partner/ai-brand");
+      },
     },
-  });
+  );
 
   const exchange = result?.exchange;
   const chosen = Object.values(picks).filter((pick) => pick.page).length;
@@ -84,34 +79,26 @@ export function FacebookCallback() {
     : !code || !state
       ? "Thiếu mã xác thực từ Facebook. Hãy bắt đầu kết nối lại."
       : exchangeError;
-  const back = (
-    <Link href={BACK} className={buttonVariants({ variant: "outline", className: "h-10" })}>
-      Quay lại
-    </Link>
-  );
 
   return (
-    <div className="space-y-5">
-      <MarketingHeader
-        title="Kết nối trang Facebook"
-        icon={<Share2 className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Lịch đăng", href: BACK }, { label: "Kết nối Facebook" }]}
-        description="Chọn trang của khách sạn mà bài sẽ được đăng lên."
-      />
-      <section className="max-w-2xl space-y-4 rounded-xl border border-border bg-card p-4 shadow-2xs sm:p-5">
+    <div className="space-y-6">
+      <PartnerTitle title="Kết nối trang Facebook" description="Chọn trang khách sạn sẽ đăng bài lên." />
+      <PartnerPanel className="space-y-4 p-5">
         {error ? (
           <>
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-            {back}
+            <FormAlert message={error} />
+            <Link href="/partner/ai-brand" className={buttonVariants({ variant: "outline" })}>
+              Quay lại
+            </Link>
           </>
         ) : !exchange ? (
           <Skeleton className="h-24 w-full" />
         ) : exchange.pages.length === 0 ? (
           <>
             <p className="text-sm text-muted-foreground">Tài khoản Facebook này không quản trị trang nào.</p>
-            {back}
+            <Link href="/partner/ai-brand" className={buttonVariants({ variant: "outline" })}>
+              Quay lại
+            </Link>
           </>
         ) : (
           <>
@@ -122,7 +109,7 @@ export function FacebookCallback() {
                   setPicks((current) => ({ ...current, [page.pageId]: { ...pick, ...next } }));
                 return (
                   <li key={page.pageId} className="space-y-2 px-4 py-3">
-                    <label className="flex min-h-10 items-center gap-2.5 text-sm font-semibold">
+                    <label className="flex items-center gap-2.5 text-sm font-semibold">
                       <Checkbox
                         checked={pick.page}
                         onCheckedChange={(checked) => update({ page: checked, instagram: checked && pick.instagram })}
@@ -135,23 +122,24 @@ export function FacebookCallback() {
                 );
               })}
             </ul>
-            {connect.error && (
-              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
-                {getMarketingErrorMessage(connect.error)}
-              </p>
-            )}
+            <FormAlert message={connect.error ? getApiErrorMessage(connect.error) : undefined} />
             <div className="flex justify-end gap-2">
-              <Link href={BACK} className={buttonVariants({ variant: "ghost", className: "h-10" })}>
+              <Link href="/partner/ai-brand" className={buttonVariants({ variant: "ghost" })}>
                 Huỷ
               </Link>
-              <Button className="h-10 gap-1.5" disabled={chosen === 0 || connect.isPending} onClick={() => connect.mutate()}>
-                {connect.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
+              <SubmitButton
+                type="button"
+                pending={connect.isPending}
+                disabled={chosen === 0 || connect.isPending}
+                onClick={() => connect.mutate()}
+              >
+                <Link2 />
                 Kết nối {chosen > 0 ? `${chosen} trang` : ""}
-              </Button>
+              </SubmitButton>
             </div>
           </>
         )}
-      </section>
+      </PartnerPanel>
     </div>
   );
 }
