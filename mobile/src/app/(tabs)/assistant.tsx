@@ -73,6 +73,8 @@ export default function AssistantScreen() {
     queryFn: () => getConversation(candidateId!),
     enabled: isCustomer && !!candidateId,
     retry: false,
+    // Nhân viên khách sạn đang trả lời (hoặc đang chờ): tự tải lại để thấy câu trả lời của họ.
+    refetchInterval: (query) => (query.state.data && query.state.data.handler.mode !== 'AI' ? 4000 : false),
   });
   // Cuộc trò chuyện không còn (hoặc của tài khoản khác) thì coi như chưa mở cuộc nào.
   const activeId = conversation.error && isConversationNotFound(conversation.error) ? null : candidateId;
@@ -88,16 +90,20 @@ export default function AssistantScreen() {
       conversationId ? sendMessage(conversationId, content) : startConversation(content),
     onSuccess: (reply: AssistantReply) => {
       // Ghi thẳng câu trả lời vào cache, không đọc lại.
+      // Khi nhân viên đang trả lời thay trợ lý thì không có câu trả lời của AI.
+      const added = reply.reply ? [reply.message, reply.reply] : [reply.message];
+      const updatedAt = (reply.reply ?? reply.message).createdAt;
       queryClient.setQueryData<Conversation>(keys.one(reply.conversationId), (current) =>
         current
-          ? { ...current, messages: [...current.messages, reply.message, reply.reply], updatedAt: reply.reply.createdAt }
+          ? { ...current, messages: [...current.messages, ...added], handler: reply.handler, updatedAt }
           : {
               id: reply.conversationId,
-              status: 'OPEN',
+              status: reply.handler.mode === 'AI' ? 'OPEN' : 'ESCALATED',
               preview: reply.message.content.slice(0, 120),
               createdAt: reply.message.createdAt,
-              updatedAt: reply.reply.createdAt,
-              messages: [reply.message, reply.reply],
+              updatedAt,
+              handler: reply.handler,
+              messages: added,
             },
       );
       void queryClient.invalidateQueries({ queryKey: keys.list });

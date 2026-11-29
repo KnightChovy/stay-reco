@@ -145,6 +145,26 @@ export enum AuditAction {
   /** A platform manager asked one side of a dispute for more evidence; that side sent it. */
   DISPUTE_EVIDENCE_REQUESTED = 'DISPUTE_EVIDENCE_REQUESTED',
   DISPUTE_EVIDENCE_ADDED = 'DISPUTE_EVIDENCE_ADDED',
+  /** The admin changed the system AI settings (UC81); `new_value` holds before and after. */
+  AI_SETTINGS_UPDATED = 'AI_SETTINGS_UPDATED',
+  /** The admin set or cleared the Gemini key; only its last 4 characters are kept. */
+  AI_API_KEY_CHANGED = 'AI_API_KEY_CHANGED',
+  /** A knowledge article was written, changed or removed (3.4.5). */
+  KNOWLEDGE_ARTICLE_CHANGED = 'KNOWLEDGE_ARTICLE_CHANGED',
+  /** A customer asked for a person in an assistant chat (3.8.1). */
+  CONVERSATION_HANDOFF_REQUESTED = 'CONVERSATION_HANDOFF_REQUESTED',
+  /** A staff member took over an assistant chat; the AI stops answering it (UC41). */
+  CONVERSATION_TAKEN_OVER = 'CONVERSATION_TAKEN_OVER',
+  /** The staff member handed the chat back to the AI. */
+  CONVERSATION_HANDED_BACK = 'CONVERSATION_HANDED_BACK',
+  /** The detection job raised an alert at a hotel (3.8.5). */
+  ALERT_RAISED = 'ALERT_RAISED',
+  /** A staff member took an alert (3.8.4). */
+  ALERT_TAKEN = 'ALERT_TAKEN',
+  /** A staff member closed an alert with a note. */
+  ALERT_RESOLVED = 'ALERT_RESOLVED',
+  /** The owner changed the rating below which a review raises an alert. */
+  ALERT_SETTINGS_UPDATED = 'ALERT_SETTINGS_UPDATED',
   VIOLATION_OPENED = 'VIOLATION_OPENED',
   VIOLATION_UPDATED = 'VIOLATION_UPDATED',
   /** A platform manager asks the admin to suspend the partner of a case; `new_value` holds the reason. */

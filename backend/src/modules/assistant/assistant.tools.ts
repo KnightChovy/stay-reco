@@ -18,6 +18,7 @@ import { UserRole } from '../../generated/prisma/client';
 import { todayInVietnam } from '../../common/http/calendar-date';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BookingCancellationService } from '../bookings/booking-cancellation.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { campaignUsable } from '../promotions/discount';
@@ -51,6 +52,18 @@ export interface TurnState {
   roomTypes: Map<string, { hotelName: string; name: string }>;
   /** The model needs the dates and guests: a picker is shown under the reply, filled with what is known. */
   askTrip: AssistantMessage['askTrip'];
+  /** Knowledge the answer was written from (search_knowledge), shown as its sources. */
+  sources: Map<
+    string,
+    { title: string; sourceType: 'ARTICLE' | 'HOTEL' | 'ROOM_TYPE' }
+  >;
+  /** The hotel this turn was about (rooms looked at, a proposal, a cancellation): whose staff can see the chat. */
+  focusHotelId: string | null;
+  focusBookingId: string | null;
+  /** The hotel the conversation was already about, for request_staff when the model names none. */
+  conversationHotelId: string | null;
+  /** The model asked for a person (request_staff): the chat goes to this hotel's staff once the turn is stored. */
+  staffRequest: { hotelId: string; hotelName: string; reason: string } | null;
 }
 
 /**
@@ -241,6 +254,53 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
 ];
 
+/**
+ * The knowledge tool (3.4.5): offered always. Its passages come from the platform's articles and, with a hotel, that
+ * hotel's own description and room types.
+ */
+export const KNOWLEDGE_TOOL: FunctionDeclaration = {
+  name: 'search_knowledge',
+  description:
+    'Tìm trong kho tri thức của StayReco: chính sách đặt, huỷ, hoàn tiền, thanh toán, ví, StayMiles, voucher, nhận/trả phòng, khiếu nại; và mô tả, tiện nghi, giờ nhận/trả phòng của một khách sạn khi truyền hotelId. Trả về các đoạn văn kèm tiêu đề nguồn.',
+  parametersJsonSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Câu hỏi của khách, viết lại ngắn gọn bằng tiếng Việt.',
+      },
+      hotelId: {
+        type: 'string',
+        description:
+          'Khách sạn đang nói tới (nếu có), để tìm cả mô tả và phòng của khách sạn đó.',
+      },
+    },
+    required: ['query'],
+  },
+};
+
+/** The handoff tool (3.8.1): offered only while the admin allows handing chats to staff. */
+export const STAFF_TOOL: FunctionDeclaration = {
+  name: 'request_staff',
+  description:
+    'Chuyển cuộc trò chuyện cho nhân viên của khách sạn: khi khách muốn nói chuyện với người thật, cần khách sạn xử lý việc bạn không làm được (yêu cầu đặc biệt, sự cố tại khách sạn, đổi thông tin), hoặc bạn không tìm được câu trả lời. Sau khi gọi, trợ lý dừng trả lời cuộc trò chuyện này cho tới khi nhân viên trả lại.',
+  parametersJsonSchema: {
+    type: 'object',
+    properties: {
+      hotelId: {
+        type: 'string',
+        description:
+          'Khách sạn cần gặp; bỏ trống nếu cuộc trò chuyện đang nói về một khách sạn.',
+      },
+      reason: {
+        type: 'string',
+        description: 'Khách cần gì, một câu ngắn để nhân viên đọc trước.',
+      },
+    },
+    required: ['reason'],
+  },
+};
+
 type Args = Record<string, unknown>;
 
 @Injectable()
@@ -255,6 +315,7 @@ export class AssistantTools {
     private readonly wallet: CustomerWalletService,
     private readonly bookings: BookingsService,
     private readonly cancellations: BookingCancellationService,
+    private readonly knowledge: KnowledgeService,
   ) {}
 
   /** Runs one call. Errors become a result the model can read and explain, never an exception for the customer. */
@@ -284,6 +345,10 @@ export class AssistantTools {
           return await this.myBookings(args, customer);
         case 'propose_cancellation':
           return await this.proposeCancellation(args, customer, state);
+        case 'search_knowledge':
+          return await this.searchKnowledge(args, state);
+        case 'request_staff':
+          return await this.requestStaff(args, state);
         default:
           return { error: `Không có công cụ ${name}` };
       }
@@ -303,6 +368,65 @@ export class AssistantTools {
       }
       throw err;
     }
+  }
+
+  /** Passages of the knowledge base (3.4.5); what was used is kept to show as the answer's sources. */
+  private async searchKnowledge(args: Args, state: TurnState) {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (!query) return { error: 'Cần query' };
+    const hotelId =
+      typeof args.hotelId === 'string' && args.hotelId ? args.hotelId : null;
+    const hits = await this.knowledge.search(query, {
+      hotelId: hotelId ?? state.conversationHotelId,
+    });
+    for (const h of hits) {
+      state.sources.set(`${h.sourceType}:${h.sourceId}`, {
+        title: h.title,
+        sourceType: h.sourceType,
+      });
+    }
+    if (hotelId) state.focusHotelId ??= hotelId;
+    return hits.length
+      ? {
+          passages: hits.map((h) => ({ source: h.title, text: h.text })),
+          note: 'Chỉ trả lời theo các đoạn này. Không có ý nào khớp câu hỏi thì nói là chưa chắc và mời khách gặp nhân viên.',
+        }
+      : {
+          passages: [],
+          note: 'Không tìm thấy. Nói thật là chưa có thông tin và mời khách gặp nhân viên khách sạn.',
+        };
+  }
+
+  /** The model hands the chat to the hotel's staff (3.8.1); the service stores it with the turn. */
+  private async requestStaff(args: Args, state: TurnState) {
+    const hotelId =
+      (typeof args.hotelId === 'string' && args.hotelId) ||
+      state.focusHotelId ||
+      state.conversationHotelId;
+    const hotel =
+      hotelId && /^[0-9a-f-]{36}$/i.test(hotelId)
+        ? await this.prisma.hotel.findFirst({
+            where: { hotelId, status: 'ACTIVE' },
+            select: { hotelId: true, name: true },
+          })
+        : null;
+    if (!hotel) {
+      return {
+        error:
+          'Chưa biết khách sạn nào. Hỏi khách muốn gặp nhân viên của khách sạn nào (hoặc của đơn đặt nào) rồi gọi lại với hotelId.',
+      };
+    }
+    state.staffRequest = {
+      hotelId: hotel.hotelId,
+      hotelName: hotel.name,
+      reason: typeof args.reason === 'string' ? args.reason.slice(0, 500) : '',
+    };
+    state.focusHotelId = hotel.hotelId;
+    return {
+      ok: true,
+      hotelName: hotel.name,
+      note: 'Đã chuyển. Báo khách nhân viên khách sạn sẽ trả lời ngay trong khung chat này; trợ lý tạm dừng.',
+    };
   }
 
   private async searchHotels(
@@ -446,6 +570,7 @@ export class AssistantTools {
       parsed.data,
     );
     const h = listing.hotel;
+    state.focusHotelId = h.id;
     for (const { roomType } of listing.roomTypes) {
       state.roomTypes.set(roomType.id, {
         hotelName: h.name,
@@ -637,6 +762,7 @@ export class AssistantTools {
       addOns: addOnLines,
     };
     state.proposal = proposal;
+    state.focusHotelId = proposal.hotelId;
     return {
       proposalId: proposal.id,
       hotel: proposal.hotelName,
@@ -789,12 +915,17 @@ export class AssistantTools {
       },
       select: {
         bookingId: true,
+        hotelId: true,
         checkInDate: true,
         checkOutDate: true,
         invoice: { select: { invoiceNumber: true } },
         hotel: { select: { name: true } },
       },
     });
+    if (booking) {
+      state.focusHotelId = booking.hotelId;
+      state.focusBookingId = booking.bookingId;
+    }
     if (!booking) {
       return {
         error: `Không tìm thấy đơn ${code} của khách. Dùng my_bookings để xem mã đúng.`,

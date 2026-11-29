@@ -334,11 +334,30 @@ export type CancellationProposal = z.infer<
   typeof cancellationProposalResponseSchema
 >;
 
+/**
+ * Who answers a conversation now (3.8.1): the AI, nobody yet (the customer asked for a person and waits), or a staff
+ * member of the hotel, in which case the AI stays silent until it is handed back.
+ */
+export const conversationHandlerResponseSchema = z
+  .object({
+    mode: z.enum(["AI", "WAITING", "STAFF"]),
+    hotelId: z.uuid().nullable().describe("The hotel the conversation is about, whose staff can see it."),
+    hotelName: z.string().nullable(),
+    staffName: z.string().nullable(),
+    requestedAt: isoDateTime().nullable().describe("When a person was asked for; null when nobody asked."),
+  })
+  .register(responseSchemas, { id: "ConversationHandler" });
+export type ConversationHandler = z.infer<typeof conversationHandlerResponseSchema>;
+
 export const assistantMessageResponseSchema = z
   .object({
     id: z.uuid(),
     role: z.enum(["USER", "ASSISTANT", "STAFF", "SYSTEM"]),
     content: z.string(),
+    author: z.string().nullable().describe("The staff member who wrote a STAFF message; null otherwise."),
+    sources: z
+      .array(z.object({ title: z.string(), sourceType: z.enum(["ARTICLE", "HOTEL", "ROOM_TYPE"]) }))
+      .describe("Knowledge the answer was written from (search_knowledge); empty when none."),
     hotels: z
       .array(assistantHotelResponseSchema)
       .describe("Hotels the reply talks about, to show as cards."),
@@ -379,7 +398,10 @@ export const assistantReplyResponseSchema = z
     message: assistantMessageResponseSchema.describe(
       "The customer's message, as stored.",
     ),
-    reply: assistantMessageResponseSchema,
+    reply: assistantMessageResponseSchema
+      .nullable()
+      .describe("The assistant's answer; null while a staff member answers instead (or one is awaited)."),
+    handler: conversationHandlerResponseSchema,
   })
   .register(responseSchemas, { id: "AssistantReply" });
 export type AssistantReply = z.infer<typeof assistantReplyResponseSchema>;
@@ -401,6 +423,7 @@ export type ConversationSummary = z.infer<
 
 export const conversationResponseSchema = conversationSummaryResponseSchema
   .extend({
+    handler: conversationHandlerResponseSchema,
     messages: z.array(assistantMessageResponseSchema).describe("Oldest first."),
   })
   .register(responseSchemas, { id: "Conversation" });

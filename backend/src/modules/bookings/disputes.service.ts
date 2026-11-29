@@ -36,6 +36,7 @@ import {
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
 import { sniffMimeType } from '../../common/upload/upload-file';
 import { Prisma } from '../../generated/prisma/client';
+import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -167,6 +168,7 @@ export class DisputesService {
     private readonly discounts: DiscountService,
     private readonly loyalty: LoyaltyService,
     private readonly storage: StorageService,
+    private readonly alerts: AlertDetectionService,
   ) {}
 
   /**
@@ -613,6 +615,10 @@ export class DisputesService {
         },
       });
     });
+
+    // A refund taken from the available balance may leave it below zero (3.8.5).
+    if (input.refundAmount)
+      await this.alerts.afterWalletChange(booking.hotelId);
 
     const code = booking.invoice!.invoiceNumber;
     const refundText = input.refundAmount

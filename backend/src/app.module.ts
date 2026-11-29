@@ -34,6 +34,9 @@ import { PreferencesModule } from './modules/preferences/preferences.module';
 import { PromotionsModule } from './modules/promotions/promotions.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
+import { AiSettingsModule } from './modules/ai-settings/ai-settings.module';
+import { AlertsModule } from './modules/alerts/alerts.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -86,6 +89,9 @@ import { PrismaModule } from './prisma/prisma.module';
     PreferencesModule,
     RecommendationsModule,
     AssistantModule,
+    AiSettingsModule,
+    KnowledgeModule,
+    AlertsModule,
     OnboardingModule,
     MarketingModule,
   ],

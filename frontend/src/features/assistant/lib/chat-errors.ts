@@ -12,6 +12,12 @@ export function chatErrorMessage(error: unknown): string {
       return "Bạn đã dùng hết lượt trò chuyện với trợ lý trong tháng này. Lượt mới có vào đầu tháng sau.";
     case "AI_REFUSED":
       return "Trợ lý không trả lời được câu này. Bạn thử hỏi theo cách khác nhé.";
+    case "AI_LIMIT_REACHED":
+      return "Bạn đã dùng hết lượt nhắn trợ lý hôm nay. Lượt mới có từ 0 giờ ngày mai.";
+    case "AI_BLOCKED_CONTENT":
+      return "Tin nhắn có từ ngữ trợ lý không hỗ trợ. Bạn diễn đạt lại giúp mình nhé.";
+    case "HANDOFF_NOT_ALLOWED":
+      return "Chưa chuyển được cho nhân viên: hãy hỏi trợ lý về một khách sạn hoặc đơn đặt cụ thể trước, hoặc gọi số điện thoại của khách sạn.";
     case "CONVERSATION_NOT_FOUND":
       return "Không tìm thấy cuộc trò chuyện này. Hãy bắt đầu cuộc trò chuyện mới.";
     case "BOOKING_PROPOSAL_INVALID":

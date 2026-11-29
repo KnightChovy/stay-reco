@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   Post,
@@ -15,8 +16,14 @@ import {
   bookingResponseSchema,
   conversationResponseSchema,
   conversationSummaryResponseSchema,
+  requestStaffSchema,
   z,
 } from '@stayreco/shared';
+import {
+  ReqMeta,
+  type RequestMeta,
+} from '../../common/decorators/request-meta.decorator';
+import { zodDto } from '../../common/pipes/validation';
 import {
   type AuthUser,
   CurrentUser,
@@ -45,7 +52,11 @@ const MODEL_ERRORS = [
   ErrorCode.AI_UNAVAILABLE,
   ErrorCode.AI_BUDGET_EXCEEDED,
   ErrorCode.AI_REFUSED,
+  ErrorCode.AI_LIMIT_REACHED,
+  ErrorCode.AI_BLOCKED_CONTENT,
 ] as const;
+
+class RequestStaffDto extends zodDto(requestStaffSchema) {}
 
 /** The customer assistant: chat that searches, recommends and proposes bookings the customer confirms. */
 @ApiTags('assistant')
@@ -138,6 +149,37 @@ export class AssistantController {
     return streamTurn(res, (events) =>
       this.assistant.send(user, id, dto, events),
     );
+  }
+
+  @ApiOperation({
+    summary: 'Ask for a person',
+    description:
+      'Hands the chat to the staff of the hotel it is about (or `hotelId`) (3.8.1): it goes on top of their inbox and the AI stops answering. While a person answers (or is awaited), a message gets `reply: null` and `handler.mode` WAITING or STAFF; poll the conversation for their answers. 409 HANDOFF_NOT_ALLOWED when the admin switched it off, the chat is about no hotel and none is given, or a person is already asked for.',
+  })
+  @ApiData(conversationResponseSchema)
+  @ApiErrors(ErrorCode.CONVERSATION_NOT_FOUND, ErrorCode.HANDOFF_NOT_ALLOWED)
+  @Post('conversations/:id/request-staff')
+  @HttpCode(HttpStatus.OK)
+  requestStaff(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: RequestStaffDto,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.assistant.requestStaff(user, id, dto, meta);
+  }
+
+  @ApiOperation({
+    summary: 'Stop waiting for a person',
+    description:
+      'While nobody has taken the chat over, the customer goes back to the assistant.',
+  })
+  @ApiData(conversationResponseSchema)
+  @ApiErrors(ErrorCode.CONVERSATION_NOT_FOUND, ErrorCode.HANDOFF_NOT_ALLOWED)
+  @Post('conversations/:id/back-to-assistant')
+  @HttpCode(HttpStatus.OK)
+  backToAssistant(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.assistant.backToAssistant(user, id);
   }
 
   @ApiOperation({

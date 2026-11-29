@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, ArrowLeft, History, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Headset, History, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
 import type { AssistantMessage } from "@stayreco/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -95,6 +95,8 @@ export function AssistantChat({
         id: "pending",
         role: "USER",
         content: chat.pendingText,
+        author: null,
+        sources: [],
         hotels: [],
         proposal: null,
         cancellation: null,
@@ -140,7 +142,12 @@ export function AssistantChat({
         {pendingMessage && (
           <>
             <MessageRow message={pendingMessage} dates={null} now={chat.now} confirmingId={null} onConfirm={() => {}} />
-            {chat.streamText ? <StreamingBubble text={chat.streamText} /> : <TypingBubble status={chat.status} />}
+            {/* A person answers this chat: no AI typing, their reply arrives by itself. */}
+            {chat.handler && chat.handler.mode !== "AI" ? null : chat.streamText ? (
+              <StreamingBubble text={chat.streamText} />
+            ) : (
+              <TypingBubble status={chat.status} />
+            )}
           </>
         )}
         {chat.error && (
@@ -154,7 +161,8 @@ export function AssistantChat({
         )}
       </div>
       <div className="border-t border-border bg-card p-3">
-        {chat.assistantOff ? (
+        <HandlerBar chat={chat} />
+        {chat.assistantOff && chat.handler?.mode !== "STAFF" ? (
           <p className="text-center text-sm text-muted-foreground">
             Trợ lý đang tạm nghỉ.{" "}
             <Link href="/search" className="font-semibold text-primary hover:underline">
@@ -299,5 +307,56 @@ function Frame({
       </header>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Who answers the open chat (3.8.1): a button to ask the hotel's staff while the AI answers a chat about a hotel, a
+ * waiting note (with a way back to the AI), or the staff member answering.
+ */
+function HandlerBar({ chat }: { chat: ReturnType<typeof useAssistantChat> }) {
+  const handler = chat.handler;
+  if (!chat.activeId || !handler) return null;
+  if (handler.mode === "STAFF") {
+    return (
+      <p className="mb-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900" role="status">
+        <Headset className="size-4 shrink-0" aria-hidden />
+        <span>
+          <strong>{handler.staffName}</strong> của {handler.hotelName} đang trả lời bạn. Trợ lý AI tạm dừng.
+        </span>
+      </p>
+    );
+  }
+  if (handler.mode === "WAITING") {
+    return (
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+        <span className="flex items-center gap-2">
+          <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
+          Đang chờ nhân viên {handler.hotelName}. Bạn cứ nhắn, nhân viên sẽ đọc.
+        </span>
+        <button
+          type="button"
+          onClick={chat.backToAssistant}
+          disabled={chat.leavingStaff}
+          className="min-h-8 font-semibold underline disabled:opacity-60"
+        >
+          Quay lại trợ lý AI
+        </button>
+      </div>
+    );
+  }
+  if (!handler.hotelId) return null;
+  return (
+    <div className="mb-2 flex justify-end">
+      <button
+        type="button"
+        onClick={() => chat.requestStaff()}
+        disabled={chat.requestingStaff || chat.sending}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-60"
+      >
+        {chat.requestingStaff ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Headset className="size-3.5" aria-hidden />}
+        Gặp nhân viên {handler.hotelName}
+      </button>
+    </div>
   );
 }

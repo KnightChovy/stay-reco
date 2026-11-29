@@ -156,6 +156,16 @@ const auditActionLabels: Record<string, string> = {
   LOYALTY_POINTS_SPENT: "Dùng điểm thưởng",
   LOYALTY_POINTS_REFUNDED: "Hoàn điểm thưởng",
   LOYALTY_POINTS_REVOKED: "Thu lại điểm thưởng",
+  AI_SETTINGS_UPDATED: "Đổi cấu hình AI",
+  AI_API_KEY_CHANGED: "Đổi khóa API AI",
+  KNOWLEDGE_ARTICLE_CHANGED: "Sửa kho tri thức AI",
+  CONVERSATION_HANDOFF_REQUESTED: "Khách yêu cầu gặp nhân viên",
+  CONVERSATION_TAKEN_OVER: "Nhân viên tiếp quản cuộc trò chuyện",
+  CONVERSATION_HANDED_BACK: "Nhân viên trả cuộc trò chuyện cho AI",
+  ALERT_RAISED: "Hệ thống phát hiện bất thường",
+  ALERT_TAKEN: "Nhân viên nhận xử lý cảnh báo",
+  ALERT_RESOLVED: "Đóng cảnh báo",
+  ALERT_SETTINGS_UPDATED: "Đổi ngưỡng cảnh báo đánh giá",
 };
 
 export const actionLabel = (action: string) => auditActionLabels[action] ?? action;

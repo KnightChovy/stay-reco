@@ -224,12 +224,26 @@ export const ErrorCode = {
   AI_BUDGET_EXCEEDED: 'AI_BUDGET_EXCEEDED',
   /** The model declined to write what was asked for. */
   AI_REFUSED: 'AI_REFUSED',
+  /** The admin's limit on AI use was reached (messages per day); it resets with the next period (MSG24). */
+  AI_LIMIT_REACHED: 'AI_LIMIT_REACHED',
+  /** The message holds a word the admin blocked for the assistant. */
+  AI_BLOCKED_CONTENT: 'AI_BLOCKED_CONTENT',
+  /** No knowledge article with this id. */
+  KNOWLEDGE_ARTICLE_NOT_FOUND: 'KNOWLEDGE_ARTICLE_NOT_FOUND',
 
   // Assistant (phase 5)
   /** The conversation doesn't exist, or belongs to another customer. */
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
   /** No answer of the assistant with this id in the conversation. */
   MESSAGE_NOT_FOUND: 'MESSAGE_NOT_FOUND',
+  /** Handing a chat to staff is off, the chat has no hotel to hand it to, or it already waits for or has one. */
+  HANDOFF_NOT_ALLOWED: 'HANDOFF_NOT_ALLOWED',
+  /** Another staff member answers this conversation, or nobody took it over yet: take it over first. */
+  CONVERSATION_HANDLER_CONFLICT: 'CONVERSATION_HANDLER_CONFLICT',
+  /** No alert with this id at a hotel the caller can see. */
+  ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',
+  /** Taking an alert someone took, or closing one already closed. */
+  ALERT_STATUS_CONFLICT: 'ALERT_STATUS_CONFLICT',
   /** No booking proposal with this id in the conversation. */
   BOOKING_PROPOSAL_NOT_FOUND: 'BOOKING_PROPOSAL_NOT_FOUND',
   /** The proposal was already confirmed, or has expired; ask the assistant for a new one. */

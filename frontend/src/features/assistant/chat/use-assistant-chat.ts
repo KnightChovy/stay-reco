@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { getApiErrorCode } from "@/lib/api-error";
 import { useAuthStore } from "@/lib/auth-store";
 import {
+  useBackToAssistant,
   useConfirmCancellation,
   useConfirmProposal,
+  useRequestStaff,
   useConversation,
   useConversations,
   useRateMessage,
@@ -82,6 +84,8 @@ export function useAssistantChat(initialId?: string | null) {
   const confirm = useConfirmProposal();
   const cancel = useConfirmCancellation();
   const rate = useRateMessage();
+  const askStaff = useRequestStaff();
+  const backToAi = useBackToAssistant();
 
   // Forget it in storage too, so the next visit starts clean (an external store, not React state).
   useEffect(() => {
@@ -166,9 +170,34 @@ export function useAssistantChat(initialId?: string | null) {
     [activeId, rate],
   );
 
+  const handler = conversation.data?.handler ?? null;
+
+  const requestStaff = useCallback(
+    (reason?: string) => {
+      if (!activeId || askStaff.isPending) return;
+      setError(null);
+      askStaff.mutate(
+        { conversationId: activeId, reason },
+        { onError: (staffError) => setError(chatErrorMessage(staffError)) },
+      );
+    },
+    [activeId, askStaff],
+  );
+
+  const backToAssistant = useCallback(() => {
+    if (!activeId || backToAi.isPending) return;
+    setError(null);
+    backToAi.mutate(activeId, { onError: (backError) => setError(chatErrorMessage(backError)) });
+  }, [activeId, backToAi]);
+
   return {
     user,
     isCustomer,
+    handler,
+    requestStaff,
+    requestingStaff: askStaff.isPending,
+    backToAssistant,
+    leavingStaff: backToAi.isPending,
     activeId,
     setActiveId,
     startNew: () => setActiveId(null),

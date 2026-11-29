@@ -130,3 +130,15 @@ export async function confirmCancellation(conversationId: string, proposalId: st
   });
   return data.data;
 }
+
+/** Asks for a person (3.8.1): the chat goes to the staff of the hotel it is about, or of `hotelId`. */
+export async function requestStaff(conversationId: string, input: { hotelId?: string; reason?: string }) {
+  const { data } = await api.post<APIResponse<Conversation>>(`/conversations/${conversationId}/request-staff`, input);
+  return data.data;
+}
+
+/** Stops waiting for a person while nobody has taken the chat yet. */
+export async function backToAssistant(conversationId: string) {
+  const { data } = await api.post<APIResponse<Conversation>>(`/conversations/${conversationId}/back-to-assistant`);
+  return data.data;
+}

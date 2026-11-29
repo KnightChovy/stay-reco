@@ -165,10 +165,52 @@ UC78, SRS 3.16.4, decision M10: **read-only**. The values are server environment
     { "name": "WEBHOOK_RECEIVED", "ok": false, "message": "No webhook in the last 7 days" } ] }
 ```
 
+## System AI settings (UC81)
+
+SRS 3.16.8. Until the admin saves anything the server environment decides (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`, `AI_MONTHLY_BUDGET_USD`, `AI_ASSISTANT_MONTHLY_BUDGET_USD`). Saved settings are one `ai_config` row (`platform.ai`, JSON), the key another (`platform.apiKey`, AES-256-GCM with `BENEFICIARY_ENCRYPTION_KEY`); every server reads them again within 15 seconds.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/admin/ai-settings` | - | `AiSettings`: switches, models (`modelOptions` are the priced ones), the key (`configured`, `source` ADMIN or ENVIRONMENT, `masked`: last 4 only), limits, safety, this month's `usage` (cost, calls, tokens, average latency, assistant messages today, 👍 of answers), the `knowledge` index |
+| PATCH | `/admin/ai-settings` | any subset of `updateAiSettingsSchema` | `AiSettings`; audited `AI_SETTINGS_UPDATED` with before and after |
+| PUT | `/admin/ai-settings/api-key` | `{ apiKey }` | `AiSettings`; audited `AI_API_KEY_CHANGED` with the last 4 characters only |
+| DELETE | `/admin/ai-settings/api-key` | - | Back to `GEMINI_API_KEY` |
+| POST | `/admin/ai-settings/sandbox` | `{ prompt, useKnowledge }` | `AiSandboxResult`: the text, model, latency, cost, the knowledge given to the model, or `blockedTerm` when a banned word stopped it |
+
+What each setting does:
+
+| Setting | Effect |
+|---|---|
+| `assistantEnabled` / `marketingEnabled` | Off: `503 AI_UNAVAILABLE` for the assistant / the AI writer and pictures |
+| `handoffEnabled` | Off: no `request_staff` tool, `request-staff` answers 409 |
+| `groundedAnswers` | On: the assistant must answer policy questions from `search_knowledge` only |
+| `models.assistant`, `.marketing`, `.image` | The Gemini model of each function; a name with no known price is billed at the dearest rate |
+| `limits.assistantMessagesPerDay` | Per customer, Vietnam day; over it `429 AI_LIMIT_REACHED` (MSG24) until midnight |
+| `limits.assistantMonthlyUsd`, `limits.marketingMonthlyUsd` | Monthly caps per customer and per hotel; over them `403 AI_BUDGET_EXCEEDED` |
+| `safety.level` | `STRICT`, `BALANCED`, `RELAXED`: Gemini's block threshold on harassment, hate, sexual and dangerous content |
+| `safety.blockedTerms` | Words refused before the model (`400 AI_BLOCKED_CONTENT`), ignoring case and accents |
+
+## Knowledge base (3.4.5)
+
+Articles the assistant answers policy questions from; 8 are seeded by the migration (booking and payment, wallet, cancellation, refunds, StayMiles, vouchers, stays and no-shows, disputes and reviews).
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/admin/knowledge-categories` | - | `KnowledgeCategory[]` |
+| GET | `/admin/knowledge-articles` | - | `KnowledgeArticle[]` with `chunks`, `embeddedChunks`, `indexedAt` |
+| POST | `/admin/knowledge-articles` | `{ categoryId, title, content, isPublished }` | Indexed at once |
+| PATCH | `/admin/knowledge-articles/:id` | any subset | Chunks replaced; unpublishing removes them |
+| DELETE | `/admin/knowledge-articles/:id` | - | 204; chunks go with it |
+| GET | `/admin/knowledge/search?q=&hotelId=` | - | `KnowledgeHit[]`, what `search_knowledge` returns, with `method` VECTOR or KEYWORD |
+| POST | `/admin/knowledge/reindex` | - | Everything stale indexed now |
+
+The pipeline: a source (an article, an active hotel, a room type of an active hotel) is split into chunks of whole paragraphs (about 800 characters), each embedded by `gemini-embedding-001` at 768 dimensions and stored in `content_embedding` (pgvector, HNSW cosine index) with a link to its source and the source's `updated_at`. A minute job (`KnowledgeIndexJob`, 40 sources a run) indexes what changed since and removes what is no longer published or active; deleting a source cascades. Without a key chunks are stored without vectors and searched by words; the job adds vectors once a key is set.
+
 ## Common error codes
 
 | Group | Codes |
 |---|---|
+| AI settings, knowledge | `KNOWLEDGE_ARTICLE_NOT_FOUND`, `AI_UNAVAILABLE`, `AI_REFUSED` |
 | Users, partners | `USER_NOT_FOUND`, `ACCOUNT_STATUS_CONFLICT`, `PARTNER_NOT_FOUND`, `PARTNER_STATUS_CONFLICT` |
 | Suspension requests | `SUSPENSION_REQUEST_NOT_FOUND`, `SUSPENSION_STATUS_CONFLICT` |
 | Every route | `VALIDATION_ERROR` (missing reason, bad period, rate outside 8–15), `FORBIDDEN` |

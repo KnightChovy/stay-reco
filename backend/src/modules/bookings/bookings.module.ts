@@ -1,4 +1,5 @@
 import { AddOnsModule } from '../add-ons/add-ons.module';
+import { AlertsModule } from '../alerts/alerts.module';
 import { Module, forwardRef } from '@nestjs/common';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { PromotionsModule } from '../promotions/promotions.module';
@@ -33,6 +34,7 @@ import { SettlementService } from './settlement.service';
     PromotionsModule,
     LoyaltyModule,
     AddOnsModule,
+    AlertsModule,
   ],
   controllers: [
     BookingsController,

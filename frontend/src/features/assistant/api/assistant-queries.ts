@@ -27,6 +27,31 @@ export function useConversation(id: string | null, enabled = true) {
     queryFn: () => assistantService.getConversation(id!),
     enabled: !!id && enabled,
     retry: false,
+    // While a hotel's staff answers (or is awaited), their replies arrive without the customer sending anything.
+    refetchInterval: (query) => (query.state.data && query.state.data.handler.mode !== "AI" ? 4000 : false),
+  });
+}
+
+/** "Gặp nhân viên": the conversation now waits for the hotel's staff. */
+export function useRequestStaff() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, reason }: { conversationId: string; reason?: string }) =>
+      assistantService.requestStaff(conversationId, reason ? { reason } : {}),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(assistantKeys.conversation(conversation.id), conversation);
+    },
+  });
+}
+
+/** "Quay lại trợ lý AI" while nobody took the chat. */
+export function useBackToAssistant() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => assistantService.backToAssistant(conversationId),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(assistantKeys.conversation(conversation.id), conversation);
+    },
   });
 }
 
@@ -48,18 +73,21 @@ export function useSendAssistantMessage() {
       handlers: assistantService.StreamHandlers;
     }) => assistantService.streamMessage(conversationId, content, handlers),
     onSuccess: (reply: AssistantReply, { conversationId }) => {
+      // While staff answer, there is no reply: only the customer's message is added.
+      const added = reply.reply ? [reply.message, reply.reply] : [reply.message];
+      const updatedAt = (reply.reply ?? reply.message).createdAt;
       queryClient.setQueryData<Conversation>(assistantKeys.conversation(reply.conversationId), (current) => {
-        if (current) return { ...current, messages: [...current.messages, reply.message, reply.reply], updatedAt: reply.reply.createdAt };
+        if (current) return { ...current, messages: [...current.messages, ...added], handler: reply.handler, updatedAt };
         if (conversationId) return current;
         // A brand-new conversation: build it from the reply so the thread shows at once.
         const summary: ConversationSummary = {
           id: reply.conversationId,
-          status: "OPEN",
+          status: reply.handler.mode === "AI" ? "OPEN" : "ESCALATED",
           preview: reply.message.content.slice(0, 120),
           createdAt: reply.message.createdAt,
-          updatedAt: reply.reply.createdAt,
+          updatedAt,
         };
-        return { ...summary, messages: [reply.message, reply.reply] };
+        return { ...summary, handler: reply.handler, messages: added };
       });
       void queryClient.invalidateQueries({ queryKey: assistantKeys.conversations() });
     },

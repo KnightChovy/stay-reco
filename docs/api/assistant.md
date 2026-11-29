@@ -101,13 +101,16 @@ The assistant chat has no spend cap unless `AI_ASSISTANT_MONTHLY_BUDGET_USD` is 
 | `MESSAGE_NOT_FOUND` (404) | Feedback on a message that is not an answer of the assistant in this conversation |
 | `BOOKING_PROPOSAL_NOT_FOUND` (404) | No booking or cancellation proposal with this id in the conversation |
 | `BOOKING_PROPOSAL_INVALID` (409) | Already confirmed, or expired (both kinds of proposal) |
-| `AI_UNAVAILABLE` (503), `AI_BUDGET_EXCEEDED` (403), `AI_REFUSED` (403) | The model is off, the budget is used up, or the model declined |
+| `AI_UNAVAILABLE` (503), `AI_BUDGET_EXCEEDED` (403), `AI_REFUSED` (403) | The model is off (no key, or the admin switched the assistant off), the budget is used up, or the model declined |
+| `AI_LIMIT_REACHED` (429) | The customer sent the admin's daily number of messages; it resets at midnight, Vietnam time |
+| `AI_BLOCKED_CONTENT` (400) | The message holds a word the admin blocked (case and accents ignored); the model is not called |
+| `HANDOFF_NOT_ALLOWED` (409) | `request-staff` while handing chats to staff is off, the chat is about no hotel and none is given, or a person is already asked for |
 | `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `BOOKING_PRICE_CHANGED`, `VOUCHER_*` | From the booking, on confirm |
 | `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED` | From the cancellation, on confirm |
 
 ## What the assistant can do
 
-The model is given nine tools, all read-only, each going through the same service and validation as the matching public endpoint. Booking and cancelling are only proposed; the customer's click does them.
+The model is given eleven tools (ten when the admin switched handing chats to staff off), all read-only, each going through the same service and validation as the matching public endpoint. Booking and cancelling are only proposed; the customer's click does them.
 
 | Tool | Does | Same as |
 |---|---|---|
@@ -120,7 +123,41 @@ The model is given nine tools, all read-only, each going through the same servic
 | `my_wallet` | Wallet balance, StayMiles points, their value and the tier (points null when no programme runs) | `GET /me/wallet`, `GET /me/loyalty` |
 | `my_bookings` | The customer's bookings by tab or all: code, hotel, dates, status, payment status, total | `GET /me/bookings` |
 | `propose_cancellation` | Prices cancelling one of the customer's bookings, found by its code among their own; makes the cancellation proposal | `GET /bookings/:id/cancellation-quote` |
+| `search_knowledge` | Passages of the knowledge base (SRS 3.4.5): the platform's articles (policies, payment, wallet, StayMiles, disputes), and with `hotelId` that hotel's description and room types. By meaning (pgvector) when the model is reachable, else by words. The answer's `sources` list what was used. While the admin keeps `groundedAnswers` on, the instructions require it for any policy question | `GET /admin/knowledge/search` |
+| `request_staff` | Hands the chat to the staff of a hotel (the one named, else the one the chat is about) with a short reason; the AI then stays silent (see [Staff inbox](#staff-inbox)) | `POST /conversations/:id/request-staff` |
 
 Every call is logged in `ai_function_call` (arguments, result, duration) against the reply it led to, and every model call in `ai_usage` against the customer.
 
 **Ids never reach the customer.** The ids of hotels, room types and proposals shown earlier are handed to the model as lookup data in its system instruction, not in its own past turns (written there, the model learned to copy such notes, ids and all, into its answers). An answer is also cleaned before it is stored, and when stored answers are read back, of any line that looks like an internal note (`[Đã hiển thị …]`, a bracketed line with `hotelId=`, `roomTypeId=` or a UUID): `backend/src/modules/assistant/assistant-text.ts`.
+
+## Staff inbox
+
+SRS 3.8.1, UC40, UC41. A chat is **about a hotel** once the assistant looked at its rooms, proposed a booking there, priced a cancellation of a booking there, or was asked for its staff; that hotel's staff then see it. `Conversation.handler` (also on every `AssistantReply`) says who answers:
+
+| `handler.mode` | Who answers | A customer message |
+|---|---|---|
+| `AI` | The assistant | Answered as usual |
+| `WAITING` | Nobody yet: a person was asked for (`requestedAt`) | Stored, `reply: null`; the AI stays silent |
+| `STAFF` | `staffName` of `hotelName` | Stored, `reply: null`; the staff member is notified when it waits on them |
+
+Customer side (`CUSTOMER`):
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/conversations/:id/request-staff` | `{ hotelId?, reason? }` (`requestStaffSchema`) | `Conversation` (WAITING, with a SYSTEM line) |
+| POST | `/conversations/:id/back-to-assistant` | - | `Conversation` (AI again); only while nobody took it |
+
+While the mode is not `AI` the client polls `GET /conversations/:id` (the web every 4 seconds). Staff messages have `role: "STAFF"` and `author`.
+
+Hotel side: the owner, or staff with `CUSTOMER_CARE` (others 403, other hotels 404).
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/hotels/:hotelId/inbox?filter=all\|waiting\|mine\|ai` | - | `InboxConversationSummary[]`, paginated; those that asked for a person first, then the latest |
+| GET | `/hotels/:hotelId/inbox/count` | - | `{ waiting, mine }` |
+| GET | `/hotels/:hotelId/inbox/:id` | - | `InboxConversation`: the thread, the customer's contact, the booking it is about (else the customer's latest at the hotel), `handledByMe` |
+| POST | `/hotels/:hotelId/inbox/:id/take-over` | - | The caller answers; the AI stops. Taken already: `409 CONVERSATION_HANDLER_CONFLICT` |
+| POST | `/hotels/:hotelId/inbox/:id/messages` | `{ content }` | Only who took it over (else 409); the customer is notified once per reply |
+| POST | `/hotels/:hotelId/inbox/:id/hand-back` | - | Back to the AI, which reads the staff's replies in its history |
+
+Asking for staff notifies the hotel's `CUSTOMER_CARE` staff (link `/staff/inbox?c=<id>`) and the owner. Each step is audited (`CONVERSATION_HANDOFF_REQUESTED`, `CONVERSATION_TAKEN_OVER`, `CONVERSATION_HANDED_BACK`).

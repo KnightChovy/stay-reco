@@ -298,6 +298,29 @@ The "Rút tiền" pop-up of the revenue page (UC59, SRS 3.13.5). Status: `BE Don
 - **List**: newest first; `status` may be repeated (`PENDING`, `PAID`, `REJECTED`, `CANCELLED`). `PAYOUT_NOT_FOUND` for a withdrawal of another hotel.
 - Staff get `403 FORBIDDEN`; another partner gets `404 HOTEL_NOT_FOUND`.
 
+## Alerts
+
+SRS 3.8.4-3.8.5, UC42. The detection job runs after each new booking, each hold that expired unpaid, each new review and each dispute refund taken from the hotel wallet, and raises one alert per thing found (`dedupe_key`; a growing burst updates its alert):
+
+| Type | When | Severity |
+|---|---|---|
+| `BOOKING_BURST` | 3 bookings by one account at the hotel within an hour (`ALERT_RULES`) | MEDIUM, HIGH from 5 |
+| `PAYMENT_FAILURES` | 3 holds by one account at the hotel expired unpaid within 24 hours | MEDIUM |
+| `LOW_RATING` | A review rated strictly below the hotel's threshold (3.0 until the owner changes it) | MEDIUM, HIGH at 2 or less |
+| `NEGATIVE_BALANCE` | The wallet's available balance below zero | HIGH |
+
+The owner and staff with `BOOKING` or `CUSTOMER_CARE` are notified (type `ALERT`) and handle them; others get 403.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/hotels/:hotelId/alerts?status=ACTIVE\|OPEN\|IN_PROGRESS\|RESOLVED` | - | `HotelAlert[]` paginated; `ACTIVE` (default) puts the severe first |
+| GET | `/hotels/:hotelId/alert-settings` | - | `{ ratingThreshold, open, inProgress }` |
+| PUT | `/hotels/:hotelId/alert-settings` | `{ ratingThreshold }` (1-5, halves), owner only | The same |
+| POST | `/alerts/:id/take` | - | OPEN → IN_PROGRESS; else `409 ALERT_STATUS_CONFLICT` |
+| POST | `/alerts/:id/resolve` | `{ note }` | Closed with the note; an open one is taken and closed at once, one someone else took is theirs (409) |
+
+Audited: `ALERT_RAISED`, `ALERT_TAKEN`, `ALERT_RESOLVED`, `ALERT_SETTINGS_UPDATED`.
+
 ## Types
 
 TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a number (at most 2 decimals), dates are ISO strings.

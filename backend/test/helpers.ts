@@ -10,6 +10,7 @@ import { BookingMailer } from '../src/modules/bookings/booking-mailer';
 import { MailMessage, MailService } from '../src/modules/mail/mail.service';
 import { PayoutMailer } from '../src/modules/payouts/payout-mailer';
 import { AccountMailer } from '../src/modules/admin/account-mailer';
+import { AiSettingsService } from '../src/modules/ai-settings/ai-settings.service';
 import { AiService } from '../src/modules/marketing/ai.service';
 import { PublisherRegistry } from '../src/modules/marketing/publishers/publisher.registry';
 import {
@@ -81,6 +82,29 @@ export const FILES = {
 };
 
 /**
+ * A stand-in embedding: the words of the text, without accents, hashed into 768 buckets and normalised. Texts that
+ * share words are close, as real embeddings of texts on the same topic are, which is enough to test the search.
+ */
+export function fakeVector(text: string): number[] {
+  const v = new Array<number>(768).fill(0);
+  const words = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+  for (const w of words) {
+    let h = 5381;
+    for (const ch of w) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+    v[h % 768] += 1;
+  }
+  if (!words.length) v[0] = 1;
+  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return v.map((x) => x / norm);
+}
+
+/**
  * Stands in for the model. Tests set `answer` to whatever the real call would have returned and read `calls` to
  * check what was asked; `budgetLeft` lets a test put a hotel over its cap without spending anything.
  */
@@ -95,6 +119,28 @@ export class FakeAi {
   };
   budgetLeft = 5;
   available = true;
+  /** Texts sent to the embedding model. */
+  embedded: string[] = [];
+  sandboxAnswer = 'Bạn được huỷ miễn phí trước hạn ghi trên đơn.';
+
+  canEmbed() {
+    return Promise.resolve(this.available);
+  }
+
+  embed(texts: string[]) {
+    this.embedded.push(...texts);
+    return Promise.resolve(texts.map(fakeVector));
+  }
+
+  sandbox(system: string, prompt: string) {
+    this.calls.push({ purpose: 'sandbox', system, prompt });
+    return Promise.resolve({
+      text: this.sandboxAnswer,
+      model: 'gemini-3.8-flash',
+      latencyMs: 12,
+      costUsd: 0.0001,
+    });
+  }
 
   budget() {
     return Promise.resolve({
@@ -210,6 +256,8 @@ export class FakeAi {
   clear() {
     this.calls = [];
     this.images = [];
+    this.embedded = [];
+    this.available = true;
     this.budgetLeft = 5;
     this.script = [];
     this.chats = [];
@@ -292,6 +340,8 @@ export async function createTestApp() {
     await app.get(PayoutMailer).idle();
     await app.get(AccountMailer).idle();
     outbox.length = 0;
+    // The settings cache would carry one test's AI settings into the next.
+    app.get(AiSettingsService).invalidate();
     storage.clear();
     ai.clear();
     publisher.clear();

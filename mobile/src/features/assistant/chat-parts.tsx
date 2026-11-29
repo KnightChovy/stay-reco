@@ -232,7 +232,8 @@ export function MessageRow({
           />
         )}
         <Text variant="caption" color={colors.onSurfaceVariant}>
-          Trợ lý StayReco · {time(message.createdAt)}
+          {message.role === 'STAFF' ? `${message.author ?? 'Nhân viên'} · nhân viên khách sạn` : 'Trợ lý StayReco'} ·{' '}
+          {time(message.createdAt)}
         </Text>
       </View>
     </View>

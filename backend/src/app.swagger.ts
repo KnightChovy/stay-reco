@@ -91,6 +91,14 @@ const TAGS: [name: string, description: string][] = [
     'The customer chat assistant: searches, recommends and proposes bookings the customer confirms with one click. Guide: docs/api/assistant.md',
   ],
   [
+    'inbox',
+    "The hotel's Unified Inbox (SRS 3.8.1): the assistant chats about the hotel, customers asking for a person first; staff with CUSTOMER_CARE take one over, write, and hand it back. Guide: docs/api/assistant.md#staff-inbox",
+  ],
+  [
+    'alerts',
+    'Unusual bookings, repeated unpaid holds, low reviews and negative wallets raised by the detection job (SRS 3.8.4-3.8.5), taken and closed with a note by staff. Guide: docs/api/partner.md#alerts',
+  ],
+  [
     'onboarding',
     "First-login preferences (destinations, hotels, views, styles, budget) saved as the customer's preferences, and the platform's welcome voucher for finishing. Guide: docs/api/onboarding.md, rules: docs/money-rules.md",
   ],

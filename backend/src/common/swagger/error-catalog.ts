@@ -363,6 +363,37 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 403,
     description: 'The model declined to write what was asked for',
   },
+  AI_LIMIT_REACHED: {
+    status: 429,
+    description:
+      "The admin's limit on assistant messages per day was reached; it resets at midnight (Vietnam)",
+  },
+  AI_BLOCKED_CONTENT: {
+    status: 400,
+    description: 'The message holds a word the admin blocked for the assistant',
+  },
+  KNOWLEDGE_ARTICLE_NOT_FOUND: {
+    status: 404,
+    description: 'No knowledge article (or category) with this id',
+  },
+  HANDOFF_NOT_ALLOWED: {
+    status: 409,
+    description:
+      'Handing the chat to staff is switched off, the chat has no hotel to hand it to, or it already waits for or has a staff member',
+  },
+  CONVERSATION_HANDLER_CONFLICT: {
+    status: 409,
+    description:
+      'Another staff member answers this conversation, or it was not taken over yet',
+  },
+  ALERT_NOT_FOUND: {
+    status: 404,
+    description: 'No alert with this id at a hotel you can see',
+  },
+  ALERT_STATUS_CONFLICT: {
+    status: 409,
+    description: 'The alert was taken by someone else, or is already closed',
+  },
   CONVERSATION_NOT_FOUND: {
     status: 404,
     description:

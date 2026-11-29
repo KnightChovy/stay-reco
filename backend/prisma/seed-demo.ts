@@ -970,6 +970,8 @@ export async function seedDemo(prisma: PrismaClient) {
                 permissions: [
                   StaffPermission.FRONT_DESK,
                   StaffPermission.BOOKING,
+                  // Answers guests in the inbox when they ask for a person (3.8.1).
+                  StaffPermission.CUSTOMER_CARE,
                 ],
               },
             },

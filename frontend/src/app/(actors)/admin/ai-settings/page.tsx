@@ -1,4 +1,6 @@
-import { AdminScreen } from '@/features/admin/admin-screen';
+import { AiSettingsScreen } from "@/features/admin/ai-settings/AiSettingsScreen";
+
+/** System AI settings (UC81, SRS 3.16.8). */
 export default function AiSettingsPage() {
-  return <AdminScreen mode="ai-settings" />;
+  return <AiSettingsScreen />;
 }
