@@ -1,13 +1,15 @@
 # First-login preferences and the welcome voucher
 
-> Rules for every API: [api-guide.md](../api-guide.md). Design and decisions W1–W10: [design/onboarding-welcome-voucher.md](../design/onboarding-welcome-voucher.md). Money: [money-rules.md §2.1, §5.4](../money-rules.md).
+> Rules for every API: [api-guide.md](../api-guide.md). Design and decisions W1–W12: [design/onboarding-welcome-voucher.md](../design/onboarding-welcome-voucher.md). Money: [money-rules.md §2.1, §5.4](../money-rules.md).
 
-When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then travel styles, room amenities, views and a budget, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform; skipping saves only that they skipped.
+When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then travel styles, room amenities, views and a budget, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform. A new customer cannot skip it (W12).
 
 ```
-NEW ──skip──→ SKIPPED ──finish──→ COMPLETED
- └──────────────finish───────────────┘
+NEW ──────────────finish──────────────→ COMPLETED
+SKIPPED (an account from before) ──finish──┘
 ```
+
+`NEW` is a customer who has not answered and has no stay. `SKIPPED` is only an account that skipped before skipping was removed (2026-11-26), or a guest who stayed before onboarding existed; it is never reached from `NEW` any more.
 
 ## Endpoints
 
