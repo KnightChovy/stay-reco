@@ -11,16 +11,31 @@ import {
   type OnboardingHotelsQuery,
   type Voucher,
 } from "@stayreco/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/features/stays/lib/format";
-import { AMENITIES, BUDGETS, STYLES } from "@/features/account/lib/preference-options";
+import {
+  AMENITIES,
+  BUDGETS,
+  STYLES,
+} from "@/features/account/lib/preference-options";
 import { describeVoucherDiscount } from "@/features/account/lib/rewards-labels";
-import { useCompleteOnboarding, useOnboardingHotels } from "../api/recommendation-queries";
+import {
+  useCompleteOnboarding,
+  useOnboardingHotels,
+} from "../api/recommendation-queries";
+import { ProfileStep } from "./ProfileStep";
 
-const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80";
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80";
 
 type Picks = {
   cities: string[];
@@ -31,9 +46,17 @@ type Picks = {
   budget: string;
 };
 
-const EMPTY: Picks = { cities: [], hotelIds: [], viewIds: [], travelStyles: [], roomAmenities: [], budget: "" };
+const EMPTY: Picks = {
+  cities: [],
+  hotelIds: [],
+  viewIds: [],
+  travelStyles: [],
+  roomAmenities: [],
+  budget: "",
+};
 
-const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+const toggle = (list: string[], id: string) =>
+  list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 
 function countPicks(picks: Picks) {
   return (
@@ -72,7 +95,8 @@ function toInput(picks: Picks): CompleteOnboardingInput {
 }
 
 /**
- * First-login preferences (docs/api/onboarding.md): destinations, then style, amenities, views and budget, then the
+ * First-login profile and preferences (docs/api/onboarding.md): the profile (`ProfileStep`: phone and date of birth
+ * required, saved at once with `PATCH /me/profile`), destinations, then style, amenities, views and budget, then the
  * hotels that fit those answers (`GET /me/onboarding/hotels`). Hotels come last so a customer cannot pick one that
  * contradicts what they just said: changing an earlier answer clears the hotels picked, since they were offered for
  * the old answers. At least `ONBOARDING_LIMITS.minPicks` picks finish it and earn the platform's welcome voucher,
@@ -93,6 +117,7 @@ export function OnboardingDialog({
 }) {
   const options = onboarding.options;
   const steps = [
+    { key: "profile", show: true },
     { key: "destinations", show: !!options?.destinations.length },
     { key: "taste", show: true },
     { key: "hotels", show: true },
@@ -109,7 +134,10 @@ export function OnboardingDialog({
   const picked = countPicks(picks);
   const enough = picked >= ONBOARDING_LIMITS.minPicks;
   const busy = complete.isPending;
-  const suggestions = useOnboardingHotels(toHotelsQuery(picks), open && step === "hotels");
+  const suggestions = useOnboardingHotels(
+    toHotelsQuery(picks),
+    open && step === "hotels",
+  );
 
   // Only when opened again from /account/preferences: closing records nothing, onboarding cannot be skipped.
   const later = () => {
@@ -130,7 +158,8 @@ export function OnboardingDialog({
     setPicks(next);
   };
   /** An earlier answer changed: the hotels picked were offered for the old answers, so they go. */
-  const answer = (next: (prev: Picks) => Picks) => edit((prev) => ({ ...next(prev), hotelIds: [] }));
+  const answer = (next: (prev: Picks) => Picks) =>
+    edit((prev) => ({ ...next(prev), hotelIds: [] }));
 
   return (
     <Dialog
@@ -156,196 +185,320 @@ export function OnboardingDialog({
                 Bước {stepIndex + 1}/{steps.length}
               </p>
               <DialogTitle className="text-lg font-bold">
-                {step === "destinations"
-                  ? "Bạn muốn đi đâu?"
-                  : step === "hotels"
-                    ? "Khách sạn hợp gu của bạn"
-                    : "Gu nghỉ dưỡng của bạn"}
+                {step === "profile"
+                  ? "Hoàn thiện hồ sơ"
+                  : step === "destinations"
+                    ? "Bạn muốn đi đâu?"
+                    : step === "hotels"
+                      ? "Khách sạn hợp gu của bạn"
+                      : "Gu nghỉ dưỡng của bạn"}
               </DialogTitle>
               <DialogDescription className="text-sm">
-                {step === "hotels" && "Dựa trên điểm đến và gu bạn vừa chọn. Tick những nơi bạn thấy thích. "}
-                Chọn ít nhất {ONBOARDING_LIMITS.minPicks} mục để StayReco gợi ý hợp gu hơn, kèm{" "}
-                <strong className="font-semibold text-foreground">voucher chào mừng</strong>.
+                {step === "profile" ? (
+                  "Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân."
+                ) : (
+                  <>
+                    {step === "hotels" &&
+                      "Dựa trên điểm đến và gu bạn vừa chọn. Tick những nơi bạn thấy thích. "}
+                    Chọn ít nhất {ONBOARDING_LIMITS.minPicks} mục để StayReco
+                    gợi ý hợp gu hơn, kèm{" "}
+                    <strong className="font-semibold text-foreground">
+                      voucher chào mừng
+                    </strong>
+                    .
+                  </>
+                )}
               </DialogDescription>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+                aria-hidden
+              >
                 <div
                   className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }}
+                  style={{
+                    width: `${((stepIndex + 1) / steps.length) * 100}%`,
+                  }}
                 />
               </div>
             </DialogHeader>
 
-            <div className="min-h-48 flex-1 overflow-y-auto px-5 py-4">
-              {step === "destinations" && options && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Điểm đến">
-                  {options.destinations.map((destination) => {
-                    const active = picks.cities.includes(destination.city);
-                    return (
-                      <PickTile
-                        key={destination.city}
-                        active={active}
-                        onClick={() => answer((prev) => ({ ...prev, cities: toggle(prev.cities, destination.city) }))}
-                        image={destination.imageUrl}
-                        title={destination.city}
-                        subtitle={`${destination.hotels} khách sạn`}
-                      />
-                    );
-                  })}
-                </div>
-              )}
+            {step === "profile" ? (
+              <ProfileStep onDone={() => setStepIndex((index) => index + 1)} />
+            ) : (
+              <>
+                <div className="min-h-48 flex-1 overflow-y-auto px-5 py-4">
+                  {step === "destinations" && options && (
+                    <div
+                      className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                      role="group"
+                      aria-label="Điểm đến"
+                    >
+                      {options.destinations.map((destination) => {
+                        const active = picks.cities.includes(destination.city);
+                        return (
+                          <PickTile
+                            key={destination.city}
+                            active={active}
+                            onClick={() =>
+                              answer((prev) => ({
+                                ...prev,
+                                cities: toggle(prev.cities, destination.city),
+                              }))
+                            }
+                            image={destination.imageUrl}
+                            title={destination.city}
+                            subtitle={`${destination.hotels} khách sạn`}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
 
-              {step === "hotels" &&
-                (suggestions.isPending ? (
-                  <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
-                    <Loader2 className="size-4 animate-spin" aria-hidden /> Đang tìm khách sạn hợp gu…
-                  </div>
-                ) : suggestions.isError ? (
-                  <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
-                    <p role="alert">{getApiErrorMessage(suggestions.error)}</p>
-                    <Button type="button" variant="outline" className="h-10 px-4" onClick={() => void suggestions.refetch()}>
-                      Thử lại
-                    </Button>
-                  </div>
-                ) : !suggestions.data.length ? (
-                  <p className="flex min-h-40 items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                    Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi
-                    điểm đến hay phong cách.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="group" aria-label="Khách sạn hợp gu">
-                    {suggestions.data.map((hotel) => {
-                      const active = picks.hotelIds.includes(hotel.id);
-                      return (
-                        <PickTile
-                          key={hotel.id}
-                          active={active}
-                          onClick={() => edit((prev) => ({ ...prev, hotelIds: toggle(prev.hotelIds, hotel.id) }))}
-                          image={hotel.imageUrl}
-                          title={hotel.name}
-                          subtitle={
-                            <span className="flex flex-col gap-1">
-                              <span className="flex items-center gap-1">
-                                <MapPin className="size-3" aria-hidden /> {hotel.city}
-                                {hotel.rating !== null && (
-                                  <>
-                                    <Star className="ml-1 size-3 fill-amber-400 text-amber-400" aria-hidden />
-                                    {hotel.rating.toFixed(1)}
-                                  </>
-                                )}
-                              </span>
-                              {hotel.pricePerNightFrom !== null && (
-                                <span className={cn(hotel.overBudget && "font-semibold text-amber-700")}>
-                                  Từ {formatMoney(hotel.pricePerNightFrom)}/đêm{hotel.overBudget && " · trên ngân sách"}
+                  {step === "hotels" &&
+                    (suggestions.isPending ? (
+                      <div
+                        className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground"
+                        role="status"
+                      >
+                        <Loader2 className="size-4 animate-spin" aria-hidden />{" "}
+                        Đang tìm khách sạn hợp gu…
+                      </div>
+                    ) : suggestions.isError ? (
+                      <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
+                        <p role="alert">
+                          {getApiErrorMessage(suggestions.error)}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-10 px-4"
+                          onClick={() => void suggestions.refetch()}
+                        >
+                          Thử lại
+                        </Button>
+                      </div>
+                    ) : !suggestions.data.length ? (
+                      <p className="flex min-h-40 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                        Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu
+                        này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi điểm
+                        đến hay phong cách.
+                      </p>
+                    ) : (
+                      <div
+                        className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                        role="group"
+                        aria-label="Khách sạn hợp gu"
+                      >
+                        {suggestions.data.map((hotel) => {
+                          const active = picks.hotelIds.includes(hotel.id);
+                          return (
+                            <PickTile
+                              key={hotel.id}
+                              active={active}
+                              onClick={() =>
+                                edit((prev) => ({
+                                  ...prev,
+                                  hotelIds: toggle(prev.hotelIds, hotel.id),
+                                }))
+                              }
+                              image={hotel.imageUrl}
+                              title={hotel.name}
+                              subtitle={
+                                <span className="flex flex-col gap-1">
+                                  <span className="flex items-center gap-1">
+                                    <MapPin className="size-3" aria-hidden />{" "}
+                                    {hotel.city}
+                                    {hotel.rating !== null && (
+                                      <>
+                                        <Star
+                                          className="ml-1 size-3 fill-amber-400 text-amber-400"
+                                          aria-hidden
+                                        />
+                                        {hotel.rating.toFixed(1)}
+                                      </>
+                                    )}
+                                  </span>
+                                  {hotel.pricePerNightFrom !== null && (
+                                    <span
+                                      className={cn(
+                                        hotel.overBudget &&
+                                          "font-semibold text-amber-700",
+                                      )}
+                                    >
+                                      Từ {formatMoney(hotel.pricePerNightFrom)}
+                                      /đêm
+                                      {hotel.overBudget && " · trên ngân sách"}
+                                    </span>
+                                  )}
+                                  {hotel.matches.length > 0 && (
+                                    <span className="line-clamp-2 text-primary">
+                                      Hợp: {hotel.matches.join(" · ")}
+                                    </span>
+                                  )}
                                 </span>
-                              )}
-                              {hotel.matches.length > 0 && (
-                                <span className="line-clamp-2 text-primary">Hợp: {hotel.matches.join(" · ")}</span>
-                              )}
-                            </span>
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
+
+                  {step === "taste" && (
+                    <div className="space-y-5">
+                      <ChipGroup
+                        label="Phong cách du lịch"
+                        items={STYLES.map((style) => ({
+                          id: style.id,
+                          label: style.title,
+                        }))}
+                        selected={picks.travelStyles}
+                        onToggle={(id) =>
+                          answer((prev) => ({
+                            ...prev,
+                            travelStyles: toggle(prev.travelStyles, id),
+                          }))
+                        }
+                      />
+                      <ChipGroup
+                        label="Tiện nghi ưu tiên"
+                        items={AMENITIES}
+                        selected={picks.roomAmenities}
+                        onToggle={(id) =>
+                          answer((prev) => ({
+                            ...prev,
+                            roomAmenities: toggle(prev.roomAmenities, id),
+                          }))
+                        }
+                      />
+                      {!!options?.views.length && (
+                        <ChipGroup
+                          label="Tầm nhìn yêu thích"
+                          items={options.views.map((view) => ({
+                            id: view.id,
+                            label: view.name,
+                          }))}
+                          selected={picks.viewIds}
+                          onToggle={(id) =>
+                            answer((prev) => ({
+                              ...prev,
+                              viewIds: toggle(prev.viewIds, id),
+                            }))
                           }
                         />
-                      );
-                    })}
-                  </div>
-                ))}
-
-              {step === "taste" && (
-                <div className="space-y-5">
-                  <ChipGroup
-                    label="Phong cách du lịch"
-                    items={STYLES.map((style) => ({ id: style.id, label: style.title }))}
-                    selected={picks.travelStyles}
-                    onToggle={(id) => answer((prev) => ({ ...prev, travelStyles: toggle(prev.travelStyles, id) }))}
-                  />
-                  <ChipGroup
-                    label="Tiện nghi ưu tiên"
-                    items={AMENITIES}
-                    selected={picks.roomAmenities}
-                    onToggle={(id) => answer((prev) => ({ ...prev, roomAmenities: toggle(prev.roomAmenities, id) }))}
-                  />
-                  {!!options?.views.length && (
-                    <ChipGroup
-                      label="Tầm nhìn yêu thích"
-                      items={options.views.map((view) => ({ id: view.id, label: view.name }))}
-                      selected={picks.viewIds}
-                      onToggle={(id) => answer((prev) => ({ ...prev, viewIds: toggle(prev.viewIds, id) }))}
-                    />
-                  )}
-                  <fieldset className="space-y-2">
-                    <legend className="text-sm font-bold text-foreground">Ngân sách mỗi đêm</legend>
-                    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Ngân sách mỗi đêm">
-                      {BUDGETS.map((budget) => (
-                        <button
-                          key={budget.id || "none"}
-                          type="button"
-                          role="radio"
-                          aria-checked={picks.budget === budget.id}
-                          onClick={() => answer((prev) => ({ ...prev, budget: budget.id }))}
-                          className={cn(
-                            "min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors",
-                            picks.budget === budget.id
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
-                          )}
+                      )}
+                      <fieldset className="space-y-2">
+                        <legend className="text-sm font-bold text-foreground">
+                          Ngân sách mỗi đêm
+                        </legend>
+                        <div
+                          className="flex flex-wrap gap-2"
+                          role="radiogroup"
+                          aria-label="Ngân sách mỗi đêm"
                         >
-                          {budget.label}
-                        </button>
-                      ))}
+                          {BUDGETS.map((budget) => (
+                            <button
+                              key={budget.id || "none"}
+                              type="button"
+                              role="radio"
+                              aria-checked={picks.budget === budget.id}
+                              onClick={() =>
+                                answer((prev) => ({
+                                  ...prev,
+                                  budget: budget.id,
+                                }))
+                              }
+                              className={cn(
+                                "min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors",
+                                picks.budget === budget.id
+                                  ? "border-primary bg-primary text-primary-foreground"
+                                  : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
+                              )}
+                            >
+                              {budget.label}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
                     </div>
-                  </fieldset>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <div className="border-t border-border px-5 py-3">
-              {complete.error && (
-                <p role="alert" className="mb-2 text-sm text-destructive">
-                  {getApiErrorMessage(complete.error)}
-                </p>
-              )}
-              <div className="flex items-center gap-2">
-                {!required && (
-                  <Button type="button" variant="ghost" className="h-10 px-3" onClick={later} disabled={busy}>
-                    Để sau
-                  </Button>
-                )}
-                <span className="ml-auto hidden text-xs text-muted-foreground sm:inline" aria-live="polite">
-                  Đã chọn {picked}
-                  {!enough && ` · cần thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
-                </span>
-                {stepIndex > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="ml-auto h-10 px-4 sm:ml-0"
-                    onClick={() => setStepIndex((index) => index - 1)}
-                    disabled={busy}
-                  >
-                    Quay lại
-                  </Button>
-                )}
-                {isLast ? (
-                  <Button
-                    type="button"
-                    className={cn("h-10 gap-1.5 px-4", stepIndex === 0 && "ml-auto sm:ml-0")}
-                    onClick={finish}
-                    disabled={!enough || busy}
-                  >
-                    {complete.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Gift className="size-4" aria-hidden />}
-                    {enough ? "Hoàn tất & nhận voucher" : `Chọn thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    className={cn("h-10 px-5", stepIndex === 0 && "ml-auto sm:ml-0")}
-                    onClick={() => setStepIndex((index) => index + 1)}
-                    disabled={busy}
-                  >
-                    Tiếp tục
-                  </Button>
-                )}
-              </div>
-            </div>
+                <div className="border-t border-border px-5 py-3">
+                  {complete.error && (
+                    <p role="alert" className="mb-2 text-sm text-destructive">
+                      {getApiErrorMessage(complete.error)}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    {!required && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-10 px-3"
+                        onClick={later}
+                        disabled={busy}
+                      >
+                        Để sau
+                      </Button>
+                    )}
+                    <span
+                      className="ml-auto hidden text-xs text-muted-foreground sm:inline"
+                      aria-live="polite"
+                    >
+                      Đã chọn {picked}
+                      {!enough &&
+                        ` · cần thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
+                    </span>
+                    {stepIndex > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="ml-auto h-10 px-4 sm:ml-0"
+                        onClick={() => setStepIndex((index) => index - 1)}
+                        disabled={busy}
+                      >
+                        Quay lại
+                      </Button>
+                    )}
+                    {isLast ? (
+                      <Button
+                        type="button"
+                        className={cn(
+                          "h-10 gap-1.5 px-4",
+                          stepIndex === 0 && "ml-auto sm:ml-0",
+                        )}
+                        onClick={finish}
+                        disabled={!enough || busy}
+                      >
+                        {complete.isPending ? (
+                          <Loader2
+                            className="size-4 animate-spin"
+                            aria-hidden
+                          />
+                        ) : (
+                          <Gift className="size-4" aria-hidden />
+                        )}
+                        {enough
+                          ? "Hoàn tất & nhận voucher"
+                          : `Chọn thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        className={cn(
+                          "h-10 px-5",
+                          stepIndex === 0 && "ml-auto sm:ml-0",
+                        )}
+                        onClick={() => setStepIndex((index) => index + 1)}
+                        disabled={busy}
+                      >
+                        Tiếp tục
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
       </DialogContent>
@@ -374,11 +527,19 @@ function PickTile({
       onClick={onClick}
       className={cn(
         "group relative overflow-hidden rounded-xl border-2 text-left transition-all focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        active ? "border-primary shadow-sm" : "border-transparent ring-1 ring-border hover:ring-primary/40",
+        active
+          ? "border-primary shadow-sm"
+          : "border-transparent ring-1 ring-border hover:ring-primary/40",
       )}
     >
       <div className="relative aspect-[4/3] bg-muted">
-        <Image src={image ?? FALLBACK_IMAGE} alt="" fill sizes="(min-width: 640px) 200px, 45vw" className="object-cover" />
+        <Image
+          src={image ?? FALLBACK_IMAGE}
+          alt=""
+          fill
+          sizes="(min-width: 640px) 200px, 45vw"
+          className="object-cover"
+        />
         {active && (
           <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
             <Check className="size-3.5" aria-hidden />
@@ -386,7 +547,9 @@ function PickTile({
         )}
       </div>
       <div className={cn("p-2.5", active && "bg-primary/5")}>
-        <p className="line-clamp-1 text-sm font-bold text-foreground">{title}</p>
+        <p className="line-clamp-1 text-sm font-bold text-foreground">
+          {title}
+        </p>
         <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
       </div>
     </button>
@@ -423,7 +586,8 @@ function ChipGroup({
                   : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
               )}
             >
-              {active && <Check className="size-3.5" aria-hidden />} {item.label}
+              {active && <Check className="size-3.5" aria-hidden />}{" "}
+              {item.label}
             </button>
           );
         })}
@@ -432,7 +596,13 @@ function ChipGroup({
   );
 }
 
-function WelcomeDone({ voucher, onClose }: { voucher: Voucher | null; onClose: () => void }) {
+function WelcomeDone({
+  voucher,
+  onClose,
+}: {
+  voucher: Voucher | null;
+  onClose: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     if (!voucher) return;
@@ -458,28 +628,60 @@ function WelcomeDone({ voucher, onClose }: { voucher: Voucher | null; onClose: (
 
       {voucher && (
         <div className="w-full rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 p-4">
-          <p className="text-xs font-semibold text-muted-foreground uppercase">Voucher chào mừng</p>
+          <p className="text-xs font-semibold text-muted-foreground uppercase">
+            Voucher chào mừng
+          </p>
           <div className="mt-1 flex items-center justify-center gap-2">
-            <span className="font-mono text-2xl font-bold tracking-wider text-primary">{voucher.code}</span>
-            <Button type="button" variant="ghost" size="icon" className="size-10" onClick={copy} aria-label="Sao chép mã">
-              {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
+            <span className="font-mono text-2xl font-bold tracking-wider text-primary">
+              {voucher.code}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              onClick={copy}
+              aria-label="Sao chép mã"
+            >
+              {copied ? (
+                <Check className="size-4 text-emerald-600" />
+              ) : (
+                <Copy className="size-4" />
+              )}
             </Button>
           </div>
-          <p className="mt-1 text-sm font-semibold text-foreground">{describeVoucherDiscount(voucher)}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {voucher.minBookingAmount ? `Đơn từ ${formatMoney(voucher.minBookingAmount)} · ` : ""}
-            Mọi khách sạn
-            {voucher.expiresAt ? ` · Hết hạn ${new Date(voucher.expiresAt).toLocaleDateString("vi-VN")}` : ""}
+          <p className="mt-1 text-sm font-semibold text-foreground">
+            {describeVoucherDiscount(voucher)}
           </p>
-          <p className="mt-2 text-xs text-muted-foreground">Nhập mã ở bước đặt phòng. Mã cũng có trong mục Ưu đãi của bạn.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {voucher.minBookingAmount
+              ? `Đơn từ ${formatMoney(voucher.minBookingAmount)} · `
+              : ""}
+            Mọi khách sạn
+            {voucher.expiresAt
+              ? ` · Hết hạn ${new Date(voucher.expiresAt).toLocaleDateString("vi-VN")}`
+              : ""}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Nhập mã ở bước đặt phòng. Mã cũng có trong mục Ưu đãi của bạn.
+          </p>
         </div>
       )}
 
       <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" className="h-10 px-4" onClick={onClose}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-10 px-4"
+          onClick={onClose}
+        >
           Xong
         </Button>
-        <Link href="/recommendations" onClick={onClose} className={cn(buttonVariants(), "h-10 px-5")}>
+        <Link
+          href="/recommendations"
+          onClick={onClose}
+          className={cn(buttonVariants(), "h-10 px-5")}
+        >
           Xem gợi ý cho bạn
         </Link>
       </div>
