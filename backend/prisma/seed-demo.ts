@@ -1873,7 +1873,7 @@ async function createHistory(
  * leg of a settlement; customer and platform wallets only have an available balance. Wallets with payouts, top-ups
  * or adjustments are left alone.
  */
-async function alignDemoLedger(
+export async function alignDemoLedger(
   prisma: PrismaClient,
   hotelNames: string[],
   customerEmails: string[],
