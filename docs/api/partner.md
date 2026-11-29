@@ -11,7 +11,7 @@
 3. `GET /amenities`, `GET /bed-types` to build the pickers; `PUT /hotels/:id/amenities`, `PUT /hotels/:id/policies`.
 4. `POST /hotels/:id/images` (the first image becomes the cover; change it with `PATCH /hotel-images/:id { isCover: true }`).
 5. `PUT /hotels/:id/room-config` (**required before creating rooms**).
-6. `POST /hotels/:id/room-types`, room type images with `POST /room-types/:id/images`, then `POST /hotels/:id/rooms` for each room.
+6. `POST /hotels/:id/room-types`, room type images with `POST /room-types/:id/images`, then the rooms: `POST /hotels/:id/rooms/bulk` for a range of one room type ("101-120"), or `POST /hotels/:id/rooms` one by one.
 7. Verification wizard: for **each** document call `POST /uploads/verification-documents` → get a `fileId`; step 4 sends `POST /hotels/:id/verification-requests` with those `fileId`s → the hotel is `PENDING_VERIFICATION`.
 8. Follow the result: `GET /hotels/:id/verification-requests` (history, reasons). When rejected or asked for changes the hotel goes back to `DRAFT`: edit it and submit again (a new request). Every result is also emailed.
 
@@ -65,12 +65,14 @@ const { data } = await api.post(`/hotels/${hotelId}/images`, form);
 | DELETE | `/room-type-images/:id` | owner | | 204 |
 | GET | `/hotels/:hotelId/rooms` | member | `?roomTypeId=&status=&search=&sort=&page=&pageSize=` (`roomListQuerySchema`) | `Room[]` + `meta` |
 | POST | `/hotels/:hotelId/rooms` | owner | `createRoomSchema` | `Room` (201) |
+| POST | `/hotels/:hotelId/rooms/bulk` | owner | `{ roomTypeId, rooms, floor?, notes? }` (`createRoomsBulkSchema`) | `Room[]` (201) |
 | PATCH | `/rooms/:id` | owner | `updateRoomSchema` | `Room` |
 | POST | `/rooms/:id/lock` | owner | `{ reason? }` (`lockRoomSchema`) | `Room` (`MAINTENANCE`) |
 | POST | `/rooms/:id/unlock` | owner | | `Room` (`AVAILABLE`) |
 
 - **Room types**: `basePrice` is the nightly price before seasonal price rules. In `PATCH`, sending `beds` / `amenityIds` **replaces the whole list**, leaving them out keeps them; `description: null` clears it. Unknown bed types or amenities return `VALIDATION_ERROR` (field `beds` / `amenityIds`). `areaSqm` has at most 2 decimals. Room type images work like hotel images but have no cover (shown by `sortOrder`), at most 30 images. `basePrice` is `null` only for room types created outside the API; `PATCH basePrice` recreates the base price.
 - **Rooms**: the room config must exist first; the room count cannot exceed `totalRooms` (`ROOM_LIMIT_REACHED`). Room numbers are unique within a hotel, case-insensitive (`ROOM_NUMBER_TAKEN`). `roomTypeId` must belong to the same hotel (`ROOM_TYPE_NOT_FOUND`). The status cannot be changed with `PATCH`.
+- **Many rooms at once** (`POST /hotels/:hotelId/rooms/bulk`, added 2026-11-29): one room type, `rooms` naming them with ranges allowed, separated by commas, semicolons or new lines: `"101-120, 125"`, `"A01-A05"` (a prefix is kept, and a leading 0 keeps the width: `01-10` → 01…10), `"B-12"` (a hyphen that is not a range of numbers is part of the number). At most 500 (`ROOMS_BULK_MAX`); `floor` and `notes` go on every room. The same rules as one at a time and **all of them or none**: a range going down, a prefix that changes, a number written twice (case-insensitive) or longer than 20 characters is `400 VALIDATION_ERROR` on `rooms`; more rooms than `totalRooms` allows is `ROOM_LIMIT_REACHED` (the message says how many more fit); numbers the hotel already has are `ROOM_NUMBER_TAKEN`, every one of them in `details[0].message`. The answer is the rooms created, in room-number order. `expandRoomNumbers(text)` from `@stayreco/shared` gives the same list (or the same `problem`) in the browser, to preview what will be created before sending.
 - **Room list**: `search` matches the room number literally; `sort` is one of `ROOM_SORTS`: `room-number-asc` (default), `room-number-desc`, `floor-asc`, `floor-desc`. Room numbers sort in natural number order: `9`, `101`, `1001`.
 - **Lock / unlock**: only `AVAILABLE` rooms can be booked. Locking sets `MAINTENANCE` (an `OCCUPIED` room cannot be locked); unlocking only applies to a locked room. Invalid cases return `ROOM_NOT_LOCKABLE`. Both are written to the audit log (with the lock reason).
 
