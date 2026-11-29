@@ -46,7 +46,11 @@ import {
   SidebarProvider,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export { SidebarProvider };
 
@@ -97,7 +101,7 @@ export const defaultSidebarItems: SidebarItem[] = [
 const iconLabelClassName = 'group-data-[collapsible=icon]:sr-only';
 
 const navItemClassName =
-  'relative rounded-xl px-3 text-[13px] group-data-[collapsible=icon]:justify-center before:absolute before:inset-y-2.5 before:left-0 before:w-0.75 before:rounded-r-full before:bg-primary before:opacity-0 data-active:bg-primary data-active:text-primary-foreground data-active:before:bg-primary-foreground data-active:before:opacity-100';
+  'relative rounded-xl px-3 text-[13px] group-data-[collapsible=icon]:justify-center before:absolute before:inset-y-2.5 before:left-0 before:w-0.75 before:rounded-r-full before:bg-primary before:opacity-0 data-active:bg-primary data-active:text-primary-foreground data-active:before:bg-primary-foreground data-active:before:opacity-100 data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:active:text-primary-foreground';
 
 function NavItem({ item }: { item: SidebarItem }) {
   const Icon = item.icon;
@@ -109,11 +113,19 @@ function NavItem({ item }: { item: SidebarItem }) {
           size="lg"
           disabled
           tooltip={`${item.label} (sắp có)`}
-          className={cn(navItemClassName, 'text-muted-foreground disabled:opacity-100!')}
+          className={cn(
+            navItemClassName,
+            'text-muted-foreground disabled:opacity-100!',
+          )}
         >
           <Icon strokeWidth={1.75} aria-hidden="true" />
           <span className={iconLabelClassName}>{item.label}</span>
-          <span className={cn('ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground', iconLabelClassName)}>
+          <span
+            className={cn(
+              'ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground',
+              iconLabelClassName,
+            )}
+          >
             Sắp có
           </span>
         </SidebarMenuButton>
@@ -139,7 +151,9 @@ function NavItem({ item }: { item: SidebarItem }) {
         <span className={iconLabelClassName}>{item.label}</span>
       </SidebarMenuButton>
       {item.badge !== undefined && (
-        <SidebarMenuBadge className="bg-white font-semibold tabular-nums text-primary ring-1 ring-primary/15">
+        // Centred on the button: the primitive's `top-2.5` for size="lg" assumes a shorter button than our h-12, so
+        // the count sat 4px high.
+        <SidebarMenuBadge className="top-1/2! -translate-y-1/2 bg-white font-semibold tabular-nums text-primary ring-1 ring-primary/15">
           {item.badge}
         </SidebarMenuBadge>
       )}
@@ -181,7 +195,11 @@ function CollapsibleSection({
               <SidebarMenuButton
                 size="lg"
                 isActive={hasActive}
-                aria-label={hiddenBadges > 0 ? `${label}, ${hiddenBadges} việc chờ xử lý` : label}
+                aria-label={
+                  hiddenBadges > 0
+                    ? `${label}, ${hiddenBadges} việc chờ xử lý`
+                    : label
+                }
                 className={cn(navItemClassName, 'cursor-pointer')}
               />
             }
@@ -189,28 +207,51 @@ function CollapsibleSection({
             <Icon strokeWidth={1.75} aria-hidden="true" />
             <span className={iconLabelClassName}>{label}</span>
             {hiddenBadges > 0 && (
-              <span className="absolute top-1 right-1 size-2 rounded-full bg-danger ring-2 ring-sidebar" aria-hidden="true" />
+              <span
+                className="absolute top-1 right-1 size-2 rounded-full bg-danger ring-2 ring-sidebar"
+                aria-hidden="true"
+              />
             )}
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60 rounded-xl p-2 shadow-card">
+          <DropdownMenuContent
+            side="right"
+            align="start"
+            sideOffset={10}
+            className="w-60 rounded-xl p-2 shadow-card"
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2">{label}</DropdownMenuLabel>
               {items.map((item) => {
                 const ItemIcon = item.icon;
                 if (item.comingSoon) {
                   return (
-                    <DropdownMenuItem key={`${item.href}-${item.label}`} disabled className="min-h-9 px-2">
+                    <DropdownMenuItem
+                      key={`${item.href}-${item.label}`}
+                      disabled
+                      className="min-h-9 px-2"
+                    >
                       <ItemIcon strokeWidth={1.75} aria-hidden="true" />
                       <span className="flex-1 truncate">{item.label}</span>
-                      <span className="rounded-full bg-muted px-1.5 text-[10px] font-semibold">Sắp có</span>
+                      <span className="rounded-full bg-muted px-1.5 text-[10px] font-semibold">
+                        Sắp có
+                      </span>
                     </DropdownMenuItem>
                   );
                 }
                 return (
                   <DropdownMenuItem
                     key={`${item.href}-${item.label}`}
-                    render={<Link href={item.href} aria-current={item.isActive ? 'page' : undefined} />}
-                    className={cn('min-h-9 cursor-pointer px-2', item.isActive && 'bg-accent font-semibold text-accent-foreground')}
+                    render={
+                      <Link
+                        href={item.href}
+                        aria-current={item.isActive ? 'page' : undefined}
+                      />
+                    }
+                    className={cn(
+                      'min-h-9 cursor-pointer px-2',
+                      item.isActive &&
+                        'bg-accent font-semibold text-accent-foreground',
+                    )}
                   >
                     <ItemIcon strokeWidth={1.75} aria-hidden="true" />
                     <span className="flex-1 truncate">{item.label}</span>
@@ -230,7 +271,11 @@ function CollapsibleSection({
   }
 
   return (
-    <Collapsible open={open} onOpenChange={onOpenChange} render={<SidebarMenuItem />}>
+    <Collapsible
+      open={open}
+      onOpenChange={onOpenChange}
+      render={<SidebarMenuItem />}
+    >
       <CollapsibleTrigger
         render={
           <SidebarMenuButton
@@ -260,7 +305,7 @@ function CollapsibleSection({
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
-        <SidebarMenu className="mt-0.5 ml-4 gap-0.5 border-l border-sidebar-border pl-2">
+        <SidebarMenu className="mt-0.5 ml-4 w-auto gap-0.5 border-l border-sidebar-border pl-2">
           {items.map((item) => (
             <NavItem key={`${item.href}-${item.label}`} item={item} />
           ))}
@@ -297,18 +342,19 @@ export default function Sidebar({
   // The mobile sheet always shows the full sidebar, whatever the desktop state.
   const iconOnly = collapsibleToIcon && state === 'collapsed' && !isMobile;
   const showToggle = collapsibleToIcon && !isMobile;
-  const topItems = collapsibleSections ? items.filter((item) => !item.section) : [];
-  const groupedItems = items.reduce<Array<{ label: string; items: SidebarItem[] }>>(
-    (groups, item) => {
-      if (collapsibleSections && !item.section) return groups;
-      const label = item.section ?? 'Điều hướng';
-      const currentGroup = groups.find((group) => group.label === label);
-      if (currentGroup) currentGroup.items.push(item);
-      else groups.push({ label, items: [item] });
-      return groups;
-    },
-    [],
-  );
+  const topItems = collapsibleSections
+    ? items.filter((item) => !item.section)
+    : [];
+  const groupedItems = items.reduce<
+    Array<{ label: string; items: SidebarItem[] }>
+  >((groups, item) => {
+    if (collapsibleSections && !item.section) return groups;
+    const label = item.section ?? 'Điều hướng';
+    const currentGroup = groups.find((group) => group.label === label);
+    if (currentGroup) currentGroup.items.push(item);
+    else groups.push({ label, items: [item] });
+    return groups;
+  }, []);
 
   const handleLogout = () => {
     if (onLogout) {
@@ -337,7 +383,9 @@ export default function Sidebar({
             className={cn(
               'rounded-md focus-visible:outline-none',
               // Icon mode has no room for both: the mini logo gives way to the expand button on hover or focus.
-              showToggle && iconOnly && 'transition-opacity group-hover/brand:opacity-0 group-has-focus-visible/brand:opacity-0',
+              showToggle &&
+                iconOnly &&
+                'transition-opacity group-hover/brand:opacity-0 group-has-focus-visible/brand:opacity-0',
             )}
             aria-label="StayReco - Trang chủ"
           >
@@ -368,7 +416,9 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={toggleSidebar}
-                    aria-label={iconOnly ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                    aria-label={
+                      iconOnly ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'
+                    }
                     aria-expanded={!iconOnly}
                     className={cn(
                       'grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition hover:bg-sidebar-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none',
@@ -379,9 +429,17 @@ export default function Sidebar({
                 }
               >
                 {iconOnly ? (
-                  <PanelLeftOpen className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  <PanelLeftOpen
+                    className="size-5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <PanelLeftClose className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  <PanelLeftClose
+                    className="size-5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
                 )}
               </TooltipTrigger>
               <TooltipContent side="right">
@@ -428,7 +486,9 @@ export default function Sidebar({
                       items={group.items}
                       iconOnly={iconOnly}
                       open={openSection === group.label}
-                      onOpenChange={(open) => setOpenSection(open ? group.label : null)}
+                      onOpenChange={(open) =>
+                        setOpenSection(open ? group.label : null)
+                      }
                     />
                   ))}
                 </SidebarMenu>
@@ -436,7 +496,10 @@ export default function Sidebar({
             </SidebarGroup>
           ) : (
             groupedItems.map((group) => (
-              <SidebarGroup key={group.label} className="px-3 py-2 group-data-[collapsible=icon]:px-2">
+              <SidebarGroup
+                key={group.label}
+                className="px-3 py-2 group-data-[collapsible=icon]:px-2"
+              >
                 <SidebarGroupLabel className="px-3 text-[10px] font-semibold tracking-wide text-muted-foreground">
                   {group.label}
                 </SidebarGroupLabel>

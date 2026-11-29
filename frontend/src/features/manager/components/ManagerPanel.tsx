@@ -6,9 +6,15 @@ import { Card } from "@/components/ui/card";
 export function ManagerPanel({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
-  return <Card className={`bg-card shadow-card ${className}`}>{children}</Card>;
+  return (
+    <Card id={id} className={`bg-card shadow-card ${className}`}>
+      {children}
+    </Card>
+  );
 }

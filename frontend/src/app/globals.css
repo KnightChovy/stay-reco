@@ -225,14 +225,17 @@
   /* #6a748b gave 4.26:1 on --muted and 4.45:1 on the page background, under WCAG AA (4.5:1). */
   --sr-text-secondary: #5d6680;
   --sr-border-subtle: #e0e4ef;
-  --sr-border-control: #b6bece;
+  /* MGR-17: #b6bece gave 1.87:1 on white; a field's edge needs 3:1 (WCAG 1.4.11). #8890a6 gives 3.19:1. */
+  --sr-border-control: #8890a6;
   --sr-accent: #b28a45;
   --sr-accent-soft: #f8f1e4;
   --sr-success: #39715b;
   --sr-success-soft: #eaf5ef;
-  --sr-warning: #9a7441;
+  /* MGR-17: badge text sits on its soft colour. #9a7441 gave 3.88:1 on --sr-warning-soft, #a75658 4.52:1 on
+     --sr-danger-soft (4.49:1 on --sr-primary-soft); now 5.01:1 and 4.97:1. */
+  --sr-warning: #86632f;
   --sr-warning-soft: #fbf4e9;
-  --sr-danger: #a75658;
+  --sr-danger: #9f5052;
   --sr-danger-soft: #fbeef0;
   --sr-info: #5264a0;
   --sr-info-soft: #eef0fa;
@@ -545,6 +548,11 @@ body:has(.partner-role)
     width: 18% !important;
   }
 
+  /* MGR-09: tables whose first column holds a name and a second line of details (hotel lists). */
+  .sr-dense-ui table.sr-table-first-wide th:first-child {
+    width: 28% !important;
+  }
+
   .sr-dense-ui table button,
   .sr-dense-ui table [class*='rounded-full'] {
     font-size: 0.6875rem !important;
@@ -565,4 +573,10 @@ body:has(.partner-role)
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* MGR-13: keep the scrollbar's room in the manager portal, so short pages (no scrollbar) do not shift the layout
+   sideways compared with long ones. */
+html:has(.manager-role) {
+  scrollbar-gutter: stable;
 }

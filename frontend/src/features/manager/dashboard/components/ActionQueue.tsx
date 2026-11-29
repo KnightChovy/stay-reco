@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Banknote, Flag, ShieldAlert, UserX, type LucideIcon } from "lucide-react";
-import type { PlatformOverview } from "@stayreco/shared";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, Banknote, Flag, ShieldAlert, UserX, type LucideIcon } from "lucide-react";
+import type { PlatformCashflow, PlatformOverview } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { ManagerPanel } from "../../components";
 import { formatMoney, formatWaiting } from "../../lib/labels";
@@ -29,7 +29,14 @@ function waiting(iso: string | null, prefix: string) {
   return iso ? `${prefix} ${formatWaiting(iso)}` : "Không có việc đang chờ";
 }
 
-export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
+export function ActionQueue({
+  queue,
+  unmatched,
+}: {
+  queue: PlatformOverview["queue"];
+  /** MGR-04: SePay transfers matched to no booking, from the cashflow report of the same period. */
+  unmatched?: PlatformCashflow["unmatched"];
+}) {
   const { verifications, payouts, contentReports, complianceCases, suspensionRequests } = queue;
 
   const items: QueueItem[] = [
@@ -82,12 +89,23 @@ export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
     },
   ];
 
+  if (unmatched) {
+    items.push({
+      title: "Chuyển khoản chưa khớp",
+      count: unmatched.count,
+      detail: unmatched.count > 0 ? `${formatMoney(unmatched.amount)} · admin hoàn tay cho khách` : "Không có giao dịch lệch",
+      icon: ArrowLeftRight,
+      tone: unmatched.count > 0 ? "warning" : "clear",
+      href: "/manager/cashflow#unmatched",
+    });
+  }
+
   return (
     <section aria-labelledby="queue-heading" className="space-y-3">
       <h2 id="queue-heading" className="font-bold text-primary">
         Việc cần xử lý
       </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {items.map((item) => (
           <li key={item.title}>
             <QueueCard item={item} />

@@ -1,7 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Bell, ChevronDown, House, LogOut, Search, UserRound } from 'lucide-react';
+import {
+  Bell,
+  ChevronDown,
+  House,
+  LogOut,
+  Search,
+  UserRound,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
@@ -36,6 +43,8 @@ type NavbarProps = {
   profileHref?: string;
   homeHref?: string;
   onSearch?: (query: string) => void;
+  /** The search box empties whenever this changes, e.g. the pathname when each page searches its own list. */
+  searchResetKey?: string;
   onNotificationClick?: () => void;
   /** Replaces the plain bell button, e.g. with a working notification popover. */
   notifications?: ReactNode;
@@ -54,12 +63,46 @@ type NavbarContext = {
   onSelect?: (id: string) => void;
 };
 
-function ContextSummary({ context, compact = false }: { context: NavbarContext; compact?: boolean }) {
+function ContextSummary({
+  context,
+  compact = false,
+}: {
+  context: NavbarContext;
+  compact?: boolean;
+}) {
   return (
     <>
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-sm"><House className="size-4" /></span>
-      <span className="min-w-0 flex-1"><strong className="block truncate text-xs text-foreground" title={context.name}>{context.name}</strong>{context.meta && <span className={cn('block truncate text-[10px] text-muted-foreground', compact && 'hidden sm:block')}>{context.meta}</span>}</span>
-      {context.status && <span className={cn('shrink-0 rounded-full bg-success-soft px-2 py-1 text-[9px] font-semibold text-success', compact && 'hidden sm:inline')}>{context.status}</span>}
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-card text-primary shadow-sm">
+        <House className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <strong
+          className="block truncate text-xs text-foreground"
+          title={context.name}
+        >
+          {context.name}
+        </strong>
+        {context.meta && (
+          <span
+            className={cn(
+              'block truncate text-[10px] text-muted-foreground',
+              compact && 'hidden sm:block',
+            )}
+          >
+            {context.meta}
+          </span>
+        )}
+      </span>
+      {context.status && (
+        <span
+          className={cn(
+            'shrink-0 rounded-full bg-success-soft px-2 py-1 text-[9px] font-semibold text-success',
+            compact && 'hidden sm:inline',
+          )}
+        >
+          {context.status}
+        </span>
+      )}
       <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
     </>
   );
@@ -82,6 +125,7 @@ export default function Navbar({
   profileHref = '/profile',
   homeHref = '/',
   onSearch,
+  searchResetKey,
   onNotificationClick,
   notifications,
   showSidebarTrigger = false,
@@ -91,6 +135,11 @@ export default function Navbar({
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
   const [query, setQuery] = useState('');
+  const [shownResetKey, setShownResetKey] = useState(searchResetKey);
+  if (shownResetKey !== searchResetKey) {
+    setShownResetKey(searchResetKey);
+    setQuery('');
+  }
   const visibleNotificationCount =
     notificationCount > 9 ? '9+' : notificationCount;
 
@@ -118,7 +167,6 @@ export default function Navbar({
         />
       )}
       {context && context.options && context.options.length > 1 ? (
-        // A picker is the only place to switch, so unlike the static summary it stays visible on small screens.
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             className="flex min-w-0 max-w-[55vw] cursor-pointer items-center gap-3 rounded-xl bg-muted px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-80 sm:min-w-64 sm:shrink-0"
@@ -126,16 +174,34 @@ export default function Navbar({
           >
             <ContextSummary context={context} compact />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-72 rounded-xl p-2 shadow-card">
+          <DropdownMenuContent
+            align="start"
+            className="w-72 rounded-xl p-2 shadow-card"
+          >
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="px-2">Chọn cơ sở quản lý</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={context.selectedId} onValueChange={(id) => context.onSelect?.(id as string)}>
+              <DropdownMenuLabel className="px-2">
+                Chọn cơ sở quản lý
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={context.selectedId}
+                onValueChange={(id) => context.onSelect?.(id as string)}
+              >
                 {context.options.map((option) => (
-                  // Radio items keep the menu open by default; a pick here is final, so close it.
-                  <DropdownMenuRadioItem key={option.id} value={option.id} closeOnClick className="min-h-10 cursor-pointer px-2">
+                  <DropdownMenuRadioItem
+                    key={option.id}
+                    value={option.id}
+                    closeOnClick
+                    className="min-h-10 cursor-pointer px-2"
+                  >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{option.name}</span>
-                      {option.meta && <span className="block truncate text-xs text-muted-foreground">{option.meta}</span>}
+                      <span className="block truncate text-sm font-medium">
+                        {option.name}
+                      </span>
+                      {option.meta && (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {option.meta}
+                        </span>
+                      )}
                     </span>
                   </DropdownMenuRadioItem>
                 ))}

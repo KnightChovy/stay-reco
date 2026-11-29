@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Search, X } from "lucide-react";
+import { Building2, Eye, Search, X } from "lucide-react";
 import {
   HOTEL_REVENUE_SORTS,
   REGIONS,
@@ -18,9 +18,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import { useHotelRevenueList, usePlatformRevenue } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, MetricDelta } from "../components";
+import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, MetricDelta, TableEmpty } from "../components";
 import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
 import { formatMoney, regionLabels } from "../lib/labels";
+import { useUrlSearch } from "../lib/use-url-search";
 import { HotelRevenueDialog } from "./HotelRevenueDialog";
 import { RevenueChart, revenueMetrics, type RevenueMetric } from "./RevenueChart";
 
@@ -78,10 +79,24 @@ export default function ManagerRevenue() {
       {revenue.error ? (
         <ErrorPanel error={revenue.error} onRetry={() => void revenue.refetch()} />
       ) : !data ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton key={index} className="h-28 w-full rounded-xl" />
-          ))}
+        // MGR-10: placeholders for the period line, the totals, the chart and the regions, so the hotel table below
+        // stays where it is when the report arrives.
+        <div className="space-y-6" aria-busy="true">
+          <Skeleton className="h-4 w-80 max-w-full" />
+          <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-3">
+              {Array.from({ length: 3 }, (_, index) => (
+                <Skeleton key={index} className="h-33 w-full rounded-xl" />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} className="h-21 w-full rounded-xl" />
+              ))}
+            </div>
+          </div>
+          <Skeleton className="h-[16.5rem] w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       ) : (
         <>
@@ -126,36 +141,67 @@ export default function ManagerRevenue() {
   );
 }
 
+type TotalCard = { label: string; metric: Metric; money?: boolean; good?: "up" | "down"; hint: string };
+
+/**
+ * MGR-15: the money chain first, large (GMV → commission → platform revenue, the last one highlighted), then the five
+ * figures that explain it in a compact row.
+ */
 function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
-  const cards: { label: string; metric: Metric; money?: boolean; good?: "up" | "down"; hint: string }[] = [
+  const primary: TotalCard[] = [
     { label: "GMV", metric: totals.gmv, money: true, hint: "Khách trả cho booking thanh toán trong kỳ" },
-    { label: "Booking", metric: totals.bookings, hint: "Booking thanh toán trong kỳ" },
+    { label: "Hoa hồng", metric: totals.commission, money: true, hint: "Thu khi trả phòng hoặc không đến" },
+    { label: "Doanh thu nền tảng", metric: totals.platformRevenue, money: true, hint: "Hoa hồng trừ chi từ ví nền tảng" },
+  ];
+  const secondary: TotalCard[] = [
+    { label: "Booking", metric: totals.bookings, hint: "Thanh toán trong kỳ" },
     { label: "Giảm giá", metric: totals.discounts, money: true, good: "down", hint: "Khuyến mãi và voucher" },
     { label: "Điểm thưởng", metric: totals.pointsUsed, money: true, good: "down", hint: "Giá trị điểm khách đã dùng" },
     { label: "Hoàn tiền", metric: totals.refunds, money: true, good: "down", hint: "Duyệt hoàn trong kỳ" },
-    { label: "Hoa hồng", metric: totals.commission, money: true, hint: "Thu khi trả phòng hoặc không đến" },
     { label: "Chi từ ví nền tảng", metric: totals.platformDebits, money: true, good: "down", hint: "Chi phí nền tảng trong kỳ" },
-    { label: "Doanh thu nền tảng", metric: totals.platformRevenue, money: true, hint: "Hoa hồng trừ chi từ ví nền tảng" },
   ];
+  const formatter = (card: TotalCard) => (value: number | null) => (card.money ? formatMoney(value) : count(value));
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cards.map((card) => {
-        const format = (value: number | null) => (card.money ? formatMoney(value) : count(value));
-        return (
-          <ManagerPanel key={card.label} className={cn("p-4", card.label === "Doanh thu nền tảng" && "ring-1 ring-primary/30")}>
-            <p className="text-xs font-semibold text-muted-foreground">{card.label}</p>
-            <strong title={format(card.metric.value)} className="mt-1 block truncate text-xl font-bold tabular-nums text-primary">
-              {format(card.metric.value)}
-            </strong>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              <MetricDelta value={card.metric.deltaPercent} good={card.good} />
-              {card.metric.previous != null && <span>Kỳ trước {format(card.metric.previous)}</span>}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
-          </ManagerPanel>
-        );
-      })}
+    <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        {primary.map((card, index) => {
+          const format = formatter(card);
+          const highlight = index === primary.length - 1;
+          return (
+            <ManagerPanel key={card.label} className={cn("p-5", highlight && "bg-primary/5 ring-1 ring-primary/30")}>
+              <p className={cn("text-sm font-semibold", highlight ? "text-primary" : "text-muted-foreground")}>
+                {card.label}
+              </p>
+              <strong title={format(card.metric.value)} className="mt-1 block truncate text-2xl font-bold tabular-nums text-primary">
+                {format(card.metric.value)}
+              </strong>
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <MetricDelta value={card.metric.deltaPercent} good={card.good} />
+                {card.metric.previous != null && <span>Kỳ trước {format(card.metric.previous)}</span>}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
+            </ManagerPanel>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {secondary.map((card) => {
+          const format = formatter(card);
+          return (
+            <ManagerPanel key={card.label} className="p-3.5">
+              <p className="text-xs font-semibold text-muted-foreground">{card.label}</p>
+              <strong title={format(card.metric.value)} className="mt-0.5 block truncate text-base font-bold tabular-nums text-foreground">
+                {format(card.metric.value)}
+              </strong>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <MetricDelta value={card.metric.deltaPercent} good={card.good} />
+                <span>{card.hint}</span>
+              </p>
+            </ManagerPanel>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -212,10 +258,10 @@ function MetricCell({
 }
 
 function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: string }; onOpen: (id: string) => void }) {
-  const [search, setSearch] = useState("");
   const [region, setRegion] = useState<Region | "">("");
   const [sort, setSort] = useState<HotelSort>("gmv-desc");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlSearch(() => setPage(1));
   const debouncedSearch = useDebounce(search.trim());
   const query = useHotelRevenueList({
     ...range,
@@ -276,8 +322,15 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
     },
   ];
 
+  function clearFilters() {
+    setSearch("");
+    setRegion("");
+    setPage(1);
+  }
+
   return (
-    <ManagerPanel className="overflow-hidden p-0">
+    // The header search links here as `#hotels`, so the table scrolls into view (below the sticky navbar).
+    <ManagerPanel id="hotels" className="scroll-mt-24 overflow-hidden p-0">
       <div className="flex flex-col gap-3 border-b px-5 py-4 lg:flex-row lg:items-end">
         <h2 className="font-bold text-primary lg:mr-auto lg:self-center">Theo khách sạn</h2>
         <label className="relative block lg:w-72">
@@ -320,16 +373,7 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
           ))}
         </NativeSelect>
         {filtered && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearch("");
-              setRegion("");
-              setPage(1);
-            }}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
             <X />
             Xoá bộ lọc
           </Button>
@@ -346,9 +390,16 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
             columns={columns}
             getRowId={(row) => row.hotel.id}
             isLoading={query.isLoading}
-            emptyMessage={filtered ? "Không có khách sạn nào khớp bộ lọc." : "Chưa có khách sạn nào."}
+            empty={
+              <TableEmpty
+                icon={Building2}
+                title="Chưa có khách sạn nào có doanh thu"
+                description="Khách sạn hiện ở đây khi có booking thanh toán trong kỳ."
+                onClearFilters={filtered ? clearFilters : undefined}
+              />
+            }
             className="rounded-none border-0"
-            tableClassName="min-w-[900px]"
+            tableClassName="min-w-[900px] sr-table-first-wide"
           />
         </div>
       )}

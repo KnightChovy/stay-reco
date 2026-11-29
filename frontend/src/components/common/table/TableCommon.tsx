@@ -32,6 +32,11 @@ type CommonTableProps<TData> = {
   isLoading?: boolean;
   loadingRowCount?: number;
   emptyMessage?: ReactNode;
+  /**
+   * A full empty state (icon, title, next step) shown under the header row instead of `emptyMessage`. It sits outside
+   * the `<table>`, so dense table styles (fixed cell padding, small button text) do not reach it.
+   */
+  empty?: ReactNode;
   className?: string;
   tableClassName?: string;
 };
@@ -51,10 +56,12 @@ export default function TableCommon<TData>({
   isLoading = false,
   loadingRowCount = 5,
   emptyMessage = 'Không có dữ liệu để hiển thị.',
+  empty,
   className,
   tableClassName,
 }: CommonTableProps<TData>) {
   const columnCount = Math.max(columns.length, 1);
+  const showEmpty = !isLoading && data.length === 0;
 
   return (
     <div className={cn('overflow-hidden rounded-xl border border-border bg-card', className)}>
@@ -85,8 +92,8 @@ export default function TableCommon<TData>({
                 ))}
               </TableRow>
             ))
-          ) : data.length === 0 ? (
-            <TableRow>
+          ) : showEmpty ? (
+            empty ? null : <TableRow>
               <TableCell
                 colSpan={columnCount}
                 className="h-32 text-center text-muted-foreground"
@@ -120,6 +127,7 @@ export default function TableCommon<TData>({
           )}
         </TableBody>
       </Table>
+      {showEmpty && empty}
     </div>
   );
 }

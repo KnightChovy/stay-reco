@@ -5,7 +5,7 @@ import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { managerKeys, usePlatformOverview } from "../api/manager-queries";
+import { managerKeys, useCashflow, usePlatformOverview } from "../api/manager-queries";
 import { ErrorPanel, ManagerTitle } from "../components";
 import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
 import { formatDateTime } from "../lib/labels";
@@ -15,7 +15,10 @@ import { OverviewKpis } from "./components/OverviewKpis";
 export default function ManagerDashboard() {
   const queryClient = useQueryClient();
   const [preset, setPreset] = useState<PeriodPreset>("30d");
-  const overview = usePlatformOverview(presetRange(preset));
+  const range = presetRange(preset);
+  const overview = usePlatformOverview(range);
+  // MGR-04: unmatched transfers are money waiting to go back to guests, so they belong in "Việc cần xử lý".
+  const cashflow = useCashflow(range);
   const refreshing = useIsFetching({ queryKey: managerKeys.all }) > 0;
   const data = overview.data;
 
@@ -56,8 +59,8 @@ export default function ManagerDashboard() {
         <ErrorPanel error={overview.error} onRetry={() => void overview.refetch()} />
       ) : !data ? (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            {Array.from({ length: 5 }, (_, index) => (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            {Array.from({ length: 6 }, (_, index) => (
               <Skeleton key={index} className="h-36 w-full rounded-xl" />
             ))}
           </div>
@@ -69,7 +72,7 @@ export default function ManagerDashboard() {
         </div>
       ) : (
         <>
-          <ActionQueue queue={data.queue} />
+          <ActionQueue queue={data.queue} unmatched={cashflow.data?.unmatched} />
           <OverviewKpis overview={data} />
           <p className="text-xs text-muted-foreground">
             Kỳ {formatShortDate(data.period.from)} – {formatShortDate(data.period.to)}, so với{" "}
