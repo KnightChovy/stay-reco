@@ -843,6 +843,109 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(messages[1].proposal!.bookingId).toBe(booked.body.data.id);
     });
 
+    it('proposes and books several room types in one booking', async () => {
+      const a = await hotel('Biển Xanh', 'a@hotel.test');
+      const familyId = idOf(
+        await t
+          .api()
+          .post(`/api/v1/hotels/${a.hotelId}/room-types`)
+          .set(auth(a.owner))
+          .send({
+            name: 'Family',
+            maxOccupancy: 4,
+            areaSqm: 45,
+            basePrice: 1500000,
+            beds: [{ bedTypeId: king, quantity: 2 }],
+          })
+          .expect(201),
+      );
+      await t
+        .api()
+        .post(`/api/v1/hotels/${a.hotelId}/rooms`)
+        .set(auth(a.owner))
+        .send({ roomTypeId: familyId, roomNumber: '201' })
+        .expect(201);
+      const me = await t.signIn('CUSTOMER', 'me@guest.test');
+      const stay = {
+        hotelId: a.hotelId,
+        checkIn: day(10),
+        checkOut: day(12),
+        contactPhone: '0901234567',
+      };
+      const items = (family: number) => [
+        { roomTypeId: a.roomTypeId, rooms: 2 },
+        { roomTypeId: familyId, rooms: family },
+      ];
+      t.ai.script = [
+        {
+          calls: [
+            // Two Family rooms when the hotel has one, then more guests than the rooms hold, then one that fits.
+            {
+              name: 'propose_booking',
+              args: { ...stay, guests: 6, items: items(2) },
+            },
+            {
+              name: 'propose_booking',
+              args: { ...stay, guests: 9, items: items(1) },
+            },
+            {
+              name: 'propose_booking',
+              args: { ...stay, guests: 7, items: items(1) },
+            },
+          ],
+        },
+        { text: 'Bấm "Xác nhận đặt phòng" nhé.' },
+      ];
+      const res = await start(
+        me.token,
+        'Đặt 2 phòng Deluxe và 1 phòng Family cho 7 người',
+      ).expect(201);
+      const results = t.ai
+        .lastToolResults()
+        .map((r) => r.response as { error?: string; total?: number });
+      expect(results[0].error).toContain('Chỉ còn 1 phòng Family');
+      expect(results[1].error).toContain('tối đa 8 khách');
+      // 2 nights × (2 × 1,000,000 + 1 × 1,500,000)
+      expect(results[2]).toMatchObject({
+        total: 7000000,
+        roomTypes: ['2 × Deluxe', '1 × Family'],
+      });
+
+      const proposal = res.body.data.reply.proposal as {
+        id: string;
+        roomTypeId: string;
+        roomTypeName: string;
+        rooms: number;
+        items: { roomTypeId: string; roomTypeName: string; rooms: number }[];
+      };
+      expect(proposal).toMatchObject({
+        roomTypeId: a.roomTypeId,
+        roomTypeName: '2 Deluxe + 1 Family',
+        rooms: 3,
+        items: [
+          { roomTypeId: a.roomTypeId, roomTypeName: 'Deluxe', rooms: 2 },
+          { roomTypeId: familyId, roomTypeName: 'Family', rooms: 1 },
+        ],
+      });
+
+      const conversationId = res.body.data.conversationId as string;
+      const booked = await t
+        .api()
+        .post(`/api/v1/conversations/${conversationId}/confirm-booking`)
+        .set(auth(me.token))
+        .send({ proposalId: proposal.id })
+        .expect(201);
+      const lines = await t.prisma.bookingItem.findMany({
+        where: { bookingId: booked.body.data.id as string },
+        select: { roomTypeId: true, numRooms: true },
+        orderBy: { numRooms: 'desc' },
+      });
+      expect(lines).toEqual([
+        { roomTypeId: a.roomTypeId, numRooms: 2 },
+        { roomTypeId: familyId, numRooms: 1 },
+      ]);
+    });
+
     it('tells the model why a proposal cannot be made, instead of making one', async () => {
       const a = await hotel('Biển Xanh', 'a@hotel.test');
       const b = await hotel('Núi Đồi', 'b@hotel.test');

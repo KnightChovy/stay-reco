@@ -289,6 +289,18 @@ export const bookingProposalResponseSchema = z
       )
       .optional()
       .describe("Add-ons booked with the stay, never discounted."),
+    items: z
+      .array(
+        z.object({
+          roomTypeId: z.uuid(),
+          roomTypeName: z.string(),
+          rooms: z.number().int(),
+        }),
+      )
+      .optional()
+      .describe(
+        "Every room type of the proposal (1–5), as `POST /bookings` takes them; show these. `roomTypeId` is then the first one's, `roomTypeName` all of them in one label (\"2 Deluxe + 1 Family\") and `rooms` the total, for clients that read only those. Absent on proposals made before 2026-11-29: one room type, in the fields above.",
+      ),
   })
   .register(responseSchemas, { id: "BookingProposal" });
 export type BookingProposal = z.infer<typeof bookingProposalResponseSchema>;
