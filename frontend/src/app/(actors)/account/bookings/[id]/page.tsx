@@ -14,6 +14,7 @@ import {
   Hourglass,
   Loader2,
   MapPin,
+  MessageSquare,
   Phone,
   QrCode,
   ReceiptText,
@@ -43,6 +44,8 @@ import {
   stayRelativeLabel,
 } from '@/features/booking/lib/booking-status';
 import { useReviewEligibility } from '@/features/account/api/rewards-queries';
+import { useMessageHotel } from '@/features/assistant/api/assistant-queries';
+import { notify } from '@/features/account/AccountShell';
 import { SupportCard } from '@/features/account/SupportCard';
 import {
   BookingBreadcrumb,
@@ -162,6 +165,8 @@ export default function BookingDetailPage() {
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
   const dispute = useBookingDispute(params.id).data;
+  const router = useRouter();
+  const messageHotel = useMessageHotel();
   // Read once when the page opens: deadlines on this page do not need to tick.
   const [openedAt] = useState(() => Date.now());
 
@@ -189,6 +194,22 @@ export default function BookingDetailPage() {
     ) : undefined;
 
   const menu: ActionMenuItem[] = [
+    // The front desk of this booking's hotel, in the assistant's chat (as "Message the property" on Booking.com).
+    ...(booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN'
+      ? [
+          {
+            label: 'Nhắn khách sạn',
+            description: 'Nhận phòng sớm, đưa đón, yêu cầu đặc biệt',
+            icon: MessageSquare,
+            disabled: messageHotel.isPending,
+            onSelect: () =>
+              messageHotel.mutate(booking.id, {
+                onSuccess: (conversation) => router.push(`/assistant?c=${conversation.id}`),
+                onError: (e) => notify.error(getApiErrorMessage(e, 'Chưa mở được cuộc trò chuyện với khách sạn.')),
+              }),
+          },
+        ]
+      : []),
     ...(canChange
       ? [
           {

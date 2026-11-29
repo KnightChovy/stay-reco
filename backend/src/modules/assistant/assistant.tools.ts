@@ -28,6 +28,7 @@ import { RecommendationsService } from '../recommendations/recommendations.servi
 import { StaysService } from '../stays/stays.service';
 import { CustomerWalletService } from '../wallets/customer-wallet.service';
 import { STYLE_LABELS as STYLE_WORDS } from './assistant.prompt';
+import type { HandoffTarget } from './assistant.service';
 
 /** How long a priced proposal can be confirmed: prices and free rooms move, so it does not wait for ever. */
 export const PROPOSAL_TTL_MS = 30 * 60_000;
@@ -62,8 +63,8 @@ export interface TurnState {
   focusBookingId: string | null;
   /** The hotel the conversation was already about, for request_staff when the model names none. */
   conversationHotelId: string | null;
-  /** The model asked for a person (request_staff): the chat goes to this hotel's staff once the turn is stored. */
-  staffRequest: { hotelId: string; hotelName: string; reason: string } | null;
+  /** The model asked for a person (request_staff): the chat goes to them once the turn is stored. */
+  staffRequest: (HandoffTarget & { reason: string }) | null;
 }
 
 /**
@@ -279,25 +280,26 @@ export const KNOWLEDGE_TOOL: FunctionDeclaration = {
   },
 };
 
-/** The handoff tool (3.8.1): offered only while the admin allows handing chats to staff. */
+/** The handoff tool (3.8.1): offered only while the admin allows handing chats to a person. */
 export const STAFF_TOOL: FunctionDeclaration = {
   name: 'request_staff',
   description:
-    'Chuyển cuộc trò chuyện cho nhân viên của khách sạn: khi khách muốn nói chuyện với người thật, cần khách sạn xử lý việc bạn không làm được (yêu cầu đặc biệt, sự cố tại khách sạn, đổi thông tin), hoặc bạn không tìm được câu trả lời. Sau khi gọi, trợ lý dừng trả lời cuộc trò chuyện này cho tới khi nhân viên trả lại.',
+    'Chuyển cuộc trò chuyện cho người thật. target PLATFORM (mặc định): đội hỗ trợ StayReco, cho tài khoản, thanh toán, ví, hoàn tiền, khiếu nại, hay việc bạn không giải quyết được. target HOTEL: lễ tân khách sạn của MỘT ĐƠN khách đã đặt (đã xác nhận hoặc đang ở), cho nhận phòng sớm, đưa đón, yêu cầu đặc biệt, sự cố khi đang ở; cần bookingCode. Không dùng HOTEL khi khách chưa có đơn ở khách sạn đó. Sau khi gọi, trợ lý dừng trả lời cho tới khi người đó trả lại.',
   parametersJsonSchema: {
     type: 'object',
     properties: {
-      hotelId: {
+      target: { type: 'string', enum: ['PLATFORM', 'HOTEL'] },
+      bookingCode: {
         type: 'string',
         description:
-          'Khách sạn cần gặp; bỏ trống nếu cuộc trò chuyện đang nói về một khách sạn.',
+          'Mã đơn SR-YYMMDD-XXXX khi target là HOTEL (lấy từ my_bookings).',
       },
       reason: {
         type: 'string',
-        description: 'Khách cần gì, một câu ngắn để nhân viên đọc trước.',
+        description: 'Khách cần gì, một câu ngắn để người hỗ trợ đọc trước.',
       },
     },
-    required: ['reason'],
+    required: ['target', 'reason'],
   },
 };
 
@@ -348,7 +350,7 @@ export class AssistantTools {
         case 'search_knowledge':
           return await this.searchKnowledge(args, state);
         case 'request_staff':
-          return await this.requestStaff(args, state);
+          return await this.requestStaff(args, customer, state);
         default:
           return { error: `Không có công cụ ${name}` };
       }
@@ -397,35 +399,63 @@ export class AssistantTools {
         };
   }
 
-  /** The model hands the chat to the hotel's staff (3.8.1); the service stores it with the turn. */
-  private async requestStaff(args: Args, state: TurnState) {
-    const hotelId =
-      (typeof args.hotelId === 'string' && args.hotelId) ||
-      state.focusHotelId ||
-      state.conversationHotelId;
-    const hotel =
-      hotelId && /^[0-9a-f-]{36}$/i.test(hotelId)
-        ? await this.prisma.hotel.findFirst({
-            where: { hotelId, status: 'ACTIVE' },
-            select: { hotelId: true, name: true },
-          })
-        : null;
-    if (!hotel) {
+  /**
+   * The model hands the chat to a person; the service stores it with the turn. StayReco's support by default; the
+   * hotel's front desk only for a booking of this customer that is confirmed or in progress, found by its code.
+   */
+  private async requestStaff(
+    args: Args,
+    customer: ToolCustomer,
+    state: TurnState,
+  ) {
+    const reason =
+      typeof args.reason === 'string' ? args.reason.slice(0, 500) : '';
+    if (args.target !== 'HOTEL') {
+      state.staffRequest = { target: 'PLATFORM', reason };
       return {
-        error:
-          'Chưa biết khách sạn nào. Hỏi khách muốn gặp nhân viên của khách sạn nào (hoặc của đơn đặt nào) rồi gọi lại với hotelId.',
+        ok: true,
+        to: 'Đội hỗ trợ StayReco',
+        note: 'Đã chuyển. Báo khách nhân viên StayReco sẽ trả lời ngay trong khung chat này; trợ lý tạm dừng.',
+      };
+    }
+    const code =
+      typeof args.bookingCode === 'string' ? args.bookingCode.trim() : '';
+    const booking = await this.prisma.booking.findFirst({
+      where: code
+        ? {
+            customerId: customer.id,
+            invoice: { invoiceNumber: { equals: code, mode: 'insensitive' } },
+          }
+        : { customerId: customer.id, bookingId: state.focusBookingId ?? '' },
+      select: {
+        bookingId: true,
+        hotelId: true,
+        status: true,
+        invoice: { select: { invoiceNumber: true } },
+        hotel: { select: { name: true } },
+      },
+    });
+    if (!booking || !['CONFIRMED', 'CHECKED_IN'].includes(booking.status)) {
+      return {
+        error: booking
+          ? 'Chỉ nhắn được khách sạn của đơn đã xác nhận hoặc đang ở. Đề nghị khách gặp đội hỗ trợ StayReco (target PLATFORM).'
+          : 'Không tìm thấy đơn này của khách. Dùng my_bookings để lấy mã đơn, hoặc chuyển cho đội hỗ trợ StayReco.',
       };
     }
     state.staffRequest = {
-      hotelId: hotel.hotelId,
-      hotelName: hotel.name,
-      reason: typeof args.reason === 'string' ? args.reason.slice(0, 500) : '',
+      target: 'HOTEL',
+      bookingId: booking.bookingId,
+      bookingCode: booking.invoice?.invoiceNumber ?? '',
+      hotelId: booking.hotelId,
+      hotelName: booking.hotel.name,
+      reason,
     };
-    state.focusHotelId = hotel.hotelId;
+    state.focusHotelId = booking.hotelId;
+    state.focusBookingId = booking.bookingId;
     return {
       ok: true,
-      hotelName: hotel.name,
-      note: 'Đã chuyển. Báo khách nhân viên khách sạn sẽ trả lời ngay trong khung chat này; trợ lý tạm dừng.',
+      to: `Lễ tân ${booking.hotel.name}`,
+      note: 'Đã chuyển. Báo khách lễ tân khách sạn sẽ trả lời ngay trong khung chat này; trợ lý tạm dừng.',
     };
   }
 

@@ -495,7 +495,9 @@ export function MessageRow({
           <Headset className="size-4" />
         </span>
         <div className="min-w-0 max-w-[85%] space-y-1">
-          <p className="text-xs font-semibold text-emerald-800">{message.author ?? "Nhân viên"} · nhân viên khách sạn</p>
+          <p className="text-xs font-semibold text-emerald-800">
+            {message.author?.includes("StayReco") ? message.author : `${message.author ?? "Nhân viên"} · lễ tân khách sạn`}
+          </p>
           <div className="w-fit rounded-2xl rounded-bl-md bg-emerald-50 px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground ring-1 ring-emerald-200">
             {message.content}
           </div>

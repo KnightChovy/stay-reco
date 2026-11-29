@@ -173,11 +173,11 @@ export function useAssistantChat(initialId?: string | null) {
   const handler = conversation.data?.handler ?? null;
 
   const requestStaff = useCallback(
-    (reason?: string) => {
+    (target: "PLATFORM" | "HOTEL", bookingId?: string) => {
       if (!activeId || askStaff.isPending) return;
       setError(null);
       askStaff.mutate(
-        { conversationId: activeId, reason },
+        { conversationId: activeId, target, bookingId },
         { onError: (staffError) => setError(chatErrorMessage(staffError)) },
       );
     },

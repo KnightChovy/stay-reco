@@ -17,7 +17,7 @@ export function chatErrorMessage(error: unknown): string {
     case "AI_BLOCKED_CONTENT":
       return "Tin nhắn có từ ngữ trợ lý không hỗ trợ. Bạn diễn đạt lại giúp mình nhé.";
     case "HANDOFF_NOT_ALLOWED":
-      return "Chưa chuyển được cho nhân viên: hãy hỏi trợ lý về một khách sạn hoặc đơn đặt cụ thể trước, hoặc gọi số điện thoại của khách sạn.";
+      return "Chưa chuyển được: chỉ nhắn được khách sạn của đơn đã xác nhận hoặc đang ở. Bạn có thể bấm “Gặp hỗ trợ StayReco”.";
     case "CONVERSATION_NOT_FOUND":
       return "Không tìm thấy cuộc trò chuyện này. Hãy bắt đầu cuộc trò chuyện mới.";
     case "BOOKING_PROPOSAL_INVALID":

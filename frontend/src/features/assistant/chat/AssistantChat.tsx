@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Headset, History, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Building2, Headset, History, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
 import type { AssistantMessage } from "@stayreco/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -311,18 +311,20 @@ function Frame({
 }
 
 /**
- * Who answers the open chat (3.8.1): a button to ask the hotel's staff while the AI answers a chat about a hotel, a
- * waiting note (with a way back to the AI), or the staff member answering.
+ * Who answers the open chat: while the AI does, StayReco support is one tap away, and the hotel's front desk too when
+ * the chat is about a booking that is confirmed or in progress (as Booking.com separates customer service from
+ * messaging the property); then a waiting note (with a way back to the AI), or the person answering.
  */
 function HandlerBar({ chat }: { chat: ReturnType<typeof useAssistantChat> }) {
   const handler = chat.handler;
   if (!chat.activeId || !handler) return null;
+  const who = handler.target === "HOTEL" ? `lễ tân ${handler.hotelName}` : "đội hỗ trợ StayReco";
   if (handler.mode === "STAFF") {
     return (
       <p className="mb-2 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900" role="status">
         <Headset className="size-4 shrink-0" aria-hidden />
         <span>
-          <strong>{handler.staffName}</strong> của {handler.hotelName} đang trả lời bạn. Trợ lý AI tạm dừng.
+          <strong>{handler.staffName}</strong> ({who}) đang trả lời bạn. Trợ lý AI tạm dừng.
         </span>
       </p>
     );
@@ -332,7 +334,7 @@ function HandlerBar({ chat }: { chat: ReturnType<typeof useAssistantChat> }) {
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
         <span className="flex items-center gap-2">
           <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden />
-          Đang chờ nhân viên {handler.hotelName}. Bạn cứ nhắn, nhân viên sẽ đọc.
+          Đang chờ {who}. Bạn cứ nhắn, họ sẽ đọc.
         </span>
         <button
           type="button"
@@ -345,17 +347,21 @@ function HandlerBar({ chat }: { chat: ReturnType<typeof useAssistantChat> }) {
       </div>
     );
   }
-  if (!handler.hotelId) return null;
+  const busy = chat.requestingStaff || chat.sending;
+  const booking = handler.booking?.canMessageHotel ? handler.booking : null;
+  const pill =
+    "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-60";
   return (
-    <div className="mb-2 flex justify-end">
-      <button
-        type="button"
-        onClick={() => chat.requestStaff()}
-        disabled={chat.requestingStaff || chat.sending}
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-60"
-      >
+    <div className="mb-2 flex flex-wrap justify-end gap-2">
+      {booking && (
+        <button type="button" onClick={() => chat.requestStaff("HOTEL", booking.id)} disabled={busy} className={pill}>
+          <Building2 className="size-3.5" aria-hidden />
+          Nhắn {booking.hotelName} về đơn {booking.code}
+        </button>
+      )}
+      <button type="button" onClick={() => chat.requestStaff("PLATFORM")} disabled={busy} className={pill}>
         {chat.requestingStaff ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Headset className="size-3.5" aria-hidden />}
-        Gặp nhân viên {handler.hotelName}
+        Gặp hỗ trợ StayReco
       </button>
     </div>
   );

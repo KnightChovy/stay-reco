@@ -346,6 +346,15 @@ enum DisputeReason {
   @@map("dispute_reason")
 }
 
+/// Who a customer is handed to from the assistant: StayReco's own support (account, payment, refunds, disputes), or
+/// the front desk of the hotel of one of their bookings (early check-in, transfers, a problem during the stay).
+enum SupportTarget {
+  PLATFORM
+  HOTEL
+
+  @@map("support_target")
+}
+
 /// What the alert detection job looked for (3.8.5).
 enum AlertType {
   /// Many bookings from one account at the hotel in a short time.
@@ -651,6 +660,8 @@ model Conversation {
   channel            ConversationChannel
   status             ConversationStatus  @default(OPEN)
   /// The customer (or the assistant for them) asked for a person; cleared when handed back to the AI.
+  /// Who the chat is handed to; null while only the AI answers.
+  supportTarget      SupportTarget?      @map("support_target")
   handoffRequestedAt DateTime?           @map("handoff_requested_at") @db.Timestamptz(6)
   handoffReason      String?             @map("handoff_reason") @db.VarChar(500)
   /// The staff member (or owner) answering instead of the AI; null while the AI answers (UC41).
@@ -666,6 +677,7 @@ model Conversation {
   messages           Message[]
 
   @@index([hotelId, updatedAt])
+  @@index([supportTarget, updatedAt])
   @@map("conversation")
 }
 

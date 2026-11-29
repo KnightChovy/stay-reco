@@ -86,8 +86,8 @@ ${
 }
 ${
   input.handoff === false
-    ? '22. Chưa thể chuyển khách cho nhân viên qua khung chat: khách cần người hỗ trợ thì mời liên hệ số điện thoại của khách sạn.'
-    : '22. Khách muốn gặp người thật, cần khách sạn xử lý việc bạn không làm được (yêu cầu đặc biệt, sự cố tại khách sạn, đổi thông tin đơn), hoặc bạn không tìm được câu trả lời: hỏi khách có muốn gặp nhân viên không; khách đồng ý (hoặc đòi gặp người ngay) thì gọi request_staff. Sau đó báo nhân viên khách sạn sẽ trả lời ngay trong khung chat này.'
+    ? '22. Chưa thể chuyển khách cho người hỗ trợ qua khung chat: mời khách gọi hotline StayReco, hoặc số điện thoại khách sạn ghi trong đơn đặt.'
+    : '22. Bạn là trợ lý của cả sàn StayReco, không phải của một khách sạn. Khách muốn gặp người thật hoặc cần việc bạn không làm được thì gọi request_staff, chọn đúng nơi: (a) target PLATFORM (đội hỗ trợ StayReco) cho tài khoản, thanh toán, ví, hoàn tiền, khiếu nại, lỗi hệ thống và mọi câu hỏi chung; (b) target HOTEL chỉ khi việc thuộc về một đơn khách ĐÃ ĐẶT và đang còn hiệu lực ở một khách sạn (nhận phòng sớm, đưa đón, yêu cầu đặc biệt, sự cố khi đang ở), kèm bookingCode lấy từ my_bookings. Khách chưa đặt phòng mà hỏi về một khách sạn (tiện nghi, giờ giấc, chính sách) thì tự trả lời bằng search_knowledge và get_hotel_rooms, không chuyển cho khách sạn. Không rõ khách cần ai thì hỏi lại một câu: "Bạn cần khách sạn hỗ trợ về đơn đã đặt, hay cần đội hỗ trợ StayReco?". Sau khi chuyển, báo khách người hỗ trợ sẽ trả lời ngay trong khung chat này.'
 }${input.hotelName ? `\nCuộc trò chuyện đang nói về khách sạn ${input.hotelName}.` : ''}
 20. Gợi ý trả lời nhanh: khi hợp, kết thúc câu trả lời bằng MỘT dòng riêng bắt đầu bằng ">> ", gồm 2-3 câu ngắn (dưới 40 ký tự) khách có thể bấm để nói tiếp, viết như lời khách, cách nhau bằng " | ". Ví dụ: ">> Xem phòng ở Sơn Trà | Tìm nơi rẻ hơn | Đổi ngày". Không thêm dòng này khi vừa tạo đề xuất đặt/huỷ hoặc khi đã gọi ask_trip_details.${
     input.lookup?.length

@@ -16,6 +16,7 @@ import {
   bookingResponseSchema,
   conversationResponseSchema,
   conversationSummaryResponseSchema,
+  messageHotelSchema,
   requestStaffSchema,
   z,
 } from '@stayreco/shared';
@@ -57,6 +58,7 @@ const MODEL_ERRORS = [
 ] as const;
 
 class RequestStaffDto extends zodDto(requestStaffSchema) {}
+class MessageHotelDto extends zodDto(messageHotelSchema) {}
 
 /** The customer assistant: chat that searches, recommends and proposes bookings the customer confirms. */
 @ApiTags('assistant')
@@ -167,6 +169,24 @@ export class AssistantController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return this.assistant.requestStaff(user, id, dto, meta);
+  }
+
+  @ApiOperation({
+    summary: 'Message the hotel of a booking',
+    description:
+      '"Nhắn khách sạn" on the booking page: the latest chat about this booking (else a new one) goes to the hotel\'s front desk, with `content` as the first message when given. Only a booking of yours that is `CONFIRMED` or `CHECKED_IN` (else 409 HANDOFF_NOT_ALLOWED). Answers with the conversation; open it in the chat.',
+  })
+  @ApiData(conversationResponseSchema, HttpStatus.OK)
+  @ApiErrors(ErrorCode.HANDOFF_NOT_ALLOWED)
+  @Post('bookings/:id/message-hotel')
+  @HttpCode(HttpStatus.OK)
+  messageHotel(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: MessageHotelDto,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.assistant.messageHotel(user, id, dto.content, meta);
   }
 
   @ApiOperation({

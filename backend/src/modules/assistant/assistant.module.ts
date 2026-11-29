@@ -11,7 +11,7 @@ import { StaysModule } from '../stays/stays.module';
 import { AssistantController } from './assistant.controller';
 import { AssistantService } from './assistant.service';
 import { AssistantTools } from './assistant.tools';
-import { InboxController } from './inbox.controller';
+import { InboxController, PlatformInboxController } from './inbox.controller';
 import { InboxService } from './inbox.service';
 
 @Module({
@@ -26,7 +26,7 @@ import { InboxService } from './inbox.service';
     KnowledgeModule,
     NotificationsModule,
   ],
-  controllers: [AssistantController, InboxController],
+  controllers: [AssistantController, InboxController, PlatformInboxController],
   providers: [AssistantService, AssistantTools, InboxService],
 })
 export class AssistantModule {}

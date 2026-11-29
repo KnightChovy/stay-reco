@@ -32,12 +32,19 @@ export function useConversation(id: string | null, enabled = true) {
   });
 }
 
-/** "Gặp nhân viên": the conversation now waits for the hotel's staff. */
+/** "Gặp hỗ trợ StayReco" or "Nhắn khách sạn": the conversation now waits for that person. */
 export function useRequestStaff() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ conversationId, reason }: { conversationId: string; reason?: string }) =>
-      assistantService.requestStaff(conversationId, reason ? { reason } : {}),
+    mutationFn: ({
+      conversationId,
+      target,
+      bookingId,
+    }: {
+      conversationId: string;
+      target: "PLATFORM" | "HOTEL";
+      bookingId?: string;
+    }) => assistantService.requestStaff(conversationId, { target, bookingId }),
     onSuccess: (conversation) => {
       queryClient.setQueryData(assistantKeys.conversation(conversation.id), conversation);
     },
@@ -140,6 +147,18 @@ export function useConfirmCancellation() {
       void queryClient.invalidateQueries({ queryKey: assistantKeys.conversation(conversationId) });
       void queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "my-trips"] });
       void queryClient.invalidateQueries({ queryKey: rewardsKeys.all });
+    },
+  });
+}
+
+/** "Nhắn khách sạn" on a booking: the chat about it goes to the hotel's front desk, ready to open in the assistant. */
+export function useMessageHotel() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (bookingId: string) => assistantService.messageHotel(bookingId),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(assistantKeys.conversation(conversation.id), conversation);
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.conversations() });
     },
   });
 }

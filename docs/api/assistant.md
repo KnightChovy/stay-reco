@@ -132,32 +132,42 @@ Every call is logged in `ai_function_call` (arguments, result, duration) against
 
 ## Staff inbox
 
-SRS 3.8.1, UC40, UC41. A chat is **about a hotel** once the assistant looked at its rooms, proposed a booking there, priced a cancellation of a booking there, or was asked for its staff; that hotel's staff then see it. `Conversation.handler` (also on every `AssistantReply`) says who answers:
+SRS 3.8.1, UC40, UC41. The assistant serves the whole platform, so a customer who wants a person reaches one of two places, as Booking.com keeps customer service apart from messaging the property:
+
+| `handler.target` | Who | For | Inbox |
+|---|---|---|---|
+| `PLATFORM` (default) | StayReco support (platform managers) | Account, payment, wallet, refunds, disputes, anything the AI could not settle | `/platform/inbox` |
+| `HOTEL` | The front desk of the hotel of **one of the customer's bookings**, `CONFIRMED` or `CHECKED_IN` | Early check-in, transfers, special requests, a problem during the stay | `/hotels/:hotelId/inbox` |
+
+A customer browsing a hotel's rooms never reaches its front desk: the AI answers from the knowledge base. `Conversation.handler` (also on every `AssistantReply`) says who answers:
 
 | `handler.mode` | Who answers | A customer message |
 |---|---|---|
 | `AI` | The assistant | Answered as usual |
-| `WAITING` | Nobody yet: a person was asked for (`requestedAt`) | Stored, `reply: null`; the AI stays silent |
-| `STAFF` | `staffName` of `hotelName` | Stored, `reply: null`; the staff member is notified when it waits on them |
+| `WAITING` | Nobody yet: a person was asked for (`requestedAt`, `target`) | Stored, `reply: null`; the AI stays silent |
+| `STAFF` | `staffName`, of `target` | Stored, `reply: null`; the person is notified when it waits on them |
+
+`handler.booking` is the booking the chat is about, with `canMessageHotel` when its hotel's front desk can be messaged (the web then shows "Nhắn <hotel> về đơn <code>" beside "Gặp hỗ trợ StayReco").
 
 Customer side (`CUSTOMER`):
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| POST | `/conversations/:id/request-staff` | `{ hotelId?, reason? }` (`requestStaffSchema`) | `Conversation` (WAITING, with a SYSTEM line) |
+| POST | `/conversations/:id/request-staff` | `{ target: "PLATFORM" \| "HOTEL", bookingId?, reason? }` | `Conversation` (WAITING, with a SYSTEM line); `HOTEL` without a messageable booking of yours: 409 |
+| POST | `/bookings/:id/message-hotel` | `{ content? }` | "Nhắn khách sạn" on the booking page: the latest chat about the booking (else a new one) goes to its front desk; open it with `/assistant?c=<id>` |
 | POST | `/conversations/:id/back-to-assistant` | - | `Conversation` (AI again); only while nobody took it |
 
-While the mode is not `AI` the client polls `GET /conversations/:id` (the web every 4 seconds). Staff messages have `role: "STAFF"` and `author`.
+The AI hands over itself with `request_staff` (`target`, `bookingCode` for `HOTEL`, `reason`); asked for "a person" without saying what for, it asks back which one. While the mode is not `AI` the client polls `GET /conversations/:id` (the web every 4 seconds). Staff messages have `role: "STAFF"` and `author` (`"<name> · Hỗ trợ StayReco"` for the platform).
 
-Hotel side: the owner, or staff with `CUSTOMER_CARE` (others 403, other hotels 404).
+Inboxes: a hotel's for its owner and staff with `CUSTOMER_CARE` (others 403, other hotels 404), holding the chats about bookings at the hotel unless handed to the platform; the platform's for `PLATFORM_MANAGER`, holding the chats handed to StayReco. Same routes under both bases:
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/hotels/:hotelId/inbox?filter=all\|waiting\|mine\|ai` | - | `InboxConversationSummary[]`, paginated; those that asked for a person first, then the latest |
-| GET | `/hotels/:hotelId/inbox/count` | - | `{ waiting, mine }` |
-| GET | `/hotels/:hotelId/inbox/:id` | - | `InboxConversation`: the thread, the customer's contact, the booking it is about (else the customer's latest at the hotel), `handledByMe` |
-| POST | `/hotels/:hotelId/inbox/:id/take-over` | - | The caller answers; the AI stops. Taken already: `409 CONVERSATION_HANDLER_CONFLICT` |
-| POST | `/hotels/:hotelId/inbox/:id/messages` | `{ content }` | Only who took it over (else 409); the customer is notified once per reply |
-| POST | `/hotels/:hotelId/inbox/:id/hand-back` | - | Back to the AI, which reads the staff's replies in its history |
+| GET | `<base>?filter=all\|waiting\|mine\|ai` | - | `InboxConversationSummary[]`, paginated; those waiting for a person first, then the latest |
+| GET | `<base>/count` | - | `{ waiting, mine }` |
+| GET | `<base>/:id` | - | `InboxConversation`: the thread, the customer's contact, the booking (with its hotel), `handledByMe` |
+| POST | `<base>/:id/take-over` | - | The caller answers; the AI stops. Taken already: `409 CONVERSATION_HANDLER_CONFLICT` |
+| POST | `<base>/:id/messages` | `{ content }` | Only who took it over (else 409); the customer is notified once per reply |
+| POST | `<base>/:id/hand-back` | - | Back to the AI, which reads the replies in its history |
 
-Asking for staff notifies the hotel's `CUSTOMER_CARE` staff (link `/staff/inbox?c=<id>`) and the owner. Each step is audited (`CONVERSATION_HANDOFF_REQUESTED`, `CONVERSATION_TAKEN_OVER`, `CONVERSATION_HANDED_BACK`).
+A handoff notifies whoever answers: every active platform manager (link `/manager/inbox?c=<id>`), or the hotel's `CUSTOMER_CARE` staff (`/staff/inbox?c=<id>`) and its owner. Audited: `CONVERSATION_HANDOFF_REQUESTED` (with the target), `CONVERSATION_TAKEN_OVER`, `CONVERSATION_HANDED_BACK`.

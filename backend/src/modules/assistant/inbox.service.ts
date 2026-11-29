@@ -25,12 +25,14 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import {
-  type ConversationRow,
-  conversationSelect,
-  handlerOf,
-  toMessage,
-} from './assistant.service';
+import { conversationSelect, handlerOf, toMessage } from './assistant.service';
+
+/**
+ * Whose inbox: a hotel's front desk (chats about the customer's bookings at that hotel), or StayReco's support (chats
+ * handed to the platform).
+ */
+export type InboxScope =
+  { kind: 'HOTEL'; hotelId: string } | { kind: 'PLATFORM' };
 
 const conversationNotFound = () =>
   new NotFoundException({
@@ -50,7 +52,6 @@ const summarySelect = {
       userAccount: { select: { fullName: true, email: true, phone: true } },
     },
   },
-  booking: { select: { invoice: { select: { invoiceNumber: true } } } },
   messages: {
     orderBy: { createdAt: 'desc' },
     take: 1,
@@ -81,9 +82,15 @@ function toSummary(c: SummaryRow): InboxConversationSummary {
 }
 
 /**
- * The hotel's Unified Inbox (SRS 3.8.1, UC40, UC41): every assistant chat about the hotel, those that asked for a
- * person first. A staff member with CUSTOMER_CARE (or the owner) watches the AI's chats, takes one over (the AI stops
- * answering it), writes to the customer, and hands it back. Only the hotel's own chats are visible.
+ * The two inboxes of the assistant's chats (SRS 3.8.1, UC40, UC41), modelled on Booking.com keeping customer service
+ * apart from messaging the property:
+ *
+ * - a hotel's front desk sees the chats about the customer's bookings at that hotel (the AI's, which it may take over
+ *   to answer itself, and those handed to it), never a chat merely browsing its rooms;
+ * - StayReco's support (platform managers) sees the chats handed to the platform: account, payment, refunds,
+ *   disputes, anything the AI could not settle.
+ *
+ * A person takes a chat over (the AI stops), writes to the customer, and hands it back.
  */
 @Injectable()
 export class InboxService {
@@ -93,11 +100,12 @@ export class InboxService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** Owner, or staff with CUSTOMER_CARE. */
-  private async assertCare(user: AuthUser, hotelId: string | null | undefined) {
+  /** A hotel's inbox: the owner, or staff with CUSTOMER_CARE. The platform's: its managers (checked by the route). */
+  private async assertScope(user: AuthUser, scope: InboxScope) {
+    if (scope.kind === 'PLATFORM') return;
     const access = await this.access.assertResource(
       user,
-      hotelId,
+      scope.hotelId,
       'member',
       conversationNotFound,
     );
@@ -112,7 +120,19 @@ export class InboxService {
     }
   }
 
-  private filterOf(user: AuthUser, filter: InboxQuery['filter']) {
+  private scopeWhere(scope: InboxScope): Prisma.ConversationWhereInput {
+    return scope.kind === 'PLATFORM'
+      ? { supportTarget: 'PLATFORM' }
+      : {
+          booking: { hotelId: scope.hotelId },
+          OR: [{ supportTarget: null }, { supportTarget: 'HOTEL' }],
+        };
+  }
+
+  private filterOf(
+    user: AuthUser,
+    filter: InboxQuery['filter'],
+  ): Prisma.ConversationWhereInput {
     switch (filter) {
       case 'waiting':
         return { handledById: null, handoffRequestedAt: { not: null } };
@@ -127,13 +147,12 @@ export class InboxService {
 
   async list(
     user: AuthUser,
-    hotelId: string,
+    scope: InboxScope,
     query: InboxQuery,
   ): Promise<Paginated<InboxConversationSummary>> {
-    await this.assertCare(user, hotelId);
+    await this.assertScope(user, scope);
     const where: Prisma.ConversationWhereInput = {
-      hotelId,
-      ...this.filterOf(user, query.filter),
+      AND: [this.scopeWhere(scope), this.filterOf(user, query.filter)],
     };
     const [rows, total] = await Promise.all([
       this.prisma.conversation.findMany({
@@ -151,23 +170,24 @@ export class InboxService {
     return Paginated.of(rows.map(toSummary), { ...query, total });
   }
 
-  async count(user: AuthUser, hotelId: string): Promise<InboxCount> {
-    await this.assertCare(user, hotelId);
+  async count(user: AuthUser, scope: InboxScope): Promise<InboxCount> {
+    await this.assertScope(user, scope);
+    const base = this.scopeWhere(scope);
     const [waiting, mine] = await Promise.all([
       this.prisma.conversation.count({
-        where: { hotelId, ...this.filterOf(user, 'waiting') },
+        where: { AND: [base, this.filterOf(user, 'waiting')] },
       }),
       this.prisma.conversation.count({
-        where: { hotelId, ...this.filterOf(user, 'mine') },
+        where: { AND: [base, this.filterOf(user, 'mine')] },
       }),
     ]);
     return { waiting, mine };
   }
 
-  private async load(hotelId: string, conversationId: string) {
+  private async load(scope: InboxScope, conversationId: string) {
     const row = isUuid(conversationId)
       ? await this.prisma.conversation.findFirst({
-          where: { conversationId, hotelId },
+          where: { AND: [{ conversationId }, this.scopeWhere(scope)] },
           select: summarySelect,
         })
       : null;
@@ -175,19 +195,18 @@ export class InboxService {
     return row;
   }
 
-  /** The thread, the customer, and the booking it is about (else the customer's latest at the hotel). */
+  /** The thread, the customer, and the booking it is about (else the customer's latest, at this hotel for a hotel). */
   async detail(
     user: AuthUser,
-    hotelId: string,
+    scope: InboxScope,
     conversationId: string,
   ): Promise<InboxConversation> {
-    await this.assertCare(user, hotelId);
-    const row = await this.load(hotelId, conversationId);
+    await this.assertScope(user, scope);
+    const row = await this.load(scope, conversationId);
     const messages = await this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { createdAt: 'asc' },
     });
-    const booking = await this.bookingOf(row, hotelId);
     const account = row.customer?.userAccount;
     return {
       ...toSummary(row),
@@ -198,18 +217,20 @@ export class InboxService {
         phone: account?.phone ?? null,
       },
       messages: messages.map(toMessage),
-      booking,
+      booking: await this.bookingOf(row, scope),
     };
   }
 
   private async bookingOf(
-    c: ConversationRow,
-    hotelId: string,
+    c: SummaryRow,
+    scope: InboxScope,
   ): Promise<InboxBooking | null> {
+    if (!c.customerId) return null;
+    const atHotel = scope.kind === 'HOTEL' ? { hotelId: scope.hotelId } : {};
     const b = await this.prisma.booking.findFirst({
       where: c.bookingId
-        ? { bookingId: c.bookingId, hotelId }
-        : { customerId: c.customerId ?? undefined, hotelId },
+        ? { bookingId: c.bookingId, ...atHotel }
+        : { customerId: c.customerId, ...atHotel },
       orderBy: { createdAt: 'desc' },
       select: {
         bookingId: true,
@@ -218,6 +239,7 @@ export class InboxService {
         checkOutDate: true,
         numGuests: true,
         specialRequests: true,
+        hotel: { select: { name: true } },
         invoice: {
           select: {
             invoiceNumber: true,
@@ -230,10 +252,11 @@ export class InboxService {
         },
       },
     });
-    if (!b || !c.customerId) return null;
+    if (!b) return null;
     return {
       id: b.bookingId,
       code: b.invoice?.invoiceNumber ?? '',
+      hotelName: b.hotel.name,
       status: b.status,
       paymentStatus: b.invoice?.paymentStatus ?? null,
       checkIn: toCalendarDate(b.checkInDate),
@@ -248,33 +271,42 @@ export class InboxService {
     };
   }
 
+  /** Who the customer reads as having joined: the hotel's front desk, or StayReco's support. */
+  private teamOf(row: SummaryRow, scope: InboxScope) {
+    return scope.kind === 'PLATFORM'
+      ? 'đội hỗ trợ StayReco'
+      : `lễ tân ${row.booking?.hotel.name ?? 'khách sạn'}`;
+  }
+
   /**
-   * The caller answers instead of the AI (UC41). Conditional on nobody having taken it: two staff pressing at once,
+   * The caller answers instead of the AI (UC41). Conditional on nobody having taken it: two people pressing at once,
    * one gets it. The customer sees who joined.
    */
   async takeOver(
     user: AuthUser,
-    hotelId: string,
+    scope: InboxScope,
     conversationId: string,
     meta: RequestMeta = {},
   ): Promise<InboxConversation> {
-    await this.assertCare(user, hotelId);
-    const row = await this.load(hotelId, conversationId);
+    await this.assertScope(user, scope);
+    const row = await this.load(scope, conversationId);
     const { count } = await this.prisma.conversation.updateMany({
-      where: { conversationId, hotelId, handledById: null },
+      where: { conversationId, handledById: null },
       data: {
         handledById: user.accountId,
         takenOverAt: new Date(),
+        supportTarget: scope.kind,
         status: 'ESCALATED',
       },
     });
-    if (!count) throw handlerConflict('Another staff member answers this chat');
+    if (!count) throw handlerConflict('Someone else answers this chat');
     const name = await this.nameOf(user.accountId);
+    const team = this.teamOf(row, scope);
     await this.prisma.message.create({
       data: {
         conversationId,
         role: 'SYSTEM',
-        content: `${name}, nhân viên của ${row.hotel?.name ?? 'khách sạn'}, đã tham gia cuộc trò chuyện. Trợ lý AI tạm dừng.`,
+        content: `${name} (${team}) đã tham gia cuộc trò chuyện. Trợ lý AI tạm dừng.`,
       },
     });
     await this.log(
@@ -287,27 +319,27 @@ export class InboxService {
       await this.notifications.create({
         userAccountId: row.customerId,
         type: 'SYSTEM',
-        title: `${row.hotel?.name ?? 'Khách sạn'} đang hỗ trợ bạn`,
+        title: `${team[0].toUpperCase()}${team.slice(1)} đang hỗ trợ bạn`,
         message: `${name} đã tham gia cuộc trò chuyện với trợ lý.`,
         link: `/assistant?c=${conversationId}`,
       });
     }
-    return this.detail(user, hotelId, conversationId);
+    return this.detail(user, scope, conversationId);
   }
 
-  /** A message to the customer, only from the staff member who took the chat over. */
+  /** A message to the customer, only from the person who took the chat over. */
   async send(
     user: AuthUser,
-    hotelId: string,
+    scope: InboxScope,
     conversationId: string,
     content: string,
   ): Promise<InboxConversation> {
-    await this.assertCare(user, hotelId);
-    const row = await this.load(hotelId, conversationId);
+    await this.assertScope(user, scope);
+    const row = await this.load(scope, conversationId);
     if (row.handledById !== user.accountId) {
       throw handlerConflict(
         row.handledById
-          ? 'Another staff member answers this chat'
+          ? 'Someone else answers this chat'
           : 'Take the chat over first',
       );
     }
@@ -319,7 +351,7 @@ export class InboxService {
           conversationId,
           role: 'STAFF',
           content,
-          metadata: { author: name },
+          metadata: { author: name, team: scope.kind },
         },
       }),
       this.prisma.conversation.update({
@@ -329,28 +361,29 @@ export class InboxService {
     ]);
     // Told once per reply streak, not for every line.
     if (row.customerId && last?.role !== 'STAFF') {
+      const team = this.teamOf(row, scope);
       await this.notifications.create({
         userAccountId: row.customerId,
         type: 'SYSTEM',
-        title: `${row.hotel?.name ?? 'Khách sạn'} đã trả lời bạn`,
+        title: `${team[0].toUpperCase()}${team.slice(1)} đã trả lời bạn`,
         message: content.slice(0, 200),
         link: `/assistant?c=${conversationId}`,
       });
     }
-    return this.detail(user, hotelId, conversationId);
+    return this.detail(user, scope, conversationId);
   }
 
-  /** Back to the AI: it answers the next message again, with the staff's replies in its history. */
+  /** Back to the AI: it answers the next message again, with the replies of the person in its history. */
   async handBack(
     user: AuthUser,
-    hotelId: string,
+    scope: InboxScope,
     conversationId: string,
     meta: RequestMeta = {},
   ): Promise<InboxConversation> {
-    await this.assertCare(user, hotelId);
-    await this.load(hotelId, conversationId);
+    await this.assertScope(user, scope);
+    await this.load(scope, conversationId);
     const { count } = await this.prisma.conversation.updateMany({
-      where: { conversationId, hotelId, handledById: user.accountId },
+      where: { conversationId, handledById: user.accountId },
       data: {
         handledById: null,
         takenOverAt: null,
@@ -365,7 +398,7 @@ export class InboxService {
       data: {
         conversationId,
         role: 'SYSTEM',
-        content: 'Nhân viên đã chuyển cuộc trò chuyện lại cho trợ lý AI.',
+        content: 'Cuộc trò chuyện đã được chuyển lại cho trợ lý AI.',
       },
     });
     await this.log(
@@ -374,7 +407,7 @@ export class InboxService {
       conversationId,
       meta,
     );
-    return this.detail(user, hotelId, conversationId);
+    return this.detail(user, scope, conversationId);
   }
 
   private async nameOf(accountId: string) {
@@ -391,12 +424,16 @@ export class InboxService {
     conversationId: string,
     meta: RequestMeta,
   ) {
+    const actor =
+      user.role === 'HOTEL_STAFF'
+        ? { hotelStaffId: user.accountId }
+        : user.role === 'PLATFORM_MANAGER'
+          ? { platformManagerId: user.accountId }
+          : { hotelPartnerId: user.accountId };
     return this.prisma.auditLog.create({
       data: {
         action,
-        ...(user.role === 'HOTEL_STAFF'
-          ? { hotelStaffId: user.accountId }
-          : { hotelPartnerId: user.accountId }),
+        ...actor,
         entityType: 'conversation',
         entityId: conversationId,
         ipAddress: meta.ip,

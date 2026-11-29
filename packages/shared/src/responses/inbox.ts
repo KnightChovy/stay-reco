@@ -30,6 +30,7 @@ export type InboxConversationSummary = z.infer<typeof inboxConversationSummaryRe
 export const inboxBookingResponseSchema = z.object({
   id: z.uuid(),
   code: z.string(),
+  hotelName: z.string(),
   status: z.enum(BookingStatus),
   paymentStatus: z.enum(PaymentStatus).nullable(),
   checkIn: z.string(),

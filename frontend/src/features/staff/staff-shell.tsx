@@ -25,6 +25,7 @@ import { useUnreadNotificationCount } from '@/features/notifications/api/notific
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useActionItems } from './api/staff-queries';
 import { useAlertSettings, useInboxCount } from '@/features/staff/api/care-queries';
+import { hotelInbox } from '@/services/care.service';
 import { useStaffHotel } from './components/StaffHotelProvider';
 import { hotelStatusLabels } from './lib/labels';
 
@@ -53,7 +54,7 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
   const actionItems = useActionItems(hotel?.summary.id);
   const unread = useUnreadNotificationCount();
   // Chats waiting for a person, and alerts not closed; staff without the permission get 403 and no badge.
-  const inbox = useInboxCount(hotel?.summary.id);
+  const inbox = useInboxCount(hotel ? hotelInbox(hotel.summary.id) : undefined);
   const alertCounts = useAlertSettings(hotel?.summary.id);
   const countOf = (type: string) => actionItems.data?.items.find((item) => item.type === type)?.count;
   // Real counts from GET /hotels/:id/action-items, refreshed with the dashboard.

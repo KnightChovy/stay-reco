@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 import { ChatMarkdown } from "@/features/assistant/lib/chat-markdown";
-import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
 import { useInbox, useInboxAction, useInboxConversation } from "@/features/staff/api/care-queries";
 import {
   bookingStatusLabels,
@@ -44,30 +43,35 @@ function ModePill({ conversation }: { conversation: InboxConversationSummary }) 
   );
 }
 
+/** Who reads this inbox: a hotel's front desk, or StayReco's support. */
+export type InboxKind = "HOTEL" | "PLATFORM";
+
 /**
- * The Unified Inbox (SRS 3.8.1, UC40, UC41): the hotel's assistant chats, those asking for a person on top. Three
- * columns on a wide screen (list, thread, booking); one at a time on a phone. The AI answers until a staff member
- * takes a chat over; then only they write, until they hand it back.
+ * The Unified Inbox (SRS 3.8.1, UC40, UC41), for a hotel's front desk (the chats about bookings at the hotel) and for
+ * StayReco's support (the chats handed to the platform): those asking for a person on top. Three columns on a wide
+ * screen (list, thread, booking); one at a time on a phone. The AI answers until a person takes a chat over; then only
+ * they write, until they hand it back.
  */
-export function StaffInbox() {
-  const { hotel } = useStaffHotel();
-  const hotelId = hotel?.summary.id;
+export function InboxScreen({ base, kind, path }: { base: string | undefined; kind: InboxKind; path: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const openId = params.get("c");
   const [filter, setFilter] = useState<InboxFilter>("all");
-  const inbox = useInbox(hotelId, filter);
+  const inbox = useInbox(base, filter);
   const forbidden = getApiErrorCode(inbox.error) === "FORBIDDEN";
 
-  const open = (id: string | null) => router.replace(id ? `/staff/inbox?c=${id}` : "/staff/inbox", { scroll: false });
+  const open = (id: string | null) => router.replace(id ? `${path}?c=${id}` : path, { scroll: false });
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 font-sans text-foreground antialiased">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Hộp thư khách</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-primary">
+          {kind === "HOTEL" ? "Hộp thư khách" : "Hỗ trợ khách hàng"}
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Các cuộc trò chuyện của khách với trợ lý AI về khách sạn. Khách cần người hỗ trợ được đưa lên đầu; bấm
-          &quot;Tiếp quản&quot; để trả lời thay AI.
+          {kind === "HOTEL"
+            ? "Tin nhắn của khách về các đơn đặt tại khách sạn: khách nhắn từ trang đơn hoặc nhờ trợ lý chuyển. Cuộc chờ lễ tân nằm trên đầu; bấm \"Tiếp quản\" để trả lời thay AI."
+            : "Các cuộc trò chuyện khách cần đội hỗ trợ StayReco: tài khoản, thanh toán, ví, hoàn tiền, khiếu nại. Cuộc đang chờ nằm trên đầu; bấm \"Tiếp quản\" để trả lời thay AI."}
         </p>
       </header>
 
@@ -107,7 +111,11 @@ export function StaffInbox() {
               ) : !inbox.data?.items.length ? (
                 <EmptyState
                   title="Chưa có cuộc trò chuyện"
-                  description="Cuộc trò chuyện hiện ở đây khi khách hỏi trợ lý AI về khách sạn của bạn."
+                  description={
+                    kind === "HOTEL"
+                      ? "Cuộc trò chuyện hiện ở đây khi khách có đơn tại khách sạn nhắn cho lễ tân."
+                      : "Cuộc trò chuyện hiện ở đây khi khách bấm \"Gặp hỗ trợ StayReco\" hoặc trợ lý chuyển."
+                  }
                 />
               ) : (
                 <ul className="divide-y divide-border">
@@ -141,8 +149,8 @@ export function StaffInbox() {
             </div>
           </section>
 
-          {openId && hotelId ? (
-            <Thread hotelId={hotelId} id={openId} onBack={() => open(null)} />
+          {openId && base ? (
+            <Thread base={base} kind={kind} id={openId} onBack={() => open(null)} />
           ) : (
             <section className="hidden items-center justify-center rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground lg:col-span-2 lg:flex">
               Chọn một cuộc trò chuyện để xem.
@@ -154,9 +162,9 @@ export function StaffInbox() {
   );
 }
 
-function Thread({ hotelId, id, onBack }: { hotelId: string; id: string; onBack: () => void }) {
-  const conversation = useInboxConversation(hotelId, id);
-  const action = useInboxAction(hotelId);
+function Thread({ base, kind, id, onBack }: { base: string; kind: InboxKind; id: string; onBack: () => void }) {
+  const conversation = useInboxConversation(base, id);
+  const action = useInboxAction(base);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -266,7 +274,7 @@ function Thread({ hotelId, id, onBack }: { hotelId: string; id: string; onBack: 
           )}
         </div>
       </section>
-      <BookingPanel conversation={data} />
+      <BookingPanel conversation={data} kind={kind} />
     </>
   );
 }
@@ -281,7 +289,7 @@ function Bubble({ message }: { message: AssistantMessage }) {
     <div className={cn("flex", customer ? "justify-start" : "justify-end")}>
       <div className="max-w-[85%] space-y-1">
         <p className={cn("text-xs font-semibold", customer ? "text-muted-foreground" : staff ? "text-emerald-800" : "text-sky-800")}>
-          {customer ? "Khách" : staff ? `${message.author} (nhân viên)` : "Trợ lý AI"} · {formatDateTime(message.createdAt)}
+          {customer ? "Khách" : staff ? message.author : "Trợ lý AI"} · {formatDateTime(message.createdAt)}
         </p>
         <div
           className={cn(
@@ -307,7 +315,7 @@ function Bubble({ message }: { message: AssistantMessage }) {
   );
 }
 
-function BookingPanel({ conversation }: { conversation: InboxConversation }) {
+function BookingPanel({ conversation, kind }: { conversation: InboxConversation; kind: InboxKind }) {
   const booking = conversation.booking;
   return (
     <aside aria-label="Khách và đơn đặt" className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm">
@@ -331,18 +339,23 @@ function BookingPanel({ conversation }: { conversation: InboxConversation }) {
                 {bookingStatusLabels[booking.status].label}
               </span>
             </div>
+            {kind === "PLATFORM" && <p className="font-medium">{booking.hotelName}</p>}
             <p>
               {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)} · {booking.guests} khách
             </p>
             <p className="text-muted-foreground">{booking.rooms.map((r) => `${r.quantity} × ${r.roomTypeName}`).join(", ")}</p>
             <p className="font-semibold">{formatMoney(booking.total)}</p>
             {booking.specialRequests && <p className="text-muted-foreground">Yêu cầu: {booking.specialRequests}</p>}
-            <Link href={`/staff/bookings/${booking.id}`} className="inline-block font-semibold text-primary hover:underline">
-              Mở đơn
-            </Link>
+            {kind === "HOTEL" && (
+              <Link href={`/staff/bookings/${booking.id}`} className="inline-block font-semibold text-primary hover:underline">
+                Mở đơn
+              </Link>
+            )}
           </>
         ) : (
-          <p className="text-muted-foreground">Khách chưa có đơn ở khách sạn này.</p>
+          <p className="text-muted-foreground">
+            {kind === "HOTEL" ? "Khách chưa có đơn ở khách sạn này." : "Khách chưa có đơn nào."}
+          </p>
         )}
       </div>
     </aside>

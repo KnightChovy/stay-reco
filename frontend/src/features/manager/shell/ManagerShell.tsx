@@ -7,6 +7,7 @@ import {
   Banknote,
   Building2,
   ChartNoAxesCombined,
+  Headset,
   Landmark,
   LayoutDashboard,
   Scale,
@@ -24,6 +25,8 @@ import { NotificationBell } from "@/features/notifications/components/Notificati
 import { useAuthStore } from "@/lib/auth-store";
 import { usePendingPayoutCount, usePendingVerificationCount } from "../api/manager-queries";
 import { useOpenDisputeCount } from "../disputes/ManagerDisputes";
+import { useInboxCount } from "@/features/staff/api/care-queries";
+import { PLATFORM_INBOX } from "@/services/care.service";
 
 
 const navigation: Omit<SidebarItem, "isActive">[] = [
@@ -43,6 +46,12 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     href: "/manager/verifications",
     label: "Xác minh đối tác",
     icon: BadgeCheck,
+    section: "ĐỐI TÁC & RỦI RO",
+  },
+  {
+    href: "/manager/inbox",
+    label: "Hỗ trợ khách hàng",
+    icon: Headset,
     section: "ĐỐI TÁC & RỦI RO",
   },
   {
@@ -90,7 +99,10 @@ export function ManagerShell({ children }: { children: ReactNode }) {
   const { count: pendingVerifications } = usePendingVerificationCount();
   const { count: pendingPayouts } = usePendingPayoutCount();
   const openDisputes = useOpenDisputeCount();
+  // Chats customers handed to StayReco support that nobody has taken yet.
+  const supportInbox = useInboxCount(PLATFORM_INBOX);
   const counts: Record<string, number> = {
+    "/manager/inbox": supportInbox.data?.waiting ?? 0,
     "/manager/disputes": openDisputes,
     "/manager/verifications": pendingVerifications,
     "/manager/payouts": pendingPayouts,

@@ -1,5 +1,6 @@
 import { AlertDetectionService } from '../src/modules/alerts/alert-detection.service';
 import { HoldExpiryService } from '../src/modules/bookings/hold-expiry.service';
+import { PaymentConfirmationService } from '../src/modules/payments/payment-confirmation.service';
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -396,22 +397,30 @@ describe('AI settings, knowledge, inbox and alerts (e2e)', () => {
     });
   });
 
-  describe('unified inbox and take-over (3.8.1)', () => {
-    it('puts a chat asking for staff on top of the hotel inbox, lets one staff member answer instead of the AI, and hands it back', async () => {
+  describe('handing chats to a person: StayReco support or the hotel of a booking (3.8.1)', () => {
+    /** A booking of `token` at the hotel, paid (CONFIRMED). */
+    const paid = async (token: string, roomTypeId: string) => {
+      const res = await book(token, roomTypeId);
+      const booking = res.body.data as { id: string; code: string };
+      await t.app.get(PaymentConfirmationService).confirm({
+        code: booking.code,
+        amount: 2000000,
+        transactionId: `txn-${booking.code}`,
+        paidAt: new Date(),
+      });
+      return booking;
+    };
+
+    it('keeps a chat only browsing a hotel away from its staff, and hands it to StayReco support by default', async () => {
       const h = await hotel();
       const care = await t.signInStaff(h.hotelId, 'care@hotel.test', [
         'CUSTOMER_CARE',
       ]);
-      const other = await t.signInStaff(h.hotelId, 'care2@hotel.test', [
-        'CUSTOMER_CARE',
-      ]);
-      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
-        'FRONT_DESK',
-      ]);
+      const pm = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      const pm2 = await t.signIn('PLATFORM_MANAGER', 'pm2@stayreco.test');
       const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
-      const inbox = `/api/v1/hotels/${h.hotelId}/inbox`;
 
-      // A chat that looked at the hotel's rooms is about the hotel: its staff see it, answered by the AI.
+      // Looking at a hotel's rooms does not reach the hotel.
       t.ai.script = [
         { calls: [{ name: 'get_hotel_rooms', args: { hotelId: h.hotelId } }] },
         { text: 'Khách sạn có phòng Deluxe.' },
@@ -423,67 +432,87 @@ describe('AI settings, knowledge, inbox and alerts (e2e)', () => {
       const id = opened.body.data.conversationId as string;
       expect(opened.body.data.handler).toMatchObject({
         mode: 'AI',
-        hotelId: h.hotelId,
+        target: null,
+        booking: null,
       });
-      const list = await t.api().get(inbox).set(auth(care.token)).expect(200);
-      expect(list.body.data[0]).toMatchObject({ id, handler: { mode: 'AI' } });
-      await t.api().get(inbox).set(auth(desk.token)).expect(403);
+      const hotelInbox = await t
+        .api()
+        .get(`/api/v1/hotels/${h.hotelId}/inbox`)
+        .set(auth(care.token))
+        .expect(200);
+      expect(hotelInbox.body.data).toHaveLength(0);
+      // Nor can the customer send it to that hotel without a booking there.
+      await t
+        .api()
+        .post(`/api/v1/conversations/${id}/request-staff`)
+        .set(auth(customer.token))
+        .send({ target: 'HOTEL' })
+        .expect(409);
 
-      // The customer asks for a person: marked waiting, on top, staff told.
+      // StayReco support: on top of the platform inbox, managers told.
       const asked = await t
         .api()
         .post(`/api/v1/conversations/${id}/request-staff`)
         .set(auth(customer.token))
-        .send({ reason: 'Tôi muốn hỏi về xe đưa đón' })
+        .send({ reason: 'Tôi chưa nhận được tiền hoàn' })
         .expect(200);
-      expect(asked.body.data.handler.mode).toBe('WAITING');
+      expect(asked.body.data.handler).toMatchObject({
+        mode: 'WAITING',
+        target: 'PLATFORM',
+      });
       const waiting = await t
         .api()
-        .get(inbox)
+        .get('/api/v1/platform/inbox')
         .query({ filter: 'waiting' })
-        .set(auth(care.token))
+        .set(auth(pm.token))
         .expect(200);
       expect(waiting.body.data[0]).toMatchObject({
         id,
-        reason: 'Tôi muốn hỏi về xe đưa đón',
+        reason: 'Tôi chưa nhận được tiền hoàn',
       });
       expect(
         await t.prisma.notification.count({
-          where: { userAccountId: care.id, type: 'ALERT' },
+          where: { userAccountId: pm.id, type: 'ALERT' },
         }),
       ).toBe(1);
+      await t
+        .api()
+        .get('/api/v1/platform/inbox')
+        .set(auth(care.token))
+        .expect(403);
 
       // Nobody answers yet: the AI stays silent.
       const pending = await say(customer.token, 'Có ai không?', id).expect(201);
       expect(pending.body.data.reply).toBeNull();
       expect(t.ai.chats).toHaveLength(2);
 
-      // One staff member takes it over; a second cannot, nor write before taking it.
+      // One manager takes it over; another cannot, nor write before taking it.
+      const inbox = '/api/v1/platform/inbox';
       await t
         .api()
         .post(`${inbox}/${id}/messages`)
-        .set(auth(care.token))
+        .set(auth(pm.token))
         .send({ content: 'Chào bạn' })
         .expect(409);
       const taken = await t
         .api()
         .post(`${inbox}/${id}/take-over`)
-        .set(auth(care.token))
+        .set(auth(pm.token))
         .expect(200);
       expect(taken.body.data.handler).toMatchObject({
         mode: 'STAFF',
-        staffName: 'Staff',
+        target: 'PLATFORM',
       });
       await t
         .api()
         .post(`${inbox}/${id}/take-over`)
-        .set(auth(other.token))
+        .set(auth(pm2.token))
         .expect(409);
       await t
         .api()
         .post(`${inbox}/${id}/messages`)
-        .set(auth(care.token))
-        .send({ content: 'Xe đưa đón sân bay giá 200.000 đ một chiều.' })
+        .set(auth(pm.token))
+        .send({ content: 'Khoản hoàn sẽ về ví trong hôm nay.' })
         .expect(201);
       const thread = await t
         .api()
@@ -492,33 +521,96 @@ describe('AI settings, knowledge, inbox and alerts (e2e)', () => {
         .expect(200);
       expect((thread.body.data.messages as object[]).at(-1)).toMatchObject({
         role: 'STAFF',
-        author: 'Staff',
-        content: 'Xe đưa đón sân bay giá 200.000 đ một chiều.',
+        author: 'pm · Hỗ trợ StayReco',
+        content: 'Khoản hoàn sẽ về ví trong hôm nay.',
       });
-      const detail = await t
-        .api()
-        .get(`${inbox}/${id}`)
-        .set(auth(care.token))
-        .expect(200);
-      expect(detail.body.data.customer.email).toBe('guest@mail.test');
 
-      // Handed back: the AI answers the next message, knowing what the staff said.
+      // Handed back: the AI answers the next message, knowing what support said.
       await t
         .api()
         .post(`${inbox}/${id}/hand-back`)
-        .set(auth(other.token))
+        .set(auth(pm2.token))
         .expect(409);
       await t
         .api()
         .post(`${inbox}/${id}/hand-back`)
-        .set(auth(care.token))
+        .set(auth(pm.token))
         .expect(200);
       t.ai.script = [{ text: 'Bạn cần gì thêm không?' }];
       const back = await say(customer.token, 'Cảm ơn', id).expect(201);
       expect(back.body.data.reply.content).toBe('Bạn cần gì thêm không?');
       expect(JSON.stringify(t.ai.chats.at(-1)?.contents)).toContain(
-        'Xe đưa đón sân bay',
+        'Khoản hoàn sẽ về ví',
       );
+    });
+
+    it('lets a customer message the front desk about a booking, which only that hotel sees and answers', async () => {
+      const h = await hotel();
+      const care = await t.signInStaff(h.hotelId, 'care@hotel.test', [
+        'CUSTOMER_CARE',
+      ]);
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const pm = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paid(customer.token, h.roomTypeId);
+      const inbox = `/api/v1/hotels/${h.hotelId}/inbox`;
+
+      // From the booking page: the chat about the booking goes to its hotel.
+      const opened = await t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/message-hotel`)
+        .set(auth(customer.token))
+        .send({ content: 'Cho mình nhận phòng lúc 10 giờ được không?' })
+        .expect(200);
+      const id = opened.body.data.id as string;
+      expect(opened.body.data.handler).toMatchObject({
+        mode: 'WAITING',
+        target: 'HOTEL',
+        hotelId: h.hotelId,
+        booking: { code: booking.code, canMessageHotel: true },
+      });
+      const list = await t.api().get(inbox).set(auth(care.token)).expect(200);
+      expect(list.body.data[0]).toMatchObject({
+        id,
+        bookingCode: booking.code,
+        handler: { mode: 'WAITING' },
+      });
+      await t.api().get(inbox).set(auth(desk.token)).expect(403);
+      // Not StayReco's: the platform inbox does not hold it.
+      const platform = await t
+        .api()
+        .get('/api/v1/platform/inbox')
+        .set(auth(pm.token))
+        .expect(200);
+      expect(platform.body.data).toHaveLength(0);
+
+      await t
+        .api()
+        .post(`${inbox}/${id}/take-over`)
+        .set(auth(care.token))
+        .expect(200);
+      const answered = await t
+        .api()
+        .post(`${inbox}/${id}/messages`)
+        .set(auth(care.token))
+        .send({ content: 'Được ạ, phòng sẵn sàng từ 10 giờ.' })
+        .expect(201);
+      expect(answered.body.data.booking).toMatchObject({
+        code: booking.code,
+        hotelName: 'Sơn Trà Riverside',
+      });
+      const thread = await t
+        .api()
+        .get(`/api/v1/conversations/${id}`)
+        .set(auth(customer.token))
+        .expect(200);
+      expect(
+        (thread.body.data.messages as { role: string; author: string }[]).map(
+          (m) => m.role,
+        ),
+      ).toEqual(['SYSTEM', 'USER', 'SYSTEM', 'STAFF']);
 
       // Another hotel's staff never see it.
       const elsewhere = await hotel('owner2@hotel.test');
@@ -534,27 +626,57 @@ describe('AI settings, knowledge, inbox and alerts (e2e)', () => {
         .expect(404);
     });
 
-    it('lets the assistant hand the chat to staff itself, unless the admin switched it off', async () => {
+    it('lets the assistant pick who to hand the chat to, unless the admin switched it off', async () => {
       const h = await hotel();
       const admin = await t.signIn('ADMIN', 'admin@stayreco.test');
       const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paid(customer.token, h.roomTypeId);
+
+      // A booking of the customer: the hotel's front desk.
       t.ai.script = [
         {
           calls: [
             {
               name: 'request_staff',
-              args: { hotelId: h.hotelId, reason: 'Phòng ồn' },
+              args: {
+                target: 'HOTEL',
+                bookingCode: booking.code,
+                reason: 'Xin đưa đón sân bay',
+              },
             },
           ],
         },
-        { text: 'Mình đã chuyển cho nhân viên khách sạn.' },
+        { text: 'Mình đã chuyển cho lễ tân khách sạn.' },
       ];
-      const res = await say(customer.token, 'Cho tôi gặp người thật').expect(
-        201,
-      );
-      expect(res.body.data.handler).toMatchObject({
+      const toHotel = await say(
+        customer.token,
+        'Cho tôi gặp khách sạn về đơn của tôi',
+      ).expect(201);
+      expect(toHotel.body.data.handler).toMatchObject({
         mode: 'WAITING',
+        target: 'HOTEL',
         hotelId: h.hotelId,
+      });
+
+      // No booking named: StayReco support.
+      t.ai.script = [
+        {
+          calls: [
+            {
+              name: 'request_staff',
+              args: { target: 'PLATFORM', reason: 'Lỗi ví' },
+            },
+          ],
+        },
+        { text: 'Mình đã chuyển cho đội hỗ trợ StayReco.' },
+      ];
+      const toPlatform = await say(
+        customer.token,
+        'Ví tôi bị sai số dư',
+      ).expect(201);
+      expect(toPlatform.body.data.handler).toMatchObject({
+        mode: 'WAITING',
+        target: 'PLATFORM',
       });
 
       await t
@@ -572,7 +694,7 @@ describe('AI settings, knowledge, inbox and alerts (e2e)', () => {
           `/api/v1/conversations/${other.body.data.conversationId}/request-staff`,
         )
         .set(auth(customer.token))
-        .send({ hotelId: h.hotelId })
+        .send({})
         .expect(409);
       expect(refused.body.code).toBe('HANDOFF_NOT_ALLOWED');
     });

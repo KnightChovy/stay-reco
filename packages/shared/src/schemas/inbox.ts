@@ -2,11 +2,20 @@ import { z } from "zod";
 import { listQuerySchema } from "./common";
 
 /**
- * `POST /conversations/:id/request-staff`: the customer asks for a person (3.8.1). The hotel is the one the chat is
- * about; `hotelId` picks one when the chat has not settled on a hotel yet.
+ * Who a customer is handed to from the assistant: StayReco's support (account, payment, wallet, refunds, disputes:
+ * the default), or the front desk of the hotel of one of their bookings (early check-in, transfers, a problem during
+ * the stay), as Booking.com separates customer service from messaging the property.
+ */
+export const SUPPORT_TARGETS = ["PLATFORM", "HOTEL"] as const;
+export type SupportTarget = (typeof SUPPORT_TARGETS)[number];
+
+/**
+ * `POST /conversations/:id/request-staff`: the customer asks for a person. `HOTEL` needs a booking of theirs that is
+ * confirmed or in progress: `bookingId`, else the one the chat is about.
  */
 export const requestStaffSchema = z.strictObject({
-  hotelId: z.uuid().optional(),
+  target: z.enum(SUPPORT_TARGETS).default("PLATFORM"),
+  bookingId: z.uuid().optional(),
   reason: z.string().trim().max(500).optional(),
 });
 export type RequestStaffInput = z.infer<typeof requestStaffSchema>;
@@ -20,6 +29,12 @@ export const inboxQuerySchema = listQuerySchema.pick({ page: true, pageSize: tru
   filter: z.enum(INBOX_FILTERS).default("all"),
 });
 export type InboxQuery = z.infer<typeof inboxQuerySchema>;
+
+/** `POST /bookings/:id/message-hotel`: the customer writes to the hotel of their booking (from the booking page). */
+export const messageHotelSchema = z.strictObject({
+  content: z.string().trim().min(1).max(2000).optional(),
+});
+export type MessageHotelInput = z.infer<typeof messageHotelSchema>;
 
 /** `POST /hotels/:hotelId/inbox/:id/messages`: what the staff member answers. */
 export const staffMessageSchema = z.strictObject({

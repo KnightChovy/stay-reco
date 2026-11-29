@@ -67,8 +67,9 @@ interface MessageMeta {
   feedback?: AssistantMessage['feedback'];
   /** Knowledge the answer was written from. */
   sources?: AssistantMessage['sources'];
-  /** Who wrote a STAFF message. */
+  /** Who wrote a STAFF message, and for whom (StayReco support or the hotel). */
   author?: string;
+  team?: 'PLATFORM' | 'HOTEL';
 }
 
 /**
@@ -92,7 +93,7 @@ const TOOL_STATUS: Record<string, string> = {
   my_wallet: 'Đang xem ví và điểm của bạn…',
   my_bookings: 'Đang xem các chuyến đi của bạn…',
   search_knowledge: 'Đang tra cứu chính sách…',
-  request_staff: 'Đang chuyển cho nhân viên khách sạn…',
+  request_staff: 'Đang chuyển cho người hỗ trợ…',
 };
 
 /** What a conversation row needs to say who answers it (3.8.1). */
@@ -104,26 +105,65 @@ export const conversationSelect = {
   updatedAt: true,
   hotelId: true,
   bookingId: true,
+  supportTarget: true,
   handledById: true,
   handoffRequestedAt: true,
   handoffReason: true,
   hotel: { select: { name: true } },
   handledBy: { select: { fullName: true } },
+  booking: {
+    select: {
+      bookingId: true,
+      hotelId: true,
+      status: true,
+      invoice: { select: { invoiceNumber: true } },
+      hotel: { select: { name: true } },
+    },
+  },
 } satisfies Prisma.ConversationSelect;
 export type ConversationRow = Prisma.ConversationGetPayload<{
   select: typeof conversationSelect;
 }>;
 
-/** The AI answers; a person was asked for and nobody took it yet; or a staff member answers (UC41). */
+/** A booking whose hotel's front desk a customer can write to: confirmed, or the stay in progress. */
+export const MESSAGEABLE_BOOKING = ['CONFIRMED', 'CHECKED_IN'] as const;
+
+/**
+ * The AI answers; a person was asked for and nobody took it yet; or a person answers (UC41), from StayReco's support
+ * or from the front desk of the booking's hotel.
+ */
 export function handlerOf(c: ConversationRow): ConversationHandler {
+  const toHotel = c.supportTarget === 'HOTEL' && c.booking;
   return {
     mode: c.handledById ? 'STAFF' : c.handoffRequestedAt ? 'WAITING' : 'AI',
-    hotelId: c.hotelId,
-    hotelName: c.hotel?.name ?? null,
+    target: c.supportTarget,
+    hotelId: toHotel ? c.booking!.hotelId : c.hotelId,
+    hotelName: toHotel ? c.booking!.hotel.name : (c.hotel?.name ?? null),
     staffName: c.handledBy?.fullName ?? null,
     requestedAt: c.handoffRequestedAt?.toISOString() ?? null,
+    booking: c.booking
+      ? {
+          id: c.booking.bookingId,
+          code: c.booking.invoice?.invoiceNumber ?? '',
+          hotelName: c.booking.hotel.name,
+          canMessageHotel: (MESSAGEABLE_BOOKING as readonly string[]).includes(
+            c.booking.status,
+          ),
+        }
+      : null,
   };
 }
+
+/** Where a handoff goes: StayReco's support, or the hotel of one of the customer's bookings. */
+export type HandoffTarget =
+  | { target: 'PLATFORM' }
+  | {
+      target: 'HOTEL';
+      bookingId: string;
+      bookingCode: string;
+      hotelId: string;
+      hotelName: string;
+    };
 
 const handoffNotAllowed = (message: string) =>
   new ConflictException({ code: ErrorCode.HANDOFF_NOT_ALLOWED, message });
@@ -208,8 +248,9 @@ export class AssistantService {
   }
 
   /**
-   * The customer asks for a person (3.8.1): the chat goes to the staff of the hotel it is about (or of `hotelId`),
-   * marked and put at the top of their inbox. The AI stops answering until a staff member hands it back.
+   * The customer asks for a person: StayReco's support by default (account, payment, refunds, disputes), or the front
+   * desk of the hotel of one of their bookings (`HOTEL`, the booking confirmed or in progress), as Booking.com keeps
+   * customer service apart from messaging the property. The AI stops answering until the person hands it back.
    */
   async requestStaff(
     user: AuthUser,
@@ -219,50 +260,153 @@ export class AssistantService {
   ): Promise<Conversation> {
     const c = await this.own(user.accountId, conversationId);
     if (!(await this.settings.settings()).handoffEnabled) {
-      throw handoffNotAllowed('Handing chats to staff is switched off');
+      throw handoffNotAllowed('Handing chats to a person is switched off');
     }
     if (handlerOf(c).mode !== 'AI') {
-      throw handoffNotAllowed('A staff member already answers or is asked for');
+      throw handoffNotAllowed('A person already answers or is asked for');
     }
-    const hotelId = input.hotelId ?? c.hotelId;
-    const hotel = hotelId
-      ? await this.prisma.hotel.findFirst({
-          where: { hotelId, status: 'ACTIVE' },
-          select: { hotelId: true, name: true },
-        })
-      : null;
-    if (!hotel) {
+    const to: HandoffTarget =
+      input.target === 'HOTEL'
+        ? await this.hotelOfBooking(
+            user.accountId,
+            input.bookingId ?? c.bookingId,
+          )
+        : { target: 'PLATFORM' };
+    await this.handOff(user.accountId, conversationId, to, input.reason, meta);
+    return this.get(user.accountId, conversationId);
+  }
+
+  /**
+   * "Nhắn khách sạn" on the booking page: the chat about that booking (the latest, else a new one) goes to the
+   * hotel's front desk, with the customer's first message if given.
+   */
+  async messageHotel(
+    user: AuthUser,
+    bookingId: string,
+    content: string | undefined,
+    meta: RequestMeta = {},
+  ): Promise<Conversation> {
+    const to = await this.hotelOfBooking(user.accountId, bookingId);
+    if (!(await this.settings.settings()).handoffEnabled) {
+      throw handoffNotAllowed('Handing chats to a person is switched off');
+    }
+    const existing = await this.prisma.conversation.findFirst({
+      where: {
+        customerId: user.accountId,
+        bookingId,
+        status: { not: 'CLOSED' },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: conversationSelect,
+    });
+    let conversationId = existing?.conversationId;
+    if (!conversationId) {
+      ({ conversationId } = await this.prisma.conversation.create({
+        data: {
+          customerId: user.accountId,
+          channel: 'WEB',
+          bookingId,
+          hotelId: to.target === 'HOTEL' ? to.hotelId : null,
+        },
+        select: { conversationId: true },
+      }));
+    }
+    const current =
+      existing ?? (await this.own(user.accountId, conversationId));
+    const handler = handlerOf(current);
+    // Already with this hotel's front desk: only the message is added.
+    if (!(handler.mode !== 'AI' && current.supportTarget === 'HOTEL')) {
+      if (handler.mode !== 'AI') {
+        throw handoffNotAllowed('StayReco support answers this chat now');
+      }
+      await this.handOff(user.accountId, conversationId, to, content, meta);
+    }
+    if (content) {
+      await this.prisma.message.create({
+        data: { conversationId, role: 'USER', content },
+      });
+    }
+    return this.get(user.accountId, conversationId);
+  }
+
+  /** The customer's booking whose hotel can be messaged; 409 otherwise (not theirs, not confirmed or in progress). */
+  private async hotelOfBooking(
+    customerId: string,
+    bookingId: string | null | undefined,
+  ): Promise<HandoffTarget> {
+    const booking =
+      bookingId && isUuid(bookingId)
+        ? await this.prisma.booking.findFirst({
+            where: { bookingId, customerId },
+            select: {
+              bookingId: true,
+              hotelId: true,
+              status: true,
+              invoice: { select: { invoiceNumber: true } },
+              hotel: { select: { name: true } },
+            },
+          })
+        : null;
+    if (
+      !booking ||
+      !(MESSAGEABLE_BOOKING as readonly string[]).includes(booking.status)
+    ) {
       throw handoffNotAllowed(
-        'The chat is not about a hotel yet: send the hotel to ask',
+        'Only the hotel of a booking of yours that is confirmed or in progress can be messaged',
       );
     }
-    const reason = input.reason?.trim() || 'Khách muốn gặp nhân viên.';
+    return {
+      target: 'HOTEL',
+      bookingId: booking.bookingId,
+      bookingCode: booking.invoice?.invoiceNumber ?? '',
+      hotelId: booking.hotelId,
+      hotelName: booking.hotel.name,
+    };
+  }
+
+  /** Marks the chat as waiting for `to`, says so in the thread, tells the people who answer, and audits it. */
+  private async handOff(
+    customerId: string,
+    conversationId: string,
+    to: HandoffTarget,
+    reason: string | undefined,
+    meta: RequestMeta = {},
+  ) {
+    const why = reason?.trim() || 'Khách muốn gặp người hỗ trợ.';
     await this.prisma.$transaction([
       this.prisma.conversation.update({
         where: { conversationId },
-        data: {
-          hotelId: hotel.hotelId,
-          handoffRequestedAt: new Date(),
-          handoffReason: reason,
-          status: 'ESCALATED',
-        },
+        data: this.handoffData(to, why),
       }),
       this.prisma.message.create({
         data: {
           conversationId,
           role: 'SYSTEM',
-          content: `Bạn đã yêu cầu gặp nhân viên của ${hotel.name}. Nhân viên sẽ trả lời ngay trong khung chat này; trợ lý AI tạm dừng.`,
+          content:
+            to.target === 'HOTEL'
+              ? `Bạn đã nhắn lễ tân ${to.hotelName} về đơn ${to.bookingCode}. Khách sạn sẽ trả lời ngay trong khung chat này; trợ lý AI tạm dừng.`
+              : 'Bạn đã yêu cầu gặp đội hỗ trợ StayReco. Nhân viên sẽ trả lời ngay trong khung chat này; trợ lý AI tạm dừng.',
         },
       }),
     ]);
-    await this.afterHandoff(
-      user.accountId,
-      conversationId,
-      hotel,
-      reason,
-      meta,
-    );
-    return this.get(user.accountId, conversationId);
+    await this.afterHandoff(customerId, conversationId, to, why, meta);
+  }
+
+  /** The columns a handoff writes. */
+  private handoffData(
+    to: HandoffTarget,
+    reason: string,
+  ): Prisma.ConversationUncheckedUpdateInput {
+    return {
+      supportTarget: to.target,
+      handoffRequestedAt: new Date(),
+      handoffReason: reason,
+      status: 'ESCALATED',
+      ...(to.target === 'HOTEL' && {
+        hotelId: to.hotelId,
+        bookingId: to.bookingId,
+      }),
+    };
   }
 
   /** While nobody has taken it yet, the customer may go back to the assistant. */
@@ -294,11 +438,13 @@ export class AssistantService {
     return this.get(user.accountId, conversationId);
   }
 
-  /** The hotel's care staff and its owner hear of a chat asking for them; audited. */
+  /**
+   * Who answers hears of it: StayReco's platform managers, or the hotel's CUSTOMER_CARE staff and its owner. Audited.
+   */
   private async afterHandoff(
     customerId: string,
     conversationId: string,
-    hotel: { hotelId: string; name: string },
+    to: HandoffTarget,
     reason: string,
     meta: RequestMeta = {},
   ) {
@@ -308,12 +454,40 @@ export class AssistantService {
         customerId,
         entityType: 'conversation',
         entityId: conversationId,
-        newValue: JSON.stringify({ hotelId: hotel.hotelId, reason }),
+        newValue: JSON.stringify({
+          target: to.target,
+          ...(to.target === 'HOTEL' && {
+            hotelId: to.hotelId,
+            bookingId: to.bookingId,
+          }),
+          reason,
+        }),
         ipAddress: meta.ip,
       },
     });
-    const owner = await this.prisma.hotel.findUnique({
-      where: { hotelId: hotel.hotelId },
+    const customer = await this.prisma.userAccount.findUnique({
+      where: { userAccountId: customerId },
+      select: { fullName: true },
+    });
+    const message = `${customer?.fullName ?? 'Khách'}: ${reason}`;
+    if (to.target === 'PLATFORM') {
+      const managers = await this.prisma.userAccount.findMany({
+        where: { role: 'PLATFORM_MANAGER', status: 'ACTIVE' },
+        select: { userAccountId: true },
+      });
+      for (const m of managers) {
+        await this.notifications.create({
+          userAccountId: m.userAccountId,
+          type: 'ALERT',
+          title: 'Khách cần hỗ trợ StayReco',
+          message,
+          link: `/manager/inbox?c=${conversationId}`,
+        });
+      }
+      return;
+    }
+    const hotel = await this.prisma.hotel.findUnique({
+      where: { hotelId: to.hotelId },
       select: {
         hotelPartnerId: true,
         hotelStaffs: {
@@ -322,26 +496,22 @@ export class AssistantService {
         },
       },
     });
-    const customer = await this.prisma.userAccount.findUnique({
-      where: { userAccountId: customerId },
-      select: { fullName: true },
-    });
-    const message = `${customer?.fullName ?? 'Khách'}: ${reason}`;
-    for (const s of owner?.hotelStaffs ?? []) {
+    const title = `Khách nhắn ${to.hotelName} về đơn ${to.bookingCode}`;
+    for (const s of hotel?.hotelStaffs ?? []) {
       await this.notifications.create({
         userAccountId: s.hotelStaffId,
         type: 'ALERT',
-        title: `Khách cần nhân viên ${hotel.name} hỗ trợ`,
+        title,
         message,
         link: `/staff/inbox?c=${conversationId}`,
       });
     }
-    if (owner) {
+    if (hotel) {
       await this.notifications.create({
-        userAccountId: owner.hotelPartnerId,
+        userAccountId: hotel.hotelPartnerId,
         type: 'ALERT',
-        title: `Khách cần nhân viên ${hotel.name} hỗ trợ`,
-        message: owner.hotelStaffs.length
+        title,
+        message: hotel.hotelStaffs.length
           ? message
           : `${message} Khách sạn chưa có nhân viên nào được phân quyền chăm sóc khách hàng (CUSTOMER_CARE).`,
         link: '/partner/staff',
@@ -766,7 +936,9 @@ export class AssistantService {
     }
     if (!text) {
       text = state.staffRequest
-        ? `Mình đã chuyển cho nhân viên của ${state.staffRequest.hotelName}. Nhân viên sẽ trả lời bạn ngay trong khung chat này.`
+        ? state.staffRequest.target === 'HOTEL'
+          ? `Mình đã chuyển cho lễ tân ${state.staffRequest.hotelName}. Khách sạn sẽ trả lời bạn ngay trong khung chat này.`
+          : 'Mình đã chuyển cho đội hỗ trợ StayReco. Nhân viên sẽ trả lời bạn ngay trong khung chat này.'
         : state.proposal
           ? 'Mình đã chuẩn bị đề xuất đặt phòng bên dưới, bạn kiểm tra và bấm "Xác nhận đặt phòng" nhé.'
           : state.cancellation
@@ -809,12 +981,11 @@ export class AssistantService {
     const about: Prisma.ConversationUncheckedUpdateInput = {
       ...(state.focusHotelId && { hotelId: state.focusHotelId }),
       ...(state.focusBookingId && { bookingId: state.focusBookingId }),
-      ...(state.staffRequest && {
-        hotelId: state.staffRequest.hotelId,
-        handoffRequestedAt: new Date(),
-        handoffReason: state.staffRequest.reason || 'Khách muốn gặp nhân viên.',
-        status: 'ESCALATED' as const,
-      }),
+      ...(state.staffRequest &&
+        this.handoffData(
+          state.staffRequest,
+          state.staffRequest.reason || 'Khách muốn gặp người hỗ trợ.',
+        )),
     };
 
     const { conversation, question, reply } = await this.prisma.$transaction(
@@ -868,11 +1039,8 @@ export class AssistantService {
       await this.afterHandoff(
         customer.id,
         conversation.conversationId,
-        {
-          hotelId: state.staffRequest.hotelId,
-          name: state.staffRequest.hotelName,
-        },
-        state.staffRequest.reason || 'Khách muốn gặp nhân viên.',
+        state.staffRequest,
+        state.staffRequest.reason || 'Khách muốn gặp người hỗ trợ.',
       );
     }
     const stored = await this.prisma.conversation.findUniqueOrThrow({
@@ -914,7 +1082,7 @@ export class AssistantService {
           role: 'model',
           parts: [
             {
-              text: `(Nhân viên khách sạn ${meta.author ?? ''} đã trả lời khách:) ${m.content}`,
+              text: `(${meta.team === 'PLATFORM' ? 'Nhân viên hỗ trợ StayReco' : 'Lễ tân khách sạn'} ${meta.author ?? ''} đã trả lời khách:) ${m.content}`,
             },
           ],
         };
@@ -1020,7 +1188,10 @@ export function toMessage(m: {
     role: m.role,
     // Answers stored before the notes were kept out of model turns may carry one: never shown.
     content: m.role === 'ASSISTANT' ? stripInternalNotes(m.content) : m.content,
-    author: m.role === 'STAFF' ? (meta.author ?? 'Nhân viên') : null,
+    author:
+      m.role === 'STAFF'
+        ? `${meta.author ?? 'Nhân viên'}${meta.team === 'PLATFORM' ? ' · Hỗ trợ StayReco' : ''}`
+        : null,
     sources: meta.sources ?? [],
     // Hotels stored before the styles were kept have none.
     hotels: (meta.hotels ?? []).map((h) => ({ ...h, styles: h.styles ?? [] })),

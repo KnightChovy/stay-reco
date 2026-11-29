@@ -341,10 +341,23 @@ export type CancellationProposal = z.infer<
 export const conversationHandlerResponseSchema = z
   .object({
     mode: z.enum(["AI", "WAITING", "STAFF"]),
-    hotelId: z.uuid().nullable().describe("The hotel the conversation is about, whose staff can see it."),
+    target: z
+      .enum(["PLATFORM", "HOTEL"])
+      .nullable()
+      .describe("Who it is handed to: StayReco's support, or the hotel of the booking; null while only the AI answers."),
+    hotelId: z.uuid().nullable().describe("The hotel the conversation is about (knowledge, the hotel of a handoff)."),
     hotelName: z.string().nullable(),
     staffName: z.string().nullable(),
     requestedAt: isoDateTime().nullable().describe("When a person was asked for; null when nobody asked."),
+    booking: z
+      .object({
+        id: z.uuid(),
+        code: z.string(),
+        hotelName: z.string(),
+        canMessageHotel: z.boolean().describe("Confirmed or in progress: the hotel's front desk can be messaged about it."),
+      })
+      .nullable()
+      .describe("The customer's booking the conversation is about, if any."),
   })
   .register(responseSchemas, { id: "ConversationHandler" });
 export type ConversationHandler = z.infer<typeof conversationHandlerResponseSchema>;
