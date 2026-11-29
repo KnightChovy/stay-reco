@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Eye, Plus, X } from "lucide-react";
+import { Eye, Plus, ShieldCheck, X } from "lucide-react";
 import { VIOLATION_SEVERITIES, type PolicyViolationSummary, type ViolationListQuery } from "@stayreco/shared";
 import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedFilter, type SegmentedOption } from "@/features/account/SegmentedFilter";
 import { useViolations } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge } from "../components";
+import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
 import {
   formatDateTime,
   formatWaiting,
@@ -27,6 +28,11 @@ const PAGE_SIZE = 10;
 
 type CaseTab = "open" | "closed";
 type ComplianceView = "cases" | "reports";
+
+const caseTabs: SegmentedOption<CaseTab>[] = [
+  { value: "open", label: "Đang xử lý" },
+  { value: "closed", label: "Đã đóng" },
+];
 
 export default function ManagerCompliance() {
   const router = useRouter();
@@ -106,6 +112,12 @@ function ViolationCases({
     router.replace(pathname, { scroll: false });
   }
 
+  function clearFilters() {
+    setSeverity("");
+    if (partnerId) clearPartner();
+    else setPage(1);
+  }
+
   const columns: CommonTableColumn<PolicyViolationSummary>[] = [
     {
       id: "severity",
@@ -176,16 +188,14 @@ function ViolationCases({
   return (
     <>
       <ManagerPanel className="overflow-hidden p-0">
-        <div className="border-b px-5 pt-4">
-          <Tabs value={tab} onValueChange={(value) => update(setTab)(value as CaseTab)}>
-            <TabsList variant="line">
-              <TabsTrigger value="open">Đang xử lý</TabsTrigger>
-              <TabsTrigger value="closed">Đã đóng</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-
+        {/* MGR-16: open / closed is a filter of this list, next to the severity, not a second row of tabs. */}
         <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3">
+          <SegmentedFilter
+            label="Trạng thái hồ sơ"
+            options={caseTabs}
+            value={tab}
+            onChange={update(setTab)}
+          />
           <span className="text-sm text-muted-foreground" aria-live="polite">
             {meta ? (
               <>
@@ -231,7 +241,18 @@ function ViolationCases({
               columns={columns}
               getRowId={(row) => row.id}
               isLoading={query.isLoading}
-              emptyMessage={tab === "open" ? "Không có hồ sơ vi phạm nào đang xử lý." : "Chưa có hồ sơ nào được đóng."}
+              empty={
+                <TableEmpty
+                  icon={ShieldCheck}
+                  title={tab === "open" ? "Không có hồ sơ vi phạm nào đang xử lý" : "Chưa có hồ sơ nào được đóng"}
+                  description={
+                    tab === "open"
+                      ? "Mở hồ sơ khi phát hiện đối tác vi phạm chính sách, từ nút “Mở hồ sơ vi phạm” hoặc menu của khách sạn ở trang Đối tác."
+                      : "Hồ sơ đã giải quyết hoặc bác bỏ được lưu ở đây cùng ghi chú của từng bước."
+                  }
+                  onClearFilters={severity || partnerId ? clearFilters : undefined}
+                />
+              }
               className="rounded-none border-0"
               tableClassName="min-w-[900px]"
             />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, Eye, Search, X } from "lucide-react";
+import { Banknote, Building2, Eye, Search, X } from "lucide-react";
 import { PAYOUT_PROCESSING_DAYS, type ManagerPayout, type PayoutStatus } from "@stayreco/shared";
 import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { PayoutQueueParams } from "@/services/manager.service";
 import { usePayoutQueue, usePendingPayoutCount } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge } from "../components";
+import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
 import { formatDateTime, formatMoney, formatWaiting, payoutStatusLabels } from "../lib/labels";
+import { useUrlSearch } from "../lib/use-url-search";
 import { PayoutDetailDialog } from "./PayoutDetailDialog";
 
 const PAGE_SIZE = 10;
@@ -23,9 +24,9 @@ const decidedStatuses: PayoutStatus[] = ["PAID", "REJECTED", "CANCELLED"];
 
 export default function ManagerPayouts() {
   const [tab, setTab] = useState<QueueTab>("pending");
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState<PayoutStatus | "">("");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlSearch(() => setPage(1));
   const [openId, setOpenId] = useState<string>();
   const debouncedSearch = useDebounce(search.trim());
   const pending = usePendingPayoutCount();
@@ -69,9 +70,11 @@ export default function ManagerPayouts() {
     },
     {
       id: "amount",
-      header: "Số tiền",
+      // MGR-09: a right-aligned amount needs a gap before the left-aligned account column. The dense table resets
+      // cell padding with !important, so the gap is on the content.
+      header: <span className="block pr-6">Số tiền</span>,
       align: "right",
-      cell: (payout) => <strong className="tabular-nums">{formatMoney(payout.amount)}</strong>,
+      cell: (payout) => <strong className="block pr-6 tabular-nums">{formatMoney(payout.amount)}</strong>,
     },
     {
       id: "account",
@@ -216,12 +219,22 @@ export default function ManagerPayouts() {
               columns={columns}
               getRowId={(payout) => payout.id}
               isLoading={query.isLoading}
-              emptyMessage={
-                filtered
-                  ? "Không có yêu cầu nào khớp bộ lọc."
-                  : tab === "pending"
-                    ? "Không có yêu cầu rút tiền nào đang chờ."
-                    : "Chưa xử lý yêu cầu rút tiền nào."
+              empty={
+                tab === "pending" ? (
+                  <TableEmpty
+                    icon={Banknote}
+                    title="Không có yêu cầu rút tiền nào đang chờ"
+                    description="Đối tác gửi yêu cầu rút từ trang Doanh thu của họ; yêu cầu mới hiện ở đây, cũ nhất trước."
+                    onClearFilters={filtered ? clearFilters : undefined}
+                  />
+                ) : (
+                  <TableEmpty
+                    icon={Banknote}
+                    title="Chưa xử lý yêu cầu rút tiền nào"
+                    description="Yêu cầu đã chuyển tiền, bị từ chối hoặc đối tác tự huỷ sẽ được lưu ở đây."
+                    onClearFilters={filtered ? clearFilters : undefined}
+                  />
+                )
               }
               className="rounded-none border-0"
               tableClassName="min-w-[860px]"

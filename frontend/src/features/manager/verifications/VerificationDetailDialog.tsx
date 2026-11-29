@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, CircleAlert, CircleCheck, ExternalLink, FilePenLine, RotateCcw, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, ExternalLink, Eye, EyeOff, FilePenLine, RotateCcw, X } from "lucide-react";
 import {
   REQUIRED_VERIFICATION_DOCUMENTS,
   verificationDecisionSchema,
@@ -143,6 +143,35 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** MGR-18: fields shown masked until the reviewer asks to see them. */
+const SENSITIVE_FIELDS = new Set(["representativeIdNumber"]);
+
+/**
+ * MGR-18: an ID or account number shown as "•••• 6789" with a button to reveal it, so the full number is not on screen
+ * by default (screen sharing, someone looking over the shoulder) but can still be checked against the documents.
+ * Display only: the API already sent the full value.
+ */
+function SensitiveValue({ value, label }: { value: string; label: string }) {
+  const [shown, setShown] = useState(false);
+  const masked = value.length > 4 ? `•••• ${value.slice(-4)}` : "••••";
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="font-mono tabular-nums">{shown ? value : masked}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={shown ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
+        aria-pressed={shown}
+        title={shown ? "Ẩn" : "Hiện"}
+        onClick={() => setShown((prev) => !prev)}
+      >
+        {shown ? <EyeOff /> : <Eye />}
+      </Button>
+    </span>
+  );
+}
+
 /** Known keys first, in the wizard's order; anything else the backend sends is still shown. */
 function FieldRows({ values, labels }: { values: Record<string, string>; labels: Record<string, string> }) {
   const keys = [
@@ -152,7 +181,12 @@ function FieldRows({ values, labels }: { values: Record<string, string>; labels:
   if (keys.length === 0) return <p className="py-1.5 text-sm text-muted-foreground">Không có thông tin.</p>;
   return keys.map((key) => (
     <Row key={key} label={labels[key] ?? key}>
-      {values[key]}
+      {SENSITIVE_FIELDS.has(key) ? (
+        // Keyed by the value, so another request opens masked again.
+        <SensitiveValue key={values[key]} value={values[key]} label={labels[key] ?? key} />
+      ) : (
+        values[key]
+      )}
     </Row>
   ));
 }
@@ -263,7 +297,13 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
             {request.beneficiary ? (
               <div className="divide-y">
                 <Row label="Ngân hàng">{request.beneficiary.bankName}</Row>
-                <Row label="Số tài khoản">{request.beneficiary.accountNumber}</Row>
+                <Row label="Số tài khoản">
+                  <SensitiveValue
+                    key={request.beneficiary.accountNumber}
+                    value={request.beneficiary.accountNumber}
+                    label="Số tài khoản"
+                  />
+                </Row>
                 <Row label="Chủ tài khoản">{request.beneficiary.accountHolder}</Row>
               </div>
             ) : (
@@ -297,7 +337,7 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
 
       {/* The decision comes after reading the file, so it sits at the bottom and stays in view while scrolling. */}
       {(isPending || request.status === "APPROVED") && (
-        <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 space-y-3 border-t bg-popover/95 p-4 backdrop-blur">
+        <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 space-y-3 border-t bg-popover p-4 shadow-[0_-8px_16px_-12px_rgb(32_43_54/25%)]">
           {isPending ? (
             <>
               <p className="text-sm text-muted-foreground">
@@ -305,18 +345,19 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
                   ? "Duyệt hồ sơ lần đầu sẽ kích hoạt khách sạn và cho phép mở bán."
                   : "Hồ sơ cập nhật hoặc tái xác minh không làm thay đổi trạng thái khách sạn, dù kết quả thế nào."}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={() => setConfirmApprove(true)} disabled={busy}>
-                  <Check />
-                  Duyệt hồ sơ
+              {/* MGR-07: the decision reads left to right, the destructive one first and the primary one last, at the right. */}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="destructive" onClick={() => openReason("reject")} disabled={busy}>
+                  <X />
+                  Từ chối
                 </Button>
                 <Button variant="outline" onClick={() => openReason("request-changes")} disabled={busy}>
                   <FilePenLine />
                   Yêu cầu bổ sung
                 </Button>
-                <Button variant="outline" onClick={() => openReason("reject")} disabled={busy}>
-                  <X />
-                  Từ chối
+                <Button onClick={() => setConfirmApprove(true)} disabled={busy}>
+                  <Check />
+                  Duyệt hồ sơ
                 </Button>
               </div>
             </>

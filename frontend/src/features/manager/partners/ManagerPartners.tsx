@@ -19,8 +19,9 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import type { PlatformHotelParams } from "@/services/manager.service";
 import { usePlatformHotels } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge } from "../components";
+import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
 import { periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
+import { useUrlSearch } from "../lib/use-url-search";
 import { formatMoney, hotelStatusLabels, partnerStatusLabels, regionLabels } from "../lib/labels";
 import { CreateViolationDialog, type ViolationTarget } from "../compliance/CreateViolationDialog";
 import { ReverificationDialog } from "./ReverificationDialog";
@@ -43,13 +44,13 @@ const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 
 const countFormat = new Intl.NumberFormat("vi-VN");
 
 export default function ManagerPartners() {
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState<ListedStatus | "">("");
   const [partnerStatus, setPartnerStatus] = useState<ListedPartnerStatus | "">("");
   const [region, setRegion] = useState<Region | "">("");
   const [sort, setSort] = useState<HotelSort>("bookings-desc");
   const [preset, setPreset] = useState<PeriodPreset>("30d");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlSearch(() => setPage(1));
   const [reverifying, setReverifying] = useState<PlatformHotelRow>();
   const [reporting, setReporting] = useState<ViolationTarget>();
   const debouncedSearch = useDebounce(search.trim());
@@ -310,9 +311,17 @@ export default function ManagerPartners() {
               columns={columns}
               getRowId={(hotel) => hotel.id}
               isLoading={query.isLoading}
-              emptyMessage={filtered ? "Không có khách sạn nào khớp bộ lọc." : "Chưa có khách sạn nào qua bước nháp."}
+              empty={
+                <TableEmpty
+                  icon={Building2}
+                  title="Chưa có khách sạn nào qua bước nháp"
+                  description="Khách sạn hiện ở đây khi đối tác gửi hồ sơ xác minh lần đầu."
+                  onClearFilters={filtered ? clearFilters : undefined}
+                />
+              }
               className="rounded-none border-0"
-              tableClassName="min-w-[1040px]"
+              // MGR-09: a wider first column, so the name and "city · region · rooms" take two lines instead of four.
+              tableClassName="min-w-[1040px] sr-table-first-wide"
             />
           </div>
         )}

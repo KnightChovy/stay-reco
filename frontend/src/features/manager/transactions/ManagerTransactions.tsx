@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, WalletCards, X } from "lucide-react";
 import { COMMISSION_STATUSES, type CommissionRow, type CommissionStatus } from "@stayreco/shared";
 import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
@@ -9,20 +9,23 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useCommissions } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, StatusBadge } from "../components";
+import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
 import { addDays, formatShortDate, todayInVietnam } from "../lib/dates";
 import { commissionStatusLabels, formatDateTime, formatMoney } from "../lib/labels";
+import { useUrlSearch } from "../lib/use-url-search";
 
 const PAGE_SIZE = 20;
 const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
 type Period = "past30" | "month" | "next30" | "past90";
 
+// MGR-08: same words and order as the other manager screens (30 ngày, 90 ngày, Tháng này); the forward-looking
+// period for expected commissions comes last.
 const periodLabels: Record<Period, string> = {
-  past30: "30 ngày qua",
+  past30: "30 ngày",
+  past90: "90 ngày",
   month: "Tháng này",
   next30: "30 ngày tới",
-  past90: "90 ngày qua",
 };
 
 function periodRange(period: Period) {
@@ -44,8 +47,8 @@ type StatusTab = "all" | CommissionStatus;
 export default function ManagerTransactions() {
   const [period, setPeriod] = useState<Period>("past30");
   const [tab, setTab] = useState<StatusTab>("all");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlSearch(() => setPage(1));
   const debouncedSearch = useDebounce(search.trim());
   const range = periodRange(period);
   const query = useCommissions({
@@ -174,7 +177,18 @@ export default function ManagerTransactions() {
               columns={columns}
               getRowId={(row) => row.booking.id}
               isLoading={query.isLoading}
-              emptyMessage={debouncedSearch ? "Không có booking nào khớp mã đã nhập." : "Không có hoa hồng nào trong kỳ."}
+              empty={
+                <TableEmpty
+                  icon={WalletCards}
+                  title={period === "next30" ? "Chưa có hoa hồng dự kiến trong 30 ngày tới" : "Không có hoa hồng nào trong kỳ"}
+                  description={
+                    period === "next30"
+                      ? "Hoa hồng dự kiến là của các booking đã xác nhận có ngày trả phòng trong kỳ."
+                      : "Hoa hồng được tính khi khách trả phòng hoặc không đến. Thử chọn kỳ dài hơn."
+                  }
+                  onClearFilters={debouncedSearch ? () => update(setSearch)("") : undefined}
+                />
+              }
               className="rounded-none border-0"
               tableClassName="min-w-[780px]"
             />

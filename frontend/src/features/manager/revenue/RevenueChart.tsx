@@ -34,7 +34,10 @@ export function RevenueChart({ revenue, metric }: { revenue: PlatformRevenue; me
     return (
       <div className="mt-4 flex h-40 flex-col items-center justify-center gap-2 rounded-lg bg-muted/50 text-center">
         <ChartNoAxesColumn size={22} className="text-muted-foreground" aria-hidden />
-        <p className="text-sm text-muted-foreground">Chưa có {revenueMetrics[metric].label.toLowerCase()} trong kỳ này.</p>
+        <p className="text-sm text-muted-foreground">
+          {/* MGR-11: "GMV" stays upper case. */}
+          Chưa có {metric === "gmv" ? "GMV" : revenueMetrics[metric].label.toLowerCase()} trong kỳ này.
+        </p>
       </div>
     );
   }

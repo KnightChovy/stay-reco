@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { PlatformCashflow } from "@stayreco/shared";
@@ -27,6 +27,14 @@ export default function ManagerCashflow() {
   const range = presetRange(preset);
   const query = useCashflow(range);
   const data = query.data;
+  const loaded = !!data;
+
+  // MGR-04: the dashboard links to `#unmatched`; the section only exists once the report has loaded.
+  useEffect(() => {
+    if (loaded && window.location.hash === "#unmatched") {
+      document.getElementById("unmatched")?.scrollIntoView({ block: "start" });
+    }
+  }, [loaded]);
 
   return (
     <div className="space-y-6">
@@ -165,11 +173,16 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
         </ul>
       </ManagerPanel>
 
-      <ManagerPanel className={cn("flex flex-col gap-2 p-5 sm:flex-row sm:items-center", unmatched.count > 0 && "ring-1 ring-warning/40")}>
+      <ManagerPanel
+        id="unmatched"
+        className={cn("scroll-mt-24 flex flex-col gap-2 p-5 sm:flex-row sm:items-center", unmatched.count > 0 && "ring-1 ring-warning/40")}
+      >
         <div className="min-w-0 flex-1">
           <h2 className="font-bold text-primary">Chuyển khoản chưa khớp</h2>
           <p className="text-xs text-muted-foreground">
             Tiền SePay không xác nhận được booking nào hoặc đến muộn sau khi giữ chỗ hết hạn; cần hoàn tay cho khách.
+            {/* MGR-04: say who acts on it; the refund is done in the admin portal, not here. */}
+            {unmatched.count > 0 && " Admin hoàn tiền ở mục Giao dịch › Chuyển khoản chưa khớp."}
           </p>
         </div>
         <p className={cn("text-right tabular-nums", unmatched.count > 0 ? "text-warning" : "text-muted-foreground")}>

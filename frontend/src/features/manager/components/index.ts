@@ -3,6 +3,6 @@ export { ManagerActionProvider, useManagerActions } from "./ManagerActionProvide
 export { ManagerTitle } from "./ManagerTitle";
 export { ManagerNotice } from "./ManagerNotice";
 export type { ManagerNoticeTone } from "./ManagerNotice";
-export { StatusBadge, ErrorPanel } from "./ManagerUi";
+export { StatusBadge, ErrorPanel, TableEmpty } from "./ManagerUi";
 export { MetricDelta } from "./MetricDelta";
 export { ExportReportButton } from "./ExportReportButton";

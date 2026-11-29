@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, ImageIcon, MessageSquareText } from "lucide-react";
+import { Eye, Flag, ImageIcon, MessageSquareText } from "lucide-react";
 import type { ContentReport } from "@stayreco/shared";
 import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedFilter, type SegmentedOption } from "@/features/account/SegmentedFilter";
 import { useContentReports } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, StatusBadge } from "../components";
+import { ErrorPanel, ManagerPanel, StatusBadge, TableEmpty } from "../components";
 import {
   formatDateTime,
   formatWaiting,
@@ -20,6 +20,11 @@ import { ReportDetailDialog } from "./ReportDetailDialog";
 const PAGE_SIZE = 10;
 
 type ReportTab = "open" | "closed";
+
+const reportTabs: SegmentedOption<ReportTab>[] = [
+  { value: "open", label: "Cần xử lý" },
+  { value: "closed", label: "Đã xử lý" },
+];
 
 export function ContentReports() {
   const [tab, setTab] = useState<ReportTab>("open");
@@ -106,30 +111,28 @@ export function ContentReports() {
 
   return (
     <ManagerPanel className="overflow-hidden p-0">
-      <div className="border-b px-5 pt-4">
-        <Tabs
+      {/* MGR-16: open / handled filters this list; the page's tabs above choose between cases and reports. */}
+      <div className="flex flex-wrap items-center gap-3 border-b px-5 py-3">
+        <SegmentedFilter
+          label="Trạng thái báo cáo"
+          options={reportTabs}
           value={tab}
-          onValueChange={(value) => {
-            setTab(value as ReportTab);
+          onChange={(value) => {
+            setTab(value);
             setPage(1);
           }}
-        >
-          <TabsList variant="line">
-            <TabsTrigger value="open">Cần xử lý</TabsTrigger>
-            <TabsTrigger value="closed">Đã xử lý</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        />
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {meta ? (
+            <>
+              <strong className="text-foreground">{meta.total}</strong> báo cáo
+              {tab === "open" && " · cũ nhất trước"}
+            </>
+          ) : (
+            "Đang tải..."
+          )}
+        </p>
       </div>
-      <p className="border-b px-5 py-3 text-sm text-muted-foreground" aria-live="polite">
-        {meta ? (
-          <>
-            <strong className="text-foreground">{meta.total}</strong> báo cáo
-            {tab === "open" && " · cũ nhất trước"}
-          </>
-        ) : (
-          "Đang tải..."
-        )}
-      </p>
       {query.error ? (
         <div className="p-5">
           <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
@@ -141,7 +144,17 @@ export function ContentReports() {
             columns={columns}
             getRowId={(report) => report.id}
             isLoading={query.isLoading}
-            emptyMessage={tab === "open" ? "Không có báo cáo nào cần xử lý." : "Chưa xử lý báo cáo nào."}
+            empty={
+              <TableEmpty
+                icon={Flag}
+                title={tab === "open" ? "Không có báo cáo nào cần xử lý" : "Chưa xử lý báo cáo nào"}
+                description={
+                  tab === "open"
+                    ? "Khách và khách sạn báo cáo đánh giá hoặc ảnh không phù hợp từ trang khách sạn; báo cáo mới hiện ở đây."
+                    : "Báo cáo đã ẩn nội dung hoặc bác bỏ được lưu ở đây cùng kết luận."
+                }
+              />
+            }
             className="rounded-none border-0"
             tableClassName="min-w-[860px]"
           />
