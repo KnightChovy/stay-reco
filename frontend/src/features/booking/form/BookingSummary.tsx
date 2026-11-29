@@ -14,15 +14,14 @@ type Props = {
   image: string;
   hotelName: string;
   hotelAddress: string;
-  roomTypeName: string;
+  /** Each room type booked: its rooms, free rooms and the price of one room per night (room type listing). */
+  lines: { name: string; rooms: number; available: number; nightlyPrices: NightlyPrice[] }[];
   checkIn: string;
   checkOut: string;
   nights: number;
   guests: number;
+  /** Rooms over every room type. */
   rooms: number;
-  available: number;
-  /** Price of one room per night, from the room type listing. */
-  nightlyPrices: NightlyPrice[];
   quote: DiscountQuote | undefined;
   /** True while a new quote is on its way: the figures shown belong to the previous inputs. */
   requoting: boolean;
@@ -88,7 +87,9 @@ export function BookingSummary(props: Props) {
               <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span className="line-clamp-2">{props.hotelAddress}</span>
             </p>
-            <p className="mt-1 text-xs font-semibold text-primary">{props.roomTypeName}</p>
+            <p className="mt-1 text-xs font-semibold text-primary">
+              {props.lines.map((line) => `${line.rooms} × ${line.name}`).join(", ")}
+            </p>
           </div>
         </div>
 
@@ -108,7 +109,9 @@ export function BookingSummary(props: Props) {
           <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <CalendarDays className="size-3.5 text-primary" aria-hidden />
             {props.nights} đêm · {props.guests} khách · {props.rooms} phòng
-            <span className="ml-auto font-semibold text-emerald-700">Còn {props.available} phòng trống</span>
+            {props.lines.length === 1 && (
+              <span className="ml-auto font-semibold text-emerald-700">Còn {props.lines[0].available} phòng trống</span>
+            )}
           </p>
         </div>
 
@@ -121,14 +124,24 @@ export function BookingSummary(props: Props) {
               </span>
               <span className="font-semibold">{quote ? formatMoney(quote.subtotal) : "—"}</span>
             </summary>
-            <div className="mt-1 space-y-1 border-l-2 border-border pl-3 text-xs">
-              {props.nightlyPrices.map((night) => (
-                <Line
-                  key={night.date}
-                  label={`Đêm ${formatDate(night.date)}`}
-                  value={`${formatMoney(night.price)} / phòng`}
-                  tone="muted"
-                />
+            <div className="mt-1 space-y-2 border-l-2 border-border pl-3 text-xs">
+              {props.lines.map((line) => (
+                <div key={line.name} className="space-y-1">
+                  {props.lines.length > 1 && (
+                    <Line
+                      label={`${line.rooms} × ${line.name}`}
+                      value={formatMoney(line.nightlyPrices.reduce((n, night) => n + night.price, 0) * line.rooms)}
+                    />
+                  )}
+                  {line.nightlyPrices.map((night) => (
+                    <Line
+                      key={night.date}
+                      label={`Đêm ${formatDate(night.date)}`}
+                      value={`${formatMoney(night.price)} / phòng`}
+                      tone="muted"
+                    />
+                  ))}
+                </div>
               ))}
             </div>
           </details>

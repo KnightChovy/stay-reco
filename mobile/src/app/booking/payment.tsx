@@ -13,7 +13,7 @@ import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
-import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getBooking, simulatePayment } from '@/services/bookings.service';
 import { getMyWallet, payWithWallet } from '@/services/rewards.service';
@@ -137,7 +137,7 @@ export default function PaymentScreen() {
               Phòng đang được giữ cho bạn
             </Text>
             <Text variant="small" weight="bold" color={colors.secondary}>
-              Còn {mm}:{ss} để chuyển khoản
+              {secondsLeft > 0 ? `Còn ${mm}:${ss} để chuyển khoản` : 'Đã hết thời gian giữ phòng, đừng chuyển khoản nữa'}
             </Text>
           </View>
         </View>
@@ -148,7 +148,7 @@ export default function PaymentScreen() {
             <View className="flex-1 gap-1">
               <Text variant="h3">{booking.hotel.name}</Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                {booking.roomType.name} • {booking.rooms} phòng • {booking.guests} khách
+                {itemsLabel(booking.items)} • {booking.guests} khách
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
                 {booking.nights} đêm • {formatDate(booking.checkIn)} - {formatDate(booking.checkOut)}

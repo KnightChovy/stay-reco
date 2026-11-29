@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { getMyBookings } from '@/services/bookings.service';
 import { getReviewEligibility } from '@/services/reviews.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -136,7 +136,7 @@ function TripCard({ booking }: { booking: BookingSummary }) {
           <View className="flex-row items-center gap-1.5">
             <Icon name="bed" size={16} color={colors.primaryContainer} />
             <Text variant="small" className="shrink">
-              {booking.roomType.name} • {booking.rooms} phòng • {booking.guests} khách
+              {itemsLabel(booking.items)} • {booking.guests} khách
             </Text>
           </View>
         </View>
@@ -198,7 +198,7 @@ export default function TripsScreen() {
   const hydrating = useAuthStore((s) => s.hydrating);
   const [tab, setTab] = useState<Tab>('upcoming');
   // shortcut: chỉ lấy 20 đơn mới nhất mỗi tab, thêm phân trang khi khách có nhiều đơn hơn.
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, isRefetching, refetch } = useQuery({
     queryKey: ['bookings', 'mine', tab],
     queryFn: () => getMyBookings({ tab, page: 1, pageSize: 20 }),
     enabled: !!account,
@@ -224,7 +224,12 @@ export default function TripsScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-[120px]" showsVerticalScrollIndicator={false}>
+      {/* Kéo để tải lại: đơn có thể đổi ở nơi khác (khách sạn duyệt hoàn tiền, thanh toán trên máy khác). */}
+      <ScrollView
+        contentContainerClassName="gap-4 p-4 pb-[120px]"
+        showsVerticalScrollIndicator={false}
+        refreshControl={account ? <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}
+      >
         {!account && hydrating ? (
           [0, 1].map((i) => <TripCardSkeleton key={i} />)
         ) : !account ? (

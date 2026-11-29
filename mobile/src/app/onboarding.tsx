@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { AMENITIES, BUDGETS, STYLES, toggle } from '@/features/recommendations/preference-options';
+import { ProfileStep } from '@/features/recommendations/ProfileStep';
 import { images } from '@/lib/mock-data';
 import { formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
@@ -116,7 +117,8 @@ function WelcomeDone({ voucher }: { voucher: Voucher | null }) {
 }
 
 /**
- * Sở thích lần đầu đăng nhập (docs/api/onboarding.md): điểm đến, rồi gu, tiện nghi, tầm nhìn và ngân sách, cuối cùng là
+ * Hồ sơ và sở thích lần đầu đăng nhập (docs/api/onboarding.md): hồ sơ (`ProfileStep`: SĐT và ngày sinh bắt buộc, lưu ngay
+ * bằng `PATCH /me/profile`), điểm đến, rồi gu, tiện nghi, tầm nhìn và ngân sách, cuối cùng là
  * khách sạn hợp với các câu trả lời đó (`GET /me/onboarding/hotels`), để khách không chọn khách sạn trái với gu vừa chọn.
  * Đổi một câu trả lời ở bước trước thì xoá các khách sạn đã chọn, vì chúng được gợi ý cho câu trả lời cũ.
  * Chọn ít nhất `ONBOARDING_LIMITS.minPicks` mục để hoàn tất và nhận voucher chào mừng. Khách mới (`NEW`) bắt buộc làm
@@ -177,6 +179,7 @@ export default function OnboardingScreen() {
 
   const options = onboarding.options;
   const steps = [
+    { key: 'profile' as const, show: true },
     { key: 'destinations' as const, show: !!options?.destinations.length },
     { key: 'taste' as const, show: true },
     { key: 'hotels' as const, show: true },
@@ -218,13 +221,25 @@ export default function OnboardingScreen() {
           )}
         </View>
         <Text variant="h2">
-          {step === 'destinations' ? 'Bạn muốn đi đâu?' : step === 'hotels' ? 'Khách sạn hợp gu của bạn' : 'Gu nghỉ dưỡng của bạn'}
+          {step === 'profile'
+            ? 'Hoàn thiện hồ sơ'
+            : step === 'destinations'
+              ? 'Bạn muốn đi đâu?'
+              : step === 'hotels'
+                ? 'Khách sạn hợp gu của bạn'
+                : 'Gu nghỉ dưỡng của bạn'}
         </Text>
         <Text variant="small" color={colors.onSurfaceVariant}>
-          {step === 'hotels' ? 'Dựa trên điểm đến và gu bạn vừa chọn. ' : ''}Chọn ít nhất {ONBOARDING_LIMITS.minPicks} mục để StayReco gợi ý hợp gu hơn, kèm voucher chào mừng.
+          {step === 'profile'
+            ? 'Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân.'
+            : `${step === 'hotels' ? 'Dựa trên điểm đến và gu bạn vừa chọn. ' : ''}Chọn ít nhất ${ONBOARDING_LIMITS.minPicks} mục để StayReco gợi ý hợp gu hơn, kèm voucher chào mừng.`}
         </Text>
       </View>
 
+      {step === 'profile' ? (
+        <ProfileStep bottomInset={insets.bottom} onDone={() => goTo(stepIndex + 1)} />
+      ) : (
+      <>
       <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {step === 'destinations' && options && (
           <View className="flex-row flex-wrap justify-between gap-y-3">
@@ -358,6 +373,8 @@ export default function OnboardingScreen() {
           )}
         </View>
       </View>
+      </>
+      )}
     </View>
   );
 }

@@ -109,9 +109,17 @@ export function getSafeNextPath(next: string | null) {
   return safe ? next : '/';
 }
 
-/** Where a user lands after signing in: a customer goes back to `next` (or home), the portals to their dashboard. */
+const portalPrefixes = ['/partner', '/staff', '/manager', '/admin'];
+
+/**
+ * Where a user lands after signing in: the portals always to their dashboard; a customer back to `next` (the booking or
+ * review they were stopped in), else home. A `next` inside another role's portal (left by an expired staff session, say)
+ * would only end on /403, so it goes home too.
+ */
 export function postLoginPath(role: UserRole, next: string | null) {
-  return role === 'customer' ? getSafeNextPath(next) : roleDashboardPaths[role];
+  if (role !== 'customer') return roleDashboardPaths[role];
+  const path = getSafeNextPath(next);
+  return portalPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? '/' : path;
 }
 
 function setWindowAccessToken(token: string | null) {

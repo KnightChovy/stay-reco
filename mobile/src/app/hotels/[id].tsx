@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { RoomTypeListing } from '@stayreco/shared';
+import { BOOKING_LIMITS, type RoomTypeListing } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { HotelReviews } from '@/features/reviews/HotelReviews';
 import { images } from '@/lib/mock-data';
-import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams, type BookingItem } from '@/lib/stay';
 import { hotelListingQuery } from '@/services/stays.service';
 
 function Meta({ icon, label }: { icon: IconName; label: string }) {
@@ -81,7 +81,65 @@ function HotelDetailSkeleton({ bottomInset }: { bottomInset: number }) {
 
 const bookable = ({ offer }: RoomTypeListing) => !!offer && offer.available > 0 && offer.fitsGuests;
 
-function RoomCard({ room, nights, onBook, onDetail }: { room: RoomTypeListing; nights: number; onBook: () => void; onDetail: () => void }) {
+/**
+ * Các phòng đã chọn cho một đơn (nhiều hạng, docs/design/booking-items.md) và lý do chưa đặt được: backend cần ít nhất
+ * 1 khách mỗi phòng và không quá sức chứa các phòng. Nút + đã giữ trong giới hạn 8 phòng / 5 hạng và số phòng còn trống.
+ */
+function summarizePicks(picks: Record<string, number>, roomTypes: RoomTypeListing[], guests: number) {
+  const lines = roomTypes.filter((r) => r.offer && (picks[r.roomType.id] ?? 0) > 0).map((r) => ({ room: r, rooms: picks[r.roomType.id] }));
+  const rooms = lines.reduce((n, l) => n + l.rooms, 0);
+  const total = lines.reduce((n, l) => n + l.room.offer!.perRoomTotal * l.rooms, 0);
+  const capacity = lines.reduce((n, l) => n + l.room.roomType.maxOccupancy * l.rooms, 0);
+  const short = lines.find((l) => l.rooms > l.room.offer!.available);
+  const problem = short
+    ? `${short.room.roomType.name} chỉ còn ${short.room.offer!.available} phòng cho ngày này.`
+    : rooms > 0 && guests < rooms
+      ? `Mỗi phòng cần ít nhất 1 khách: ${rooms} phòng cho ${guests} khách. Tăng số khách hoặc bớt phòng.`
+      : rooms > 0 && guests > capacity
+        ? `${rooms} phòng chỉ đủ cho ${capacity} khách, bạn có ${guests} khách.`
+        : null;
+  return { lines, rooms, total, problem, items: lines.map((l) => ({ roomTypeId: l.room.roomType.id, rooms: l.rooms })) };
+}
+
+function Stepper({ name, value, canAdd, onChange }: { name: string; value: number; canAdd: boolean; onChange: (v: number) => void }) {
+  const btn = (icon: IconName, label: string, disabled: boolean, next: number) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => onChange(next)}
+      className={`h-11 w-11 items-center justify-center rounded-md border border-primary ${disabled ? 'opacity-40' : ''}`}
+    >
+      <Icon name={icon} size={20} color={colors.primary} />
+    </Pressable>
+  );
+  return (
+    <View className="flex-row items-center gap-3">
+      {btn('remove', `Bớt một phòng ${name}`, value === 0, value - 1)}
+      <Text variant="h3" weight="bold" style={{ minWidth: 24, textAlign: 'center' }} accessibilityLiveRegion="polite">
+        {value}
+      </Text>
+      {btn('add', `Thêm một phòng ${name}`, !canAdd, value + 1)}
+    </View>
+  );
+}
+
+function RoomCard({
+  room,
+  nights,
+  picked,
+  canAdd,
+  onPick,
+  onDetail,
+}: {
+  room: RoomTypeListing;
+  nights: number;
+  picked: number;
+  canAdd: boolean;
+  onPick: (rooms: number) => void;
+  onDetail: () => void;
+}) {
   const { roomType, offer } = room;
   const beds = roomType.beds.map((b) => `${b.quantity} ${b.name}`).join(', ');
   return (
@@ -108,7 +166,7 @@ function RoomCard({ room, nights, onBook, onDetail }: { room: RoomTypeListing; n
         )}
         <Button label="Xem chi tiết phòng" variant="ghost" size="sm" onPress={onDetail} />
         {offer && (
-          <View className={`gap-2.5 rounded-md bg-surface-container-low p-3 ${bookable(room) ? 'border border-primary-fixed' : ''}`}>
+          <View className={`gap-2.5 rounded-md bg-surface-container-low p-3 ${picked > 0 ? 'border border-primary' : ''}`}>
             <View className="flex-row items-center justify-between gap-2">
               <View className="flex-1">
                 <Text variant="caption" color={colors.onSurfaceVariant}>
@@ -117,7 +175,7 @@ function RoomCard({ room, nights, onBook, onDetail }: { room: RoomTypeListing; n
                     : `Phí hủy ${offer.cancellationFeePercent}%`}
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant}>
-                  Tổng {nights} đêm: {formatVnd(offer.total)}
+                  {nights} đêm, 1 phòng: {formatVnd(offer.perRoomTotal)}
                 </Text>
               </View>
               <View className="items-end">
@@ -129,10 +187,16 @@ function RoomCard({ room, nights, onBook, onDetail }: { room: RoomTypeListing; n
                 </Text>
               </View>
             </View>
-            {bookable(room) ? (
-              <Button label="Chọn phòng này" icon="chevron_right" onPress={onBook} />
+            {/* Ghép được nhiều hạng nên chỉ hết phòng mới chặn; số khách so với tổng các phòng đã chọn (summarizePicks). */}
+            {offer.available > 0 ? (
+              <View className="flex-row items-center justify-between gap-2">
+                <Text variant="small" weight="semibold">
+                  Số phòng
+                </Text>
+                <Stepper name={roomType.name} value={picked} canAdd={picked < offer.available && canAdd} onChange={onPick} />
+              </View>
             ) : (
-              <Button label={offer.fitsGuests ? 'Hết phòng' : 'Không đủ chỗ cho số khách'} variant="muted" disabled />
+              <Button label="Hết phòng" variant="muted" disabled />
             )}
           </View>
         )}
@@ -149,9 +213,14 @@ export default function HotelDetailScreen() {
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
   const { data, isPending, isError, refetch } = useQuery(hotelListingQuery(params.id, stay));
+  const [picks, setPicks] = useState<Record<string, number>>({});
 
-  const book = (roomTypeId: string) =>
-    router.push({ pathname: '/booking', params: { ...stay, hotelId: params.id, roomTypeId } });
+  // Một hạng (nút "Đặt ngay") hoặc mọi hạng đã chọn: cùng một đơn, thanh toán một lần.
+  const book = (items: BookingItem[]) =>
+    router.push({
+      pathname: '/booking',
+      params: { ...stay, rooms: items.reduce((n, i) => n + i.rooms, 0), hotelId: params.id, items: bookingItemsParam(items) },
+    });
 
   if (!data) {
     return (
@@ -178,6 +247,9 @@ export default function HotelDetailScreen() {
   const { hotel, roomTypes } = data;
   const gallery = hotel.images.length ? hotel.images.map((i) => i.url) : [images.detail1];
   const cheapest = roomTypes.filter(bookable).sort((a, b) => a.offer!.total - b.offer!.total)[0];
+  const picked = summarizePicks(picks, roomTypes, stay.guests);
+  const canAddType = (id: string) =>
+    picked.rooms < BOOKING_LIMITS.maxRooms && ((picks[id] ?? 0) > 0 || picked.lines.length < BOOKING_LIMITS.maxItems);
 
   return (
     <View className="flex-1 bg-surface">
@@ -261,7 +333,9 @@ export default function HotelDetailScreen() {
               key={room.roomType.id}
               room={room}
               nights={nights}
-              onBook={() => book(room.roomType.id)}
+              picked={picks[room.roomType.id] ?? 0}
+              canAdd={canAddType(room.roomType.id)}
+              onPick={(rooms) => setPicks((current) => ({ ...current, [room.roomType.id]: rooms }))}
               onDetail={() => router.push({ pathname: '/hotels/room', params: { ...stay, hotelId: params.id, roomTypeId: room.roomType.id } })}
             />
           ))}
@@ -281,7 +355,43 @@ export default function HotelDetailScreen() {
         )}
       </ScrollView>
 
-      {cheapest && (
+      {picked.rooms > 0 ? (
+        <View className="gap-2 border-t border-surface-container-high bg-surface-container-lowest px-4 pt-3 shadow-floating" style={{ paddingBottom: insets.bottom + 12 }}>
+          {picked.lines.map((l) => (
+            <View key={l.room.roomType.id} className="flex-row justify-between gap-2">
+              <Text variant="small" numberOfLines={1} className="flex-1">
+                {l.rooms} × {l.room.roomType.name}
+              </Text>
+              <Text variant="small" weight="semibold">
+                {formatVnd(l.room.offer!.perRoomTotal * l.rooms)}
+              </Text>
+            </View>
+          ))}
+          {!!picked.problem && (
+            <Text variant="caption" color={colors.error}>
+              {picked.problem}
+            </Text>
+          )}
+          <View className="flex-row items-center gap-3">
+            <View className="flex-1">
+              <Text variant="h3" weight="bold" color={colors.primary}>
+                {formatVnd(picked.total)}
+              </Text>
+              <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
+                {picked.rooms} phòng · {picked.lines.length} hạng · {nights} đêm · đã gồm thuế & phí
+              </Text>
+            </View>
+            <Button
+              label={`Đặt ${picked.rooms} phòng`}
+              icon="arrow_forward"
+              size="sm"
+              style={{ minHeight: 48 }}
+              disabled={!!picked.problem}
+              onPress={() => book(picked.items)}
+            />
+          </View>
+        </View>
+      ) : cheapest && (
         <View className="flex-row items-center gap-3 border-t border-surface-container-high bg-surface-container-lowest px-4 pt-3 shadow-floating" style={{ paddingBottom: insets.bottom + 12 }}>
           <View className="flex-1">
             <Text variant="h3" weight="bold" color={colors.primary}>
@@ -291,7 +401,7 @@ export default function HotelDetailScreen() {
               Tổng {nights} đêm · đã gồm thuế & phí
             </Text>
           </View>
-          <Button label="Đặt ngay" icon="arrow_forward" size="sm" style={{ minHeight: 48 }} onPress={() => book(cheapest.roomType.id)} />
+          <Button label="Đặt ngay" icon="arrow_forward" size="sm" style={{ minHeight: 48 }} onPress={() => book([{ roomTypeId: cheapest.roomType.id, rooms: stay.rooms }])} />
         </View>
       )}
     </View>

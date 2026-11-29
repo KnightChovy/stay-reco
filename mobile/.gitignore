@@ -30,7 +30,8 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files (bản build EAS lấy biến từ `eas env`, không đọc file này)
+.env
 .env*.local
 
 # typescript

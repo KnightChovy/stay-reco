@@ -21,7 +21,8 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import type { RoomTypeListing, StayQuery } from "@stayreco/shared";
+import { useState } from "react";
+import { BOOKING_LIMITS, type RoomTypeListing, type StayQuery } from "@stayreco/shared";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AppBreadcrumb from "@/components/common/breadcrumb/AppBreadcrumb";
@@ -34,6 +35,7 @@ import { HotelReviews, ratingWord } from "@/features/reviews/components/HotelRev
 import { StarDisplay } from "@/features/reviews/components/StarRating";
 import { useHotelListing } from "../api/stays-queries";
 import { formatMoney } from "../lib/format";
+import { bookingItemsParam } from "../lib/params";
 import { StaySearchBar } from "./StaySearchBar";
 import { StayGallery } from "./StayGallery";
 import {
@@ -41,13 +43,16 @@ import {
   AmenityGroups,
   AvailabilityPill,
   CancellationLine,
-  OfferPrice,
+  RoomStepper,
   Section,
   SectionNav,
   StickyBookingBar,
   offerBlocker,
+  stayNights,
   staySearch,
   staySummary,
+  summarizePicks,
+  type RoomPicks,
 } from "./StayParts";
 
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
@@ -69,11 +74,31 @@ function sortRooms(rooms: RoomTypeListing[], query: StayQuery) {
   });
 }
 
-function RoomOffer({ room, query, hotelId, recommendationId }: { room: RoomTypeListing; query: StayQuery; hotelId: string; recommendationId?: string }) {
+function RoomOffer({
+  room,
+  query,
+  hotelId,
+  recommendationId,
+  picked,
+  canAddType,
+  onPick,
+}: {
+  room: RoomTypeListing;
+  query: StayQuery;
+  hotelId: string;
+  recommendationId?: string;
+  picked: number;
+  /** False once the booking holds 8 rooms, or 5 room types and this is not one of them. */
+  canAddType: boolean;
+  onPick: (rooms: number) => void;
+}) {
   const { roomType, offer } = room;
   const image = roomType.images[0]?.url ?? FALLBACK_IMAGE;
   const href = `/hotels/${hotelId}/rooms/${roomType.id}?${staySearch(query, recommendationId)}`;
-  const blocker = offerBlocker(offer, query);
+  // Rooms of several types can be combined, so only no dates or no free room stops a type here; guests are checked
+  // against all the rooms picked (`summarizePicks`).
+  const pickable = !!offer && offer.available > 0;
+  const blocker = pickable ? null : offerBlocker(offer, query);
   const shownAmenities = roomType.amenities.slice(0, 5);
   const moreAmenities = roomType.amenities.length - shownAmenities.length;
 
@@ -117,16 +142,27 @@ function RoomOffer({ room, query, hotelId, recommendationId }: { room: RoomTypeL
             {blocker && offer && <p className="text-xs font-medium text-amber-800">{blocker}</p>}
           </div>
           <div className="flex items-end justify-between gap-4 sm:flex-col sm:items-end sm:gap-2">
-            {offer ? <OfferPrice offer={offer} query={query} size="md" /> : <p className="text-sm text-muted-foreground">Chọn ngày để xem giá</p>}
-            <Link
-              href={href}
-              className={cn(
-                buttonVariants({ variant: blocker ? "outline" : "default" }),
-                "h-10 shrink-0 px-5 whitespace-nowrap",
-              )}
-            >
-              {blocker ? "Xem chi tiết" : "Chọn phòng"}
-            </Link>
+            {offer ? (
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">{stayNights(query)} đêm · 1 phòng</p>
+                <p className="text-xl font-bold text-primary">{formatMoney(offer.perRoomTotal)}</p>
+                <p className="text-xs text-muted-foreground">Đã gồm thuế và phí</p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Chọn ngày để xem giá</p>
+            )}
+            {pickable ? (
+              <RoomStepper
+                name={roomType.name}
+                value={picked}
+                canAdd={picked < offer.available && canAddType}
+                onChange={onPick}
+              />
+            ) : (
+              <Link href={href} className={cn(buttonVariants({ variant: "outline" }), "h-10 shrink-0 px-5 whitespace-nowrap")}>
+                Xem chi tiết
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -138,6 +174,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   const router = useRouter();
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useHotelListing(hotelId, query);
   const rating = useHotelRatingSummary(hotelId).data;
+  const [picks, setPicks] = useState<RoomPicks>({});
 
   if (isLoading) {
     return (
@@ -206,14 +243,33 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
     { href: "#reviews", label: rating && rating.count > 0 ? `Đánh giá (${rating.count})` : "Đánh giá" },
   ];
 
-  const primaryAction = (
-    <Link
-      href={cheapest ? `/hotels/${hotelId}/rooms/${cheapest.roomType.id}?${staySearch(query, recommendationId)}` : "#rooms"}
-      className={cn(buttonVariants(), "h-11 px-5 whitespace-nowrap")}
-    >
-      {cheapest ? "Chọn phòng" : "Xem phòng"}
-    </Link>
-  );
+  // One booking for every room picked, of one or several room types.
+  const picked = summarizePicks(picks, data.roomTypes, query.guests);
+  const pickedTypes = picked.lines.length;
+  const canAddType = (roomTypeId: string) =>
+    picked.rooms < BOOKING_LIMITS.maxRooms && ((picks[roomTypeId] ?? 0) > 0 || pickedTypes < BOOKING_LIMITS.maxItems);
+  const bookingHref =
+    `/booking?hotelId=${hotelId}&items=${bookingItemsParam(picked.items)}` +
+    `&checkIn=${query.checkIn ?? ""}&checkOut=${query.checkOut ?? ""}&guests=${query.guests}&rooms=${picked.rooms}` +
+    (recommendationId ? `&recommendationId=${encodeURIComponent(recommendationId)}` : "");
+  const pickedSummary = `${picked.rooms} phòng · ${pickedTypes} hạng · ${stayNights(query)} đêm`;
+
+  const primaryAction =
+    picked.rooms > 0 ? (
+      picked.problem ? (
+        <a href="#rooms" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-5 whitespace-nowrap")}>
+          Sửa lựa chọn
+        </a>
+      ) : (
+        <Link href={bookingHref} className={cn(buttonVariants(), "h-11 px-5 whitespace-nowrap")}>
+          Đặt {picked.rooms} phòng
+        </Link>
+      )
+    ) : (
+      <a href="#rooms" className={cn(buttonVariants(), "h-11 px-5 whitespace-nowrap")}>
+        Chọn phòng
+      </a>
+    );
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased">
@@ -290,8 +346,23 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
               </div>
               <div className={cn("space-y-4 transition-opacity", updating && "opacity-60")}>
                 {roomTypes.map((room) => (
-                  <RoomOffer key={room.roomType.id} room={room} query={query} hotelId={hotelId} recommendationId={recommendationId} />
+                  <RoomOffer
+                    key={room.roomType.id}
+                    room={room}
+                    query={query}
+                    hotelId={hotelId}
+                    recommendationId={recommendationId}
+                    picked={picks[room.roomType.id] ?? 0}
+                    canAddType={canAddType(room.roomType.id)}
+                    onPick={(rooms) => setPicks((current) => ({ ...current, [room.roomType.id]: rooms }))}
+                  />
                 ))}
+                {roomTypes.length > 1 && (
+                  <p className="text-xs text-muted-foreground">
+                    Có thể chọn nhiều hạng phòng trong một đơn: tối đa {BOOKING_LIMITS.maxItems} hạng, tổng{" "}
+                    {BOOKING_LIMITS.maxRooms} phòng, thanh toán một lần.
+                  </p>
+                )}
               </div>
               {roomTypes.length === 0 && (
                 <EmptyState icon={BedDouble} title="Chỗ nghỉ chưa mở bán hạng phòng nào" description="Quay lại sau hoặc xem chỗ nghỉ khác gần đây." />
@@ -388,7 +459,28 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
           <aside className="hidden space-y-4 lg:sticky lg:top-36 lg:col-span-4 lg:block">
             <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
               <p className="text-sm text-muted-foreground">{staySummary(query)}</p>
-              {cheapest?.offer ? (
+              {picked.rooms > 0 ? (
+                <>
+                  <p className="mt-2 text-xs text-muted-foreground">Phòng bạn chọn</p>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {picked.lines.map((line) => (
+                      <li key={line.room.roomType.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate">
+                          {line.rooms} × {line.room.roomType.name}
+                        </span>
+                        <span className="shrink-0 font-semibold">{formatMoney(line.room.offer!.perRoomTotal * line.rooms)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
+                    <span className="text-sm font-semibold">Tổng {pickedSummary}</span>
+                    <span className="text-2xl font-bold text-primary">{formatMoney(picked.total)}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">Đã gồm thuế và phí; ưu đãi tính ở bước sau</p>
+                  {picked.problem && <p className="mt-2 text-xs font-medium text-amber-800">{picked.problem}</p>}
+                  <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
+                </>
+              ) : cheapest?.offer ? (
                 <>
                   <p className="mt-2 text-xs text-muted-foreground">Giá thấp nhất cho kỳ nghỉ</p>
                   <p className="text-2xl font-bold text-primary">{formatMoney(cheapest.offer.total)}</p>
@@ -418,7 +510,12 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
 
       <StickyBookingBar
         price={
-          cheapest?.offer ? (
+          picked.rooms > 0 ? (
+            <>
+              <span className="block text-xs text-muted-foreground">{pickedSummary}</span>
+              <span className="text-lg font-bold text-primary">{formatMoney(picked.total)}</span>
+            </>
+          ) : cheapest?.offer ? (
             <>
               <span className="block text-xs text-muted-foreground">Từ</span>
               <span className="text-lg font-bold text-primary">{formatMoney(cheapest.offer.total)}</span>
@@ -427,9 +524,9 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
             <span className="text-sm font-semibold">Chưa có phòng phù hợp</span>
           )
         }
-        note={staySummary(query)}
+        note={picked.problem ?? staySummary(query)}
         action={
-          cheapest ? (
+          cheapest || picked.rooms > 0 ? (
             primaryAction
           ) : (
             <a href="#stay" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}>

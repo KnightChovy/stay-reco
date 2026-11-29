@@ -30,7 +30,6 @@ function EyeToggle({ visible, onToggle }: { visible: boolean; onToggle: () => vo
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -64,7 +63,6 @@ export default function RegisterScreen() {
     }
     setError('');
     setLoading(true);
-    // Backend chưa nhận số điện thoại khi đăng ký khách hàng nên không gửi phone.
     const result = await register({ fullName: fullName.trim(), email: email.trim(), password });
     setLoading(false);
     if (result.success) setPendingEmail(result.email);
@@ -188,20 +186,6 @@ export default function RegisterScreen() {
             </Text>
           </View>
         </View>
-        <Input
-          label="Số điện thoại liên lạc"
-          icon="phone_iphone"
-          left={
-            <Text variant="label" color={colors.onSurfaceVariant}>
-              +84
-            </Text>
-          }
-          placeholder="091 234 5678"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          value={phone}
-          onChangeText={setPhone}
-        />
         <Input
           label="Mật khẩu"
           icon="lock"

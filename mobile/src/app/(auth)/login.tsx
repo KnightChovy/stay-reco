@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Link, router } from 'expo-router';
-import { loginSchema } from '@stayreco/shared';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { loginSchema, Role } from '@stayreco/shared';
 import { BrandMark, ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -20,6 +20,7 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const login = useAuthStore((s) => s.login);
+  const { back } = useLocalSearchParams<{ back?: string }>();
 
   const submit = async () => {
     if (loading) return;
@@ -31,9 +32,11 @@ export default function LoginScreen() {
     setLoading(true);
     const result = await login(email.trim(), password, remember);
     setLoading(false);
-    // Mở từ màn đặt phòng thì quay lại đó để đặt tiếp.
-    if (!result.success) setError(result.message);
-    else if (router.canGoBack()) router.back();
+    if (!result.success) return setError(result.message);
+    // Staff vào portal của mình; khách về trang chủ, trừ khi bị chặn giữa lúc đặt phòng/báo cáo (`back=1`) thì quay lại làm tiếp.
+    // Không `back()` mặc định: sau khi đăng xuất, màn phía sau chính là màn vừa đăng xuất.
+    if (useAuthStore.getState().account?.role === Role.HOTEL_STAFF) router.replace('/staff');
+    else if (back === '1' && router.canGoBack()) router.back();
     else router.replace('/');
   };
 

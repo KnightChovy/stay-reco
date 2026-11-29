@@ -17,7 +17,6 @@ import {
   Lock,
   Mail,
   User,
-  Phone,
   ArrowRight,
   Sparkles,
   CheckCircle2,
@@ -35,7 +34,6 @@ function RegisterPageContent() {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
-    phone: '',
     password: '',
     confirmPassword: '',
     agreeTerms: false,
@@ -193,39 +191,21 @@ function RegisterPageContent() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="email" className="text-xs sm:text-sm font-semibold">
-                          Email
-                        </Label>
-                        <div className="relative">
-                          <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                          <Input
-                            id="email"
-                            type="email"
-                            placeholder="vidu@email.com"
-                            value={formData.email}
-                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                            className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
-                            required
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="phone" className="text-xs sm:text-sm font-semibold">
-                          Số điện thoại
-                        </Label>
-                        <div className="relative">
-                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                          <Input
-                            id="phone"
-                            type="tel"
-                            placeholder="0912345678"
-                            value={formData.phone}
-                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                            className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
-                          />
-                        </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="email" className="text-xs sm:text-sm font-semibold">
+                        Email
+                      </Label>
+                      <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                        <Input
+                          id="email"
+                          type="email"
+                          placeholder="vidu@email.com"
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
+                          required
+                        />
                       </div>
                     </div>
 

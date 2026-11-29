@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { Banner, Card, KV, StaffScreen, accent, s, useStaffHotel } from '@/features/staff/ui';
-import { formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, formatDate, formatVnd } from '@/lib/stay';
 import { getHotelBookings } from '@/services/staff.service';
 
 const params = { paymentStatus: ['REFUND_PENDING' as const], sort: 'created-desc' as const, pageSize: 50 };
@@ -50,7 +50,7 @@ export default function StaffRefundsScreen() {
                 </Text>
                 <Icon name="chevron_right" size={18} color={colors.outline} />
               </View>
-              <KV label="Hạng phòng" value={b.roomType.name} />
+              <KV label="Hạng phòng" value={itemsLabel(b.items)} />
               <KV label="Lưu trú" value={`${formatDate(b.checkIn)} - ${formatDate(b.checkOut)}`} />
               <KV label="Đã thanh toán" value={formatVnd(b.totalAmount)} strong />
             </Pressable>

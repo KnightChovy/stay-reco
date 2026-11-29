@@ -36,8 +36,9 @@ import { AddOnPicker, toAddOnLines, type AddOnQuantities } from '@/features/book
 import { BookingSummary } from '@/features/booking/form/BookingSummary';
 import { getDiscountQuote } from '@/services/rewards.service';
 import { formatPoints } from '@/features/account/lib/rewards-labels';
-import { useHotelListing, useRoomTypeListing } from '@/features/stays/api/stays-queries';
+import { useHotelListing } from '@/features/stays/api/stays-queries';
 import { formatDateTime, formatMoney } from '@/features/stays/lib/format';
+import { readBookingItems } from '@/features/stays/lib/params';
 
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
@@ -112,12 +113,15 @@ function BookingContent() {
   const recommendationId = z.uuid().safeParse(searchParams.get('recommendationId')).data;
   const user = useAuthStore((state) => state.user);
 
-  const roomTypeId = searchParams.get('roomTypeId') ?? '';
+  // One or several room types of the hotel, booked and paid together (docs/design/booking-items.md).
+  const itemsKey = searchParams.get('items') ?? `${searchParams.get('roomTypeId') ?? ''}:${searchParams.get('rooms') ?? ''}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- itemsKey is the whole input of readBookingItems
+  const items = useMemo(() => readBookingItems(searchParams), [itemsKey]);
   const hotelId = searchParams.get('hotelId') ?? '';
   const checkIn = searchParams.get('checkIn') ?? '';
   const checkOut = searchParams.get('checkOut') ?? '';
   const guests = Number(searchParams.get('guests') ?? 1) || 1;
-  const rooms = Number(searchParams.get('rooms') ?? 1) || 1;
+  const rooms = items.reduce((n, item) => n + item.rooms, 0) || 1;
   const stayHref = `/hotels/${hotelId}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}&rooms=${rooms}`;
 
   const stayQuery = useMemo(
@@ -125,7 +129,7 @@ function BookingContent() {
     [checkIn, checkOut, guests, rooms],
   );
 
-  const roomQuery = useRoomTypeListing(roomTypeId, stayQuery);
+  // Every room type's offer comes from the one hotel listing; a type that is not this hotel's is simply not found.
   const hotelQuery = useHotelListing(hotelId, stayQuery);
   const createBooking = useCreateBooking();
 
@@ -158,15 +162,24 @@ function BookingContent() {
   const [pointsError, setPointsError] = useState<string | null>(null);
   const [addOnQuantities, setAddOnQuantities] = useState<AddOnQuantities>({});
 
-  const stayInput = useMemo(
-    () => (roomTypeId && checkIn && checkOut ? { roomTypeId, checkIn, checkOut, rooms } : null),
-    [roomTypeId, checkIn, checkOut, rooms],
+  // Each booked room type with its listing and offer, in the order of `?items=`.
+  const lines = useMemo(
+    () =>
+      items.map((item) => {
+        const listing = hotelQuery.data?.roomTypes.find((room) => room.roomType.id === item.roomTypeId);
+        return { ...item, roomType: listing?.roomType, offer: listing?.offer ?? null };
+      }),
+    [items, hotelQuery.data],
   );
-  // Codes are only offered when the hotel listing confirms the room type belongs to `?hotelId=`: a wrong id shows no
-  // code rather than another hotel's. (`GET /room-types/:id/listing` carries no hotel id to read it from directly.)
-  const pricedHotelId = hotelQuery.data?.roomTypes.some((item) => item.roomType.id === roomTypeId)
-    ? hotelQuery.data.hotel.id
-    : '';
+  const allFound = items.length > 0 && lines.every((line) => line.roomType && line.offer);
+
+  const stayInput = useMemo(
+    () => (items.length > 0 && checkIn && checkOut ? { items, checkIn, checkOut } : null),
+    [items, checkIn, checkOut],
+  );
+  // Codes are only offered when the hotel listing confirms every room type belongs to `?hotelId=`: a wrong id shows no
+  // code rather than another hotel's.
+  const pricedHotelId = allFound ? (hotelQuery.data?.hotel.id ?? '') : '';
   const voucherOptions = useVoucherOptions(stayInput, pricedHotelId);
   // Until the hotel listing is in, the codes cannot even be asked for: that is still loading, not "no code".
   const vouchersLoading = hotelQuery.isLoading || voucherOptions.isLoading;
@@ -187,26 +200,21 @@ function BookingContent() {
 
   const quoteInput = useMemo(
     () =>
-      roomTypeId && checkIn && checkOut
+      stayInput
         ? {
-            roomTypeId,
-            checkIn,
-            checkOut,
-            rooms,
+            ...stayInput,
             code: appliedCode,
             pointsToUse,
             addOns: addOnLines.length > 0 ? addOnLines : undefined,
           }
         : null,
-    [roomTypeId, checkIn, checkOut, rooms, appliedCode, pointsToUse, addOnLines],
+    [stayInput, appliedCode, pointsToUse, addOnLines],
   );
   const quoteQuery = useDiscountQuote(quoteInput);
   const quote = quoteQuery.data;
   // A placeholder is the previous quote shown while the new one loads: its total belongs to other inputs.
   const requoting = quoteQuery.isFetching || quoteQuery.isPlaceholderData || autoPending;
 
-  const roomType = roomQuery.data?.roomType;
-  const offer = roomQuery.data?.offer;
   const hotel = hotelQuery.data?.hotel;
   const windows = useMemo(() => arrivalWindows(hotel?.checkInTime), [hotel?.checkInTime]);
 
@@ -251,8 +259,13 @@ function BookingContent() {
   };
 
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
-  const image = roomType?.images[0]?.url ?? hotel?.images[0]?.url ?? FALLBACK_IMAGE;
-  const soldOut = !!offer && offer.available < rooms;
+  const image = lines[0]?.roomType?.images[0]?.url ?? hotel?.images[0]?.url ?? FALLBACK_IMAGE;
+  const soldOutLine = lines.find((line) => line.offer && line.offer.available < line.rooms);
+  // The strictest terms of the room types booked: one booking is cancelled as a whole.
+  const freeUntil = lines.some((line) => !line.offer?.freeCancellationUntil)
+    ? null
+    : (lines.map((line) => line.offer!.freeCancellationUntil!).sort()[0] ?? null);
+  const cancellationFeePercent = Math.max(0, ...lines.map((line) => line.offer?.cancellationFeePercent ?? 0));
 
   const clearError = (field: string) =>
     setFieldErrors((current) => {
@@ -275,13 +288,13 @@ function BookingContent() {
 
   const submit = () => {
     setFormError(null);
-    if (!offer || !roomTypeId || !checkIn || !checkOut) {
+    if (!allFound || !checkIn || !checkOut) {
       setFormError('Thiếu thông tin hạng phòng hoặc ngày lưu trú.');
       return;
     }
 
     const payload = {
-      items: [{ roomTypeId, rooms }],
+      items,
       checkIn,
       checkOut,
       guests,
@@ -313,11 +326,10 @@ function BookingContent() {
 
     createBooking.mutate(
       {
-        roomTypeId,
+        items,
         checkIn,
         checkOut,
         guests,
-        rooms,
         guestName: payload.guestName,
         contactPhone: payload.contactPhone,
         recommendationId,
@@ -338,7 +350,7 @@ function BookingContent() {
           const code = getApiErrorCode(error);
           if (code === 'BOOKING_PRICE_CHANGED') {
             setRepricedFrom(quote.expectedTotal);
-            void roomQuery.refetch();
+            void hotelQuery.refetch();
             void quoteQuery.refetch();
             return;
           }
@@ -355,8 +367,15 @@ function BookingContent() {
             return;
           }
           if (code === 'ROOM_SOLD_OUT') {
-            setFormError('Hạng phòng đã hết trong những ngày này. Vui lòng chọn hạng phòng khác.');
-            void roomQuery.refetch();
+            // The backend names the item that ran out (`items.1.rooms`); nothing was held.
+            const index = Object.keys(getApiFieldErrors(error))
+              .map((field) => /^items\.(\d+)/.exec(field)?.[1])
+              .find((value) => value !== undefined);
+            const name = index !== undefined ? lines[Number(index)]?.roomType?.name : undefined;
+            setFormError(
+              `${name ?? 'Hạng phòng'} đã hết trong những ngày này. Vui lòng bớt số phòng hoặc chọn hạng phòng khác.`,
+            );
+            void hotelQuery.refetch();
             return;
           }
           // Field errors the backend found (VALIDATION_ERROR details) go back next to their fields.
@@ -371,7 +390,7 @@ function BookingContent() {
     );
   };
 
-  if (!roomTypeId || !hotelId || !checkIn || !checkOut) {
+  if (items.length === 0 || !hotelId || !checkIn || !checkOut) {
     return (
       <CenteredState
         title="Thiếu thông tin đặt phòng"
@@ -386,7 +405,7 @@ function BookingContent() {
     );
   }
 
-  if (roomQuery.isLoading || hotelQuery.isLoading) {
+  if (hotelQuery.isLoading) {
     return (
       <div className="mx-auto grid w-full max-w-marketplace gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12" aria-busy="true">
         <span className="sr-only">Đang tải thông tin đặt phòng…</span>
@@ -400,7 +419,7 @@ function BookingContent() {
     );
   }
 
-  if (roomQuery.error || !roomType || !offer) {
+  if (hotelQuery.error || !allFound) {
     return (
       <CenteredState
         title="Không tải được hạng phòng"
@@ -409,23 +428,22 @@ function BookingContent() {
             <Link href={stayHref} className={buttonVariants({ className: 'h-11 px-5' })}>
               Chọn phòng khác
             </Link>
-            {roomQuery.error && (
-              <Button variant="outline" className="h-11" onClick={() => void roomQuery.refetch()}>
+            {hotelQuery.error && (
+              <Button variant="outline" className="h-11" onClick={() => void hotelQuery.refetch()}>
                 Thử lại
               </Button>
             )}
           </div>
         }
       >
-        {roomQuery.error
-          ? getApiErrorMessage(roomQuery.error)
-          : 'Hạng phòng không còn khả dụng cho khoảng ngày đã chọn.'}
+        {hotelQuery.error
+          ? getApiErrorMessage(hotelQuery.error)
+          : 'Có hạng phòng không còn khả dụng cho khoảng ngày đã chọn.'}
       </CenteredState>
     );
   }
 
-  const freeUntil = offer.freeCancellationUntil;
-  const submitDisabled = createBooking.isPending || soldOut || !quote;
+  const submitDisabled = createBooking.isPending || !!soldOutLine || !quote;
   const submitLabel = createBooking.isPending ? (
     <>
       <Loader2 className="size-4 animate-spin" /> Đang giữ phòng…
@@ -805,14 +823,14 @@ function BookingContent() {
               ) : (
                 <li className="flex items-start gap-2">
                   <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
-                  <span>Hạng phòng này không có thời gian huỷ miễn phí.</span>
+                  <span>{lines.length > 1 ? 'Đơn này' : 'Hạng phòng này'} không có thời gian huỷ miễn phí.</span>
                 </li>
               )}
               <li className="flex items-start gap-2">
                 <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span>
                   {freeUntil ? 'Sau thời điểm đó, ' : 'Khi huỷ, '}phí huỷ là{' '}
-                  <strong>{offer.cancellationFeePercent}% tiền phòng</strong>; phần còn lại hoàn về Ví StayReco sau khi
+                  <strong>{cancellationFeePercent}% tiền phòng</strong>; phần còn lại hoàn về Ví StayReco sau khi
                   khách sạn duyệt.
                 </span>
               </li>
@@ -855,14 +873,17 @@ function BookingContent() {
             image={image}
             hotelName={hotel?.name ?? 'Chỗ nghỉ'}
             hotelAddress={hotel ? `${hotel.address}, ${hotel.city}` : '—'}
-            roomTypeName={roomType.name}
+            lines={lines.map((line) => ({
+              name: line.roomType!.name,
+              rooms: line.rooms,
+              available: line.offer!.available,
+              nightlyPrices: line.offer!.nightlyPrices,
+            }))}
             checkIn={checkIn}
             checkOut={checkOut}
             nights={nights}
             guests={guests}
             rooms={rooms}
-            available={offer.available}
-            nightlyPrices={offer.nightlyPrices}
             quote={quote}
             requoting={requoting}
             quoteError={quoteQuery.error}
@@ -877,9 +898,9 @@ function BookingContent() {
               <p className="mt-0.5">{formError}</p>
             </div>
           )}
-          {soldOut && (
+          {soldOutLine && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              Chỉ còn {offer.available} phòng cho khoảng ngày này.{' '}
+              {soldOutLine.roomType?.name} chỉ còn {soldOutLine.offer?.available} phòng cho khoảng ngày này.{' '}
               <Link href={stayHref} className="font-semibold underline">
                 Chọn phòng khác
               </Link>

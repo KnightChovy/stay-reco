@@ -382,8 +382,9 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
     setSessionError(null);
     logoutAll.mutate(undefined, {
       onSuccess: async () => {
+        // Leave the protected page first: clearing the session here would make the guard send to /login?next=…
+        router.replace('/');
         await logout();
-        router.replace('/login');
       },
       onError: (err) => {
         setConfirmAll(false);
