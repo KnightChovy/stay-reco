@@ -52,7 +52,7 @@ export function RoomTypeDetail({
     return (
       <div className="flex min-h-screen flex-col bg-background">
         <Header />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-6 sm:px-6 lg:px-7">
           <LoadingState rows={3} label="Đang tải hạng phòng…" className="[&>*:first-of-type]:h-80" />
         </main>
       </div>
@@ -133,7 +133,7 @@ export function RoomTypeDetail({
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground antialiased">
       <Header />
-      <main className="mx-auto w-full max-w-7xl flex-grow px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+      <main className="mx-auto w-full max-w-[100rem] flex-grow px-4 pt-5 pb-28 sm:px-6 lg:px-7 lg:pb-10">
         <AppBreadcrumb
           items={[
             { label: "Trang chủ", href: "/" },

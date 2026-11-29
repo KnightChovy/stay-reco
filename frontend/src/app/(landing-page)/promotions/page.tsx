@@ -33,7 +33,7 @@ export default function PromotionsPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#fafbfc] text-[#2D3748]">
       <Header />
-      <main className="mx-auto w-full max-w-5xl flex-grow px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-marketplace flex-grow px-4 py-6 sm:px-6 lg:px-8">
         <AppBreadcrumb items={[{ label: 'Trang chủ', href: '/' }, { label: 'Ưu đãi' }]} className="mb-4" />
 
         <section className="rounded-3xl border border-gray-200 bg-white p-6 text-center shadow-2xs sm:p-10">

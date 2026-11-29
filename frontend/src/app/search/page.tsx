@@ -188,7 +188,7 @@ function SearchContent() {
       <Header />
 
       <section className="border-b border-gray-200 bg-white py-2 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[100rem] px-4 sm:px-6 lg:px-7">
           <StaySearchBar
             key={`${query.destination}-${query.checkIn}-${query.checkOut}-${query.guests}-${query.rooms}`}
             initialDestination={query.destination}
@@ -201,7 +201,7 @@ function SearchContent() {
         </div>
       </section>
 
-      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-grow max-w-[100rem] w-full mx-auto px-4 sm:px-6 lg:px-7 py-6">
         <AppBreadcrumb
           items={[{ label: 'Trang chủ', href: '/' }, { label: query.destination }]}
           className="mb-2"

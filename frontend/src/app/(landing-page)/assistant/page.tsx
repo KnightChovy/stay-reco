@@ -16,7 +16,7 @@ export default function AssistantPage() {
   return (
     <div className="flex h-dvh flex-col bg-background font-sans text-foreground antialiased">
       <Header />
-      <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-3 py-3 sm:px-6 sm:py-5">
+      <main className="mx-auto flex min-h-0 w-full max-w-marketplace flex-1 flex-col px-3 py-3 sm:px-6 sm:py-5">
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">

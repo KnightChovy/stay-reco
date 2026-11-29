@@ -288,7 +288,7 @@ export function Section({
 export function StickyBookingBar({ price, note, action }: { price: ReactNode; note?: ReactNode; action: ReactNode }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 pr-16">
+      <div className="mx-auto flex max-w-[100rem] items-center justify-between gap-3 pr-16">
         <div className="min-w-0">
           {price}
           {note && <div className="truncate text-xs text-muted-foreground">{note}</div>}
