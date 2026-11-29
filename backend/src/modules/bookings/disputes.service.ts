@@ -41,6 +41,7 @@ import { AuditAction } from '../audit/audit.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CASE_ENTITY } from '../platform/compliance-events';
+import { payoutDueBy as workingDaysAfter } from '../payouts/payout-events';
 import { DiscountService } from '../promotions/discount.service';
 import { StorageService } from '../storage/storage.service';
 import { WalletLedger } from '../wallets/wallet-ledger';
@@ -778,6 +779,12 @@ export class DisputesService {
       description,
     });
 
+    // A stay already completed earned points on this money: the same share goes back (a stay still to come earns
+    // on what is left at check-out).
+    if (paid.gt(0)) {
+      await this.loyalty.revokeEarned(tx, bookingId, refund.div(paid));
+    }
+
     await tx.invoice.update({
       where: { bookingId },
       data: {
@@ -898,6 +905,11 @@ export class DisputesService {
             ).toISOString(),
           }
         : null;
+    const decideBy = workingDaysAfter(
+      row.createdAt,
+      DISPUTE_LIMITS.decisionWorkingDays,
+    );
+    const late = Date.now() - decideBy.getTime();
     return {
       id: row.disputeId,
       bookingId: booking.bookingId,
@@ -919,6 +931,11 @@ export class DisputesService {
       resolutionNote: row.resolutionNote,
       createdAt: row.createdAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
+      decideBy: decideBy.toISOString(),
+      overdueDays:
+        row.status === 'OPEN' && late > 0
+          ? Math.max(1, Math.floor(late / 86_400_000))
+          : 0,
       evidence: row.evidence
         .filter((e) => viewer === 'MANAGER' || e.side === viewer)
         .map(toEvidence),

@@ -111,6 +111,21 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
                   {status.label}
                 </span>
               )}
+              {open &&
+                (dispute.overdueDays > 0 ? (
+                  <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">
+                    Quá hạn {dispute.overdueDays} ngày
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                    Hạn xử{" "}
+                    {new Date(dispute.decideBy).toLocaleDateString("vi-VN", {
+                      timeZone: "Asia/Ho_Chi_Minh",
+                      day: "2-digit",
+                      month: "2-digit",
+                    })}
+                  </span>
+                ))}
             </div>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Building2 className="size-4 shrink-0" aria-hidden /> {dispute.hotelName}

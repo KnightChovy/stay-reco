@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Banknote, Flag, ShieldAlert, UserX, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, Banknote, Flag, Scale, ShieldAlert, UserX, type LucideIcon } from "lucide-react";
 import type { PlatformOverview } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { ManagerPanel } from "../../components";
@@ -30,7 +30,7 @@ function waiting(iso: string | null, prefix: string) {
 }
 
 export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
-  const { verifications, payouts, contentReports, complianceCases, suspensionRequests } = queue;
+  const { verifications, payouts, disputes, contentReports, complianceCases, suspensionRequests } = queue;
 
   const items: QueueItem[] = [
     {
@@ -51,6 +51,19 @@ export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
       icon: Banknote,
       tone: payouts.overdue > 0 ? "danger" : payouts.pending > 0 ? "warning" : "clear",
       href: "/manager/payouts",
+    },
+    {
+      title: "Khiếu nại đặt phòng",
+      count: disputes.open,
+      detail:
+        disputes.open > 0
+          ? disputes.overdue > 0
+            ? `${disputes.overdue} quá hạn 5 ngày làm việc`
+            : waiting(disputes.oldestCreatedAt, "Cũ nhất đã chờ")
+          : "Không có việc đang chờ",
+      icon: Scale,
+      tone: disputes.overdue > 0 ? "danger" : disputes.open > 0 ? "warning" : "clear",
+      href: "/manager/disputes",
     },
     {
       title: "Báo cáo nội dung",

@@ -190,6 +190,11 @@ export const bookingDisputeResponseSchema = z
     resolutionNote: z.string().nullable(),
     createdAt: isoDateTime(),
     resolvedAt: isoDateTime().nullable(),
+    decideBy: isoDateTime().describe("StayReco decides by then: 5 working days after the report."),
+    overdueDays: z
+      .number()
+      .int()
+      .describe("Days past `decideBy` while still open, read when the response was made; 0 otherwise."),
     evidence: z
       .array(disputeEvidenceResponseSchema)
       .describe("Every file for a platform manager; each side sees only its own."),

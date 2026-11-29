@@ -643,6 +643,105 @@ describe('Booking disputes (e2e)', () => {
     );
   });
 
+  it('keeps points to the money a stay still paid, and gives a deadline to decide', async () => {
+    if (
+      !(await t.prisma.loyaltyProgram.findFirst({ where: { hotelId: null } }))
+    ) {
+      await t.prisma.loyaltyProgram.create({
+        data: { name: 'StayMiles', pointsPerCurrency: 0.001, pointValue: 100 },
+      });
+    }
+    const h = await hotel();
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const balance = async (customerId: string) =>
+      (await t.prisma.loyaltyAccount.findFirst({ where: { customerId } }))
+        ?.pointsBalance ?? 0;
+    const stay = async (bookingId: string, step: 'check-in' | 'check-out') =>
+      t
+        .api()
+        .post(`/api/v1/bookings/${bookingId}/${step}`)
+        .set(auth(h.token))
+        .send({})
+        .expect(200);
+    const decide = async (bookingId: string, refundAmount: number) => {
+      const opened = await t
+        .api()
+        .get(`/api/v1/bookings/${bookingId}/dispute`)
+        .set(auth(manager.token))
+        .expect(200);
+      await resolve(manager.token, opened.body.data.id, {
+        decision: 'CUSTOMER',
+        refundAmount,
+        note: 'Phòng không đúng mô tả.',
+      }).expect(200);
+    };
+    const other = {
+      reason: 'OTHER',
+      description: 'Phòng không có nước nóng suốt kỳ ở.',
+    };
+
+    // Booked first, then moved, so each holds its own room.
+    const during = await t.signIn('CUSTOMER', 'during@mail.test');
+    const after = await t.signIn('CUSTOMER', 'after@mail.test');
+    const late = await t.signIn('CUSTOMER', 'late@mail.test');
+    const a = await paidBooking(during.token, h.roomTypeId);
+    const b = await paidBooking(after.token, h.roomTypeId);
+    const c = await paidBooking(late.token, h.roomTypeId);
+    await shift(a.id, 31); // checked in yesterday, leaves tomorrow
+    await shift(b.id, 31);
+    await shift(c.id, 30); // arrives today
+
+    // Refunded 500,000 during the stay: check-out earns on the 1,500,000 left, not on 2,000,000.
+    await stay(a.id, 'check-in');
+    const opened = await dispute(during.token, a.id, other).expect(201);
+    // Five working days to decide; nothing late yet.
+    const decideBy = new Date(opened.body.data.decideBy as string);
+    expect(decideBy.getTime() - Date.now()).toBeGreaterThan(5 * DAY - 60_000);
+    expect(opened.body.data.overdueDays).toBe(0);
+    await decide(a.id, 500000);
+    await stay(a.id, 'check-out');
+    expect(await balance(during.id)).toBe(1500);
+
+    // A completed stay refunded half: half its points go back, written in the history.
+    await stay(b.id, 'check-in');
+    await stay(b.id, 'check-out');
+    expect(await balance(after.id)).toBe(2000);
+    await dispute(after.token, b.id, other).expect(201);
+    await decide(b.id, 1000000);
+    expect(await balance(after.id)).toBe(1000);
+    const history = await t
+      .api()
+      .get('/api/v1/me/loyalty/entries')
+      .set(auth(after.token))
+      .expect(200);
+    expect(history.body.data[0]).toMatchObject({
+      kind: 'REVOKED',
+      points: -1000,
+    });
+
+    // Still open a week later: overdue, and counted on the manager's overview.
+    await dispute(late.token, c.id, noRoom).expect(201);
+    await t.prisma.bookingDispute.updateMany({
+      where: { bookingId: c.id },
+      data: { createdAt: new Date(Date.now() - 9 * DAY) },
+    });
+    const overdue = await t
+      .api()
+      .get(`/api/v1/bookings/${c.id}/dispute`)
+      .set(auth(late.token))
+      .expect(200);
+    expect(overdue.body.data.overdueDays).toBeGreaterThan(0);
+    const overview = await t
+      .api()
+      .get('/api/v1/platform/stats/overview')
+      .set(auth(manager.token))
+      .expect(200);
+    expect(overview.body.data.queue.disputes).toMatchObject({
+      open: 1,
+      overdue: 1,
+    });
+  });
+
   it('closes a week after the check-out date', async () => {
     const h = await hotel();
     const me = await t.signIn('CUSTOMER', 'guest@mail.test');

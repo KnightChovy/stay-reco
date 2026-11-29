@@ -26,8 +26,11 @@ export type LoyaltyAccount = z.infer<typeof loyaltyAccountResponseSchema>;
 export const loyaltyEntryResponseSchema = z
   .object({
     at: isoDateTime(),
-    kind: z.enum(['EARNED', 'SPENT', 'REFUNDED']),
-    points: z.number().int().describe('Positive when earned or given back, negative when spent.'),
+    kind: z.enum(['EARNED', 'SPENT', 'REFUNDED', 'REVOKED']),
+    points: z
+      .number()
+      .int()
+      .describe('Positive when earned or given back, negative when spent or taken back (a stay refunded after a dispute).'),
     bookingId: z.uuid().nullable(),
     hotelName: z.string().nullable(),
   })

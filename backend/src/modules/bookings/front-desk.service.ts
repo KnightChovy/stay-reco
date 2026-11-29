@@ -33,7 +33,7 @@ import {
   isUuid,
 } from '../../common/hotel-access/hotel-access.service';
 import type { Env } from '../../config/env';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { toNumber } from '../../common/http/decimal';
 import { AuditAction } from '../audit/audit.service';
@@ -499,12 +499,20 @@ export class FrontDeskService {
       });
       const commission = await chargeCommission(tx, this.ledger, bookingId);
       // Loyalty points on what the stay was actually paid (BR-11): a discount lowers them too, because a customer
-      // earns on money spent. The conditional status change above makes a second check-out credit them once.
+      // earns on money spent, and so does money given back during the stay (a dispute decided mid-stay). The
+      // conditional status change above makes a second check-out credit them once.
+      const { _sum: refunded } = await tx.walletTransaction.aggregate({
+        where: { bookingId, type: 'REFUND', wallet: { ownerType: 'CUSTOMER' } },
+        _sum: { amount: true },
+      });
       const points = await this.loyalty.earn(tx, {
         customerId: booking.customerId,
         bookingId,
         hotelId: booking.hotelId,
-        amountPaid: booking.invoice!.totalAmount,
+        amountPaid: Prisma.Decimal.max(
+          booking.invoice!.totalAmount.minus(refunded.amount ?? 0),
+          0,
+        ),
       });
       await recordBookingEvent(tx, {
         action: AuditAction.BOOKING_CHECKED_OUT,

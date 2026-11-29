@@ -268,6 +268,8 @@ export const DISPUTE_LIMITS = {
   evidencePerSide: 10,
   /** A side silent this long (the hotel's answer, or more evidence asked by the platform) counts against it. */
   answerHours: 48,
+  /** StayReco decides within this many working days (Monday to Friday, Vietnam) of the report. */
+  decisionWorkingDays: 5,
 } as const;
 
 /** The two sides of a dispute. Same values as the `dispute_side` enum. */

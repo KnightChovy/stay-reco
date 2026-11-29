@@ -125,6 +125,12 @@ export function DisputeSummary({
       )}
       {dispute.status === "OPEN" ? (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {viewer !== "manager" && (
+            <strong>
+              StayReco sẽ phân xử trước{" "}
+              {new Date(dispute.decideBy).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.{" "}
+            </strong>
+          )}
           {viewer === "hotel"
             ? "Tiền của đơn này được giữ lại, chưa chuyển sang số dư có thể rút, cho tới khi StayReco phân xử."
             : viewer === "manager"

@@ -153,6 +153,7 @@ const auditActionLabels: Record<string, string> = {
   LOYALTY_POINTS_EARNED: "Cộng điểm thưởng",
   LOYALTY_POINTS_SPENT: "Dùng điểm thưởng",
   LOYALTY_POINTS_REFUNDED: "Hoàn điểm thưởng",
+  LOYALTY_POINTS_REVOKED: "Thu lại điểm thưởng",
 };
 
 export const actionLabel = (action: string) => auditActionLabels[action] ?? action;
