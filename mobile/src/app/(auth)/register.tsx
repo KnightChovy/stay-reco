@@ -268,21 +268,6 @@ export default function RegisterScreen() {
           </Pressable>
         </View>
 
-        <View className="flex-row items-center gap-3 rounded-lg bg-surface-container-low p-3.5">
-          <View className="h-11 w-11 items-center justify-center rounded-md bg-surface-container-high">
-            <Icon name="corporate_fare" size={22} color={colors.primaryContainer} />
-          </View>
-          <View className="flex-1">
-            <Text variant="small" weight="bold">
-              Chủ khách sạn & resort boutique?
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
-              Tiếp cận du khách tinh hoa qua nền tảng chọn lọc
-            </Text>
-          </View>
-          <Button label="StayReco Partner" variant="secondary" size="sm" />
-        </View>
-
         <View className="flex-row items-center gap-1.5 justify-center">
           <Icon name="lock" size={14} color={colors.onSurfaceVariant} />
           <Text variant="caption" color={colors.onSurfaceVariant}>

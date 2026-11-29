@@ -10,7 +10,7 @@ const variants = {
   ghost: { box: 'bg-transparent border-transparent', fg: colors.primaryContainer },
   muted: { box: 'bg-surface-container-high border-transparent', fg: colors.primary },
 };
-const sizes = { sm: 'min-h-9 px-3', md: 'min-h-11 px-[18px]', lg: 'min-h-[52px] px-[18px]' };
+const sizes = { sm: 'min-h-9 px-3', md: 'min-h-11 px-[18px]', lg: 'min-h-[44px] px-[18px]' };
 
 type Props = {
   label: string;

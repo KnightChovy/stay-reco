@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { BOOKING_LIMITS } from '@stayreco/shared';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { DestinationCard } from '@/components/common/card/DestinationCard';
 import { HotelCard } from '@/components/common/card/HotelCard';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -36,21 +36,21 @@ const commitments: { title: string; desc: string; icon: IconName }[] = [
 
 function Stepper({ icon, label, value, onMinus, onPlus }: { icon: IconName; label: string; value: string; onMinus: () => void; onPlus: () => void }) {
   return (
-    <View className="flex-row items-center gap-2.5 rounded-md bg-surface-container-low p-3 flex-1" style={{ gap: 6, paddingHorizontal: 10 }}>
-      <Icon name={icon} size={20} color={colors.primaryContainer} />
+    <View className="flex-row items-center gap-2 rounded-md bg-surface-container-low px-3 py-2">
+      <Icon name={icon} size={18} color={colors.primaryContainer} />
       <View className="flex-1">
-        <Text variant="caption" weight="semibold" color={colors.outline}>
+        <Text variant="caption" weight="semibold" color={colors.outline} style={{ fontSize: 11 }}>
           {label.toUpperCase()}
         </Text>
-        <Text variant="label" weight="semibold" numberOfLines={1}>
+        <Text variant="small" weight="semibold" numberOfLines={1}>
           {value}
         </Text>
       </View>
-      <Pressable accessibilityLabel={`Giảm ${label}`} hitSlop={6} onPress={onMinus}>
-        <Icon name="remove" size={20} color={colors.primary} />
+      <Pressable accessibilityLabel={`Giảm ${label}`} hitSlop={10} onPress={onMinus}>
+        <Icon name="remove" size={18} color={colors.primary} />
       </Pressable>
-      <Pressable accessibilityLabel={`Tăng ${label}`} hitSlop={6} onPress={onPlus}>
-        <Icon name="add" size={20} color={colors.primary} />
+      <Pressable accessibilityLabel={`Tăng ${label}`} hitSlop={10} onPress={onPlus} className="ml-2">
+        <Icon name="add" size={18} color={colors.primary} />
       </Pressable>
     </View>
   );
@@ -128,9 +128,10 @@ export default function HomeScreen() {
           </Animated.View>
         </View>
 
-        <Animated.View entering={FadeInDown.delay(150).springify().damping(18)} className="mx-4 -mt-10 gap-2.5 rounded-lg bg-surface-container-lowest p-3 shadow-floating">
-          <View className="flex-row items-center gap-2.5 rounded-md bg-surface-container-low p-3">
-            <Icon name="near_me" size={20} color={colors.primaryContainer} />
+        {/* No entering animation: iOS measured the card mid-spring, leaving the date row empty and the button outside the card. */}
+        <View className="mx-4 -mt-10 gap-2 rounded-lg bg-surface-container-lowest p-3 shadow-floating">
+          <View className="flex-row items-center gap-2 rounded-md bg-surface-container-low px-3 py-2.5">
+            <Icon name="near_me" size={18} color={colors.primaryContainer} />
             <TextInput
               accessibilityLabel="Điểm đến"
               placeholder="Đà Nẵng, Hội An, Phú Quốc..."
@@ -149,12 +150,10 @@ export default function HomeScreen() {
             onMinus={() => shiftCheckIn(-1)}
             onPlus={() => shiftCheckIn(1)}
           />
-          <View className="flex-row items-center gap-2">
-            <Stepper icon="dark_mode" label="Số đêm" value={`${nights} đêm`} onMinus={() => setNights(nights - 1)} onPlus={() => setNights(nights + 1)} />
-            <Stepper icon="group" label="Số khách" value={`${stay.guests} khách`} onMinus={() => setGuests(stay.guests - 1)} onPlus={() => setGuests(stay.guests + 1)} />
-          </View>
-          <Button label="Tìm kiếm chỗ nghỉ" leadingIcon="search" size="lg" disabled={!stay.destination.trim()} onPress={search} />
-        </Animated.View>
+          <Stepper icon="dark_mode" label="Số đêm" value={`${nights} đêm`} onMinus={() => setNights(nights - 1)} onPlus={() => setNights(nights + 1)} />
+          <Stepper icon="group" label="Số khách" value={`${stay.guests} khách`} onMinus={() => setGuests(stay.guests - 1)} onPlus={() => setGuests(stay.guests + 1)} />
+          <Button label="Tìm kiếm chỗ nghỉ" leadingIcon="search" disabled={!stay.destination.trim()} onPress={search} />
+        </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 pt-5">
           {quickFilters.map((f, i) => (

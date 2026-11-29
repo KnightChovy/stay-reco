@@ -28,7 +28,7 @@ function CardTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
     <View className="flex-row items-center gap-2">
       <Icon name={icon} size={20} color={colors.primaryContainer} />
-      <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+      <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
         {title}
       </Text>
     </View>

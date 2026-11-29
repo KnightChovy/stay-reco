@@ -189,7 +189,7 @@ export default function PaymentScreen() {
           <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
             <View className="flex-row items-center gap-2">
               <Icon name="account_balance_wallet" size={20} color={colors.primaryContainer} />
-              <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+              <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
                 Thanh toán bằng ví StayReco
               </Text>
             </View>
@@ -213,7 +213,7 @@ export default function PaymentScreen() {
 
         <View className="rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center justify-between gap-2">
-            <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+            <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
               Chuyển khoản qua VietQR
             </Text>
             <Chip label="SePay" tone="neutral" />

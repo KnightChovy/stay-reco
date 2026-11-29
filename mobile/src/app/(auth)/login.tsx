@@ -33,9 +33,15 @@ export default function LoginScreen() {
     const result = await login(email.trim(), password, remember);
     setLoading(false);
     if (!result.success) return setError(result.message);
+    const role = useAuthStore.getState().account?.role;
+    // The app only serves customers and hotel staff; partners, managers and admins work on the web.
+    if (role !== Role.CUSTOMER && role !== Role.HOTEL_STAFF) {
+      await useAuthStore.getState().logout();
+      return setError('Tài khoản đối tác và quản trị chỉ dùng trên web StayReco.');
+    }
     // Staff vào portal của mình; khách về trang chủ, trừ khi bị chặn giữa lúc đặt phòng/báo cáo (`back=1`) thì quay lại làm tiếp.
     // Không `back()` mặc định: sau khi đăng xuất, màn phía sau chính là màn vừa đăng xuất.
-    if (useAuthStore.getState().account?.role === Role.HOTEL_STAFF) router.replace('/staff');
+    if (role === Role.HOTEL_STAFF) router.replace('/staff');
     else if (back === '1' && router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -60,17 +66,6 @@ export default function LoginScreen() {
           <Text variant="hero">Chào mừng bạn trở lại</Text>
           <Text variant="body" color={colors.onSurfaceVariant}>
             Tiếp tục hành trình khám phá những chốn nghỉ dưỡng boutique tinh tế và đậm bản sắc.
-          </Text>
-        </View>
-
-        <View className="flex-row gap-3 rounded-md bg-surface-container-low p-3.5">
-          <Icon name="hub" size={20} color={colors.primaryContainer} />
-          <Text variant="small" color={colors.onSurfaceVariant} className="flex-1">
-            <Text variant="small" weight="bold" color={colors.primary}>
-              Cổng truy cập đồng nhất:
-            </Text>{' '}
-            Hệ thống tự động nhận diện và chuyển tiếp giao diện phù hợp cho Khách hàng, Đối tác khách sạn hoặc Ban điều
-            hành.
           </Text>
         </View>
 
@@ -141,21 +136,6 @@ export default function LoginScreen() {
               <Icon name="chevron_right" size={18} color={colors.primary} />
             </View>
           </Pressable>
-          <View className="h-px bg-surface-container-high" />
-          <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-row items-center gap-1.5">
-              <Icon name="apartment" size={18} color={colors.secondary} />
-              <Text variant="small" color={colors.onSurfaceVariant}>
-                Dành cho chủ khách sạn
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-1.5">
-              <Text variant="small" weight="bold" color={colors.secondary}>
-                Trở thành đối tác
-              </Text>
-              <Icon name="open_in_new" size={16} color={colors.secondary} />
-            </View>
-          </View>
         </View>
 
         <View className="flex-row items-center gap-1.5 justify-center">

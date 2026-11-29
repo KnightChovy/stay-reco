@@ -139,7 +139,7 @@ export default function EditProfileScreen() {
             <Text variant="label" weight="semibold">
               Email
             </Text>
-            <View className="min-h-[52px] flex-row items-center gap-2.5 rounded-md bg-surface-container-low px-3.5">
+            <View className="min-h-[44px] flex-row items-center gap-2.5 rounded-md bg-surface-container-low px-3.5">
               <Icon name="mail" size={18} color={colors.outline} />
               <Text variant="body" numberOfLines={1} className="flex-1">
                 {account.email}
