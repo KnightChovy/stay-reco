@@ -355,6 +355,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     description:
       "The conversation doesn't exist or belongs to another customer",
   },
+  CONVERSATION_STATUS_CONFLICT: {
+    status: 409,
+    description:
+      'The conversation is not in the state the action needs: already handed to staff, closed, taken by someone else, or not taken by the caller',
+  },
   MESSAGE_NOT_FOUND: {
     status: 404,
     description: 'No answer of the assistant with this id in the conversation',

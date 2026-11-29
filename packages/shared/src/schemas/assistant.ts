@@ -35,6 +35,39 @@ export type AssistantFeedbackInput = z.infer<typeof assistantFeedbackSchema>;
 export const confirmCancellationProposalSchema = confirmBookingProposalSchema;
 export type ConfirmCancellationProposalInput = ConfirmBookingProposalInput;
 
+// ── Handing a conversation to the hotel's staff ─────────────
+
+/**
+ * `POST /conversations/:id/escalate`: the customer asks for a person. `hotelId` is the hotel whose staff should
+ * answer: one the conversation showed or booked, or one the customer has a booking at; it may be left out once the
+ * conversation already has a hotel (after a booking made in it).
+ */
+export const escalateConversationSchema = z.strictObject({
+  hotelId: z.uuid().optional(),
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+export type EscalateConversationInput = z.infer<typeof escalateConversationSchema>;
+
+/** `POST /hotels/:hotelId/conversations/:id/messages`: what the staff member answers. */
+export const staffMessageSchema = z.strictObject({
+  content: z.string().trim().min(1).max(ASSISTANT_MESSAGE_MAX),
+});
+export type StaffMessageInput = z.infer<typeof staffMessageSchema>;
+
+/**
+ * The tabs of the staff inbox: `waiting` handed over and taken by nobody yet (the default), `mine` taken by the
+ * caller, `handling` taken by anyone, `closed` ended by staff.
+ */
+export const HOTEL_CONVERSATION_TABS = ["waiting", "mine", "handling", "closed"] as const;
+
+/** `GET /hotels/:hotelId/conversations`. Newest activity first. */
+export const hotelConversationListQuerySchema = z.object({
+  tab: z.enum(HOTEL_CONVERSATION_TABS).default("waiting"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type HotelConversationListQuery = z.infer<typeof hotelConversationListQuerySchema>;
+
 /** `GET /me/recommendations`, `GET /recommendations`. */
 export const recommendationQuerySchema = z.object({
   /** Only hotels in this city; matched ignoring case and Vietnamese accents. */

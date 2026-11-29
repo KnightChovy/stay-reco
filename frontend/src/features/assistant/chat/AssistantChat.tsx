@@ -101,6 +101,7 @@ export function AssistantChat({
         suggestions: [],
         askTrip: null,
         feedback: null,
+        author: null,
         createdAt: new Date(0).toISOString(),
       }
     : null;
