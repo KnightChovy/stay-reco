@@ -1,7 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AssistantMessage, AssistantReply, Conversation, ConversationSummary } from "@stayreco/shared";
+import type {
+  AssistantMessage,
+  AssistantReply,
+  Conversation,
+  ConversationSummary,
+  EscalateConversationInput,
+} from "@stayreco/shared";
 import * as assistantService from "@/services/assistant.service";
 import { bookingKeys } from "@/features/booking/api/booking-queries";
 import { rewardsKeys } from "@/features/account/api/rewards-queries";
@@ -27,6 +33,8 @@ export function useConversation(id: string | null, enabled = true) {
     queryFn: () => assistantService.getConversation(id!),
     enabled: !!id && enabled,
     retry: false,
+    // With the hotel's staff their answers come in as they write them: read the thread again every 5 s.
+    refetchInterval: (query) => (query.state.data?.status === "ESCALATED" ? 5_000 : false),
   });
 }
 
@@ -114,6 +122,19 @@ export function useConfirmCancellation() {
       void queryClient.invalidateQueries({ queryKey: assistantKeys.conversation(conversationId) });
       void queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "my-trips"] });
       void queryClient.invalidateQueries({ queryKey: rewardsKeys.all });
+    },
+  });
+}
+
+/** "Gặp nhân viên": the conversation now waits for the hotel's staff; the server sends it back with its note. */
+export function useEscalateConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ conversationId, input }: { conversationId: string; input: EscalateConversationInput }) =>
+      assistantService.escalateConversation(conversationId, input),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(assistantKeys.conversation(conversation.id), conversation);
+      void queryClient.invalidateQueries({ queryKey: assistantKeys.conversations() });
     },
   });
 }

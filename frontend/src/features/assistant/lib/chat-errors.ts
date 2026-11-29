@@ -20,6 +20,12 @@ export function chatErrorMessage(error: unknown): string {
       return "Không tìm thấy đề xuất đặt phòng này.";
     case "BOOKING_PRICE_CHANGED":
       return "Giá phòng vừa thay đổi. Nhắn trợ lý báo giá lại để xem giá mới.";
+    case "CONVERSATION_STATUS_CONFLICT":
+      return "Cuộc trò chuyện này đã được chuyển cho nhân viên hoặc đã kết thúc. Bạn có thể bắt đầu cuộc trò chuyện mới.";
+    case "VALIDATION_ERROR":
+      if (/hotelId/.test(JSON.stringify((error as { response?: { data?: unknown } })?.response?.data ?? "")))
+        return "Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi bấm “Gặp nhân viên”.";
+      return getApiErrorMessage(error, "Thông tin gửi đi chưa hợp lệ.");
     case "ROOM_SOLD_OUT":
       return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
     default:

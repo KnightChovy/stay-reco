@@ -3,9 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertTriangle, ArrowLeft, History, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronDown, Headset, History, Loader2, Maximize2, MessageSquarePlus, RotateCcw, X } from "lucide-react";
 import type { AssistantMessage } from "@stayreco/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useSpeechInput } from "../use-speech-input";
 import {
@@ -24,7 +32,8 @@ type Layout = "panel" | "page";
 /**
  * The booking assistant chat, Messenger-style: a list of conversations and one open thread. In the floating
  * `panel` the two swap places (list ↔ thread); on the `page` they sit side by side from `lg` up.
- * Talking to hotel staff is not available yet (no API): this chat is with the AI only.
+ * "Gặp nhân viên" hands the open conversation to a hotel's staff: the assistant goes quiet and their answers come in
+ * as `STAFF` messages, read again every 5 s while it waits.
  */
 export function AssistantChat({
   layout,
@@ -106,6 +115,29 @@ export function AssistantChat({
       }
     : null;
 
+  const withStaff = chat.conversationStatus === "ESCALATED";
+  const closed = chat.conversationStatus === "CLOSED";
+  const subtitle = chat.sending
+    ? "Đang gửi…"
+    : withStaff
+      ? chat.handledBy
+        ? `${chat.handledBy} đang hỗ trợ bạn`
+        : `Đang chờ nhân viên ${chat.hotel?.name ?? "khách sạn"}`
+      : closed
+        ? "Cuộc trò chuyện đã kết thúc"
+        : null;
+
+  // Only an open conversation with the assistant can be handed over; a new one has nothing to hand yet.
+  const staffButton =
+    chat.activeId && chat.conversationStatus === "OPEN" ? (
+      <StaffButton
+        hotels={chat.staffHotels}
+        pending={chat.requestingStaff}
+        compact={layout === "panel"}
+        onPick={chat.requestStaff}
+      />
+    ) : null;
+
   const thread = (
     <div className="flex h-full min-h-0 flex-col">
       <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/30 px-3 py-4 sm:px-4">
@@ -154,8 +186,23 @@ export function AssistantChat({
           </div>
         )}
       </div>
+      {withStaff && (
+        <p className="flex items-center gap-2 border-t border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          <Headset className="size-4 shrink-0" aria-hidden />
+          {chat.handledBy
+            ? `Bạn đang trò chuyện với ${chat.handledBy} (${chat.hotel?.name ?? "khách sạn"}). Trợ lý AI tạm dừng.`
+            : `Đã chuyển cho nhân viên ${chat.hotel?.name ?? "khách sạn"}. Tin nhắn của bạn sẽ được trả lời sớm.`}
+        </p>
+      )}
       <div className="border-t border-border bg-card p-3">
-        {chat.assistantOff ? (
+        {closed ? (
+          <div className="flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
+            <p>Nhân viên đã kết thúc cuộc trò chuyện này.</p>
+            <Button type="button" variant="outline" className="h-10 gap-2" onClick={chat.startNew}>
+              <MessageSquarePlus className="size-4" aria-hidden /> Cuộc trò chuyện mới
+            </Button>
+          </div>
+        ) : chat.assistantOff && !withStaff ? (
           <p className="text-center text-sm text-muted-foreground">
             Trợ lý đang tạm nghỉ.{" "}
             <Link href="/search" className="font-semibold text-primary hover:underline">
@@ -173,6 +220,7 @@ export function AssistantChat({
             disabled={chat.sending}
             voice={voice}
             autoFocus={layout === "page"}
+            withStaff={withStaff}
           />
         )}
       </div>
@@ -185,7 +233,7 @@ export function AssistantChat({
         layout="panel"
         onClose={onClose}
         title="Trợ lý AI StayReco"
-        subtitle={chat.sending ? "Đang trả lời…" : "Tìm phòng · so giá · đặt phòng"}
+        subtitle={subtitle ?? "Tìm phòng · so giá · đặt phòng"}
         leading={
           <Button
             type="button"
@@ -200,6 +248,8 @@ export function AssistantChat({
           </Button>
         }
         trailing={
+          <>
+          {staffButton}
           <Link
             href={chat.activeId ? `/assistant?c=${chat.activeId}` : "/assistant"}
             className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-9")}
@@ -208,6 +258,7 @@ export function AssistantChat({
           >
             <Maximize2 className="size-4" />
           </Link>
+          </>
         }
       >
         {showList ? list : thread}
@@ -245,14 +296,81 @@ export function AssistantChat({
             <History className="size-4" />
           </Button>
           <AssistantAvatar className="size-9" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="text-sm font-bold text-foreground">Trợ lý AI StayReco</h1>
-            <p className="text-xs text-muted-foreground">{chat.sending ? "Đang trả lời…" : "Tìm phòng · so giá · chuẩn bị đơn đặt"}</p>
+            <p className="truncate text-xs text-muted-foreground">{subtitle ?? "Tìm phòng · so giá · chuẩn bị đơn đặt"}</p>
           </div>
+          {staffButton}
         </header>
         <div className="min-h-0 flex-1">{thread}</div>
       </section>
     </div>
+  );
+}
+
+/**
+ * "Gặp nhân viên". One hotel to ask (the conversation's own, or the only one it showed): a plain button. Several: a
+ * menu to pick which hotel. None yet: the menu says to ask the assistant about a hotel first.
+ */
+function StaffButton({
+  hotels,
+  pending,
+  compact,
+  onPick,
+}: {
+  hotels: { id: string; name: string }[];
+  pending: boolean;
+  compact: boolean;
+  onPick: (hotelId?: string) => void;
+}) {
+  const label = (
+    <>
+      {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Headset className="size-4" aria-hidden />}
+      <span className={cn(compact && "sr-only")}>Gặp nhân viên</span>
+    </>
+  );
+  const triggerClass = cn(
+    buttonVariants({ variant: "outline", size: compact ? "icon" : "sm" }),
+    compact ? "size-9" : "h-9 gap-1.5",
+  );
+  if (hotels.length === 1) {
+    return (
+      <button
+        type="button"
+        className={triggerClass}
+        disabled={pending}
+        onClick={() => onPick(hotels[0].id)}
+        title={`Gặp nhân viên ${hotels[0].name}`}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className={triggerClass} disabled={pending} title="Gặp nhân viên khách sạn">
+        {label}
+        {!compact && <ChevronDown className="size-3.5 opacity-60" aria-hidden />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {hotels.length === 0 ? (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi chọn khách sạn để gặp nhân viên.
+          </p>
+        ) : (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-3 py-2 text-xs font-medium text-muted-foreground">
+              Gặp nhân viên của khách sạn
+            </DropdownMenuLabel>
+            {hotels.map((hotel) => (
+              <DropdownMenuItem key={hotel.id} className="min-h-10 px-3 text-sm" onClick={() => onPick(hotel.id)}>
+                {hotel.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

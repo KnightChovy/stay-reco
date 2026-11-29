@@ -5,6 +5,7 @@ import type {
   Booking,
   Conversation,
   ConversationSummary,
+  EscalateConversationInput,
 } from "@stayreco/shared";
 import type { APIResponse } from "@/types/response.type";
 
@@ -128,5 +129,15 @@ export async function confirmCancellation(conversationId: string, proposalId: st
   const { data } = await api.post<APIResponse<Booking>>(`/conversations/${conversationId}/confirm-cancellation`, {
     proposalId,
   });
+  return data.data;
+}
+
+/**
+ * "Gặp nhân viên": hands the conversation to a hotel's staff. The assistant goes quiet and the customer's next
+ * messages wait for them; their answers arrive as `STAFF` messages. `hotelId` may be left out once the conversation
+ * already has a hotel.
+ */
+export async function escalateConversation(conversationId: string, input: EscalateConversationInput) {
+  const { data } = await api.post<APIResponse<Conversation>>(`/conversations/${conversationId}/escalate`, input);
   return data.data;
 }
