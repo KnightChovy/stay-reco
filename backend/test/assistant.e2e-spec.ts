@@ -1219,6 +1219,84 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(messages[2].content).toContain('ví StayReco');
     });
 
+    it('does not cancel for a refund that changed after it was proposed', async () => {
+      const a = await hotel('Biển Xanh', 'a@hotel.test');
+      const me = await t.signIn('CUSTOMER', 'me@guest.test');
+      const booking = (
+        await t
+          .api()
+          .post('/api/v1/bookings')
+          .set(auth(me.token))
+          .send({
+            items: [{ roomTypeId: a.roomTypeId, rooms: 1 }],
+            checkIn: day(10),
+            checkOut: day(12),
+            guests: 2,
+            guestName: 'Khách',
+            contactPhone: '0901234567',
+            expectedTotal: 2000000,
+          })
+          .expect(201)
+      ).body.data as { id: string; code: string };
+      await t.app.get(PaymentConfirmationService).confirm({
+        code: booking.code,
+        amount: 2000000,
+        transactionId: `txn-${booking.code}`,
+        paidAt: new Date(),
+      });
+
+      t.ai.script = [
+        {
+          calls: [
+            {
+              name: 'propose_cancellation',
+              args: { bookingCode: booking.code },
+            },
+          ],
+        },
+        { text: 'Huỷ bây giờ được hoàn đủ 2.000.000 đ.' },
+      ];
+      const res = await start(me.token, 'Huỷ đơn giúp mình').expect(201);
+      const cancellation = res.body.data.reply.cancellation as {
+        id: string;
+        refund: number;
+      };
+      expect(cancellation.refund).toBe(2000000);
+
+      // The free period ends before the customer clicks.
+      await t.prisma.booking.update({
+        where: { bookingId: booking.id },
+        data: { freeCancelUntil: new Date(Date.now() - 60_000) },
+      });
+      const conversationId = res.body.data.conversationId as string;
+      const confirm = () =>
+        t
+          .api()
+          .post(`/api/v1/conversations/${conversationId}/confirm-cancellation`)
+          .set(auth(me.token))
+          .send({ proposalId: cancellation.id });
+      const changed = await confirm().expect(409);
+      expect(changed.body.code).toBe('CANCELLATION_QUOTE_CHANGED');
+
+      const kept = await t.prisma.booking.findUniqueOrThrow({
+        where: { bookingId: booking.id },
+        select: { status: true, invoice: { select: { paymentStatus: true } } },
+      });
+      expect(kept).toEqual({
+        status: 'CONFIRMED',
+        invoice: { paymentStatus: 'PAID' },
+      });
+      // The claim is released: the same answer again, not "being processed", and no system note claiming a refund.
+      expect((await confirm().expect(409)).body.code).toBe(
+        'CANCELLATION_QUOTE_CHANGED',
+      );
+      expect(
+        await t.prisma.message.count({
+          where: { conversationId, role: 'SYSTEM' },
+        }),
+      ).toBe(0);
+    });
+
     it('streams the answer with what it is doing, and takes the quick replies off the text', async () => {
       const a = await hotel('Biển Xanh', 'a@hotel.test');
       await t.prisma.hotel.update({

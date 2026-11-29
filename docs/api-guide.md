@@ -208,6 +208,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `BOOKING_STATUS_CONFLICT` | 409 | The booking's status does not allow the action (cancel twice, voucher of a cancelled booking…) | Reload the booking |
 | `ADD_ON_NOT_FOUND` | 404 | Add-on doesn't exist, belongs to another hotel, is off sale or cannot be booked in advance | Reload the hotel's add-ons |
 | `CANCELLATION_NOT_ALLOWED` | 409 | Cancelling after check-in (BR-09) | "This booking can no longer be cancelled" |
+| `CANCELLATION_QUOTE_CHANGED` | 409 | The refund sent as `expectedRefund` is no longer what cancelling now gives back (the free period ended); nothing changed | "The cancellation fee has changed; please check the new amount" |
 | `REFUND_STATUS_CONFLICT` | 409 | Deciding a refund that is not pending | Reload the booking |
 | `INVALID_API_KEY` | 401 | SePay webhook called with a missing or wrong API key | Not for clients: check `SEPAY_WEBHOOK_API_KEY` and the key in the SePay dashboard |
 | `PRICING_RULE_NOT_FOUND` | 404 | Pricing rule doesn't exist or belongs to another hotel | Reload the rules |

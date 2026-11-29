@@ -54,7 +54,7 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 | GET | `/bookings/:id` | the customer who booked; the hotel owner; staff with `BOOKING`, `REFUND` or `FRONT_DESK` | | `Booking` |
 | GET | `/me/bookings` | CUSTOMER | `?tab=&search=&page=&pageSize=` (`myBookingsQuerySchema`) | `BookingSummary[]` + `meta` |
 | GET | `/bookings/:id/cancellation-quote` | the customer who booked | | `CancellationQuote` |
-| POST | `/bookings/:id/cancel` | the customer who booked | `{ reason }` (`cancelBookingSchema`) | `Booking` |
+| POST | `/bookings/:id/cancel` | the customer who booked | `{ reason, expectedRefund? }` (`cancelBookingSchema`) | `Booking` |
 | GET | `/bookings/:id/voucher` | the customer who booked | | `BookingVoucher` |
 
 **Create a booking** (`createBookingSchema`):
@@ -109,6 +109,7 @@ The booking becomes `CONFIRMED` only when SePay reports a transfer with this con
    - refund > 0 → a refund request: the invoice becomes `REFUND_PENDING`, the booking **stays** `CONFIRMED` and keeps its rooms until the hotel decides ([partner.md](./partner.md#refund-requests-phase-2)). Approved → `CANCELLED`, refund credited to the customer's wallet. Rejected → the booking stays, with the reason. A request made before the check-in time and still undecided at that time is approved automatically; one made after the check-in time waits for the hotel.
 3. The fee and refund shown by the quote are fixed when the customer confirms: the hotel approves exactly that amount, even if the deadline passes while it waits. After the cancel, `Booking.cancelReason` holds the reason, `Booking.refund` the request (`{ status, amount }`, `status` being the invoice status), and `timeline` gains `CANCEL_REQUESTED` (and `CANCELLED` once cancelled).
 4. Only a `CONFIRMED` booking without a pending refund can be cancelled. A `CHECKED_IN` booking returns `409 CANCELLATION_NOT_ALLOWED` (BR-09); any other status, or a refund already pending, returns `409 BOOKING_STATUS_CONFLICT`.
+5. **Send `expectedRefund`**, the `refund` of the quote the customer is looking at (added 2026-11-29). The cancel is priced again at the moment it is sent; if that no longer gives back exactly `expectedRefund` (the free period ended while the dialog was open), it answers `409 CANCELLATION_QUOTE_CHANGED` with the refund now in `details[0].message` (field `expectedRefund`) and changes nothing. Show the new quote and let the customer confirm again. Left out, the cancel goes through at whatever the fee is now, as before.
 
 Changing dates, room type or guests is not offered: cancel and book again (BR-09). Changing the guest name, phone, arrival time or special requests: see [Change requests](#change-requests-phase-3).
 

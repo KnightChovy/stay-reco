@@ -207,6 +207,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: 'The booking is already checked in (BR-09)',
   },
+  CANCELLATION_QUOTE_CHANGED: {
+    status: 409,
+    description:
+      'Cancelling now no longer refunds what the customer was shown (the free period ended in between); `details[0].message` is the refund now. Nothing changed: show the new quote and ask again.',
+  },
   REFUND_STATUS_CONFLICT: {
     status: 409,
     description: 'The refund is not pending',

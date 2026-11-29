@@ -221,6 +221,53 @@ describe('Booking cancellation (e2e)', () => {
     });
   });
 
+  it('cancels only for the refund the customer was shown', async () => {
+    const h = await hotel(); // default: free until 14:00 the day before, then 100%
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await book(me.token, h.roomTypeId);
+    const shown = (await quote(me.token, booking.id).expect(200)).body.data as {
+      refund: number;
+    };
+    expect(shown.refund).toBe(2000000);
+
+    // The free period ends while the customer is still deciding.
+    await t.prisma.booking.update({
+      where: { bookingId: booking.id },
+      data: { freeCancelUntil: new Date(Date.now() - 60_000) },
+    });
+    const send = (expectedRefund: number) =>
+      t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/cancel`)
+        .set(auth(me.token))
+        .send({ reason: 'Plans changed', expectedRefund });
+
+    const changed = await send(shown.refund).expect(409);
+    expect(changed.body).toMatchObject({
+      code: 'CANCELLATION_QUOTE_CHANGED',
+      details: [{ field: 'expectedRefund', message: '0' }],
+    });
+    // Nothing happened: still paid, the nights still held, no cancel recorded.
+    const untouched = await t.prisma.booking.findUniqueOrThrow({
+      where: { bookingId: booking.id },
+      select: { status: true, invoice: { select: { paymentStatus: true } } },
+    });
+    expect(untouched).toEqual({
+      status: 'CONFIRMED',
+      invoice: { paymentStatus: 'PAID' },
+    });
+    expect(await nights(booking.id)).toBe(2);
+    expect(
+      await t.prisma.auditLog.count({
+        where: { action: 'BOOKING_CANCEL_REQUESTED', entityId: booking.id },
+      }),
+    ).toBe(0);
+
+    // Agreeing to the new quote cancels; leaving `expectedRefund` out still works as before.
+    const done = await send(0).expect(200);
+    expect(done.body.data).toMatchObject({ status: 'CANCELLED' });
+  });
+
   it("refuses unpaid, checked-in and other people's bookings", async () => {
     const h = await hotel();
     const me = await t.signIn('CUSTOMER', 'guest@mail.test');

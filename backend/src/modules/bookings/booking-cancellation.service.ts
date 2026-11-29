@@ -103,6 +103,18 @@ export class BookingCancellationService {
       now,
       addOnsOf(booking, 'PREPAID'),
     );
+    // The customer agreed to a refund they were shown; priced again at this very moment, it must still be that one.
+    if (
+      input.expectedRefund !== undefined &&
+      !refund.eq(input.expectedRefund)
+    ) {
+      throw new ConflictException({
+        code: ErrorCode.CANCELLATION_QUOTE_CHANGED,
+        message: 'The cancellation fee changed; check the new refund',
+        // As BOOKING_PRICE_CHANGED: the current figure in the field's message.
+        details: [{ field: 'expectedRefund', message: refund.toString() }],
+      });
+    }
 
     await this.prisma.$transaction(async (tx) => {
       // The lock check-in takes: a cancel and a check-in at once run one after the other, and the later one sees the
