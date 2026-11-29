@@ -132,16 +132,35 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'propose_booking',
     description:
-      'Tính giá và tạo một đề xuất đặt phòng để khách tự bấm "Xác nhận đặt phòng". KHÔNG đặt phòng. Chỉ gọi khi khách đã chọn khách sạn, loại phòng, ngày và số khách, và nói muốn đặt.',
+      'Tính giá và tạo một đề xuất đặt phòng để khách tự bấm "Xác nhận đặt phòng". KHÔNG đặt phòng. Chỉ gọi khi khách đã chọn khách sạn, loại phòng, ngày và số khách, và nói muốn đặt. Một đơn có thể gồm nhiều loại phòng của cùng khách sạn (vd 2 phòng đôi + 1 phòng gia đình): truyền items.',
     parametersJsonSchema: {
       type: 'object',
       properties: {
         hotelId: { type: 'string' },
-        roomTypeId: { type: 'string' },
+        items: {
+          type: 'array',
+          description:
+            'Các loại phòng của đơn, tối đa 5 loại khác nhau và tổng tối đa 8 phòng. Tổng sức chứa phải đủ cho số khách.',
+          items: {
+            type: 'object',
+            properties: {
+              roomTypeId: { type: 'string' },
+              rooms: { type: 'integer', description: 'Mặc định 1.' },
+            },
+            required: ['roomTypeId'],
+          },
+        },
+        roomTypeId: {
+          type: 'string',
+          description: 'Chỉ một loại phòng: dùng thay cho items.',
+        },
         checkIn: { type: 'string', description: 'YYYY-MM-DD' },
         checkOut: { type: 'string', description: 'YYYY-MM-DD' },
         guests: { type: 'integer' },
-        rooms: { type: 'integer', description: 'Mặc định 1.' },
+        rooms: {
+          type: 'integer',
+          description: 'Số phòng khi chỉ có roomTypeId. Mặc định 1.',
+        },
         guestName: {
           type: 'string',
           description: 'Tên người nhận phòng nếu khác chủ tài khoản.',
@@ -175,7 +194,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
           },
         },
       },
-      required: ['hotelId', 'roomTypeId', 'checkIn', 'checkOut', 'guests'],
+      required: ['hotelId', 'checkIn', 'checkOut', 'guests'],
     },
   },
   {
@@ -501,7 +520,23 @@ export class AssistantTools {
     customer: ToolCustomer,
     state: TurnState,
   ) {
-    const rooms = Number(args.rooms ?? 1);
+    // Several room types (`items`) or the one-room-type form (`roomTypeId` + `rooms`), as POST /bookings takes them.
+    const lines =
+      Array.isArray(args.items) && args.items.length
+        ? (args.items as Args[]).map((i) => ({
+            roomTypeId: String(i.roomTypeId),
+            rooms: Number(i.rooms ?? 1),
+          }))
+        : typeof args.roomTypeId === 'string' && args.roomTypeId
+          ? [
+              {
+                roomTypeId: args.roomTypeId,
+                rooms: Number(args.rooms ?? 1),
+              },
+            ]
+          : [];
+    if (!lines.length) return { error: 'Cần chọn ít nhất một loại phòng' };
+    const rooms = lines.reduce((n, l) => n + l.rooms, 0);
     const stay = stayQuerySchema.safeParse({
       checkIn: args.checkIn,
       checkOut: args.checkOut,
@@ -515,23 +550,39 @@ export class AssistantTools {
       String(args.hotelId),
       stay.data,
     );
-    const item = listing.roomTypes.find(
-      (r) => r.roomType.id === args.roomTypeId,
+    type Listed = (typeof listing.roomTypes)[number];
+    const chosen: {
+      roomTypeId: string;
+      rooms: number;
+      item: Listed;
+      offer: NonNullable<Listed['offer']>;
+    }[] = [];
+    for (const line of lines) {
+      const item = listing.roomTypes.find(
+        (r) => r.roomType.id === line.roomTypeId,
+      );
+      if (!item) {
+        return { error: 'Loại phòng này không thuộc khách sạn đã chọn' };
+      }
+      const offer = item.offer!;
+      if (offer.available < line.rooms) {
+        return {
+          error: `Chỉ còn ${offer.available} phòng ${item.roomType.name} cho các đêm đó`,
+        };
+      }
+      chosen.push({ ...line, item, offer });
+    }
+    // The rule of POST /bookings: the rooms together must hold every guest.
+    const capacity = chosen.reduce(
+      (n, c) => n + c.rooms * c.item.roomType.maxOccupancy,
+      0,
     );
-    if (!item) {
-      return { error: 'Loại phòng này không thuộc khách sạn đã chọn' };
-    }
-    const offer = item.offer!;
-    if (!offer.fitsGuests) {
+    if (stay.data.guests > capacity) {
       return {
-        error: `Loại phòng này chỉ ở tối đa ${item.roomType.maxOccupancy} khách mỗi phòng; cần thêm phòng hoặc loại phòng khác`,
+        error: `Các phòng đã chọn chỉ ở tối đa ${capacity} khách; cần thêm phòng hoặc loại phòng lớn hơn`,
       };
     }
-    if (offer.available < rooms) {
-      return {
-        error: `Chỉ còn ${offer.available} phòng loại này cho các đêm đó`,
-      };
-    }
+    const first = chosen[0];
 
     const guestName =
       typeof args.guestName === 'string' && args.guestName.trim()
@@ -569,7 +620,7 @@ export class AssistantTools {
 
     // The request the confirm button will send, checked now so a proposal that cannot be booked is never shown.
     const input = createBookingSchema.safeParse({
-      items: [{ roomTypeId: item.roomType.id, rooms }],
+      items: lines,
       checkIn: stay.data.checkIn,
       checkOut: stay.data.checkOut,
       guests: stay.data.guests,
@@ -579,7 +630,10 @@ export class AssistantTools {
       code,
       pointsToUse,
       addOns: addOns?.length ? addOns : undefined,
-      expectedTotal: offer.total,
+      expectedTotal: chosen.reduce(
+        (n, c) => n + c.offer.perRoomTotal * c.rooms,
+        0,
+      ),
     });
     if (!input.success) return invalid(input.error);
 
@@ -604,6 +658,11 @@ export class AssistantTools {
       };
     });
 
+    const items = chosen.map((c) => ({
+      roomTypeId: c.item.roomType.id,
+      roomTypeName: c.item.roomType.name,
+      rooms: c.rooms,
+    }));
     const proposal: BookingProposal = {
       id: randomUUID(),
       hotelId: listing.hotel.id,
@@ -611,14 +670,19 @@ export class AssistantTools {
         state.hotels.get(listing.hotel.id)?.recommendationId ??
         state.priorRecommendations.get(listing.hotel.id),
       hotelName: listing.hotel.name,
-      roomTypeId: item.roomType.id,
-      roomTypeName: item.roomType.name,
+      // For clients that read one room type: the first one's id, every one in the label, the total rooms.
+      roomTypeId: first.item.roomType.id,
+      roomTypeName:
+        items.length === 1
+          ? first.item.roomType.name
+          : items.map((i) => `${i.rooms} ${i.roomTypeName}`).join(' + '),
       checkIn: stay.data.checkIn,
       checkOut: stay.data.checkOut!,
       guests: stay.data.guests,
       rooms,
       total: quote.expectedTotal,
-      freeCancellationUntil: offer.freeCancellationUntil,
+      // The hotel's policy, the same for each of its room types.
+      freeCancellationUntil: first.offer.freeCancellationUntil,
       guestName,
       contactPhone,
       specialRequests: specialRequests ?? null,
@@ -635,12 +699,13 @@ export class AssistantTools {
           ? { used: quote.points.pointsUsed, amount: quote.points.amount }
           : null,
       addOns: addOnLines,
+      items,
     };
     state.proposal = proposal;
     return {
       proposalId: proposal.id,
       hotel: proposal.hotelName,
-      roomType: proposal.roomTypeName,
+      roomTypes: items.map((i) => `${i.rooms} × ${i.roomTypeName}`),
       checkIn: proposal.checkIn,
       checkOut: proposal.checkOut,
       guests: proposal.guests,

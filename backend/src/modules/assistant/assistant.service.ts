@@ -241,7 +241,13 @@ export class AssistantService {
     try {
       booking = await this.bookings.create(user, {
         recommendationId: proposal.recommendationId,
-        items: [{ roomTypeId: proposal.roomTypeId, rooms: proposal.rooms }],
+        // Every room type of the proposal; one made before `items` existed has its one room type in the old fields.
+        items: proposal.items?.length
+          ? proposal.items.map((i) => ({
+              roomTypeId: i.roomTypeId,
+              rooms: i.rooms,
+            }))
+          : [{ roomTypeId: proposal.roomTypeId, rooms: proposal.rooms }],
         checkIn: proposal.checkIn,
         checkOut: proposal.checkOut,
         guests: proposal.guests,
@@ -577,8 +583,14 @@ export class AssistantService {
       }
       if (meta.proposal) {
         const p = meta.proposal;
+        const lines: { roomTypeId: string; rooms: number }[] = p.items ?? [
+          { roomTypeId: p.roomTypeId, rooms: p.rooms },
+        ];
+        const rooms = lines
+          .map((i) => `${i.rooms} phòng roomTypeId=${i.roomTypeId}`)
+          .join(', ');
         lookup.push(
-          `đề xuất đặt ${p.roomTypeName} tại ${p.hotelName} (roomTypeId=${p.roomTypeId}), ${p.checkIn} → ${p.checkOut}, ${p.guests} khách, ${p.total} VND: ${p.bookingId ? 'khách ĐÃ XÁC NHẬN, đang chờ thanh toán hoặc đã thanh toán' : 'chưa xác nhận'}`,
+          `đề xuất đặt ${p.roomTypeName} tại ${p.hotelName} (${rooms}), ${p.checkIn} → ${p.checkOut}, ${p.guests} khách, ${p.total} VND: ${p.bookingId ? 'khách ĐÃ XÁC NHẬN, đang chờ thanh toán hoặc đã thanh toán' : 'chưa xác nhận'}`,
         );
       }
       if (meta.cancellation) {

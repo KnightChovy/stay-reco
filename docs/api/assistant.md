@@ -75,7 +75,9 @@ A failure before the first event (not the customer's conversation, budget used u
 
 ### Confirming a proposal
 
-`POST /conversations/:id/confirm-booking { proposalId }` books the proposal with its room type, dates, guests, name, phone and total (`expectedTotal`). The answer is the PENDING booking: go to the payment screen exactly as after `POST /bookings`.
+`POST /conversations/:id/confirm-booking { proposalId }` books the proposal with its room types, dates, guests, name, phone and total (`expectedTotal`). The answer is the PENDING booking: go to the payment screen exactly as after `POST /bookings`.
+
+**Several room types in one proposal** (added 2026-11-29). A group can book "2 Deluxe + 1 Family" as one booking, as `POST /bookings` allows: 1–5 room types of the hotel, at most 8 rooms, the rooms together holding every guest. The proposal lists them in `items` (`roomTypeId`, `roomTypeName`, `rooms`): **show `items`**, one line each. For clients that read only one room type, `roomTypeId` is the first one's, `roomTypeName` is every one in one label (`"2 Deluxe + 1 Family"`) and `rooms` the total; with one room type these are what they always were. A proposal made before 2026-11-29 has no `items`.
 
 - A proposal books once: a second click answers `BOOKING_PROPOSAL_INVALID` (409). Disable the button on the first click.
 - It expires after 30 minutes (`expiresAt`): `BOOKING_PROPOSAL_INVALID`. Ask the customer to tell the assistant to price it again.
@@ -114,7 +116,7 @@ The model is given nine tools, all read-only, each going through the same servic
 | `search_hotels` | Hotels with free rooms for a stay, **the customer's recommendations first**, then by stars, price and name. The model gives `pricePerNightMax` as the customer said it; the code multiplies it by the nights into `priceMax` (2026-11-27: asking the model to do it was not reliable) | `GET /hotels` |
 | `recommend_hotels` | The customer's recommendation list, optionally for one city | `GET /me/recommendations` |
 | `get_hotel_rooms` | A hotel's description, amenities, cancellation policy, add-ons (with `prebookable`) and room types, priced when dates are given | `GET /hotels/:id/listing` |
-| `propose_booking` | Prices one room type for a stay, with an optional voucher `code`, `pointsToUse` and prebookable `addOns`, and checks it could be booked; makes the proposal | `POST /bookings/discount-quote` and the checks of `POST /bookings` |
+| `propose_booking` | Prices one or several room types (`items`, up to 5, 8 rooms) for a stay, with an optional voucher `code`, `pointsToUse` and prebookable `addOns`, and checks it could be booked; makes the proposal | `POST /bookings/discount-quote` and the checks of `POST /bookings` |
 | `ask_trip_details` | Looks up nothing: shows the stay picker (`askTrip`) under the reply, filled with what the customer already said, instead of asking for the dates in words | none |
 | `my_vouchers` | The customer's usable codes: discount, cap, minimum, expiry, the hotel they apply at | `GET /me/vouchers?active=true` |
 | `my_wallet` | Wallet balance, StayMiles points, their value and the tier (points null when no programme runs) | `GET /me/wallet`, `GET /me/loyalty` |
