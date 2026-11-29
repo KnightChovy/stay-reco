@@ -99,3 +99,4 @@ Demo accounts: [getting-started.md](../getting-started.md#demo-accounts).
 | 2026-10-20 | BE | Staff: permissions, deactivation (`DEACTIVATED`), invitation cancel (PR #30, #31); verification requests, account number encryption, result emails (PR #32); ID card numbers masked in lists; demo data; API status `BE Done` |
 | 2026-10-21 | BE | Docs moved to `docs/` at the repo root; endpoints split by role ([partner](../api/partner.md), [staff](../api/staff.md), [manager](../api/manager.md)); content unchanged |
 | 2026-10-21 | BE | Docs translated to English |
+| 2026-11-29 | Khiêm | Many rooms at once: `POST /hotels/:hotelId/rooms/bulk` with ranges (`"101-120, 125"`, `"A01-A05"`), at most 500, all or none under the hotel lock; `expandRoomNumbers` in `@stayreco/shared` for a preview. 3 e2e, 4 unit |

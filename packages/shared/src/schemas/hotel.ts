@@ -174,6 +174,75 @@ const roomFields = {
 export const createRoomSchema = z.strictObject(roomFields);
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 
+/** At most this many rooms in one `POST /hotels/:hotelId/rooms/bulk`. */
+export const ROOMS_BULK_MAX = 500;
+
+/** A range of room numbers: an optional letter prefix, digits, a hyphen, then digits (the prefix may be repeated). */
+const ROOM_RANGE = /^([A-Za-z]*)(\d+)\s*-\s*([A-Za-z]*)(\d+)$/;
+
+/**
+ * The room numbers a bulk request names, in order: `"101-120, 125; A01-A05"` → 101…120, 125, A01…A05. Items are
+ * separated by commas, semicolons or new lines. A range keeps its prefix and, when the first number starts with 0,
+ * its width ("01-10" → 01…10). Anything else is one room number as written. `problem` says what is wrong instead
+ * (a range going down, a prefix that changes, more than `ROOMS_BULK_MAX`, a number written twice, a number too long).
+ * The frontend can call it to preview what will be created.
+ */
+export function expandRoomNumbers(text: string): { numbers: string[]; problem?: string } {
+  const numbers: string[] = [];
+  for (const raw of text.split(/[,;\n]+/)) {
+    const item = raw.trim();
+    if (!item) continue;
+    const range = ROOM_RANGE.exec(item);
+    if (!range) {
+      numbers.push(item);
+    } else {
+      const [, prefix, from, endPrefix, to] = range;
+      if (endPrefix && endPrefix.toLowerCase() !== prefix.toLowerCase()) {
+        return { numbers, problem: `"${item}": both ends need the same prefix` };
+      }
+      const start = Number(from);
+      const end = Number(to);
+      if (end < start) return { numbers, problem: `"${item}": the range goes down` };
+      if (numbers.length + end - start + 1 > ROOMS_BULK_MAX) {
+        return { numbers, problem: `at most ${ROOMS_BULK_MAX} rooms at once` };
+      }
+      const width = from.startsWith('0') ? from.length : 0;
+      for (let n = start; n <= end; n++) numbers.push(prefix + String(n).padStart(width, '0'));
+    }
+    if (numbers.length > ROOMS_BULK_MAX) return { numbers, problem: `at most ${ROOMS_BULK_MAX} rooms at once` };
+  }
+  if (!numbers.length) return { numbers, problem: 'name at least one room' };
+  const tooLong = numbers.find((n) => n.length > 20);
+  if (tooLong) return { numbers, problem: `"${tooLong}" is longer than 20 characters` };
+  // Case-insensitive, as the hotel's own room numbers are: "101a" and "101A" are one room.
+  const seen = new Set<string>();
+  const twice = new Set<string>();
+  for (const n of numbers) {
+    const key = n.toLowerCase();
+    if (seen.has(key)) twice.add(n);
+    seen.add(key);
+  }
+  if (twice.size) return { numbers, problem: `written twice: ${[...twice].join(', ')}` };
+  return { numbers };
+}
+
+/**
+ * `POST /hotels/:hotelId/rooms/bulk`: many rooms of one room type at once. `rooms` names them, ranges allowed
+ * (`"101-120, 125"`, see `expandRoomNumbers`); `floor` and `notes`, when sent, go on every one of them.
+ */
+export const createRoomsBulkSchema = z
+  .strictObject({
+    roomTypeId: roomFields.roomTypeId,
+    rooms: z.string().trim().min(1).max(5000),
+    floor: roomFields.floor,
+    notes: roomFields.notes,
+  })
+  .superRefine((v, ctx) => {
+    const { problem } = expandRoomNumbers(v.rooms);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['rooms'], message: problem });
+  });
+export type CreateRoomsBulkInput = z.infer<typeof createRoomsBulkSchema>;
+
 /** The status is not edited here: use lock / unlock (and front-desk actions later). `null` clears floor or notes. */
 export const updateRoomSchema = z
   .strictObject({ ...roomFields, floor: roomFields.floor.nullable(), notes: roomFields.notes.nullable() })

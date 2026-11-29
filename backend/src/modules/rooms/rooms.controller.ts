@@ -10,7 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { roomResponseSchema } from '@stayreco/shared';
+import { ROOMS_BULK_MAX, roomResponseSchema, z } from '@stayreco/shared';
 import {
   type AuthUser,
   CurrentUser,
@@ -29,6 +29,7 @@ import {
 } from '../../common/swagger/api-docs.decorators';
 import {
   CreateRoomDto,
+  CreateRoomsBulkDto,
   LockRoomDto,
   RoomListQueryDto,
   UpdateRoomDto,
@@ -67,6 +68,25 @@ export class RoomsController {
   @Post('hotels/:hotelId/rooms')
   create(@Param('hotelId') hotelId: string, @Body() dto: CreateRoomDto) {
     return this.rooms.create(hotelId, dto);
+  }
+
+  @HotelAccessRequired('owner')
+  @ApiOperation({
+    summary: 'Create many rooms of one room type at once',
+    description: `\`rooms\` names them, ranges allowed: \`"101-120, 125"\`, \`"A01-A05"\` (a leading 0 keeps the width), separated by commas, semicolons or new lines; at most ${ROOMS_BULK_MAX}. \`floor\` and \`notes\` go on every room. Same rules as one room at a time, and all of them or none: a range going down or a number written twice is \`400 VALIDATION_ERROR\` on \`rooms\`; more than \`totalRooms\` in all is \`ROOM_LIMIT_REACHED\`; numbers the hotel already has are \`ROOM_NUMBER_TAKEN\` with every one of them in \`details[0].message\`. Answers the rooms created, in room-number order.`,
+  })
+  @ApiData(z.array(roomResponseSchema), HttpStatus.CREATED)
+  @ApiErrors(
+    ErrorCode.ROOM_TYPE_NOT_FOUND,
+    ErrorCode.ROOM_LIMIT_REACHED,
+    ErrorCode.ROOM_NUMBER_TAKEN,
+  )
+  @Post('hotels/:hotelId/rooms/bulk')
+  createMany(
+    @Param('hotelId') hotelId: string,
+    @Body() dto: CreateRoomsBulkDto,
+  ) {
+    return this.rooms.createMany(hotelId, dto);
   }
 
   @ApiOperation({
