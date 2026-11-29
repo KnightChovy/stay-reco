@@ -272,7 +272,15 @@ export default function StaffBookingDetailScreen() {
 
       {/* Giống web: đơn đã trả tiền mà quá ngày nhận phòng chưa thấy khách. */}
       {b.status === 'CONFIRMED' && b.paymentStatus === 'PAID' && b.checkIn < dateInput() && (
-        <Button label="Đánh dấu khách không đến (no-show)" leadingIcon="person_off" variant="secondary" disabled={action.isPending} onPress={() => action.mutate(() => markNoShow(b.id))} />
+        <Button label="Đánh dấu khách không đến (no-show)" leadingIcon="person_off" variant="secondary" disabled={action.isPending}
+          onPress={() =>
+            // Không hoàn tác được (backend: mở bán lại các đêm từ hôm nay, khách sạn giữ tiền), nên hỏi lại như web.
+            alert('Khách không đến?', `Đánh dấu đơn ${b.code} là no-show: các đêm từ hôm nay được mở bán lại, khách sạn giữ tiền đã thanh toán. Không hoàn tác được.`, [
+              { text: 'Huỷ', style: 'cancel' },
+              { text: 'Đánh dấu no-show', style: 'destructive', onPress: () => action.mutate(() => markNoShow(b.id)) },
+            ])
+          }
+        />
       )}
 
       <Card>

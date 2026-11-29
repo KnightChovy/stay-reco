@@ -8,18 +8,21 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
+import { QrScanner } from '@/features/staff/QrScanner';
 import { Banner, Card, CardHead, CleanRoomButton, KV, StaffScreen, SuccessSheet, accent, s, useStaffHotel } from '@/features/staff/ui';
 import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { checkInBooking, getRoomOptions, lookupBooking, toLookup } from '@/services/staff.service';
 
 export default function StaffCheckInScreen() {
-  const params = useLocalSearchParams<{ code?: string }>();
+  // `scan=1`: mở từ nút "Quét QR" trên thanh tab, bật camera ngay.
+  const params = useLocalSearchParams<{ code?: string; scan?: string }>();
   const { hotelId } = useStaffHotel();
   const queryClient = useQueryClient();
   const [input, setInput] = useState(params.code ?? '');
   const [query, setQuery] = useState(params.code?.trim() || '');
   const [chosen, setChosen] = useState<string[] | null>(null);
+  const [scanning, setScanning] = useState(params.scan === '1');
 
   const lookup = useQuery({
     queryKey: ['staff', 'lookup', hotelId, query],
@@ -52,9 +55,10 @@ export default function StaffCheckInScreen() {
   const rooms = [...(options.data?.held ?? []), ...(options.data?.available ?? [])];
   const roomNumbers = rooms.filter((r) => selected.includes(r.id)).map((r) => r.roomNumber);
 
-  const search = () => {
-    const value = input.trim();
+  const search = (raw = input) => {
+    const value = raw.trim();
     if (!value) return;
+    setInput(value);
     setChosen(null);
     checkIn.reset();
     setQuery(value);
@@ -93,11 +97,14 @@ export default function StaffCheckInScreen() {
           autoCapitalize="characters"
           value={input}
           onChangeText={setInput}
-          onSubmitEditing={search}
+          onSubmitEditing={() => search()}
           returnKeyType="search"
           accessibilityLabel="Mã đơn hoặc token QR"
         />
-        <Button label="Tìm đơn" leadingIcon="qr_code_scanner" disabled={!input.trim() || !hotelId} onPress={search} style={{ backgroundColor: accent }} />
+        <View className={s.row}>
+          <Button label="Quét QR" leadingIcon="qr_code_scanner" className={s.flex} disabled={!hotelId} onPress={() => setScanning(true)} style={{ backgroundColor: accent }} />
+          <Button label="Tìm mã" leadingIcon="search" variant="secondary" className={s.flex} disabled={!input.trim() || !hotelId} onPress={() => search()} />
+        </View>
         <Text variant="caption" color={colors.onSurfaceVariant}>
           Có thể nhập mã không dấu gạch, ví dụ SR2610311234. Chỉ check-in được từ ngày nhận phòng đến trước ngày trả phòng.
         </Text>
@@ -174,6 +181,15 @@ export default function StaffCheckInScreen() {
           )}
         </>
       )}
+
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onScanned={(value) => {
+          setScanning(false);
+          search(value);
+        }}
+      />
 
       <SuccessSheet
         visible={checkIn.isSuccess}

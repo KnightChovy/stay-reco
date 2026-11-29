@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
+import { QrScanner } from '@/features/staff/QrScanner';
 import { Banner, Card, CardHead, CleanRoomButton, KV, StaffScreen, SuccessSheet, accent, s, success, useStaffHotel } from '@/features/staff/ui';
 import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
@@ -21,6 +22,7 @@ export default function StaffCheckOutScreen() {
   const [query, setQuery] = useState(params.code?.trim() || '');
   const [fee, setFee] = useState('');
   const [reason, setReason] = useState('');
+  const [scanning, setScanning] = useState(false);
 
   const lookup = useQuery({
     queryKey: ['staff', 'lookup', hotelId, query],
@@ -45,9 +47,10 @@ export default function StaffCheckOutScreen() {
   const lowered = fee.trim() !== '' && Number(fee) !== computed;
   const feeValid = !lowered || (/^\d+$/.test(fee.trim()) && Number(fee) <= computed && !!reason.trim());
 
-  const search = () => {
-    const value = input.trim();
+  const search = (raw = input) => {
+    const value = raw.trim();
     if (!value) return;
+    setInput(value);
     setFee('');
     setReason('');
     checkOut.reset();
@@ -82,11 +85,14 @@ export default function StaffCheckOutScreen() {
           autoCapitalize="characters"
           value={input}
           onChangeText={setInput}
-          onSubmitEditing={search}
+          onSubmitEditing={() => search()}
           returnKeyType="search"
           accessibilityLabel="Mã đơn hoặc token QR"
         />
-        <Button label="Tìm đơn" leadingIcon="search" disabled={!input.trim() || !hotelId} onPress={search} style={{ backgroundColor: accent }} />
+        <View className={s.row}>
+          <Button label="Quét QR" leadingIcon="qr_code_scanner" className={s.flex} disabled={!hotelId} onPress={() => setScanning(true)} style={{ backgroundColor: accent }} />
+          <Button label="Tìm mã" leadingIcon="search" variant="secondary" className={s.flex} disabled={!input.trim() || !hotelId} onPress={() => search()} />
+        </View>
       </Card>
 
       {lookup.isFetching && <ActivityIndicator color={colors.primary} />}
@@ -150,6 +156,15 @@ export default function StaffCheckOutScreen() {
           {checkOut.isError && <Text variant="small" color={colors.error}>{apiErrorMessage(checkOut.error, 'Check-out không thành công.')}</Text>}
         </Card>
       )}
+
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onScanned={(value) => {
+          setScanning(false);
+          search(value);
+        }}
+      />
 
       <SuccessSheet
         visible={checkOut.isSuccess}

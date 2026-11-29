@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -252,13 +252,14 @@ export function StickyBar({ children }: { children: ReactNode }) {
 /** Màn con: header quay lại + nội dung cuộn + thanh hành động dưới cùng (tuỳ chọn). */
 export function StaffScreen({ title, right, footer, children }: { title: string; right?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
-    <View className={s.screen}>
+    // Ô phí trả muộn, lý do… nằm sát thanh hành động: không đẩy lên thì bàn phím iOS che mất.
+    <KeyboardAvoidingView className={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title={title} right={right} />
       <ScrollView contentContainerClassName={s.content} contentContainerStyle={{ paddingBottom: footer ? 120 : 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
       {footer && <StickyBar>{footer}</StickyBar>}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -295,7 +296,16 @@ export function StaffTabScreen({ children }: { children: ReactNode }) {
         </Pressable>
       </View>
       <ScrollView contentContainerClassName={`${s.content} ${s.tabContent}`} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        {children}
+        {/* Chưa có khách sạn thì các query của màn đều tắt (isPending mãi): báo rõ thay vì quay vòng. */}
+        {hotel || isPending ? (
+          children
+        ) : (
+          <Text variant="small" color={isError ? colors.error : colors.onSurfaceVariant} center>
+            {isError
+              ? 'Không tải được khách sạn bạn trực. Vui lòng kiểm tra kết nối rồi mở lại.'
+              : 'Tài khoản chưa được phân công khách sạn nào. Liên hệ chủ khách sạn để được thêm vào.'}
+          </Text>
+        )}
       </ScrollView>
     </View>
   );

@@ -50,7 +50,14 @@
         "expo-image-picker",
         {
           "photosPermission": "StayReco cần truy cập thư viện ảnh để bạn chọn ảnh đại diện và ảnh đánh giá.",
-          "cameraPermission": false
+          "cameraPermission": "StayReco cần camera để lễ tân quét mã QR voucher khi khách nhận và trả phòng."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "StayReco cần camera để lễ tân quét mã QR voucher khi khách nhận và trả phòng.",
+          "recordAudioAndroid": false
         }
       ],
       [
