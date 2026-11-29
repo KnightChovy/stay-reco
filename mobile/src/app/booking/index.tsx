@@ -217,7 +217,7 @@ export default function BookingInfoScreen() {
           <Text variant="small" color={colors.onSurfaceVariant} center>
             {hydrating ? 'Đang tải...' : 'Vui lòng đăng nhập để đặt phòng.'}
           </Text>
-          {!hydrating && <Button label="Đăng nhập" leadingIcon="login" onPress={() => router.push('/login')} />}
+          {!hydrating && <Button label="Đăng nhập" leadingIcon="login" onPress={() => router.push({ pathname: '/login', params: { back: '1' } })} />}
         </View>
       </View>
     );

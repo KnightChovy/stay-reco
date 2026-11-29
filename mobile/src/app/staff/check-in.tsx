@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { RoomOption } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -43,17 +44,22 @@ export default function StaffCheckInScreen() {
     enabled: !!canCheckIn && !checkIn.isSuccess,
   });
 
-  // Ưu tiên phòng đang giữ mà đã sẵn sàng (phòng giữ có thể còn CLEANING), thiếu thì lấy phòng trống cùng hạng.
-  const defaults = booking
-    ? [
-        ...(options.data?.held.filter((r) => r.status === 'AVAILABLE').map((r) => r.id) ?? []),
-        ...(options.data?.available.map((r) => r.id) ?? []),
-      ].slice(0, booking.rooms)
-    : [];
+  // Mỗi hạng phòng đã đặt cần đúng số phòng của hạng đó (BR-10), như check-in bên web.
+  const quotas = new Map((booking?.items ?? []).map((item) => [item.roomType.id, item.rooms]));
+  const held = options.data?.held ?? [];
+  const rooms = [...held, ...(options.data?.available ?? [])];
+  // Theo từng hạng: phòng đang giữ đã sẵn sàng trước (phòng giữ có thể còn CLEANING), thiếu thì lấy phòng trống cùng hạng.
+  const defaults = [...quotas.entries()].flatMap(([typeId, quota]) =>
+    [...held.filter((r) => r.status === 'AVAILABLE'), ...(options.data?.available ?? [])]
+      .filter((r) => r.roomTypeId === typeId)
+      .slice(0, quota)
+      .map((r) => r.id),
+  );
   const selected = chosen ?? defaults;
-  const ready = !!booking && selected.length === booking.rooms;
-  const rooms = [...(options.data?.held ?? []), ...(options.data?.available ?? [])];
+  const countOf = (typeId: string) => rooms.filter((r) => r.roomTypeId === typeId && selected.includes(r.id)).length;
+  const ready = !!booking && quotas.size > 0 && [...quotas.entries()].every(([typeId, quota]) => countOf(typeId) === quota);
   const roomNumbers = rooms.filter((r) => selected.includes(r.id)).map((r) => r.roomNumber);
+  const typeName = (typeId: string) => booking?.items.find((item) => item.roomType.id === typeId)?.roomType.name ?? '';
 
   const search = (raw = input) => {
     const value = raw.trim();
@@ -63,10 +69,12 @@ export default function StaffCheckInScreen() {
     checkIn.reset();
     setQuery(value);
   };
-  const toggle = (id: string) => {
-    if (!booking) return;
-    if (selected.includes(id)) setChosen(selected.filter((x) => x !== id));
-    else if (selected.length < booking.rooms) setChosen([...selected, id]);
+  const toggle = (room: RoomOption) => {
+    if (selected.includes(room.id)) return setChosen(selected.filter((x) => x !== room.id));
+    const quota = quotas.get(room.roomTypeId) ?? 0;
+    // Hạng chỉ cần một phòng: chạm phòng khác là đổi luôn, không phải bỏ chọn trước.
+    if (quota === 1) return setChosen([...selected.filter((id) => !rooms.some((r) => r.id === id && r.roomTypeId === room.roomTypeId)), room.id]);
+    if (countOf(room.roomTypeId) < quota) setChosen([...selected, room.id]);
   };
 
   return (
@@ -125,7 +133,7 @@ export default function StaffCheckInScreen() {
               {booking.arrivalTime ? ` · Đến khoảng ${booking.arrivalTime}` : ''}
             </Text>
             <View className={s.box}>
-              <KV label="Hạng phòng" value={booking.roomType.name} strong />
+              <KV label="Hạng phòng" value={booking.items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(', ')} strong />
               <KV label="Lưu trú" value={`${booking.nights} đêm (${formatDate(booking.checkIn)} - ${formatDate(booking.checkOut)})`} />
               <KV label="Số khách / phòng" value={`${booking.guests} khách · ${booking.rooms} phòng`} />
               <KV label="Tổng tiền" value={formatVnd(booking.totalAmount)} strong />
@@ -147,35 +155,49 @@ export default function StaffCheckInScreen() {
               <CardHead icon="apartment" title={`Chọn ${booking.rooms} phòng (${selected.length}/${booking.rooms})`} />
               {options.isPending && <ActivityIndicator color={colors.primary} />}
               {options.isError && <Text variant="small" color={colors.error}>{apiErrorMessage(options.error, 'Không tải được danh sách phòng.')}</Text>}
-              {options.data && rooms.length === 0 && (
-                <Text variant="small" color={colors.onSurfaceVariant}>
-                  Không còn phòng trống thuộc hạng này.
-                </Text>
-              )}
-              {rooms.map((r) => {
-                const on = selected.includes(r.id);
-                const held = options.data?.held.some((h) => h.id === r.id);
-                // Backend chỉ nhận phòng AVAILABLE: phòng đang dọn phải được đánh dấu dọn xong trước.
-                const clean = r.status === 'AVAILABLE';
-                return (
-                  <Pressable
-                    key={r.id}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on, disabled: !clean }}
-                    disabled={!clean}
-                    accessibilityLabel={`Phòng ${r.roomNumber}`}
-                    onPress={() => toggle(r.id)}
-                    className={`flex-row items-center gap-2.5 rounded-lg p-3 ${on ? 'border-2 border-secondary bg-[#fbf3f0]' : 'border border-surface-container-high'}`}
-                  >
-                    <Icon name={on ? 'check_box' : 'check_box_outline_blank'} color={on ? accent : colors.outline} />
-                    <Text variant="label" weight="bold" className={s.flex}>
-                      {r.roomNumber}
-                    </Text>
-                    {held && <Chip label="Đang giữ" tone="primary" />}
-                    {clean ? <Chip label="Sẵn sàng" tone="tertiary" /> : <CleanRoomButton roomId={r.id} roomNumber={r.roomNumber} />}
-                  </Pressable>
-                );
-              })}
+              {options.data &&
+                [...quotas.entries()].map(([typeId, quota]) => {
+                  const typeRooms = rooms.filter((r) => r.roomTypeId === typeId);
+                  return (
+                    <View key={typeId} className="gap-2">
+                      {quotas.size > 1 && (
+                        <Text variant="caption" weight="semibold" color={colors.onSurfaceVariant}>
+                          {typeName(typeId)}: chọn {quota} phòng ({countOf(typeId)}/{quota})
+                        </Text>
+                      )}
+                      {typeRooms.length === 0 ? (
+                        <Text variant="small" color={colors.onSurfaceVariant}>
+                          Không còn phòng trống thuộc hạng {typeName(typeId)}.
+                        </Text>
+                      ) : (
+                        typeRooms.map((r) => {
+                          const on = selected.includes(r.id);
+                          const isHeld = held.some((h) => h.id === r.id);
+                          // Backend chỉ nhận phòng AVAILABLE: phòng đang dọn phải được đánh dấu dọn xong trước.
+                          const clean = r.status === 'AVAILABLE';
+                          return (
+                            <Pressable
+                              key={r.id}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: on, disabled: !clean }}
+                              disabled={!clean}
+                              accessibilityLabel={`Phòng ${r.roomNumber}`}
+                              onPress={() => toggle(r)}
+                              className={`flex-row items-center gap-2.5 rounded-lg p-3 ${on ? 'border-2 border-secondary bg-[#fbf3f0]' : 'border border-surface-container-high'}`}
+                            >
+                              <Icon name={on ? 'check_box' : 'check_box_outline_blank'} color={on ? accent : colors.outline} />
+                              <Text variant="label" weight="bold" className={s.flex}>
+                                {r.roomNumber}
+                              </Text>
+                              {isHeld && <Chip label="Đang giữ" tone="primary" />}
+                              {clean ? <Chip label="Sẵn sàng" tone="tertiary" /> : <CleanRoomButton roomId={r.id} roomNumber={r.roomNumber} />}
+                            </Pressable>
+                          );
+                        })
+                      )}
+                    </View>
+                  );
+                })}
               {checkIn.isError && <Text variant="small" color={colors.error}>{apiErrorMessage(checkIn.error, 'Check-in không thành công.')}</Text>}
             </Card>
           )}

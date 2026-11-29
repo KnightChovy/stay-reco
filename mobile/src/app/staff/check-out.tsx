@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { QrScanner } from '@/features/staff/QrScanner';
+import { alert } from '@/lib/alert';
 import { Banner, Card, CardHead, CleanRoomButton, KV, StaffScreen, SuccessSheet, accent, s, success, useStaffHotel } from '@/features/staff/ui';
 import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
@@ -57,6 +58,26 @@ export default function StaffCheckOutScreen() {
     setQuery(value);
   };
 
+  // Không hoàn tác được (đơn hoàn tất, phòng sang "Đang dọn", ghi nhận hoa hồng): hỏi lại và nhắc khoản thu tại quầy, như web.
+  const confirmCheckOut = () => {
+    if (!booking || !quote.data) return;
+    const lateFee = lowered ? Number(fee) : computed;
+    const due = [
+      ...(quote.data.lateFee ? [`Phí trả muộn: ${formatVnd(lateFee)}`] : []),
+      ...(quote.data.addOnsDue > 0 ? [`Dịch vụ phát sinh: ${formatVnd(quote.data.addOnsDue)}`] : []),
+    ];
+    const rooms = booking.assignedRooms.map((r) => r.roomNumber).join(', ') || '—';
+    alert(
+      `Trả phòng cho ${booking.guestName}?`,
+      `Đơn ${booking.code} hoàn tất, phòng ${rooms} chuyển sang "Đang dọn". Không hoàn tác được.` +
+        (due.length ? `\n\nĐã thu tại quầy?\n${due.join('\n')}` : ''),
+      [
+        { text: 'Huỷ', style: 'cancel' },
+        { text: 'Trả phòng', onPress: () => checkOut.mutate(lowered ? { lateFee: { amount: Number(fee), reason: reason.trim() } } : {}) },
+      ],
+    );
+  };
+
   return (
     <StaffScreen
       title="Check-out & quyết toán"
@@ -73,7 +94,7 @@ export default function StaffCheckOutScreen() {
             size="lg"
             disabled={!quote.data || !feeValid || checkOut.isPending}
             className={s.flex} style={{ backgroundColor: accent }}
-            onPress={() => checkOut.mutate(lowered ? { lateFee: { amount: Number(fee), reason: reason.trim() } } : {})}
+            onPress={confirmCheckOut}
           />
         ) : undefined
       }
@@ -106,7 +127,7 @@ export default function StaffCheckOutScreen() {
           </Text>
           <View className={s.box}>
             <KV label="Phòng" value={booking.assignedRooms.map((r) => r.roomNumber).join(', ') || '—'} strong color={accent} />
-            <KV label="Hạng phòng" value={booking.roomType.name} />
+            <KV label="Hạng phòng" value={booking.items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(", ")} />
             <KV label="Lưu trú" value={`${formatDate(booking.checkIn)} - ${formatDate(booking.checkOut)} (${booking.nights} đêm)`} />
           </View>
         </Card>
