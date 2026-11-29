@@ -56,7 +56,10 @@ export default function AuthRouteGuard({ children }: Readonly<{ children: React.
     }
   }, [hasHydrated, pathname, requiredRoute, router, user]);
 
-  if (requiredRoute && (!hasHydrated || user?.role !== requiredRoute.role)) {
+  // MGR-03: the user restored from localStorage already has the right role, so the portal renders at once and its
+  // queries start alongside /auth/me instead of after it. This trusts the persisted user no more than before: a
+  // failed /auth/me already kept it. The API still checks every request; an expired session signs out as usual.
+  if (requiredRoute && user?.role !== requiredRoute.role) {
     return null;
   }
 
