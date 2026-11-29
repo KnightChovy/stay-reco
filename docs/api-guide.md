@@ -226,6 +226,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `AI_BUDGET_EXCEEDED` | 403 | The hotel, or the customer's assistant chat, used its AI budget this month | Show the spend and when it resets |
 | `AI_REFUSED` | 403 | The model declined to write this | Ask the user to rephrase the brief |
 | `CONVERSATION_NOT_FOUND` | 404 | The assistant conversation doesn't exist or belongs to someone else | Reload the conversation list |
+| `CONVERSATION_STATUS_CONFLICT` | 409 | The conversation is not in the state the action needs: already with the hotel staff, closed, taken by someone else, or not taken by the caller | Reload the conversation; a closed one: start a new conversation |
 | `BOOKING_PROPOSAL_NOT_FOUND` | 404 | No booking proposal with this id in the conversation | Reload the conversation |
 | `BOOKING_PROPOSAL_INVALID` | 409 | The proposal was already confirmed, or expired | Ask the assistant to price it again |
 | `CONTENT_NOT_FOUND` | 404 | The content doesn't exist or belongs to another hotel | Reload the list |

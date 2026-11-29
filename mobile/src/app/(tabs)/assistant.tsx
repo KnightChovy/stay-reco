@@ -108,6 +108,8 @@ export default function AssistantScreen() {
               id: reply.conversationId,
               status: 'OPEN',
               preview: reply.message.content.slice(0, 120),
+              hotel: null,
+              handledBy: null,
               createdAt: reply.message.createdAt,
               updatedAt: reply.reply.createdAt,
               messages: [reply.message, reply.reply],

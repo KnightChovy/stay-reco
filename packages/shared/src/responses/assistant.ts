@@ -380,6 +380,10 @@ export const assistantMessageResponseSchema = z
       .enum(["UP", "DOWN"])
       .nullable()
       .describe("The customer's 👍 or 👎 on this answer."),
+    author: z
+      .string()
+      .nullable()
+      .describe("The name of the hotel staff member who wrote a `STAFF` message; null on every other message."),
     createdAt: isoDateTime(),
   })
   .register(responseSchemas, { id: "AssistantMessage" });
@@ -396,13 +400,27 @@ export const assistantReplyResponseSchema = z
   .register(responseSchemas, { id: "AssistantReply" });
 export type AssistantReply = z.infer<typeof assistantReplyResponseSchema>;
 
+export const CONVERSATION_STATUSES = ["OPEN", "ESCALATED", "CLOSED"] as const;
+
 export const conversationSummaryResponseSchema = z
   .object({
     id: z.uuid(),
-    status: z.enum(["OPEN", "ESCALATED", "CLOSED"]),
+    status: z
+      .enum(CONVERSATION_STATUSES)
+      .describe(
+        "`OPEN`: the assistant answers. `ESCALATED`: handed to the hotel's staff, the assistant is silent. `CLOSED`: ended by staff; start a new conversation.",
+      ),
     preview: z
       .string()
       .describe("The first thing the customer asked, cut to 120 characters."),
+    hotel: z
+      .object({ id: z.uuid(), name: z.string() })
+      .nullable()
+      .describe("The hotel the conversation is about: the one booked in it or whose staff it was handed to; null before."),
+    handledBy: z
+      .string()
+      .nullable()
+      .describe("The name of the staff member who took the conversation; null while nobody has."),
     createdAt: isoDateTime(),
     updatedAt: isoDateTime(),
   })
@@ -417,6 +435,41 @@ export const conversationResponseSchema = conversationSummaryResponseSchema
   })
   .register(responseSchemas, { id: "Conversation" });
 export type Conversation = z.infer<typeof conversationResponseSchema>;
+
+/** A conversation in the staff inbox (`GET /hotels/:hotelId/conversations`). */
+export const hotelConversationSummaryResponseSchema = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(CONVERSATION_STATUSES),
+    customer: z.object({ id: z.uuid(), name: z.string() }),
+    handledBy: z
+      .object({ id: z.uuid(), name: z.string() })
+      .nullable()
+      .describe("Who took it; null while it waits."),
+    reason: z.string().nullable().describe("Why it was handed over, as the customer or the assistant said it."),
+    lastMessage: z
+      .object({
+        role: z.enum(["USER", "ASSISTANT", "STAFF", "SYSTEM"]),
+        content: z.string().describe("Cut to 120 characters."),
+        createdAt: isoDateTime(),
+      })
+      .nullable(),
+    awaitingReply: z
+      .boolean()
+      .describe("The customer wrote last: someone should answer."),
+    escalatedAt: isoDateTime().nullable().describe("When it was last handed over."),
+    updatedAt: isoDateTime(),
+  })
+  .register(responseSchemas, { id: "HotelConversationSummary" });
+export type HotelConversationSummary = z.infer<typeof hotelConversationSummaryResponseSchema>;
+
+/** One conversation in the staff inbox, with every message (`GET /hotels/:hotelId/conversations/:id`). */
+export const hotelConversationResponseSchema = hotelConversationSummaryResponseSchema
+  .extend({
+    messages: z.array(assistantMessageResponseSchema).describe("Oldest first, the assistant's part included."),
+  })
+  .register(responseSchemas, { id: "HotelConversation" });
+export type HotelConversation = z.infer<typeof hotelConversationResponseSchema>;
 
 const groupMetricsSchema = z.object({
   group: z

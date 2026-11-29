@@ -222,6 +222,11 @@ export const ErrorCode = {
   // Assistant (phase 5)
   /** The conversation doesn't exist, or belongs to another customer. */
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
+  /**
+   * The conversation is not in the state the action needs: already handed over, closed, taken by someone else, or
+   * not taken by the caller.
+   */
+  CONVERSATION_STATUS_CONFLICT: 'CONVERSATION_STATUS_CONFLICT',
   /** No answer of the assistant with this id in the conversation. */
   MESSAGE_NOT_FOUND: 'MESSAGE_NOT_FOUND',
   /** No booking proposal with this id in the conversation. */
