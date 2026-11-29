@@ -1,0 +1,34 @@
+# EAS Build only needs the mobile app and the shared package it depends on.
+# This file replaces .gitignore for EAS uploads, so list everything to leave out.
+
+# Other apps and docs in the monorepo
+backend/
+frontend/
+recommender/
+stayreco-experiment/
+docker-local/
+docs/
+.github/
+.claude/
+*.md
+!mobile/**/*.md
+
+# Installed and generated files (EAS installs and builds them again)
+node_modules/
+**/node_modules/
+packages/shared/dist/
+mobile/.expo/
+mobile/dist/
+mobile/expo-env.d.ts
+__pycache__/
+
+# Local secrets: the build reads EXPO_PUBLIC_* from `eas env`
+.env
+**/.env
+**/.env*.local
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
