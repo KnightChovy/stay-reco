@@ -6,11 +6,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
-  AssistantHotel,
   AssistantMessage,
   AssistantReply,
   Booking,
-  BookingProposal,
   CancellationProposal,
   Conversation,
   ConversationSummary,
@@ -30,7 +28,9 @@ import {
   splitSuggestions,
   stripInternalNotes,
 } from './assistant-text';
+import { type MessageMeta, toMessage } from './assistant-message';
 import { systemPrompt } from './assistant.prompt';
+import { HandoffService } from './handoff.service';
 import {
   AssistantTools,
   TOOL_DECLARATIONS,
@@ -42,18 +42,6 @@ import {
 const MAX_TOOL_ROUNDS = 5;
 /** Earlier messages sent back to the model. Older ones rarely matter and every one is paid for on every turn. */
 const HISTORY = 20;
-
-/** What a stored message carries besides its text (`message.metadata`). */
-interface MessageMeta {
-  hotels?: AssistantHotel[];
-  proposal?: BookingProposal & { claimedAt?: string };
-  cancellation?: CancellationProposal & { claimedAt?: string };
-  /** Room types the tools looked at this turn: replayed to the model, not shown to the customer. */
-  roomTypes?: { id: string; hotelName: string; name: string }[];
-  suggestions?: string[];
-  askTrip?: AssistantMessage['askTrip'];
-  feedback?: AssistantMessage['feedback'];
-}
 
 /**
  * What a streamed turn reports while it runs (POST …/stream): what the assistant is doing, the answer's text as it
@@ -107,6 +95,7 @@ export class AssistantService {
     private readonly tools: AssistantTools,
     private readonly bookings: BookingsService,
     private readonly cancellations: BookingCancellationService,
+    private readonly handoff: HandoffService,
   ) {}
 
   async listMine(customerId: string): Promise<ConversationSummary[]> {
@@ -119,6 +108,10 @@ export class AssistantService {
         status: true,
         createdAt: true,
         updatedAt: true,
+        hotel: { select: { hotelId: true, name: true } },
+        hotelStaff: {
+          select: { userAccount: { select: { fullName: true } } },
+        },
         messages: {
           where: { role: 'USER' },
           orderBy: { createdAt: 'asc' },
@@ -131,26 +124,16 @@ export class AssistantService {
       id: c.conversationId,
       status: c.status,
       preview: (c.messages[0]?.content ?? '').slice(0, 120),
+      hotel: c.hotel && { id: c.hotel.hotelId, name: c.hotel.name },
+      handledBy: c.hotelStaff?.userAccount.fullName ?? null,
       createdAt: c.createdAt.toISOString(),
       updatedAt: c.updatedAt.toISOString(),
     }));
   }
 
   async get(customerId: string, conversationId: string): Promise<Conversation> {
-    const c = await this.own(customerId, conversationId);
-    const messages = await this.prisma.message.findMany({
-      where: { conversationId },
-      orderBy: { createdAt: 'asc' },
-    });
-    const firstQuestion = messages.find((m) => m.role === 'USER');
-    return {
-      id: c.conversationId,
-      status: c.status,
-      preview: (firstQuestion?.content ?? '').slice(0, 120),
-      createdAt: c.createdAt.toISOString(),
-      updatedAt: c.updatedAt.toISOString(),
-      messages: messages.map(toMessage),
-    };
+    await this.own(customerId, conversationId);
+    return this.handoff.customerView(customerId, conversationId);
   }
 
   /** A new conversation, opened with its first message. */
@@ -163,8 +146,22 @@ export class AssistantService {
     conversationId: string,
     input: SendAssistantMessageInput,
     events?: TurnEvents,
-  ) {
-    await this.own(user.accountId, conversationId);
+  ): Promise<AssistantReply> {
+    const c = await this.own(user.accountId, conversationId);
+    if (c.status === 'CLOSED') {
+      throw new ConflictException({
+        code: ErrorCode.CONVERSATION_STATUS_CONFLICT,
+        message: 'The conversation is closed; start a new one',
+      });
+    }
+    // With the hotel's staff: the assistant stays silent and the message waits for them.
+    if (c.status === 'ESCALATED') {
+      const { message, reply } = await this.handoff.customerMessage(
+        conversationId,
+        maskCardNumbers(input.content),
+      );
+      return { conversationId, message, reply };
+    }
     return this.turn(user, conversationId, input, events);
   }
 
@@ -408,6 +405,8 @@ export class AssistantService {
       cancellation: null,
       roomTypes: new Map(),
       askTrip: null,
+      conversationId,
+      escalate: null,
     };
     const calls: Prisma.AiFunctionCallCreateManyInput[] = [];
     const context = {
@@ -537,9 +536,26 @@ export class AssistantService {
             data: calls.map((c) => ({ ...c, messageId: reply.messageId })),
           });
         }
+        // The assistant asked for a person: handed over with the answer that says so, or not at all.
+        if (state.escalate) {
+          await this.handoff.handOver(
+            tx,
+            conversation.conversationId,
+            state.escalate.hotelId,
+            state.escalate.reason,
+            'ASSISTANT',
+          );
+        }
         return { conversation, question, reply };
       },
     );
+    if (state.escalate) {
+      await this.handoff.tellStaff(
+        conversation.conversationId,
+        state.escalate.hotelId,
+        state.escalate.reason,
+      );
+    }
     this.logger.debug(
       `assistant turn: ${calls.map((c) => c.functionName).join(', ') || 'no tools'}`,
     );
@@ -654,41 +670,6 @@ export class AssistantService {
       ),
     };
   }
-}
-
-function toMessage(m: {
-  messageId: string;
-  role: AssistantMessage['role'];
-  content: string;
-  metadata: Prisma.JsonValue;
-  createdAt: Date;
-}): AssistantMessage {
-  const meta = (m.metadata ?? {}) as MessageMeta;
-  let proposal: BookingProposal | null = null;
-  if (meta.proposal) {
-    // claimedAt is bookkeeping for the double-click guard, not part of the proposal.
-    proposal = { ...meta.proposal };
-    delete (proposal as MessageMeta['proposal'])!.claimedAt;
-  }
-  let cancellation: CancellationProposal | null = null;
-  if (meta.cancellation) {
-    cancellation = { ...meta.cancellation };
-    delete (cancellation as MessageMeta['cancellation'])!.claimedAt;
-  }
-  return {
-    id: m.messageId,
-    role: m.role,
-    // Answers stored before the notes were kept out of model turns may carry one: never shown.
-    content: m.role === 'ASSISTANT' ? stripInternalNotes(m.content) : m.content,
-    // Hotels stored before the styles were kept have none.
-    hotels: (meta.hotels ?? []).map((h) => ({ ...h, styles: h.styles ?? [] })),
-    proposal,
-    cancellation,
-    suggestions: meta.suggestions ?? [],
-    askTrip: meta.askTrip ?? null,
-    feedback: meta.feedback ?? null,
-    createdAt: m.createdAt.toISOString(),
-  };
 }
 
 /**

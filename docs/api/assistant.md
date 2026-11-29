@@ -41,6 +41,7 @@ Two features on one model:
 | PUT | `/conversations/:id/messages/:messageId/feedback` | Customer (own) | `{ value: "UP" \| "DOWN" \| null }` (`assistantFeedbackSchema`) | `AssistantMessage` |
 | POST | `/conversations/:id/confirm-booking` | Customer (own) | `{ proposalId }` (`confirmBookingProposalSchema`) | 201 `Booking` (PENDING) |
 | POST | `/conversations/:id/confirm-cancellation` | Customer (own) | `{ proposalId }` (`confirmCancellationProposalSchema`) | 201 `Booking` (`CANCELLED`, or `CONFIRMED` with `REFUND_PENDING`) |
+| POST | `/conversations/:id/escalate` | Customer (own) | `{ hotelId?, reason? }` | `Conversation` (`ESCALATED`), see Hand-over to hotel staff |
 
 ### Sending a message
 
@@ -106,10 +107,40 @@ The assistant chat has no spend cap unless `AI_ASSISTANT_MONTHLY_BUDGET_USD` is 
 | `AI_UNAVAILABLE` (503), `AI_BUDGET_EXCEEDED` (403), `AI_REFUSED` (403) | The model is off, the budget is used up, or the model declined |
 | `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `BOOKING_PRICE_CHANGED`, `VOUCHER_*` | From the booking, on confirm |
 | `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED` | From the cancellation, on confirm |
+| `CONVERSATION_STATUS_CONFLICT` (409) | Writing to a `CLOSED` conversation, or handing over one that is not `OPEN` |
+
+## Hand-over to hotel staff
+
+Added 2026-11-30 (decisions C1, C6, H1–H7). A conversation can be handed from the assistant to **one hotel's staff**, by the customer ("Gặp nhân viên") or by the assistant itself (`escalate_to_staff`, when the customer asks for a person or only the hotel can answer). The hotel must be one the conversation showed (a card or a proposal) or booked, or one the customer has a booking at.
+
+```
+OPEN ──hand over (customer or assistant)──→ ESCALATED ──close (staff)──→ CLOSED
+  ↑                                           │  └─ take over (staff): hotel_staff_id set, still ESCALATED
+  └───────────── release (the staff member holding it) ─┘
+```
+
+- **`ESCALATED`**: the assistant is silent. The customer's messages wait for the staff; each is answered by a short `SYSTEM` note ("Đã gửi tới nhân viên khách sạn…"), so `reply` is never empty. Staff with `CUSTOMER_CARE` get an in-app notification (`/staff/inbox?conversation=`); a hotel with none of them tells the owner to give someone the permission (`/partner/staff`).
+- **Taking over**: one staff member at a time (two at once: one gets `CONVERSATION_STATUS_CONFLICT`). The customer reads "<tên> đang hỗ trợ bạn". Only that person answers; their messages are `role: STAFF` with their name as `author`, and the customer gets a notification (`/assistant?conversation=`).
+- **Release**: back to `OPEN`, the assistant answers again, and the conversation leaves the inbox until it is handed over again.
+- **Close**: `CLOSED` for good, by the holder or anyone while nobody holds it. Writing to it answers `CONVERSATION_STATUS_CONFLICT`: start a new conversation.
+- **The owner reads, staff answer** (decided 2026-11-30): the inbox routes accept the owner and staff with `CUSTOMER_CARE`; take over, answer, release and close are refused to the owner (403), so `conversation.hotel_staff_id` is always the person answering and no column was added.
+- Both sides poll (~5 s, decision C7): the customer `GET /conversations/:id`, the inbox its list and the open conversation. `Conversation` and `ConversationSummary` carry `hotel` and `handledBy` (the staff member's name).
+
+| Method | Path | Who | Body / query | Answer |
+|---|---|---|---|---|
+| POST | `/conversations/:id/escalate` | Customer (own) | `{ hotelId?, reason? }` (`escalateConversationSchema`; `hotelId` may be left out once the conversation has a hotel) | `Conversation` (`ESCALATED`) |
+| GET | `/hotels/:hotelId/conversations` | Owner, staff with `CUSTOMER_CARE` | `?tab=waiting\|mine\|handling\|closed&page&pageSize` (`hotelConversationListQuerySchema`) | `HotelConversationSummary[]` + `meta` (newest activity first; `awaitingReply`, `reason`, `lastMessage`) |
+| GET | `/hotels/:hotelId/conversations/:id` | same | | `HotelConversation` (every message, the assistant's part included) |
+| POST | `/hotels/:hotelId/conversations/:id/take-over` | Staff with `CUSTOMER_CARE` | | `HotelConversation` |
+| POST | `/hotels/:hotelId/conversations/:id/messages` | the staff member holding it | `{ content }` (`staffMessageSchema`) | 201 `AssistantMessage` (`STAFF`) |
+| POST | `/hotels/:hotelId/conversations/:id/release` | the staff member holding it | | `HotelConversation` (`OPEN`) |
+| POST | `/hotels/:hotelId/conversations/:id/close` | the holder, or anyone while nobody holds it | | `HotelConversation` (`CLOSED`) |
+
+Web: the staff inbox is `/staff/inbox` (tabs, the list beside the open conversation, "Nhận xử lý", "Trả lại trợ lý AI", "Kết thúc", the reply box; the sidebar badge counts the waiting ones). The customer's "Gặp nhân viên" button and the `STAFF` bubbles in the chat are for the customer chat screens.
 
 ## What the assistant can do
 
-The model is given nine tools, all read-only, each going through the same service and validation as the matching public endpoint. Booking and cancelling are only proposed; the customer's click does them.
+The model is given ten tools, all read-only but the hand-over, each going through the same service and validation as the matching public endpoint. Booking and cancelling are only proposed; the customer's click does them.
 
 | Tool | Does | Same as |
 |---|---|---|
@@ -122,6 +153,7 @@ The model is given nine tools, all read-only, each going through the same servic
 | `my_wallet` | Wallet balance, StayMiles points, their value and the tier (points null when no programme runs) | `GET /me/wallet`, `GET /me/loyalty` |
 | `my_bookings` | The customer's bookings by tab or all: code, hotel, dates, status, payment status, total | `GET /me/bookings` |
 | `propose_cancellation` | Prices cancelling one of the customer's bookings, found by its code among their own; makes the cancellation proposal | `GET /bookings/:id/cancellation-quote` |
+| `escalate_to_staff` | Hands the conversation to one hotel's staff (a hotel of the conversation or of the customer's bookings) with a one-line reason; done when the turn is stored, so a failed turn hands nothing over | `POST /conversations/:id/escalate` |
 
 Every call is logged in `ai_function_call` (arguments, result, duration) against the reply it led to, and every model call in `ai_usage` against the customer.
 

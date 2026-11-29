@@ -24,6 +24,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useActionItems } from './api/staff-queries';
+import { useWaitingCount } from './api/inbox-queries';
 import { useStaffHotel } from './components/StaffHotelProvider';
 import { hotelStatusLabels } from './lib/labels';
 
@@ -36,9 +37,9 @@ const navigation: Omit<SidebarItem, 'isActive'>[] = [
   { href: '/staff/availability', label: 'Phòng trống & Giá', icon: CalendarRange, section: 'TÁC VỤ VẬN HÀNH' },
   { href: '/staff/promotions', label: 'Ưu đãi của khách sạn', icon: Tag, section: 'TÁC VỤ VẬN HÀNH' },
   { href: '/staff/refunds', label: 'Hoàn tiền & Chính sách', icon: BadgePercent, section: 'TÁC VỤ VẬN HÀNH' },
-  // Alerts are real (action items + notifications). The inbox has no API yet and says so.
+  // Alerts are real (action items + notifications); the inbox lists the conversations handed to the hotel.
   { href: '/staff/alerts', label: 'Thông báo & cảnh báo', icon: AlertTriangle, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/inbox', label: 'Hộp thư khách', icon: Inbox, section: 'TÁC VỤ VẬN HÀNH', badge: 'Sắp có' },
+  { href: '/staff/inbox', label: 'Hộp thư khách', icon: Inbox, section: 'TÁC VỤ VẬN HÀNH' },
   { href: '/staff/marketing/content', label: 'Thư viện nội dung AI', icon: Sparkles, section: 'NỘI DUNG & MARKETING' },
   { href: '/staff/marketing/calendar', label: 'Lịch đăng & Kết nối kênh', icon: CalendarDays, section: 'NỘI DUNG & MARKETING' },
   { href: '/staff/marketing/analytics', label: 'Hiệu quả tiếp thị', icon: LineChart, section: 'NỘI DUNG & MARKETING' },
@@ -51,6 +52,8 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
   const { hotel } = useStaffHotel();
   const actionItems = useActionItems(hotel?.summary.id);
   const unread = useUnreadNotificationCount();
+  // Conversations waiting for someone to take them; nothing for staff without CUSTOMER_CARE (403).
+  const waitingChats = useWaitingCount(hotel?.summary.id);
   const countOf = (type: string) => actionItems.data?.items.find((item) => item.type === type)?.count;
   // Real counts from GET /hotels/:id/action-items, refreshed with the dashboard.
   const badges: Record<string, number | undefined> = {
@@ -58,6 +61,7 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
     '/staff/check-out': countOf('OVERDUE_CHECKOUTS'),
     '/staff/bookings': countOf('CHANGE_REQUESTS_PENDING'),
     '/staff/alerts': unread.data || undefined,
+    '/staff/inbox': waitingChats.data || undefined,
   };
   const items = navigation.map((item) => ({
     ...item,

@@ -26,6 +26,7 @@ import { StayDiscountService } from '../promotions/stay-discount.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
 import { StaysService } from '../stays/stays.service';
 import { CustomerWalletService } from '../wallets/customer-wallet.service';
+import { HandoffService } from './handoff.service';
 import { STYLE_LABELS as STYLE_WORDS } from './assistant.prompt';
 
 /** How long a priced proposal can be confirmed: prices and free rooms move, so it does not wait for ever. */
@@ -51,6 +52,14 @@ export interface TurnState {
   roomTypes: Map<string, { hotelName: string; name: string }>;
   /** The model needs the dates and guests: a picker is shown under the reply, filled with what is known. */
   askTrip: AssistantMessage['askTrip'];
+  /** The conversation of this turn; null on its first message. */
+  conversationId: string | null;
+  /** Hand the conversation to this hotel's staff once the turn is stored (`escalate_to_staff`). */
+  escalate: {
+    hotelId: string;
+    hotelName: string;
+    reason: string | null;
+  } | null;
 }
 
 /**
@@ -258,6 +267,22 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ['bookingCode'],
     },
   },
+  {
+    name: 'escalate_to_staff',
+    description:
+      'Chuyển cuộc trò chuyện cho nhân viên của MỘT khách sạn khi khách muốn gặp người thật, hoặc khi câu hỏi chỉ khách sạn trả lời được (yêu cầu đặc biệt, sự cố trong kỳ lưu trú, khiếu nại, điều không có trong dữ liệu). Sau đó trợ lý dừng trả lời. Khách sạn phải là khách sạn đã hiện trong cuộc trò chuyện hoặc khách đã đặt; chưa rõ khách sạn nào thì hỏi khách trước.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        hotelId: { type: 'string' },
+        reason: {
+          type: 'string',
+          description: 'Một câu ngắn: khách cần gì, để nhân viên đọc là hiểu.',
+        },
+      },
+      required: ['hotelId', 'reason'],
+    },
+  },
 ];
 
 type Args = Record<string, unknown>;
@@ -274,6 +299,7 @@ export class AssistantTools {
     private readonly wallet: CustomerWalletService,
     private readonly bookings: BookingsService,
     private readonly cancellations: BookingCancellationService,
+    private readonly handoff: HandoffService,
   ) {}
 
   /** Runs one call. Errors become a result the model can read and explain, never an exception for the customer. */
@@ -303,6 +329,8 @@ export class AssistantTools {
           return await this.myBookings(args, customer);
         case 'propose_cancellation':
           return await this.proposeCancellation(args, customer, state);
+        case 'escalate_to_staff':
+          return await this.escalateToStaff(args, customer, state);
         default:
           return { error: `Không có công cụ ${name}` };
       }
@@ -901,6 +929,44 @@ export class AssistantTools {
       freeUntil: quote.freeUntil,
       refundNeedsHotelApproval: quote.needsApproval,
       note: 'Chưa huỷ. Khách phải bấm "Xác nhận huỷ" dưới tin nhắn. Nói rõ phí huỷ và số tiền hoàn: tiền hoàn về ví StayReco, sau khi khách sạn duyệt nếu refundNeedsHotelApproval.',
+    };
+  }
+
+  /**
+   * Marks the turn to hand the conversation to a hotel's staff once it is stored (`AssistantService.turn`), so a
+   * failed turn hands nothing over. Only a hotel this conversation showed or the customer booked, as the button.
+   */
+  private async escalateToStaff(
+    args: Args,
+    customer: ToolCustomer,
+    state: TurnState,
+  ) {
+    const hotelId = typeof args.hotelId === 'string' ? args.hotelId : '';
+    const allowed = await this.handoff.hotelAllowed(
+      customer.id,
+      state.conversationId,
+      hotelId,
+      state.hotels.keys(),
+    );
+    if (!allowed) {
+      return {
+        error:
+          'Chỉ chuyển được cho khách sạn đã hiện trong cuộc trò chuyện hoặc khách đã đặt: hỏi khách muốn liên hệ khách sạn nào.',
+      };
+    }
+    const hotel = await this.prisma.hotel.findUniqueOrThrow({
+      where: { hotelId },
+      select: { name: true },
+    });
+    const reason =
+      typeof args.reason === 'string' && args.reason.trim()
+        ? args.reason.trim().slice(0, 500)
+        : null;
+    state.escalate = { hotelId, hotelName: hotel.name, reason };
+    return {
+      ok: true,
+      hotel: hotel.name,
+      note: `Cuộc trò chuyện sẽ được chuyển cho nhân viên ${hotel.name} ngay sau câu trả lời này. Nói ngắn gọn với khách rằng nhân viên sẽ trả lời và khách sẽ nhận thông báo; đừng hứa thời gian cụ thể.`,
     };
   }
 
