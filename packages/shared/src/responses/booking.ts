@@ -8,7 +8,13 @@ import {
   PriceRuleType,
   RoomStatus,
 } from "../enums";
-import { CHANGE_REQUEST_STATUSES, DISPUTE_REASONS, DISPUTE_SIDES, DISPUTE_STATUSES } from "../schemas/booking";
+import {
+  CHANGE_REQUEST_STATUSES,
+  DISPUTE_OUTCOMES,
+  DISPUTE_REASONS,
+  DISPUTE_SIDES,
+  DISPUTE_STATUSES,
+} from "../schemas/booking";
 import { bookingAddOnResponseSchema, hotelAddOnResponseSchema } from "./add-on";
 import {
   amenityResponseSchema,
@@ -187,6 +193,10 @@ export const bookingDisputeResponseSchema = z
     hotelRespondedAt: isoDateTime().nullable(),
     status: z.enum(DISPUTE_STATUSES),
     refundAmount: z.number().nullable(),
+    outcome: z
+      .enum(DISPUTE_OUTCOMES)
+      .nullable()
+      .describe("A no-show decided for the customer: the guest stayed, or was turned away."),
     resolutionNote: z.string().nullable(),
     createdAt: isoDateTime(),
     resolvedAt: isoDateTime().nullable(),

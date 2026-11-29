@@ -353,6 +353,15 @@ enum DisputeSide {
   @@map("dispute_side")
 }
 
+/// How a "marked no-show though I came" dispute ended for the customer: the guest stayed (the record was wrong), or
+/// came and was turned away (the hotel's fault, like no room).
+enum DisputeOutcome {
+  STAYED
+  TURNED_AWAY
+
+  @@map("dispute_outcome")
+}
+
 enum DisputeStatus {
   OPEN
   /// The platform found for the customer and refunded from the hotel wallet.
@@ -1570,6 +1579,8 @@ model BookingDispute {
   /// What the platform gave back to the customer when it found for them.
   refundAmount     Decimal?         @map("refund_amount") @db.Decimal(14, 2)
   resolutionNote   String?          @map("resolution_note") @db.VarChar(1000)
+  /// Set when a wrongly marked no-show is decided for the customer.
+  outcome          DisputeOutcome?
   resolvedById     String?          @map("resolved_by_id") @db.Uuid
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   resolvedAt       DateTime?        @map("resolved_at") @db.Timestamptz(6)

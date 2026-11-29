@@ -7,6 +7,7 @@ import {
   DISPUTE_LIMITS,
   type BookingDispute,
   type DisputeFacts,
+  type DisputeOutcome,
   type DisputeSide,
   type DisputeStatus,
 } from "@stayreco/shared";
@@ -17,7 +18,14 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
-import { EvidenceList, Supplements, disputeKeys, disputeReasonLabels, disputeStatusLabels } from "@/features/disputes";
+import {
+  EvidenceList,
+  Supplements,
+  disputeKeys,
+  disputeOutcomeLabels,
+  disputeReasonLabels,
+  disputeStatusLabels,
+} from "@/features/disputes";
 import * as disputesService from "@/services/disputes.service";
 import { ErrorPanel, ManagerPanel, ManagerTitle } from "../components";
 import { formatDateTime, formatMoney } from "../lib/labels";
@@ -190,9 +198,16 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
         ) : (
           <div className="rounded-xl bg-muted/50 p-4 text-sm">
             <p className="font-semibold text-foreground">
-              {dispute.status === "RESOLVED_FOR_CUSTOMER" && dispute.refundAmount !== null
-                ? `Đã hoàn ${formatMoney(dispute.refundAmount)} cho khách`
-                : "Giữ nguyên đơn, không hoàn tiền"}
+              {dispute.status === "RESOLVED_FOR_HOTEL"
+                ? "Giữ nguyên đơn, không hoàn tiền"
+                : [
+                    dispute.outcome && disputeOutcomeLabels[dispute.outcome].label,
+                    dispute.refundAmount !== null
+                      ? `Đã hoàn ${formatMoney(dispute.refundAmount)} cho khách`
+                      : "Không hoàn tiền",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
               {dispute.resolvedAt && (
                 <span className="font-normal text-muted-foreground"> · {formatDateTime(dispute.resolvedAt)}</span>
               )}
@@ -441,7 +456,14 @@ function RequestEvidenceForm({ dispute }: { dispute: BookingDispute }) {
 function ResolveForm({ dispute }: { dispute: BookingDispute }) {
   const queryClient = useQueryClient();
   const [decision, setDecision] = useState<"CUSTOMER" | "HOTEL" | null>(null);
+  // A booking marked no-show that the customer wins: did the guest stay, or were they turned away? ("No room" can only
+  // be the second; the backend sets it.)
+  const asksOutcome = dispute.bookingStatus === "NO_SHOW" && dispute.reason === "WRONG_NO_SHOW";
+  const [outcome, setOutcome] = useState<DisputeOutcome | null>(null);
   const [amount, setAmount] = useState(String(dispute.refundable));
+  const stayed = asksOutcome && outcome === "STAYED";
+  // A stay the guest had is not refunded unless the manager types an amount.
+  const refundAmount = decision === "CUSTOMER" && amount !== "" ? Number(amount) : undefined;
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -449,7 +471,8 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
     mutationFn: () =>
       disputesService.resolveDispute(dispute.id, {
         decision: decision!,
-        ...(decision === "CUSTOMER" ? { refundAmount: Number(amount) } : {}),
+        ...(refundAmount !== undefined && { refundAmount }),
+        ...(decision === "CUSTOMER" && asksOutcome && outcome && { outcome }),
         note: note.trim(),
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: disputeKeys.all }),
@@ -460,8 +483,10 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
     setError(null);
     if (!decision) return setError("Chọn bên đúng.");
     if (decision === "CUSTOMER") {
-      const value = Number(amount);
-      if (!Number.isInteger(value) || value <= 0 || value > dispute.refundable) {
+      if (asksOutcome && !outcome) return setError("Chọn khách đã ở hay bị từ chối nhận phòng.");
+      if (refundAmount === undefined) {
+        if (!stayed) return setError(`Số tiền hoàn từ 1 đến ${formatMoney(dispute.refundable)}.`);
+      } else if (!Number.isInteger(refundAmount) || refundAmount <= 0 || refundAmount > dispute.refundable) {
         return setError(`Số tiền hoàn từ 1 đến ${formatMoney(dispute.refundable)}.`);
       }
     }
@@ -497,9 +522,37 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
           </button>
         ))}
       </div>
-      {decision === "CUSTOMER" && (
+      {decision === "CUSTOMER" && asksOutcome && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-semibold text-foreground">Khách tới rồi thì sao?</p>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Khách đã ở hay bị từ chối">
+            {(["STAYED", "TURNED_AWAY"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={outcome === value}
+                onClick={() => {
+                  setOutcome(value);
+                  setAmount(value === "STAYED" ? "" : String(dispute.refundable));
+                }}
+                className={cn(
+                  "rounded-lg border bg-card px-4 py-3 text-left",
+                  outcome === value ? "border-primary ring-1 ring-primary" : "border-border hover:bg-muted/50",
+                )}
+              >
+                <span className="block text-sm font-semibold text-foreground">{disputeOutcomeLabels[value].label}</span>
+                <span className="block text-xs text-muted-foreground">{disputeOutcomeLabels[value].hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {decision === "CUSTOMER" && (!asksOutcome || outcome) && (
         <label className="block space-y-1 text-sm">
-          <span className="font-semibold text-foreground">Số tiền hoàn (đ)</span>
+          <span className="font-semibold text-foreground">
+            {stayed ? "Hoàn thêm cho khách (đ, không bắt buộc)" : "Số tiền hoàn (đ)"}
+          </span>
           <Input
             inputMode="numeric"
             value={amount}

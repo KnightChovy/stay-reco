@@ -312,6 +312,105 @@ describe('Booking disputes (e2e)', () => {
     expect(await t.prisma.policyViolation.count()).toBe(0);
   });
 
+  it('rewrites a no-show the customer won: stayed, or turned away at the desk', async () => {
+    if (
+      !(await t.prisma.loyaltyProgram.findFirst({ where: { hotelId: null } }))
+    ) {
+      await t.prisma.loyaltyProgram.create({
+        data: { name: 'StayMiles', pointsPerCurrency: 0.001, pointValue: 100 },
+      });
+    }
+    const h = await hotel();
+    const h2 = await hotel('owner2@hotel.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+    const stayed = await t.signIn('CUSTOMER', 'stayed@mail.test');
+    const refused = await t.signIn('CUSTOMER', 'refused@mail.test');
+    const a = await paidBooking(stayed.token, h.roomTypeId);
+    const b = await paidBooking(refused.token, h2.roomTypeId);
+    await shift(a.id, 32); // both check out today, never checked in
+    await shift(b.id, 32);
+    expect(
+      await t.app.get(NoShowService).markDue(vietnamDateTime(day(0), '12:00')),
+    ).toBe(2);
+    const opened = async (token: string, bookingId: string) => {
+      await dispute(token, bookingId, {
+        reason: 'WRONG_NO_SHOW',
+        description: 'Tôi đã tới khách sạn.',
+      }).expect(201);
+      const res = await t
+        .api()
+        .get(`/api/v1/bookings/${bookingId}/dispute`)
+        .set(auth(manager.token))
+        .expect(200);
+      return res.body.data.id as string;
+    };
+    const bookingOf = async (token: string, bookingId: string) =>
+      (
+        await t
+          .api()
+          .get(`/api/v1/bookings/${bookingId}`)
+          .set(auth(token))
+          .expect(200)
+      ).body.data as { status: string; timeline: { event: string }[] };
+    const points = async (customerId: string) =>
+      (await t.prisma.loyaltyAccount.findFirst({ where: { customerId } }))
+        ?.pointsBalance ?? 0;
+
+    // A no-show decided for the customer must say what happened; a decision for the hotel must not.
+    const first = await opened(stayed.token, a.id);
+    await resolve(manager.token, first, {
+      decision: 'CUSTOMER',
+      refundAmount: 2000000,
+      note: 'Khách đúng.',
+    }).expect(400);
+    await resolve(manager.token, first, {
+      decision: 'HOTEL',
+      outcome: 'STAYED',
+      note: 'Khách sai.',
+    }).expect(400);
+
+    // The guest stayed, the desk forgot to check them in: the stay is completed and earns its points, no refund.
+    const kept = await resolve(manager.token, first, {
+      decision: 'CUSTOMER',
+      outcome: 'STAYED',
+      note: 'Sổ giao ca ghi khách đã ở phòng 302.',
+    }).expect(200);
+    expect(kept.body.data).toMatchObject({
+      status: 'RESOLVED_FOR_CUSTOMER',
+      outcome: 'STAYED',
+      refundAmount: null,
+      bookingStatus: 'COMPLETED',
+    });
+    const stay = await bookingOf(stayed.token, a.id);
+    expect(stay.status).toBe('COMPLETED');
+    expect(stay.timeline.at(-1)?.event).toBe('STAY_RESTORED');
+    expect(await points(stayed.id)).toBe(2000);
+    expect(await wallets(h.hotelId, stayed.id)).toMatchObject({
+      customerAvailable: 0,
+    });
+
+    // The guest came and was refused: refunded in full, cancelled, no longer a no-show.
+    const second = await opened(refused.token, b.id);
+    const refunded = await resolve(manager.token, second, {
+      decision: 'CUSTOMER',
+      outcome: 'TURNED_AWAY',
+      refundAmount: 2000000,
+      note: 'Khách sạn đã bán phòng cho người khác.',
+    }).expect(200);
+    expect(refunded.body.data).toMatchObject({
+      outcome: 'TURNED_AWAY',
+      refundAmount: 2000000,
+      bookingStatus: 'CANCELLED',
+    });
+    const gone = await bookingOf(refused.token, b.id);
+    expect(gone.status).toBe('CANCELLED');
+    expect(gone.timeline.map((e) => e.event)).toContain('TURNED_AWAY');
+    expect(await points(refused.id)).toBe(0);
+    expect(await wallets(h2.hotelId, refused.id)).toMatchObject({
+      customerAvailable: 2000000,
+    });
+  });
+
   it('takes a refund decided after settlement from the available balance, below zero if it must', async () => {
     const h = await hotel();
     const me = await t.signIn('CUSTOMER', 'guest@mail.test');

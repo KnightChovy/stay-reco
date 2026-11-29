@@ -275,6 +275,13 @@ export const DISPUTE_LIMITS = {
 /** The two sides of a dispute. Same values as the `dispute_side` enum. */
 export const DISPUTE_SIDES = ["CUSTOMER", "HOTEL"] as const;
 export type DisputeSide = (typeof DISPUTE_SIDES)[number];
+/**
+ * A booking marked no-show that the customer wins: `STAYED` (the guest was there; the booking becomes COMPLETED and
+ * earns its points, nothing is refunded unless the manager adds some), `TURNED_AWAY` (the guest came and was refused;
+ * refunded, the booking becomes CANCELLED and no longer counts as a no-show).
+ */
+export const DISPUTE_OUTCOMES = ["STAYED", "TURNED_AWAY"] as const;
+export type DisputeOutcome = (typeof DISPUTE_OUTCOMES)[number];
 
 /** Ids from `POST /disputes/evidence`, uploaded by the same account and not attached yet. */
 const evidenceIdsSchema = z
@@ -320,14 +327,19 @@ export const resolveDisputeSchema = z
   .strictObject({
     decision: z.enum(["CUSTOMER", "HOTEL"]),
     refundAmount: z.number().int().positive().optional(),
+    /** Required to decide a no-show booking for the customer, and only then. */
+    outcome: z.enum(DISPUTE_OUTCOMES).optional(),
     note: z.string().trim().min(1).max(DISPUTE_LIMITS.textMax),
   })
   .superRefine((v, ctx) => {
-    if (v.decision === "CUSTOMER" && v.refundAmount === undefined) {
+    if (v.decision === "CUSTOMER" && v.refundAmount === undefined && v.outcome !== "STAYED") {
       ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "required when deciding for the customer" });
     }
     if (v.decision === "HOTEL" && v.refundAmount !== undefined) {
       ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "nothing is refunded when deciding for the hotel" });
+    }
+    if (v.decision === "HOTEL" && v.outcome !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["outcome"], message: "only when deciding for the customer" });
     }
   });
 export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;

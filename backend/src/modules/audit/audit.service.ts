@@ -48,6 +48,10 @@ export enum AuditAction {
   BOOKING_CHECKED_OUT = 'BOOKING_CHECKED_OUT',
   /** The guest never arrived, marked by staff or by the system at the check-out time (decisions O4, O5). */
   BOOKING_NO_SHOW = 'BOOKING_NO_SHOW',
+  /** A dispute found the no-show wrong and the guest stayed: the booking became COMPLETED (money-rules §7.4). */
+  BOOKING_STAY_RESTORED = 'BOOKING_STAY_RESTORED',
+  /** A dispute found the guest came and was turned away: refunded, the booking became CANCELLED (money-rules §7.4). */
+  BOOKING_TURNED_AWAY = 'BOOKING_TURNED_AWAY',
   /** The customer asked to change guest details; `new_value` holds the changed fields (UC25, decision O11). */
   BOOKING_CHANGE_REQUESTED = 'BOOKING_CHANGE_REQUESTED',
   /** The hotel applied the requested changes to the booking (UC43). */

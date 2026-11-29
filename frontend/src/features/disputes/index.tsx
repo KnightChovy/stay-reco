@@ -7,6 +7,7 @@ import {
   DISPUTE_LIMITS,
   type Booking,
   type BookingDispute,
+  type DisputeOutcome,
   type DisputeReason,
   type DisputeSide,
   type DisputeStatus,
@@ -36,6 +37,20 @@ export const disputeReasonLabels: Record<DisputeReason, { label: string; hint: s
   WRONG_NO_SHOW: { label: "Bị ghi không đến dù đã tới", hint: "Bạn đã tới hoặc đã ở, nhưng đơn bị ghi là không đến." },
   REFUND_REFUSED: { label: "Bị từ chối hoàn tiền không đúng", hint: "Bạn huỷ đúng chính sách mà khách sạn không hoàn." },
   OTHER: { label: "Sự cố khác", hint: "Vấn đề khác liên quan tới tiền của đơn này." },
+};
+
+/** How a no-show the customer won ended (money-rules §7.4). */
+export const disputeOutcomeLabels: Record<DisputeOutcome, { label: string; hint: string; result: string }> = {
+  STAYED: {
+    label: "Khách đã ở",
+    hint: "Lễ tân quên nhận phòng trên hệ thống. Không hoàn tiền; đơn thành đã ở xong, khách được cộng điểm và viết đánh giá.",
+    result: "Đơn được ghi lại là khách đã ở xong, không còn tính là không đến.",
+  },
+  TURNED_AWAY: {
+    label: "Khách bị từ chối nhận phòng",
+    hint: "Khách tới nhưng phòng đã bị bán hoặc không được nhận. Hoàn tiền; đơn được huỷ, không tính là không đến.",
+    result: "Khách tới mà không được nhận phòng: đơn được huỷ, không tính là không đến.",
+  },
 };
 
 export const disputeStatusLabels: Record<DisputeStatus, { label: string; className: string }> = {
@@ -139,6 +154,7 @@ export function DisputeSummary({
         </p>
       ) : (
         <Block title="Kết quả phân xử">
+          {dispute.outcome && <strong>{disputeOutcomeLabels[dispute.outcome].result} </strong>}
           {dispute.status === "RESOLVED_FOR_CUSTOMER" && dispute.refundAmount !== null && (
             <strong>Hoàn {money(dispute.refundAmount)} vào ví StayReco của khách. </strong>
           )}

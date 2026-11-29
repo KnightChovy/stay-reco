@@ -111,6 +111,8 @@ const auditActionLabels: Record<string, string> = {
   BOOKING_CHECKED_IN: "Nhận phòng",
   BOOKING_CHECKED_OUT: "Trả phòng",
   BOOKING_NO_SHOW: "Khách không đến",
+  BOOKING_STAY_RESTORED: "Khiếu nại: xác nhận khách đã ở",
+  BOOKING_TURNED_AWAY: "Khiếu nại: khách bị từ chối nhận phòng",
   REFUND_FORWARDED: "Chuyển yêu cầu hoàn tiền",
   REFUND_APPROVED: "Duyệt hoàn tiền",
   REFUND_AUTO_APPROVED: "Tự động duyệt hoàn tiền",

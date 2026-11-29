@@ -46,7 +46,11 @@ import { DiscountService } from '../promotions/discount.service';
 import { StorageService } from '../storage/storage.service';
 import { WalletLedger } from '../wallets/wallet-ledger';
 import { bookingNotFound } from './booking-access';
-import { closePendingChange, loadBookingHistory } from './booking-history';
+import {
+  closePendingChange,
+  loadBookingHistory,
+  recordBookingEvent,
+} from './booking-history';
 
 const ENTITY = 'booking_dispute';
 
@@ -94,6 +98,12 @@ const disputeNotFound = () =>
   });
 const statusConflict = (message: string) =>
   new ConflictException({ code: ErrorCode.DISPUTE_STATUS_CONFLICT, message });
+const outcomeInvalid = (message: string) =>
+  new BadRequestException({
+    code: ErrorCode.VALIDATION_ERROR,
+    message: 'Validation failed',
+    details: [{ field: 'outcome', message }],
+  });
 const invalidEvidence = (field: string, message: string) =>
   new BadRequestException({
     code: ErrorCode.VALIDATION_ERROR,
@@ -522,6 +532,20 @@ export class DisputesService {
     if (!isUuid(disputeId)) throw disputeNotFound();
     const dispute = await this.load(disputeId);
     const { booking } = dispute;
+    // A no-show the customer wins says whether the guest stayed or was turned away: one fixes the record, the other
+    // refunds a stay that never happened.
+    // "No room" on a booking marked no-show can only mean the guest was turned away.
+    const noShowWon =
+      input.decision === 'CUSTOMER' && booking.status === 'NO_SHOW';
+    const outcome =
+      input.outcome ??
+      (noShowWon && dispute.reason === 'NO_ROOM' ? 'TURNED_AWAY' : undefined);
+    if (noShowWon && dispute.reason === 'WRONG_NO_SHOW' && !outcome) {
+      throw outcomeInvalid('Say whether the guest stayed or was turned away');
+    }
+    if (outcome && !noShowWon) {
+      throw outcomeInvalid('Only for a booking marked no-show');
+    }
 
     await this.prisma.$transaction(async (tx) => {
       // Conditional on OPEN: two managers deciding at once apply once.
@@ -533,7 +557,8 @@ export class DisputesService {
               ? 'RESOLVED_FOR_CUSTOMER'
               : 'RESOLVED_FOR_HOTEL',
           refundAmount:
-            input.decision === 'CUSTOMER' ? input.refundAmount! : null,
+            input.decision === 'CUSTOMER' ? (input.refundAmount ?? null) : null,
+          outcome: outcome ?? null,
           resolutionNote: input.note,
           resolvedById: user.accountId,
           resolvedAt: now,
@@ -542,7 +567,12 @@ export class DisputesService {
       if (!count) throw statusConflict('The dispute is already decided');
 
       if (input.decision === 'CUSTOMER') {
-        await this.refundForCustomer(tx, dispute, input.refundAmount!, now);
+        if (input.refundAmount) {
+          await this.refundForCustomer(tx, dispute, input.refundAmount, now);
+        }
+        if (outcome) {
+          await this.reverseNoShow(tx, dispute, outcome, now);
+        }
         const caseRow = await tx.policyViolation.create({
           data: {
             platformManagerId: user.accountId,
@@ -576,7 +606,8 @@ export class DisputesService {
           newValue: JSON.stringify({
             bookingId: booking.bookingId,
             decision: input.decision,
-            refund: input.decision === 'CUSTOMER' ? input.refundAmount! : 0,
+            refund: input.refundAmount ?? 0,
+            ...(outcome && { outcome }),
           }),
           ipAddress: meta.ip,
         },
@@ -584,25 +615,83 @@ export class DisputesService {
     });
 
     const code = booking.invoice!.invoiceNumber;
-    const outcome =
-      input.decision === 'CUSTOMER'
-        ? `StayReco hoàn ${input.refundAmount!.toLocaleString('vi-VN')} đ vào ví của khách.`
-        : 'StayReco giữ nguyên đơn, không hoàn tiền.';
+    const refundText = input.refundAmount
+      ? `StayReco hoàn ${input.refundAmount.toLocaleString('vi-VN')} đ vào ví của khách.`
+      : '';
+    const result =
+      input.decision === 'HOTEL'
+        ? 'StayReco giữ nguyên đơn, không hoàn tiền.'
+        : outcome === 'STAYED'
+          ? `Đơn được ghi lại là đã ở xong, không còn tính là không đến; điểm thưởng được cộng. ${refundText}`.trim()
+          : outcome === 'TURNED_AWAY'
+            ? `Khách tới mà không được nhận phòng: đơn được huỷ, không tính là không đến. ${refundText}`.trim()
+            : refundText;
     await this.notifications.create({
       userAccountId: booking.customerId,
       type: 'PAYMENT',
       title: `Kết quả khiếu nại đơn ${code}`,
-      message: `${outcome} ${input.note}`,
+      message: `${result} ${input.note}`,
       link: `/account/bookings/${booking.bookingId}`,
     });
     await this.notifications.create({
       userAccountId: booking.hotel.hotelPartnerId,
       type: 'ALERT',
       title: `Kết quả khiếu nại đơn ${code}`,
-      message: `${outcome} ${input.note}`,
+      message: `${result} ${input.note}`,
       link: `/partner/bookings?booking=${booking.bookingId}`,
     });
     return this.toDispute(await this.load(disputeId), 'MANAGER');
+  }
+
+  /**
+   * Rewrites a no-show the customer won (money-rules §7.4). STAYED: the guest was there, so the booking becomes
+   * COMPLETED and earns its points on what is still paid; the commission was charged at the no-show, nothing else
+   * moves. TURNED_AWAY: the guest came and was refused, so the booking becomes CANCELLED (the refund was made just
+   * before), the points and voucher it used come back, and it no longer counts as a no-show. Conditional on NO_SHOW.
+   */
+  private async reverseNoShow(
+    tx: Prisma.TransactionClient,
+    dispute: DisputeRow,
+    outcome: 'STAYED' | 'TURNED_AWAY',
+    now: Date,
+  ) {
+    const { booking } = dispute;
+    const bookingId = booking.bookingId;
+    const { count } = await tx.booking.updateMany({
+      where: { bookingId, status: 'NO_SHOW' },
+      data:
+        outcome === 'STAYED'
+          ? { status: 'COMPLETED' }
+          : { status: 'CANCELLED', cancelledAt: now },
+    });
+    if (!count) throw statusConflict('The booking is no longer NO_SHOW');
+
+    let points = 0;
+    if (outcome === 'STAYED') {
+      const { paid, refunded } = await moneyOf(tx, bookingId);
+      points = await this.loyalty.earn(tx, {
+        customerId: booking.customerId,
+        bookingId,
+        hotelId: booking.hotelId,
+        amountPaid: Prisma.Decimal.max(paid.minus(refunded), 0),
+      });
+    } else {
+      await this.discounts.release(tx, bookingId);
+      await this.loyalty.refund(tx, bookingId);
+    }
+    await recordBookingEvent(tx, {
+      action:
+        outcome === 'STAYED'
+          ? AuditAction.BOOKING_STAY_RESTORED
+          : AuditAction.BOOKING_TURNED_AWAY,
+      bookingId,
+      actor: null,
+      at: now,
+      value: {
+        disputeId: dispute.disputeId,
+        ...(points && { loyaltyPoints: points }),
+      },
+    });
   }
 
   /**
@@ -928,6 +1017,7 @@ export class DisputesService {
       hotelRespondedAt: row.hotelRespondedAt?.toISOString() ?? null,
       status: row.status,
       refundAmount: row.refundAmount?.toNumber() ?? null,
+      outcome: row.outcome,
       resolutionNote: row.resolutionNote,
       createdAt: row.createdAt.toISOString(),
       resolvedAt: row.resolvedAt?.toISOString() ?? null,
