@@ -301,6 +301,7 @@ export function MessageRow({
   onConfirm,
   cancellingId,
   onConfirmCancel,
+  onReply,
 }: {
   message: AssistantMessage;
   dates: StayDates;
@@ -309,6 +310,8 @@ export function MessageRow({
   onConfirm: (proposalId: string) => void;
   cancellingId: string | null;
   onConfirmCancel: (proposalId: string) => void;
+  /** Chỉ truyền cho câu trả lời mới nhất khi không đang gửi: chip gợi ý của nó còn bấm được, như bên web. */
+  onReply?: (text: string) => void;
 }) {
   if (message.role === 'SYSTEM') {
     return (
@@ -344,6 +347,22 @@ export function MessageRow({
             onConfirm={() => onConfirmCancel(message.cancellation!.id)}
           />
         )}
+        {onReply && message.suggestions.length > 0 && (
+          <View className="flex-row flex-wrap gap-2" accessibilityLabel="Gợi ý trả lời">
+            {message.suggestions.map((text) => (
+              <Pressable
+                key={text}
+                accessibilityRole="button"
+                onPress={() => onReply(text)}
+                className="min-h-10 justify-center rounded-full border border-primary/30 bg-surface-container-lowest px-3.5 py-2"
+              >
+                <Text variant="small" weight="medium" color={colors.primary}>
+                  {text}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <Text variant="caption" color={colors.onSurfaceVariant}>
           Trợ lý StayReco · {time(message.createdAt)}
         </Text>
@@ -365,10 +384,3 @@ export function TypingBubble() {
     </View>
   );
 }
-
-export const STARTERS = [
-  'Tìm khách sạn ở Đà Nẵng cho 2 người cuối tuần này',
-  'Gợi ý chỗ nghỉ hợp với sở thích của tôi',
-  'Khách sạn gần biển, có hồ bơi, dưới 2 triệu/đêm',
-  'Đặt giúp tôi 1 phòng ở Hà Nội từ thứ Sáu đến Chủ nhật',
-];
