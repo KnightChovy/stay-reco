@@ -7,11 +7,11 @@ import {
 const hotel = (name: string, city: string) =>
   ({ name, city }) as Recommendations['items'][number];
 
-const recs = (over: {
-  items?: Recommendations['items'];
-  profile?: unknown;
-}) =>
-  ({ items: over.items ?? [], profile: over.profile ?? null }) as Recommendations;
+const recs = (over: { items?: Recommendations['items']; profile?: unknown }) =>
+  ({
+    items: over.items ?? [],
+    profile: over.profile ?? null,
+  }) as Recommendations;
 
 describe('assistantStarters', () => {
   it('falls back to the defaults when nothing is known', () => {
@@ -22,7 +22,10 @@ describe('assistantStarters', () => {
   it('starts from the top hotels, the city, who they travel with and the budget', () => {
     const starters = assistantStarters(
       recs({
-        items: [hotel('Sơn Trà Bay', 'Đà Nẵng'), hotel('Hàn River Loft', 'Đà Nẵng')],
+        items: [
+          hotel('Sơn Trà Bay', 'Đà Nẵng'),
+          hotel('Hàn River Loft', 'Đà Nẵng'),
+        ],
         profile: {
           preferences: { cities: ['Đà Lạt'], budgetPerNight: 1_500_000 },
           learned: { cities: ['Hội An'], party: 'GROUP', priceRange: null },
@@ -38,7 +41,9 @@ describe('assistantStarters', () => {
   });
 
   it('tops up with the defaults it is given (the translated ones on the website)', () => {
-    expect(assistantStarters(null, { defaults: ['a', 'b'], count: 3 })).toEqual(['a', 'b']);
+    expect(assistantStarters(null, { defaults: ['a', 'b'], count: 3 })).toEqual(
+      ['a', 'b'],
+    );
   });
 
   it('tops up with defaults to the count, without repeats', () => {
