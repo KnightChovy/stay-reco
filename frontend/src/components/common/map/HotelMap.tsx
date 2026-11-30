@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { cn } from "@/lib/utils";
 
 export type MapPoint = {
@@ -15,11 +15,14 @@ export type MapPoint = {
   href?: string;
 };
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Building icon (Lucide "building-2") for the pin of a single hotel. */
+const HOTEL_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>';
 
 /**
- * Leaflet over VietMap tiles (`NEXT_PUBLIC_MAP_TILE_URL`), falling back to OpenStreetMap, which needs no key. Leaflet touches `window`, so it is loaded inside the effect only.
- * Pins are HTML (`divIcon`), so no marker images need serving.
+ * MapLibre GL over a raster tile layer, as in the WDP project: VietMap when `NEXT_PUBLIC_MAP_TILE_URL` is set
+ * (Vietnamese labels), OpenStreetMap otherwise so the map always renders without a key. MapLibre touches `window`,
+ * so it is loaded inside the effect only. Pins are HTML elements, so no marker images need serving.
  */
 export function HotelMap({ points, zoom = 15, className }: { points: MapPoint[]; zoom?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -27,31 +30,57 @@ export function HotelMap({ points, zoom = 15, className }: { points: MapPoint[];
 
   useEffect(() => {
     if (!ref.current || points.length === 0) return;
-    let map: import("leaflet").Map | undefined;
+    let map: import("maplibre-gl").Map | undefined;
     let cancelled = false;
-    import("leaflet").then((L) => {
+    import("maplibre-gl").then((maplibre) => {
       if (cancelled || !ref.current) return;
-      map = L.map(ref.current, { scrollWheelZoom: false });
-      // VietMap when its tile URL is configured (Vietnamese labels), OpenStreetMap otherwise so the map always renders.
       const tileUrl = process.env.NEXT_PUBLIC_MAP_TILE_URL;
-      L.tileLayer(tileUrl || "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: tileUrl ? 18 : 19,
-        attribution: tileUrl
-          ? (process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? "© VietMap")
-          : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(map);
+      const tiles = [tileUrl || "https://tile.openstreetmap.org/{z}/{x}/{y}.png"];
+      const attribution = tileUrl ? (process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? "© VietMap") : "© OpenStreetMap contributors";
+
+      map = new maplibre.Map({
+        container: ref.current,
+        style: {
+          version: 8,
+          sources: { base: { type: "raster", tiles, tileSize: 256, attribution, maxzoom: tileUrl ? 18 : 19 } },
+          layers: [{ id: "base", type: "raster", source: "base" }],
+        },
+        center: [points[0].lng, points[0].lat],
+        zoom,
+        scrollZoom: false,
+        attributionControl: false,
+      });
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-left");
+      map.addControl(new maplibre.AttributionControl({ compact: true }));
+
       for (const p of points) {
-        const html = p.label ? `<span class="sr-map-pin">${escape(p.label)}</span>` : `<span class="sr-map-dot"></span>`;
-        const marker = L.marker([p.lat, p.lng], {
-          icon: L.divIcon({ html, className: "", iconSize: undefined, iconAnchor: p.label ? undefined : [9, 9] }),
-          title: p.title,
-        }).addTo(map);
+        const el = document.createElement("span");
+        el.className = p.label ? "sr-map-pin" : "sr-map-hotel";
+        if (p.label) el.textContent = p.label;
+        else el.innerHTML = HOTEL_ICON;
+        const marker = new maplibre.Marker({ element: el, anchor: "bottom" })
+          .setLngLat([p.lng, p.lat])
+          .addTo(map);
         if (p.title) {
-          marker.bindPopup(p.href ? `<a href="${escape(p.href)}" class="sr-map-link">${escape(p.title)}</a>` : escape(p.title));
+          const popup = new maplibre.Popup({ offset: p.label ? 28 : 46, closeButton: false });
+          if (p.href) {
+            const a = document.createElement("a");
+            a.href = p.href;
+            a.className = "sr-map-link";
+            a.textContent = p.title;
+            popup.setDOMContent(a);
+          } else {
+            popup.setText(p.title);
+          }
+          marker.setPopup(popup);
         }
       }
-      if (points.length === 1) map.setView([points[0].lat, points[0].lng], zoom);
-      else map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [40, 40] });
+
+      if (points.length > 1) {
+        const bounds = new maplibre.LngLatBounds();
+        for (const p of points) bounds.extend([p.lng, p.lat]);
+        map.fitBounds(bounds, { padding: 40, animate: false, maxZoom: 16 });
+      }
     });
     return () => {
       cancelled = true;
