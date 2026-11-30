@@ -9,6 +9,11 @@ import { UserRole } from '../src/generated/prisma/client';
 import { BookingMailer } from '../src/modules/bookings/booking-mailer';
 import { MailMessage, MailService } from '../src/modules/mail/mail.service';
 import { PayoutMailer } from '../src/modules/payouts/payout-mailer';
+import {
+  type PushMessage,
+  type PushTicket,
+  PushService,
+} from '../src/modules/notifications/push.service';
 import { AccountMailer } from '../src/modules/admin/account-mailer';
 import { AiService } from '../src/modules/marketing/ai.service';
 import { PublisherRegistry } from '../src/modules/marketing/publishers/publisher.registry';
@@ -257,6 +262,24 @@ export class FakePublisherRegistry {
   }
 }
 
+/** Records the pushes instead of calling Expo; `tickets` decides what Expo answers for each token. */
+export class FakePush {
+  readonly sent: PushMessage[] = [];
+  tickets = new Map<string, PushTicket>();
+
+  readonly transport = (messages: PushMessage[]) => {
+    this.sent.push(...messages);
+    return Promise.resolve(
+      messages.map((m) => this.tickets.get(m.to) ?? { status: 'ok' as const }),
+    );
+  };
+
+  clear() {
+    this.sent.length = 0;
+    this.tickets.clear();
+  }
+}
+
 /** App with emails captured in `outbox` and Cloudinary replaced by `storage`. */
 export async function createTestApp() {
   const outbox: MailMessage[] = [];
@@ -284,6 +307,9 @@ export async function createTestApp() {
   await app.init();
   const prisma = app.get(PrismaService);
   const api = () => request(app.getHttpServer());
+  // No test ever reaches Expo.
+  const push = new FakePush();
+  app.get(PushService).transport = push.transport;
 
   /** Removes every account and what hangs off it (hotels, rooms, sessions...). */
   const reset = async () => {
@@ -291,6 +317,8 @@ export async function createTestApp() {
     await app.get(BookingMailer).idle();
     await app.get(PayoutMailer).idle();
     await app.get(AccountMailer).idle();
+    await app.get(PushService).idle();
+    push.clear();
     outbox.length = 0;
     storage.clear();
     ai.clear();
@@ -373,6 +401,7 @@ export async function createTestApp() {
     storage,
     ai,
     publisher,
+    push,
     reset,
     signIn,
     signInStaff,

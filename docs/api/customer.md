@@ -149,10 +149,25 @@ Changing dates, room type or guests is not offered: cancel and book again (BR-09
 | GET | `/me/notifications/unread-count` | signed in | | `{ count }` |
 | POST | `/me/notifications/:id/read` | the recipient | | `Notification` |
 | POST | `/me/notifications/read-all` | signed in | | `{ updated }` |
+| PUT | `/me/push-token` | signed in | `{ token }` (`pushTokenSchema`, an Expo push token) | 204 |
+| DELETE | `/me/push-token` | signed in | | 204 |
 
 - Newest first. `unread=true` keeps only the unread ones; `unread=false` or no value lists all. `type` may be repeated and keeps those kinds (`BOOKING`, `PAYMENT`, `PROMOTION`, `REVIEW`, `ALERT`, `SYSTEM`): for the FE tabs, "Đặt phòng" = `type=BOOKING&type=PAYMENT`; promotions and system notifications come with later phases. An unknown type returns `400 VALIDATION_ERROR`. `link` is the app path to open (`/account/bookings/<id>`, `/staff/bookings/<id>`, `/partner/bookings`); `null` when there is nothing to open.
 - Written for the same person as each booking email, at the same moment (after the change, in the background): `title` is the email subject, `message` its first paragraph. `type` is `PAYMENT` for refund requests and decisions, `BOOKING` for the rest (confirmation, cancellation, change requests). The customer's link opens the booking, a staff member's the staff booking page, the owner's the partner bookings list.
 - Someone else's notification returns `404 NOTIFICATION_NOT_FOUND`. Marking a read notification again is fine (no error).
+
+### Push notifications on the phone (added 2026-11-30)
+
+Every in-app notification is also **pushed to the phones** the account is signed in on, through the Expo push service (which forwards to Apple and Google). Nothing else changes: the notification is written first, the push follows in the background.
+
+- **Register the phone** after signing in, and whenever Expo gives a new token: `PUT /me/push-token { token }` with the value of `Notifications.getExpoPushTokenAsync({ projectId })` (`ExponentPushToken[…]`; anything else answers `400 VALIDATION_ERROR`). The token is kept on **this signed-in session** (`auth_session.push_token`).
+- **Signing out stops the pushes** to that phone, as does the session being revoked from `/auth/sessions` or `/auth/logout-all`: no call needed. `DELETE /me/push-token` is for a "notifications off" switch in the app.
+- **One phone, one account**: a token belongs to the session that registered it last, so a phone that signs in to another account stops getting the first one's pushes.
+- **What arrives**: title = the notification's `title`, body = its `message` (cut at 180 characters), `data` = `{ notificationId, type, link }`. On a tap, open `link` (the same app paths as the in-app list) and mark the notification read with `POST /me/notifications/:id/read`.
+- A phone Expo reports as no longer registered (the app was removed) is forgotten.
+- Every role gets them: customers, and staff or partners who use the app.
+
+**Mobile set-up (Expo).** `expo-notifications` (plugin in `app.json`), a development build (Expo Go on iOS cannot receive pushes), the EAS `projectId` for `getExpoPushTokenAsync`, and on iOS the push key uploaded to EAS (`eas credentials`). Ask for the permission at a moment that makes sense (after the first booking, for example), not at launch. The server needs no key; `EXPO_ACCESS_TOKEN` is only for projects with "enhanced push security" turned on.
 
 ## Types
 

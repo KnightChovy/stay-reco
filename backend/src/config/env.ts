@@ -122,6 +122,11 @@ const envSchema = z
      * the list ranked from their preferences until the nightly run.
      */
     RECOMMENDER_PYTHON: z.string().optional(),
+    /**
+     * Access token of the Expo account, only needed when "enhanced push security" is turned on for the project in
+     * Expo. Empty: pushes are sent without it, which Expo accepts by default.
+     */
+    EXPO_ACCESS_TOKEN: z.string().optional(),
     /** `train.py` of the recommender; defaults to ../recommender/train.py from where the API runs. */
     RECOMMENDER_SCRIPT: z.string().optional(),
     /** Spend cap per hotel per calendar month, in US dollars (phase 5 Definition of Done). */

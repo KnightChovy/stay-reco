@@ -9,12 +9,14 @@ import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
 import { pageArgs } from '../../common/http/pagination';
 import { isUuid } from '../../common/hotel-access/hotel-access.service';
-import type {
-  Notification as NotificationRow,
-  NotificationType,
+import type { AuthUser } from '../../common/decorators/current-user.decorator';
+import {
+  type Notification as NotificationRow,
+  type NotificationType,
   Prisma,
 } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PushService } from './push.service';
 
 /** One in-app notification to write; `link` is the app path it opens. */
 export interface NewNotification {
@@ -41,15 +43,70 @@ const toNotification = (n: NotificationRow): Notification => ({
  */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly push: PushService,
+  ) {}
 
+  /** Writes the in-app notification, then pushes it to the recipient's phones in the background. */
   async create(notification: NewNotification) {
-    await this.prisma.notification.create({
+    const created = await this.prisma.notification.create({
       data: {
         ...notification,
         // The column is VARCHAR(255); email subjects stay well below it, but never fail on a long one.
         title: notification.title.slice(0, 255),
       },
+      select: { notificationId: true },
+    });
+    this.push.notify(notification.userAccountId, {
+      title: notification.title,
+      body: notification.message,
+      data: {
+        notificationId: created.notificationId,
+        type: notification.type,
+        link: notification.link,
+      },
+    });
+  }
+
+  /**
+   * Keeps the phone's push token on the caller's session. A token belongs to one session: the one that registered it
+   * last, so a phone that signs in to another account stops getting the first one's pushes.
+   */
+  async setPushToken(user: AuthUser, token: string) {
+    const write = () =>
+      this.prisma.$transaction([
+        this.prisma.authSession.updateMany({
+          where: { pushToken: token, NOT: { authSessionId: user.sessionId } },
+          data: { pushToken: null },
+        }),
+        this.prisma.authSession.updateMany({
+          where: {
+            authSessionId: user.sessionId,
+            userAccountId: user.accountId,
+          },
+          data: { pushToken: token },
+        }),
+      ]);
+    try {
+      await write();
+    } catch (err) {
+      // Two sessions registering the same phone at once: the unique key refused one; the second try settles it.
+      if (
+        !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+        err.code !== 'P2002'
+      ) {
+        throw err;
+      }
+      await write();
+    }
+  }
+
+  /** Stops the pushes to the phone of the caller's session (the app turned notifications off). */
+  async clearPushToken(user: AuthUser) {
+    await this.prisma.authSession.updateMany({
+      where: { authSessionId: user.sessionId, userAccountId: user.accountId },
+      data: { pushToken: null },
     });
   }
 
