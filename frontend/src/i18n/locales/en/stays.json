@@ -187,7 +187,9 @@
     "bookWithUs": "Book with StayReco",
     "bookWithUsText": "Price confirmed at booking; pay by bank transfer or with your StayReco wallet.",
     "from": "From",
-    "changeDates": "Change dates"
+    "changeDates": "Change dates",
+    "location": "Location",
+    "openMaps": "Open in Google Maps"
   },
   "search": {
     "sort": {
@@ -236,6 +238,8 @@
     "priceNote": "Prices shown are totals for {{nights}}; the price range filters by price per night.",
     "backHome": "Back to home",
     "loadingPage": "Loading search…",
-    "onSale": "On sale"
+    "onSale": "On sale",
+    "showMap": "Map",
+    "hideMap": "Hide map"
   }
 }

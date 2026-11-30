@@ -39,6 +39,7 @@ import { formatMoney } from "../lib/format";
 import { bookingItemsParam } from "../lib/params";
 import { StaySearchBar } from "./StaySearchBar";
 import { HotelBlogPosts, HotelPromotions } from "./HotelExtras";
+import { HotelMap } from "@/components/common/map/HotelMap";
 import { StayGallery } from "./StayGallery";
 import {
   AddOnsPreview,
@@ -238,6 +239,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
     { href: "#rooms", label: t("hotel.nav.rooms") },
     { href: "#amenities", label: t("hotel.nav.amenities") },
     ...(hotel.addOns.length > 0 ? [{ href: "#add-ons", label: t("hotel.nav.addOns") }] : []),
+    ...(hotel.latitude != null ? [{ href: "#location", label: t("hotel.location") }] : []),
     { href: "#policies", label: t("hotel.nav.policies") },
     { href: "#reviews", label: rating && rating.count > 0 ? t("hotel.nav.reviewsCount", { count: rating.count }) : t("hotel.nav.reviews") },
   ];
@@ -411,6 +413,16 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                   {t("hotel.addOnsNote")}
                 </p>
                 <AddOnsPreview addOns={hotel.addOns} />
+              </Section>
+            )}
+
+            {hotel.latitude != null && hotel.longitude != null && (
+              <Section id="location" title={t("hotel.location")} icon={MapPin}>
+                <HotelMap points={[{ id: hotel.id, lat: hotel.latitude, lng: hotel.longitude, title: hotel.name }]} />
+                <p className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                  <span>{hotel.address}, {hotel.city}</span>
+                  <a href={mapsHref} target="_blank" rel="noreferrer" className="font-semibold text-primary hover:underline">{t("hotel.openMaps")}</a>
+                </p>
               </Section>
             )}
 

@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { useAmenities, useFilterSuggestions, useHotelSearch } from '@/features/stays/api/stays-queries';
 import { STYLES } from '@/features/account/lib/preference-options';
-import { Check, Loader2, Plus, X } from 'lucide-react';
+import { Check, Loader2, Map as MapIcon, Plus, X } from 'lucide-react';
+import { HotelMap } from '@/components/common/map/HotelMap';
 import { cn } from '@/lib/utils';
 import type { FilterSuggestion } from '@stayreco/shared';
 import { discountLabel, formatDate, formatMoney } from '@/features/stays/lib/format';
@@ -46,6 +47,7 @@ function SearchContent() {
   const amenities = useAmenities();
   const suggestions = useFilterSuggestions(query);
 
+  const [showMap, setShowMap] = useState(true);
   const [priceMin, setPriceMin] = useState(query.priceMin ? String(query.priceMin) : '');
   const [priceMax, setPriceMax] = useState(query.priceMax ? String(query.priceMax) : '');
   // The chip just tapped: it spins while the results it asked for load (the old ones stay, dimmed).
@@ -231,6 +233,13 @@ function SearchContent() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowMap((v) => !v)}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              <MapIcon className="size-3.5" aria-hidden /> {showMap ? t('search.hideMap') : t('search.showMap')}
+            </button>
             <span className="whitespace-nowrap text-xs text-gray-500">{t('search.sortBy')}</span>
             <Select
               value={query.sort}
@@ -455,6 +464,22 @@ function SearchContent() {
                   {t('search.clearFilters')}
                 </button>
               </div>
+            )}
+
+            {showMap && hotels.some((h) => h.latitude != null && h.longitude != null) && (
+              <HotelMap
+                className="mb-4 h-64 sm:h-80"
+                points={hotels
+                  .filter((h) => h.latitude != null && h.longitude != null)
+                  .map((h) => ({
+                    id: h.id,
+                    lat: h.latitude!,
+                    lng: h.longitude!,
+                    label: formatMoney(h.fromTotal),
+                    title: h.name,
+                    href: `/hotels/${h.id}?checkIn=${query.checkIn}&checkOut=${query.checkOut}&guests=${query.guests}&rooms=${query.rooms}`,
+                  }))}
+              />
             )}
 
             {/*

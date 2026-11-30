@@ -176,7 +176,9 @@
     "bookWithUs": "Đặt phòng với StayReco",
     "bookWithUsText": "Giá xác nhận ngay khi đặt, thanh toán chuyển khoản hoặc bằng ví StayReco.",
     "from": "Từ",
-    "changeDates": "Đổi ngày"
+    "changeDates": "Đổi ngày",
+    "location": "Vị trí",
+    "openMaps": "Mở Google Maps"
   },
   "search": {
     "sort": {
@@ -222,6 +224,8 @@
     "priceNote": "Giá hiển thị là tổng cho {{nights}}; khoảng giá lọc theo giá mỗi đêm.",
     "backHome": "Về trang chủ",
     "loadingPage": "Đang tải trang tìm kiếm…",
-    "onSale": "Đang giảm giá"
+    "onSale": "Đang giảm giá",
+    "showMap": "Bản đồ",
+    "hideMap": "Ẩn bản đồ"
   }
 }
