@@ -19,7 +19,7 @@ export function HomeRecommendations() {
 
   return (
     <section className="bg-background py-12">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[100rem] px-4 sm:px-6 lg:px-7">
         <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <span className="mb-1 block text-xs font-bold tracking-wider text-[#d96a43] uppercase">

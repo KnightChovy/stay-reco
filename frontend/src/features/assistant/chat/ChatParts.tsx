@@ -11,6 +11,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  Headset,
   Loader2,
   MapPin,
   MessageSquarePlus,
@@ -42,6 +43,18 @@ import { VoiceButton } from "../AssistantChatParts";
 import type { useSpeechInput } from "../use-speech-input";
 
 const FALLBACK_HOTEL = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=70";
+
+/** A hotel staff member in the chat: a headset, in the staff colour, beside the assistant's robot. */
+export function StaffAvatar({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn("grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200", className)}
+      aria-hidden
+    >
+      <Headset className="size-4" />
+    </span>
+  );
+}
 
 export function AssistantAvatar({ className }: { className?: string }) {
   return (
@@ -492,6 +505,22 @@ export function MessageRow({
       </div>
     );
   }
+  if (message.role === "STAFF") {
+    return (
+      <div className="flex items-end gap-2">
+        <StaffAvatar className="mb-0.5" />
+        <div className="min-w-0 max-w-[92%] space-y-1">
+          <p className="px-1 text-xs font-semibold text-emerald-800">
+            {message.author ?? "Nhân viên khách sạn"}
+            <span className="font-normal text-muted-foreground"> · Nhân viên khách sạn</span>
+          </p>
+          <div className="w-fit rounded-2xl rounded-bl-md bg-emerald-50 px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground ring-1 ring-emerald-200">
+            {message.content}
+          </div>
+        </div>
+      </div>
+    );
+  }
   const live = latest && actions && !actions.busy ? actions : null;
   return (
     <div className="flex items-end gap-2">
@@ -690,6 +719,7 @@ export function ChatComposer({
   disabled,
   voice,
   autoFocus,
+  withStaff = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -697,6 +727,8 @@ export function ChatComposer({
   disabled: boolean;
   voice: ReturnType<typeof useSpeechInput>;
   autoFocus?: boolean;
+  /** Handed to the hotel's staff: the words go to them, not to the assistant. */
+  withStaff?: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -730,7 +762,7 @@ export function ChatComposer({
           autoFocus={autoFocus}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={voice.listening ? "Đang nghe, bạn nói đi…" : "Nhắn cho trợ lý…"}
+          placeholder={voice.listening ? "Đang nghe, bạn nói đi…" : withStaff ? "Nhắn cho nhân viên khách sạn…" : "Nhắn cho trợ lý…"}
           className="min-h-10 flex-1 resize-none rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-base leading-5 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 sm:text-sm"
         />
         <Button
@@ -745,7 +777,10 @@ export function ChatComposer({
         </Button>
       </div>
       <div className="flex justify-between px-1 text-xs text-muted-foreground">
-        <span>{voice.error ?? "Trợ lý AI có thể nhầm. Hãy kiểm tra giá và ngày trước khi xác nhận."}</span>
+        <span>{voice.error ??
+            (withStaff
+              ? "Nhân viên khách sạn sẽ trả lời tại đây; tin mới tự hiện."
+              : "Trợ lý AI có thể nhầm. Hãy kiểm tra giá và ngày trước khi xác nhận.")}</span>
         {near && (
           <span>
             {value.length}/{ASSISTANT_MESSAGE_MAX}
@@ -798,14 +833,30 @@ export function ConversationList({
                       active ? "bg-primary/10" : "hover:bg-muted",
                     )}
                   >
-                    <AssistantAvatar className="mt-0.5 size-9 [&>img]:size-6" />
+                    {conversation.status === "OPEN" ? (
+                      <AssistantAvatar className="mt-0.5 size-9 [&>img]:size-6" />
+                    ) : (
+                      <StaffAvatar className="mt-0.5 size-9" />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-foreground">Trợ lý AI StayReco</span>
+                        <span className="truncate text-sm font-semibold text-foreground">
+                          {conversation.status === "OPEN" ? "Trợ lý AI StayReco" : (conversation.hotel?.name ?? "Nhân viên khách sạn")}
+                        </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(conversation.updatedAt), { locale: vi, addSuffix: false })}
                         </span>
                       </span>
+                      {conversation.status !== "OPEN" && (
+                        <span
+                          className={cn(
+                            "mb-0.5 inline-block rounded-full px-1.5 py-px text-[11px] font-medium",
+                            conversation.status === "ESCALATED" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {conversation.status === "ESCALATED" ? "Đang gặp nhân viên" : "Đã kết thúc"}
+                        </span>
+                      )}
                       <span className="line-clamp-2 text-xs text-muted-foreground">{conversation.preview}</span>
                     </span>
                   </button>

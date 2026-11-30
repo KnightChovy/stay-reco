@@ -970,6 +970,7 @@ export async function seedDemo(prisma: PrismaClient) {
                 permissions: [
                   StaffPermission.FRONT_DESK,
                   StaffPermission.BOOKING,
+                  StaffPermission.CUSTOMER_CARE,
                 ],
               },
             },
@@ -980,6 +981,7 @@ export async function seedDemo(prisma: PrismaClient) {
     }
   }
 
+  await grantCustomerCare(prisma);
   await seedBookingDemo(prisma, passwordHash);
   await seedDashboardHistory(prisma, passwordHash);
 
@@ -990,6 +992,29 @@ export async function seedDemo(prisma: PrismaClient) {
       ) +
       `, ${DEMO_CUSTOMER.email}`,
   );
+}
+
+/**
+ * The front-desk staff answer the chats customers hand to their hotel ("Gặp nhân viên"). Accounts seeded before
+ * that existed lack `CUSTOMER_CARE`: add it, keeping whatever else their partner granted since.
+ */
+async function grantCustomerCare(prisma: PrismaClient) {
+  const emails = PARTNERS.map((p) => p.staffEmail).filter(
+    (email): email is string => !!email,
+  );
+  const staff = await prisma.hotelStaff.findMany({
+    where: {
+      userAccount: { email: { in: emails } },
+      NOT: { permissions: { has: StaffPermission.CUSTOMER_CARE } },
+    },
+    select: { hotelStaffId: true },
+  });
+  for (const { hotelStaffId } of staff) {
+    await prisma.hotelStaff.update({
+      where: { hotelStaffId },
+      data: { permissions: { push: StaffPermission.CUSTOMER_CARE } },
+    });
+  }
 }
 
 /** Creates an ACTIVE, verified account unless the email exists; returns its id. */

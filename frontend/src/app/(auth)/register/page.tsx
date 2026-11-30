@@ -97,6 +97,7 @@ function RegisterPageContent() {
               src="https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80"
               alt="Hero Resort Background"
               fill
+              sizes="(min-width: 1024px) 40vw, 100vw"
               className="object-cover opacity-30 mix-blend-overlay pointer-events-none"
               priority
             />
@@ -108,7 +109,7 @@ function RegisterPageContent() {
                   alt="StayReco Logo"
                   width={120}
                   height={40}
-                  className="brightness-0 invert"
+                  className="h-auto w-[120px] brightness-0 invert"
                 />
               </div>
               <h2 className="text-2xl font-bold leading-tight">

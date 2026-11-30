@@ -98,7 +98,7 @@ export default function HomePage() {
       <main className="flex-grow">
         {/* HERO SECTION */}
         <section className="pt-8 pb-12 md:pt-12 md:pb-16 bg-gradient-to-b from-[#f7f9fb] to-[#ffffff]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Left Column: Search & Intro */}
               <div className="lg:col-span-7 pt-2">
@@ -137,12 +137,12 @@ export default function HomePage() {
                     <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <span className="text-[10px] font-bold tracking-wider text-amber-700 uppercase block mb-0.5">Gợi ý tuần này</span>
-                        <h3 className="truncate text-base font-bold text-gray-900">{featuredHotel.name}</h3>
+                        <h3 className="truncate text-base font-bold leading-snug text-gray-900">{featuredHotel.name}</h3>
                         <p className="truncate text-xs text-gray-500">{featuredHotel.city} · {formatDate(FEATURED_STAYS.checkIn)} → {formatDate(FEATURED_STAYS.checkOut)}</p>
                       </div>
                       <div className="shrink-0 text-right">
                         <span className="text-[10px] text-gray-500 block">Từ</span>
-                        <span className="text-base font-bold text-[#1b4360]">
+                        <span className="whitespace-nowrap text-base font-bold text-[#1b4360]">
                           {formatMoney(featuredHotel.fromTotal / Math.max(featuredNights, 1))}
                         </span>
                         <span className="block text-[10px] text-gray-400">/ đêm</span>
@@ -162,7 +162,7 @@ export default function HomePage() {
 
         {/* CURATED STAYS SECTION */}
         <section className="py-12 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
               <div>
                 <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Lựa chọn nổi bật</span>
@@ -227,7 +227,7 @@ export default function HomePage() {
 
         {/* POPULAR DESTINATIONS SECTION */}
         <section className="py-12 bg-[#fcfbfa]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="mb-8">
               <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Địa danh tiêu biểu</span>
               <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">Khám phá theo điểm đến</h2>
@@ -244,7 +244,7 @@ export default function HomePage() {
 
         {/* TRUST COMMITMENTS SECTION */}
         <section className="py-12 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="border border-gray-200 rounded-3xl p-6 sm:p-10 bg-white">
               <div className="text-center max-w-2xl mx-auto mb-10">
                 <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Cam kết dịch vụ</span>
@@ -289,7 +289,7 @@ export default function HomePage() {
 
         {/* BLOG & ARTICLES SECTION */}
         <section className="py-12 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
               <div>
                 <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Cẩm nang &amp; Cảm hứng</span>

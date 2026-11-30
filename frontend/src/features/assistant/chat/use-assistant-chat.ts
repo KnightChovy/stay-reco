@@ -8,6 +8,7 @@ import {
   useConfirmProposal,
   useConversation,
   useConversations,
+  useEscalateConversation,
   useRateMessage,
   useSendAssistantMessage,
 } from "../api/assistant-queries";
@@ -82,6 +83,7 @@ export function useAssistantChat(initialId?: string | null) {
   const confirm = useConfirmProposal();
   const cancel = useConfirmCancellation();
   const rate = useRateMessage();
+  const escalate = useEscalateConversation();
 
   // Forget it in storage too, so the next visit starts clean (an external store, not React state).
   useEffect(() => {
@@ -94,6 +96,41 @@ export function useAssistantChat(initialId?: string | null) {
     const latest = [...messages].reverse().find((message) => message.proposal)?.proposal;
     return latest ? { checkIn: latest.checkIn, checkOut: latest.checkOut, guests: latest.guests, rooms: latest.rooms } : null;
   }, [messages]);
+
+  const conversationStatus = conversation.data?.status ?? "OPEN";
+
+  // Staff take or close it on their side: when the polled thread changes state, the list's badge follows.
+  const refetchList = conversations.refetch;
+  useEffect(() => {
+    if (conversation.data) void refetchList();
+  }, [conversationStatus, conversation.data?.handledBy, refetchList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Hotels whose staff the customer can ask for: the one the conversation already has, else every hotel it showed or
+   * proposed to book, newest first.
+   */
+  const staffHotels = useMemo(() => {
+    const own = conversation.data?.hotel;
+    if (own) return [own];
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const message of [...messages].reverse()) {
+      if (message.proposal) seen.set(message.proposal.hotelId, { id: message.proposal.hotelId, name: message.proposal.hotelName });
+      for (const hotel of message.hotels) if (!seen.has(hotel.id)) seen.set(hotel.id, { id: hotel.id, name: hotel.name });
+    }
+    return [...seen.values()];
+  }, [conversation.data?.hotel, messages]);
+
+  const requestStaff = useCallback(
+    (hotelId?: string) => {
+      if (!activeId || escalate.isPending) return;
+      setError(null);
+      escalate.mutate(
+        { conversationId: activeId, input: hotelId ? { hotelId } : {} },
+        { onError: (escalateError) => setError(chatErrorMessage(escalateError)) },
+      );
+    },
+    [activeId, escalate],
+  );
 
   const sendText = useCallback(
     (raw: string) => {
@@ -192,5 +229,12 @@ export function useAssistantChat(initialId?: string | null) {
     confirmProposal,
     cancellingId: cancel.isPending ? (cancel.variables?.proposalId ?? null) : null,
     confirmCancellation,
+    /** `OPEN` with the assistant, `ESCALATED` with the hotel's staff, `CLOSED` ended by them. */
+    conversationStatus,
+    hotel: conversation.data?.hotel ?? null,
+    handledBy: conversation.data?.handledBy ?? null,
+    staffHotels,
+    requestStaff,
+    requestingStaff: escalate.isPending,
   };
 }
