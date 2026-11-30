@@ -7,6 +7,15 @@ import { HotelStyles } from './hotel-styles';
 
 /** The recommender's shrinkage constant for the history part (recommender/weights.py K_USER). */
 const K_USER = 5;
+/** A stay rated at least this is one the customer liked (recommender LIKED_AGAIN). */
+const LIKED = 4;
+/** Below this many liked stays the history says too little to name a style. */
+const LEARNED_MIN = 3;
+/**
+ * From this many rated stays the list follows the history more than the answers (n / (n + K_USER) reaches 0.5, and
+ * the recommender orders by the score), so the box says what the stays show instead of what was chosen.
+ */
+const REGULAR = 5;
 /** A hotel this far over the budget per night still counts as within it (recommender BUDGET_SLACK). */
 const BUDGET_SLACK = 1.2;
 
@@ -84,17 +93,109 @@ export class RecommendationProfiles {
         budgetPerNight: budget,
         pickedHotels: split(pref.likedHotels).length,
       },
-      budgetConflict: await this.budgetConflict(
-        split(pref.travelStyles),
-        cities,
-        budget,
-      ),
+      // Only a customer with no stay is ordered budget first; with stays it is a nudge, so there is nothing to explain.
+      budgetConflict:
+        stays > 0
+          ? null
+          : await this.budgetConflict(split(pref.travelStyles), cities, budget),
+      learned:
+        stays >= REGULAR
+          ? await this.learned(
+              customerId,
+              ratings.flatMap((r) =>
+                (toNumber(r._avg.overallRating ?? null) ?? 0) >= LIKED
+                  ? [r.hotelId]
+                  : [],
+              ),
+            )
+          : null,
       excluded: {
         disliked: ratings.filter(
           (r) => (toNumber(r._avg.overallRating ?? null) ?? 5) < 3,
         ).length,
         upcoming: upcoming.length,
       },
+    };
+  }
+
+  /**
+   * What a regular's own stays say they like, shown in place of what they chose (the list follows the history by then):
+   * the styles of at least half the hotels they rated 4 or more (read by the same rule as the badges and the
+   * recommender), the cities they went back to, who they usually travel with, and the middle half of what they paid a
+   * night. Null when fewer than three stays were liked, or no style stands out.
+   */
+  private async learned(
+    customerId: string,
+    likedIds: string[],
+  ): Promise<RecommendationProfile['learned']> {
+    if (likedIds.length < LEARNED_MIN) return null;
+    const [styles, hotels, stays] = await Promise.all([
+      this.hotelStyles.of(likedIds),
+      this.prisma.hotel.findMany({
+        where: { hotelId: { in: likedIds } },
+        select: { city: true },
+      }),
+      this.prisma.booking.findMany({
+        where: { customerId, status: 'COMPLETED' },
+        select: {
+          numGuests: true,
+          totalAmount: true,
+          checkInDate: true,
+          checkOutDate: true,
+        },
+      }),
+    ]);
+    const ranked = (values: string[], min: number) =>
+      [
+        ...values.reduce(
+          (m, v) => m.set(v, (m.get(v) ?? 0) + 1),
+          new Map<string, number>(),
+        ),
+      ]
+        .filter(([, n]) => n >= min)
+        .sort((a, b) => b[1] - a[1])
+        .map(([v]) => v);
+    const learnedStyles = ranked(
+      likedIds.flatMap((id) => styles.get(id) ?? []),
+      Math.ceil(likedIds.length / 2),
+    );
+    if (!learnedStyles.length) return null;
+
+    const party = ranked(
+      stays.map((b) =>
+        (b.numGuests ?? 1) <= 1
+          ? 'SOLO'
+          : b.numGuests === 2
+            ? 'COUPLE'
+            : 'GROUP',
+      ),
+      1,
+    )[0] as 'SOLO' | 'COUPLE' | 'GROUP' | undefined;
+    const nightly = stays
+      .map((b) => {
+        const nights = Math.max(
+          1,
+          Math.round(
+            (b.checkOutDate.getTime() - b.checkInDate.getTime()) / 86_400_000,
+          ),
+        );
+        return (toNumber(b.totalAmount) ?? 0) / nights;
+      })
+      .filter((p) => p > 0)
+      .sort((a, b) => a - b);
+    const at = (q: number) =>
+      Math.round(nightly[Math.floor(q * (nightly.length - 1))] / 100_000) *
+      100_000;
+
+    return {
+      liked: likedIds.length,
+      styles: learnedStyles,
+      cities: ranked(
+        hotels.map((h) => h.city),
+        2,
+      ).slice(0, 3),
+      party: party ?? null,
+      priceRange: nightly.length ? { from: at(0.25), to: at(0.75) } : null,
     };
   }
 

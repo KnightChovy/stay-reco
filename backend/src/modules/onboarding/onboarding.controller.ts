@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -74,19 +73,16 @@ export class OnboardingController {
   }
 
   @ApiOperation({
-    summary: 'Skip onboarding (no longer allowed)',
+    summary: 'Skip onboarding',
     description:
-      'Always refused with `ONBOARDING_REQUIRED`: a new customer must answer onboarding, since the recommendations of a customer with no stays start from it (decided 2026-11-26). Kept so an older app gets a clear answer instead of a 404.',
+      'Saves `SKIPPED` and nothing else: no preference, no welcome code. The screen is not shown again on sign-in; the account page still offers it, and finishing it later earns the code. Until the customer stays somewhere or answers, their recommendations come from guests of their group (age, gender, nationality). `ONBOARDING_ALREADY_COMPLETED` once finished. (Allowed again since 2026-11-30; refused from 2026-11-26.)',
   })
   @ApiData(onboardingResponseSchema)
-  @ApiErrors(ErrorCode.ONBOARDING_REQUIRED)
+  @ApiErrors(ErrorCode.ONBOARDING_ALREADY_COMPLETED)
   @Roles(UserRole.CUSTOMER)
   @Post('skip')
   @HttpCode(HttpStatus.OK)
-  skip(): never {
-    throw new ForbiddenException({
-      code: ErrorCode.ONBOARDING_REQUIRED,
-      message: 'Onboarding cannot be skipped',
-    });
+  skip(@CurrentUser() user: AuthUser) {
+    return this.onboarding.skip(user.accountId);
   }
 }

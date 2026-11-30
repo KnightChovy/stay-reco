@@ -317,12 +317,27 @@ export class RecommendationsService {
   }
 
   /** Whether the run wrote a list for this customer. */
+  /**
+   * Whether the run has a list for this customer that is still theirs: written after they last changed their
+   * preferences or onboarding answers. A list written for earlier answers (they answered again, or skipped and then
+   * answered) is not served; they are ranked from the new answers until the model rescores them, seconds later.
+   */
   private async knownTo(modelRunId: string, customerId: string) {
-    return (
-      (await this.prisma.recommendation.count({
+    const [rows, prefs] = await Promise.all([
+      this.prisma.recommendation.aggregate({
         where: { modelRunId, customerId },
-      })) > 0
-    );
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      this.prisma.customerPreference.aggregate({
+        where: { customerId },
+        _max: { updatedAt: true },
+      }),
+    ]);
+    if (!rows._count._all) return false;
+    const written = rows._max.createdAt;
+    const changed = prefs._max.updatedAt;
+    return !changed || !written || written >= changed;
   }
 
   private async latestRun() {

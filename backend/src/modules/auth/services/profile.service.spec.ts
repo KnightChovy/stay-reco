@@ -1,3 +1,4 @@
+import type { ModelRefreshService } from '../../recommendations/model-refresh.service';
 import { BadRequestException } from '@nestjs/common';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import type { PrismaService } from '../../../prisma/prisma.service';
@@ -44,13 +45,15 @@ function createService(avatarUrl: string | null = null) {
   };
   const audit = { log: jest.fn(() => Promise.resolve()) };
   const auth = { me: jest.fn(() => Promise.resolve({ id: ACCOUNT })) };
+  const model = { refresh: jest.fn() };
   const service = new ProfileService(
     prisma as unknown as PrismaService,
     storage as unknown as StorageService,
     audit as unknown as AuditService,
     auth as unknown as AuthService,
+    model as unknown as ModelRefreshService,
   );
-  return { service, update, storage, audit };
+  return { service, update, storage, audit, model };
 }
 
 const expectValidation = async (

@@ -12,9 +12,8 @@ import { OnboardingDialog } from "./OnboardingDialog";
 const QUIET_PATHS = ["/booking", "/login", "/register", "/verify-email", "/reset-password", "/forgot-password"];
 
 /**
- * Shows the first-login preferences dialog to a customer whose onboarding is `NEW` (docs/api/onboarding.md), and
- * keeps it until they finish: it cannot be skipped, since the recommendations of a customer with no stays start from
- * these answers. Mounted by the site Header, so it appears on the first customer page after signing in.
+ * Shows the first-login preferences dialog to a customer whose onboarding is `NEW` (docs/api/onboarding.md), until
+ * they finish or press "Bỏ qua" (their list then comes from guests of their group until they stay somewhere or answer). Mounted by the site Header, so it appears on the first customer page after signing in.
  */
 export function OnboardingGate() {
   const accountId = useAuthStore((state) => state.user?.id ?? null);

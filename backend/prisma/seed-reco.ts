@@ -21,6 +21,8 @@ import { PLATFORM_WALLET_ID } from '../src/modules/wallets/wallet-ledger';
 import { alignDemoLedger } from './seed-demo';
 import { weightedAverage } from '../src/modules/reviews/rating';
 import { basePriceRow } from '../src/modules/rooms/room.mapper';
+import { seedShowcase } from './reco-showcase';
+import { applyPhotos, hotelPhotos } from './reco-photos';
 
 /**
  * Training data for the recommender (`recommender/`), generated rather than collected: the platform has no guests yet.
@@ -806,13 +808,11 @@ async function main() {
   const firstPartner = 'reco.partner01@stayreco.local';
   if (await prisma.userAccount.findUnique({ where: { email: firstPartner } })) {
     console.log(`Reco data: already there (${firstPartner}), skipped`);
-    await writeLedger();
+    await finish();
     return;
   }
 
-  const password = process.env.SEED_DEMO_PASSWORD || 'Demo@123456';
-  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-  const commissionRate = Number(process.env.DEFAULT_COMMISSION_RATE ?? 8);
+  const { password, passwordHash, commissionRate } = await credentials();
   const today = todayInVietnam();
   const now = new Date();
 
@@ -899,12 +899,7 @@ async function main() {
             create: { totalRooms: 10, basePrice: spec.basePrice },
           },
           hotelImages: {
-            create: [1, 2, 3].map((k) => ({
-              imageUrl: `https://picsum.photos/seed/reco-${slug}-${k}/1200/800`,
-              storageKey: `seed/reco-${slug}-${k}`,
-              isCover: k === 1,
-              sortOrder: k - 1,
-            })),
+            create: hotelPhotos(spec.style, spec.city.name, slug),
           },
           hotelProperties: {
             create: toCancellationRows({
@@ -1356,6 +1351,21 @@ async function main() {
       `${reviews.length} reviewed stays, ${noShows} no-shows, ${cancelled} cancelled and refunded, ${upcoming} to come. ` +
       `Password "${password}", e.g. reco.kh001@stayreco.local`,
   );
+  await finish();
+}
+
+async function credentials() {
+  const password = process.env.SEED_DEMO_PASSWORD || 'Demo@123456';
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  const commissionRate = Number(process.env.DEFAULT_COMMISSION_RATE ?? 8);
+  return { password, passwordHash, commissionRate };
+}
+
+/** What runs on a fresh and on an already seeded database: real photos, the demo guests, then the wallet rows. */
+async function finish() {
+  const { passwordHash, commissionRate } = await credentials();
+  await applyPhotos(prisma);
+  await seedShowcase(prisma, passwordHash, commissionRate);
   await writeLedger();
 }
 

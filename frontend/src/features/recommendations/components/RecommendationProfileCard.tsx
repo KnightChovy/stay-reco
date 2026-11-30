@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { EyeOff, Sparkles, TriangleAlert } from "lucide-react";
+import { EyeOff, History, Sparkles, TriangleAlert } from "lucide-react";
 import type { RecommendationProfile, RecommendationQuery, Recommendations } from "@stayreco/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AMENITIES, STYLES } from "@/features/account/lib/preference-options";
@@ -10,6 +10,11 @@ import { cn } from "@/lib/utils";
 
 const styleLabel = (id: string) => STYLES.find((s) => s.id === id)?.title ?? id;
 const amenityLabel = (id: string) => AMENITIES.find((a) => a.id === id)?.label ?? id;
+const PARTY = {
+  SOLO: "Đi một mình",
+  COUPLE: "Đi hai người",
+  GROUP: "Đi cùng gia đình, nhóm",
+} as const;
 
 /**
  * "Hệ thống hiểu bạn thế nào": what the customer's list is built from (`profile` of `GET /me/recommendations`): how
@@ -27,7 +32,7 @@ export function RecommendationProfileCard({
   /** Shows only hotels of this style (the "Xem khách sạn đúng gu" button). */
   onShowStyle?: (style: NonNullable<RecommendationQuery["style"]>) => void;
 }) {
-  const { stays, weights, preferences, excluded, budgetConflict } = profile;
+  const { stays, weights, preferences, excluded, budgetConflict, learned } = profile;
   const liked = [
     ...preferences.travelStyles.map(styleLabel),
     ...preferences.cities,
@@ -42,7 +47,9 @@ export function RecommendationProfileCard({
   // a customer who chose nothing only their trips and guests like them.
   const basis =
     stays === 0
-      ? "Bạn chưa có chuyến đi nào trên StayReco, nên gợi ý dựa trên những gì bạn chọn khi đăng ký."
+      ? liked.length
+        ? "Bạn chưa có chuyến đi nào trên StayReco, nên gợi ý dựa trên những gì bạn chọn khi đăng ký."
+        : "Bạn chưa có chuyến đi nào và chưa chọn sở thích, nên gợi ý dựa trên những nơi khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
       : weights.history >= 0.5
         ? `Gợi ý chủ yếu dựa trên ${stays} chuyến đi bạn đã đánh giá, và những khách có cùng sở thích với bạn.`
         : liked.length
@@ -50,7 +57,10 @@ export function RecommendationProfileCard({
           : `Bạn chưa chọn sở thích nào, nên gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những khách có gu giống bạn.`;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5" aria-labelledby="reco-profile">
+    <section
+      className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5"
+      aria-labelledby="reco-profile"
+    >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
           <Sparkles className="size-5" aria-hidden />
@@ -67,7 +77,10 @@ export function RecommendationProfileCard({
       </div>
 
       {budgetConflict && (
-        <div role="status" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+        <div
+          role="status"
+          className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+        >
           <p className="flex gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
             <span>
@@ -104,30 +117,63 @@ export function RecommendationProfileCard({
       )}
 
       <div className="grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Bạn đã chọn</p>
-          {liked.length ? (
+        {learned ? (
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
+              <History className="size-3.5 text-primary" aria-hidden />
+              Từ {stays} chuyến đi, bạn có xu hướng thích
+            </p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {liked.map((item) => (
-                <li key={item} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+              {[
+                ...learned.styles.map(styleLabel),
+                ...learned.cities,
+                ...(learned.party ? [PARTY[learned.party]] : []),
+                ...(learned.priceRange
+                  ? [
+                      learned.priceRange.from === learned.priceRange.to
+                        ? `Khoảng ${formatMoney(learned.priceRange.from)}/đêm`
+                        : `${formatMoney(learned.priceRange.from)} – ${formatMoney(learned.priceRange.to)}/đêm`,
+                    ]
+                  : []),
+              ].map((item) => (
+                <li key={item} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
                   {item}
                 </li>
               ))}
-              {preferences.pickedHotels > 0 && (
-                <li className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-                  {preferences.pickedHotels} khách sạn bạn đã chọn
-                </li>
-              )}
             </ul>
-          ) : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Bạn chưa chọn gì.{" "}
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Dựa trên {learned.liked} nơi bạn chấm từ 4★.{" "}
               <Link href="/account/preferences" className="font-semibold text-primary hover:underline">
-                Chọn ngay
+                Sửa sở thích
               </Link>
             </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">Bạn đã chọn</p>
+            {liked.length ? (
+              <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                {liked.map((item) => (
+                  <li key={item} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                    {item}
+                  </li>
+                ))}
+                {preferences.pickedHotels > 0 && (
+                  <li className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+                    {preferences.pickedHotels} khách sạn bạn đã chọn
+                  </li>
+                )}
+              </ul>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Bạn chưa chọn gì.{" "}
+                <Link href="/account/preferences" className="font-semibold text-primary hover:underline">
+                  Chọn ngay
+                </Link>
+              </p>
+            )}
+          </div>
+        )}
         <div>
           <p className="flex items-center gap-1 text-xs font-semibold uppercase text-muted-foreground">
             <EyeOff className="size-3.5" aria-hidden /> Không gợi ý lại

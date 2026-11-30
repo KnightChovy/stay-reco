@@ -30,6 +30,7 @@ import {
 import { describeVoucherDiscount } from "@/features/account/lib/rewards-labels";
 import {
   useCompleteOnboarding,
+  useSkipOnboarding,
   useOnboardingHotels,
 } from "../api/recommendation-queries";
 import { ProfileStep } from "./ProfileStep";
@@ -100,8 +101,9 @@ function toInput(picks: Picks): CompleteOnboardingInput {
  * hotels that fit those answers (`GET /me/onboarding/hotels`). Hotels come last so a customer cannot pick one that
  * contradicts what they just said: changing an earlier answer clears the hotels picked, since they were offered for
  * the old answers. At least `ONBOARDING_LIMITS.minPicks` picks finish it and earn the platform's welcome voucher,
- * shown at once. A new customer must finish it (`required`, decided 2026-11-26: the recommendations start from these
- * answers); opened again from /account/preferences it can be closed with "Để sau".
+ * shown at once. A new customer sees it on sign-in (`required`): Escape does not close it, but "Bỏ qua" skips it
+ * (`POST /me/onboarding/skip`, their list then comes from guests of their group until they stay somewhere); opened
+ * again from /account/preferences it can be closed with "Để sau".
  */
 export function OnboardingDialog({
   onboarding,
@@ -112,7 +114,7 @@ export function OnboardingDialog({
   onboarding: Onboarding;
   open: boolean;
   onClose: () => void;
-  /** No "Để sau", and Escape does not close it: only finishing does. */
+  /** "Bỏ qua" (records SKIPPED) instead of "Để sau", and Escape does not close it. */
   required?: boolean;
 }) {
   const options = onboarding.options;
@@ -128,20 +130,25 @@ export function OnboardingDialog({
   const [voucher, setVoucher] = useState<Voucher | null>(null);
   const [done, setDone] = useState(false);
   const complete = useCompleteOnboarding();
+  const skip = useSkipOnboarding();
 
   const step = steps[Math.min(stepIndex, steps.length - 1)].key;
   const isLast = stepIndex >= steps.length - 1;
   const picked = countPicks(picks);
   const enough = picked >= ONBOARDING_LIMITS.minPicks;
-  const busy = complete.isPending;
+  const busy = complete.isPending || skip.isPending;
   const suggestions = useOnboardingHotels(
     toHotelsQuery(picks),
     open && step === "hotels",
   );
 
-  // Only when opened again from /account/preferences: closing records nothing, onboarding cannot be skipped.
+  // Opened again from /account/preferences: closing records nothing.
   const later = () => {
     if (!busy) onClose();
+  };
+  // On sign-in: records SKIPPED, so the screen is not shown again; the account page still offers it.
+  const skipNow = () => {
+    if (!busy) skip.mutate(undefined, { onSuccess: onClose });
   };
 
   const finish = () => {
@@ -424,23 +431,21 @@ export function OnboardingDialog({
                 </div>
 
                 <div className="border-t border-border px-5 py-3">
-                  {complete.error && (
+                  {(complete.error ?? skip.error) && (
                     <p role="alert" className="mb-2 text-sm text-destructive">
-                      {getApiErrorMessage(complete.error)}
+                      {getApiErrorMessage(complete.error ?? skip.error)}
                     </p>
                   )}
                   <div className="flex items-center gap-2">
-                    {!required && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="h-10 px-3"
-                        onClick={later}
-                        disabled={busy}
-                      >
-                        Để sau
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-10 px-3"
+                      onClick={required ? skipNow : later}
+                      disabled={busy}
+                    >
+                      {required ? "Bỏ qua" : "Để sau"}
+                    </Button>
                     <span
                       className="ml-auto hidden text-xs text-muted-foreground sm:inline"
                       aria-live="polite"

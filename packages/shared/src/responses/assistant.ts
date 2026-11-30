@@ -105,6 +105,33 @@ export const recommendationProfileResponseSchema = z
       .describe(
         "Set when no hotel of a chosen style, in the cities picked, is within the budget (20% slack): the list then leads with hotels within budget of other styles, and the screen should say so.",
       ),
+    learned: z
+      .object({
+        liked: z
+          .number()
+          .int()
+          .describe("Hotels the customer rated 4 or more, what this is read from."),
+        styles: z
+          .array(z.string())
+          .describe(
+            "Travel styles (ids of the preferences screen) of at least half of those hotels, most frequent first.",
+          ),
+        cities: z
+          .array(z.string())
+          .describe("Cities of at least two of those hotels, most frequent first (at most three)."),
+        party: z
+          .enum(["SOLO", "COUPLE", "GROUP"])
+          .nullable()
+          .describe("Who they usually travel with, by guests per booking: 1, 2, or 3 and more."),
+        priceRange: z
+          .object({ from: z.number(), to: z.number() })
+          .nullable()
+          .describe("The middle half of what they paid a night, rounded to 100,000 VND."),
+      })
+      .nullable()
+      .describe(
+        "What a regular's own stays say they like, shown in place of what they chose; null below 5 rated stays, below 3 hotels rated 4 or more, or when no style stands out.",
+      ),
     excluded: z.object({
       disliked: z
         .number()

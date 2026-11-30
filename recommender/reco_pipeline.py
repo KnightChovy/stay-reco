@@ -17,7 +17,7 @@ import longtail
 from components import CollaborativeFilter, ContentBasedFilter, DemographicFilter
 from reco_db import fold
 from styles import hotel_styles
-from weights import weights
+from weights import K_USER, weights
 
 HERE = Path(__file__).resolve().parent
 # The paper's protocol: next to this file in the Docker image, a sibling folder in the repository.
@@ -46,6 +46,14 @@ PREF_K = 3
 RANDOM_DRAWS = 30
 LIKED_AGAIN = 4.0
 DISLIKED = 3.0
+# Order of the "Gợi ý cho bạn" list once a guest has stays: their predicted rating, nudged by what they chose, the
+# nudge (in stars) shrinking as the history grows, by (1 - n/(n + K_USER)), the history's own weight. A new guest's
+# list is ordered by what they chose (budget, then style, then city), since that is all there is to go on; a regular's
+# by what their stays say, as feeds of the large platforms do. Search filters are where a guest asks for something
+# else. Not tuned on the evaluation: it scores (guest, hotel) pairs, which this order does not change.
+NUDGE_STYLE = 0.5
+NUDGE_CITY = 0.25
+NUDGE_OVER_BUDGET = 0.5
 
 AMENITY_WORDS = {
     "pool": "hồ bơi", "view": "view biển view sông ban công", "breakfast": "bữa sáng",
@@ -247,6 +255,9 @@ class Scorer:
             if parts:
                 return new + "Hợp sở thích của bạn: " + "; ".join(parts) + "."
             return new + "Mô tả khớp với những gì bạn tìm."
+        if user not in self.demographic.user_demo:
+            # No age, gender or nationality on the profile: the "group" part is every guest's mean for the hotel.
+            return new + "Được nhiều khách StayReco đánh giá cao."
         return new + "Được khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
 
 
@@ -261,9 +272,10 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
     `booked` holds the hotels each customer has a stay coming up or under way at (reco_db.load_booked): those are left
     out, as are hotels they rated below DISLIKED. A hotel they stayed at and liked stays in the list and may come back
     ("Bạn đã ở đây…"); the score decides its place, as for any other hotel. Search shows every hotel anyway. Nothing is
-    removed for taste: hotels of none of the travel styles the customer chose come after the ones that are, hotels
-    outside the cities picked after the ones in them, and a hotel well over the budget per night after all of those,
-    so the list leads with what was asked for and still has the rest.
+    removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels of none
+    of the travel styles chosen after the ones that are, hotels outside the cities picked after the ones in them, and a
+    hotel well over the budget per night after all of those. A customer with stays is ordered by the score, what they
+    chose only nudging it (NUDGE_*), less the more stays there are.
     """
     hotels = scorer.hotels
     if hotels.empty:
@@ -284,15 +296,26 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
         chosen = {s for s in _split(prefs.get("travelStyles")) if s in STYLE_LABELS}
         off_style = (np.array([not (scorer.styles.get(i, set()) & chosen) for i in items])
                      if chosen else np.zeros(len(items), dtype=bool))
-        # np.lexsort sorts by the last key first: within budget, then of a chosen style, then in a city picked, then
-        # by score. Style before city: a resort lover is better served by a resort elsewhere than a kids' club nearby.
-        order = np.lexsort((items, -c["served"], away, off_style, over))
+        n = scorer.user_n.get(user, 0) if user is not None else 0
+        if n == 0:
+            # No stay: what they chose is all there is. np.lexsort sorts by the last key first: within budget, then of
+            # a chosen style, then in a city picked, then by score. Style before city: a resort lover is better served
+            # by a resort elsewhere than a kids' club nearby.
+            key = c["served"]
+            order = np.lexsort((items, -key, away, off_style, over))
+            tiers = (over.astype(int) * 4 + off_style.astype(int) * 2 + away.astype(int))[order]
+        else:
+            # Stays: the score leads, what they chose nudges it, less as the history grows (n / (n + K_USER)).
+            nudge = (1 - n / (n + K_USER)) * (NUDGE_STYLE * ~off_style + NUDGE_CITY * ~away
+                                              - NUDGE_OVER_BUDGET * over.astype(bool))
+            key = c["served"] + nudge
+            order = np.lexsort((items, -key))
+            tiers = np.zeros(len(order), dtype=int)
         if before is not None and user is not None:
             before.update(items[order[:K]].tolist())
-        tiers = (over.astype(int) * 4 + off_style.astype(int) * 2 + away.astype(int))[order]
         tail = ~np.isin(items[order], list(scorer.head))
         tendency = scorer.tendency.get(user, scorer.default_tendency)
-        order = order[longtail.rerank(c["served"][order], tail, tendency, scorer.rerank_lambda, tiers=tiers)][:top_k]
+        order = order[longtail.rerank(key[order], tail, tendency, scorer.rerank_lambda, tiers=tiers)][:top_k]
         for rank, i in enumerate(order, 1):
             yield (user, items[i], float(c["served"][i]), rank,
                    scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i])),

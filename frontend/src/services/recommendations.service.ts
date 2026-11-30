@@ -14,7 +14,11 @@ import type { APIResponse } from "@/types/response.type";
  * feed them, with the platform's welcome voucher (docs/api/onboarding.md).
  */
 
-export type RecommendationParams = { city?: string; limit?: number; style?: RecommendationQuery["style"] };
+export type RecommendationParams = {
+  city?: string;
+  limit?: number;
+  style?: RecommendationQuery["style"];
+};
 
 /** A signed-in customer gets their own list (`/me/...`); everyone else the signed-out one. */
 export async function getRecommendations(params: RecommendationParams, personal: boolean) {
@@ -41,9 +45,14 @@ export async function getOnboardingHotels(query: OnboardingHotelsQuery) {
   return data.data;
 }
 
+/** Skips onboarding: saves only the answer, no preference and no voucher (finishing later still earns it). */
+export async function skipOnboarding() {
+  const { data } = await api.post<APIResponse<Onboarding>>("/me/onboarding/skip");
+  return data.data;
+}
+
 /** Saves the picks as preferences and issues the welcome voucher (once per customer). */
 export async function completeOnboarding(input: CompleteOnboardingInput) {
   const { data } = await api.post<APIResponse<Onboarding>>("/me/onboarding", input);
   return data.data;
 }
-

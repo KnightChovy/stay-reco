@@ -105,6 +105,26 @@ class RecommenderTest(unittest.TestCase):
         self.assertEqual(top_unvisited("resort"), "hotel-6")
         self.assertEqual(top_unvisited("family"), "hotel-7")
 
+    def test_a_regulars_list_follows_their_stays_not_the_style_chosen(self):
+        # Six homestays rated 4.5 and more, then the guest chooses "resort": the list still leads with what their
+        # stays say (a homestay), the resort only nudged up, less the longer the history.
+        texts = [f"homestay ca phe chup anh {i}" for i in range(6)] + [
+            "khu nghi duong ven bien ho boi spa villa", "homestay ca phe chup anh moi"]
+        hotels = hotels_frame(texts)
+        ratings = pd.DataFrame([{"user_id": "guest", "item_id": f"hotel-{i}", "rating": 4.8, "timestamp": i}
+                                for i in range(6)] +
+                               # Guests like this one: the new homestay pleased them, the resort did not.
+                               [{"user_id": f"other-{k}", "item_id": item, "rating": rating, "timestamp": 10 + k}
+                                for k in range(4) for item, rating in (("hotel-0", 4.8), ("hotel-7", 4.8),
+                                                                       ("hotel-6", 2.5))])
+        rows = [row for row in run(ratings, hotels, customer({"travelStyles": "resort"})) if row[0] == "guest"]
+        self.assertNotEqual(rows[0][1], "hotel-6")
+        order = [row[1] for row in rows]
+        self.assertLess(order.index("hotel-7"), order.index("hotel-6"))
+        # A guest with no stay and the same choice gets the resort first: their choice is all there is.
+        fresh = [row[1] for row in run(NO_RATINGS, hotels, customer({"travelStyles": "resort"})) if row[0] == "guest"]
+        self.assertEqual(fresh[0], "hotel-6")
+
     def test_hotels_of_a_chosen_style_lead_and_say_so(self):
         # The kids' club is in the city picked and shares "ho boi" with the guest's amenity; the resort is elsewhere.
         hotels = hotels_frame([

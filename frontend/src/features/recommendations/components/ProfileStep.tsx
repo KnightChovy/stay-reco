@@ -53,7 +53,8 @@ function ProfileForm({
     phone: account.phone ?? "",
     dateOfBirth: profile?.dateOfBirth ?? "",
     gender: (profile?.gender ?? "") as Gender | "",
-    nationality: profile?.nationality ?? "",
+    // Most guests are Vietnamese; filled in so the group the recommendations start from is known (it can be changed).
+    nationality: profile?.nationality ?? "Việt Nam",
   });
   const [errors, setErrors] = useState<FieldErrors>({});
   const update = useUpdateProfile();

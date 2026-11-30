@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { RecommendationsModule } from '../recommendations/recommendations.module';
 import { AuthController } from './auth.controller';
 import { ProfileController } from './profile.controller';
 import { AuthService } from './services/auth.service';
@@ -9,6 +10,8 @@ import { TokenService } from './services/token.service';
 import { VerificationService } from './services/verification.service';
 
 @Module({
+  // Editing a customer's age, gender or nationality rescores their recommendations (their group).
+  imports: [RecommendationsModule],
   controllers: [AuthController, ProfileController],
   providers: [
     AuthService,

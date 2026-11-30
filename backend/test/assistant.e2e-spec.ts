@@ -343,6 +343,7 @@ describe('Recommendations and assistant (e2e)', () => {
           pickedHotels: 1,
         },
         budgetConflict: null,
+        learned: null,
         excluded: { disliked: 0, upcoming: 1 },
       });
 

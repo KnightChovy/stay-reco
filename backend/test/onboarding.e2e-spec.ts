@@ -395,7 +395,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     );
   });
 
-  it('cannot be skipped: a new customer stays NEW until they finish, and still earns the code', async () => {
+  it('can be skipped: saves only the answer, no code, and finishing later still earns it', async () => {
     await hotel();
     const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
 
@@ -403,14 +403,18 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       .api()
       .post('/api/v1/me/onboarding/skip')
       .set(auth(guest.token))
-      .expect(403);
-    expect(skipped.body.code).toBe('ONBOARDING_REQUIRED');
-    const still = await t
-      .api()
-      .get('/api/v1/me/onboarding')
-      .set(auth(guest.token))
       .expect(200);
-    expect(still.body.data.status).toBe('NEW');
+    expect(skipped.body.data.status).toBe('SKIPPED');
+    expect(skipped.body.data.voucher).toBeNull();
+    // Only the answer is saved: no preference the recommender would read.
+    const keys = await t.prisma.customerPreference.findMany({
+      where: { customerId: guest.id },
+      select: { preferenceKey: true },
+    });
+    expect(keys.map((k) => k.preferenceKey).sort()).toEqual([
+      'onboardingAt',
+      'onboardingStatus',
+    ]);
 
     const done = await complete(guest.token, {
       cities: ['Đà Nẵng'],
@@ -418,6 +422,14 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       roomAmenities: ['pool'],
     }).expect(200);
     expect(done.body.data.voucher).not.toBeNull();
+
+    // Once finished, skipping is refused.
+    const again = await t
+      .api()
+      .post('/api/v1/me/onboarding/skip')
+      .set(auth(guest.token))
+      .expect(409);
+    expect(again.body.code).toBe('ONBOARDING_ALREADY_COMPLETED');
   });
 
   it('caps a platform discount at 8 % of the rooms, whatever the code says', async () => {

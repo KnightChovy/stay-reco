@@ -147,6 +147,27 @@ export class OnboardingService {
   }
 
   /**
+   * Skips onboarding: saves only the answer (`SKIPPED`), no preference and no welcome code. The customer is not asked
+   * again on sign-in; the account page still offers the screen, and finishing it later earns the code. Until they stay
+   * somewhere or answer, their list comes from guests of their group (age, gender, nationality). Refused once completed.
+   */
+  async skip(customerId: string, now = new Date()): Promise<Onboarding> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockAccount(tx, customerId);
+      if ((await this.statusOf(tx, customerId)) === 'COMPLETED') {
+        throw alreadyCompleted();
+      }
+      await writePreferences(tx, customerId, {
+        [ONBOARDING_KEYS.status]: 'SKIPPED',
+        [ONBOARDING_KEYS.at]: now.toISOString(),
+      });
+    });
+    // The model's own list (guests of their group) in seconds.
+    this.model.refresh(customerId);
+    return this.get(customerId);
+  }
+
+  /**
    * The hotel step: hotels in the cities picked that fit the style, amenities and views picked, best fit first, so a
    * customer cannot pick a hotel that contradicts what they just said (docs/api/onboarding.md). With no city picked
    * every city counts. A chosen style is required to fit; amenities and views only rank. Hotels whose cheapest night

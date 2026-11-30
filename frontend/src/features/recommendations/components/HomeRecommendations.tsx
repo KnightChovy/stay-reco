@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useAuthStore } from "@/lib/auth-store";
 import { useRecommendations } from "../api/recommendation-queries";
+import { useWaitingForOwnList } from "../lib/pending-list";
 import { RecommendedHotelCard, RecommendedHotelSkeleton } from "./RecommendedHotelCard";
 
 /**
@@ -12,6 +13,8 @@ import { RecommendedHotelCard, RecommendedHotelSkeleton } from "./RecommendedHot
 export function HomeRecommendations() {
   const isCustomer = useAuthStore((state) => state.user?.role === "customer");
   const query = useRecommendations({ limit: 4 });
+  // Just after onboarding the model's own list is seconds away: placeholders until it comes.
+  const waiting = useWaitingForOwnList(query.data?.source, isCustomer);
   const items = query.data?.items ?? [];
   if (query.error || (query.data && items.length === 0)) return null;
 
@@ -32,10 +35,10 @@ export function HomeRecommendations() {
               {query.data?.source === "PREFERENCES"
                 ? "Chọn riêng cho bạn theo những gì bạn vừa chọn."
                 : personalized
-                ? "Chọn riêng cho bạn theo những chuyến đi và sở thích của bạn."
-                : isCustomer
-                  ? "Chọn sở thích để nhận gợi ý riêng cho bạn."
-                  : "Đăng nhập để nhận gợi ý theo sở thích của riêng bạn."}
+                  ? "Chọn riêng cho bạn theo những chuyến đi và sở thích của bạn."
+                  : isCustomer
+                    ? "Chọn sở thích để nhận gợi ý riêng cho bạn."
+                    : "Đăng nhập để nhận gợi ý theo sở thích của riêng bạn."}
             </p>
           </div>
           <Link
@@ -47,7 +50,7 @@ export function HomeRecommendations() {
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {query.isLoading
+          {query.isLoading || waiting
             ? [0, 1, 2, 3].map((item) => <RecommendedHotelSkeleton key={item} />)
             : items.map((hotel) => (
                 <RecommendedHotelCard
