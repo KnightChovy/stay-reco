@@ -33,6 +33,7 @@ import {
   toCancellationRows,
 } from '../src/modules/hotels/hotel.mapper';
 import { basePriceRow, basePriceWhere } from '../src/modules/rooms/room.mapper';
+import { demoPrice } from './demo-price';
 import { byRoomNumber } from '../src/modules/rooms/rooms.service';
 import {
   DEFAULT_CHECK_IN_TIME,
@@ -149,7 +150,7 @@ const PARTNERS: DemoPartner[] = [
               'Phòng hướng biển với ban công riêng nhìn ra vịnh Sơn Trà.',
             maxOccupancy: 2,
             areaSqm: 45,
-            basePrice: 4500000,
+            basePrice: demoPrice(4_500_000),
             beds: [['Giường King', 1]],
             amenities: [
               'Điều hòa',
@@ -173,7 +174,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Bungalow giữa vườn nhiệt đới, có bồn tắm ngoài trời.',
             maxOccupancy: 3,
             areaSqm: 70,
-            basePrice: 7800000,
+            basePrice: demoPrice(7_800_000),
             beds: [
               ['Giường King', 1],
               ['Giường đơn', 1],
@@ -199,7 +200,7 @@ const PARTNERS: DemoPartner[] = [
               'Căn suite hai phòng ngủ cho gia đình, phòng khách rộng.',
             maxOccupancy: 4,
             areaSqm: 95,
-            basePrice: 10500000,
+            basePrice: demoPrice(10_500_000),
             beds: [
               ['Giường King', 1],
               ['Giường đơn', 2],
@@ -247,7 +248,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng đôi gọn gàng, gần biển.',
             maxOccupancy: 2,
             areaSqm: 24,
-            basePrice: 950000,
+            basePrice: demoPrice(950_000),
             beds: [['Giường đôi', 1]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Máy sấy tóc'],
             rooms: [
@@ -292,7 +293,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng hướng sông Hàn, ban công kính nhìn cầu Rồng về đêm.',
             maxOccupancy: 2,
             areaSqm: 32,
-            basePrice: 1850000,
+            basePrice: demoPrice(1_850_000),
             beds: [['Giường King', 1]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Minibar', 'Ban công', 'Máy sấy tóc'],
             rooms: [
@@ -309,7 +310,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Suite góc phố với phòng khách riêng và bàn làm việc.',
             maxOccupancy: 3,
             areaSqm: 55,
-            basePrice: 2950000,
+            basePrice: demoPrice(2_950_000),
             beds: [
               ['Giường King', 1],
               ['Sofa giường', 1],
@@ -351,7 +352,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng đôi nhìn vườn nhiệt đới, yên tĩnh và nhiều cây xanh.',
             maxOccupancy: 2,
             areaSqm: 26,
-            basePrice: 1150000,
+            basePrice: demoPrice(1_150_000),
             beds: [['Giường đôi', 1]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Máy sấy tóc'],
             rooms: [
@@ -366,7 +367,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng hai giường đơn có ban công thoáng, phù hợp bạn bè.',
             maxOccupancy: 2,
             areaSqm: 30,
-            basePrice: 1350000,
+            basePrice: demoPrice(1_350_000),
             beds: [['Giường đơn', 2]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Ban công', 'Máy sấy tóc'],
             rooms: [
@@ -405,7 +406,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Studio mở với cửa sổ lớn nhìn sông, có bếp nhỏ và bàn ăn.',
             maxOccupancy: 2,
             areaSqm: 38,
-            basePrice: 2350000,
+            basePrice: demoPrice(2_350_000),
             beds: [['Giường Queen', 1]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Minibar', 'Bàn làm việc', 'Máy sấy tóc'],
             rooms: [
@@ -455,7 +456,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Villa một phòng ngủ có hiên riêng nhìn vườn nhiệt đới.',
             maxOccupancy: 3,
             areaSqm: 65,
-            basePrice: 3600000,
+            basePrice: demoPrice(3_600_000),
             beds: [['Giường King', 1]],
             amenities: ['Điều hòa', 'TV màn hình phẳng', 'Minibar', 'Bồn tắm', 'Ban công', 'Máy sấy tóc'],
             rooms: [
@@ -472,7 +473,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Suite gia đình hai phòng ngủ, có khu vui chơi nhỏ cho trẻ.',
             maxOccupancy: 4,
             areaSqm: 90,
-            basePrice: 5200000,
+            basePrice: demoPrice(5_200_000),
             beds: [
               ['Giường King', 1],
               ['Giường tầng', 1],
@@ -533,7 +534,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng nhìn ra phố cổ, nội thất gỗ.',
             maxOccupancy: 2,
             areaSqm: 30,
-            basePrice: 2600000,
+            basePrice: demoPrice(2_600_000),
             beds: [['Giường Queen', 1]],
             amenities: [
               'Điều hòa',
@@ -555,7 +556,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng nhìn thẳng ra hồ Hoàn Kiếm.',
             maxOccupancy: 2,
             areaSqm: 38,
-            basePrice: 3900000,
+            basePrice: demoPrice(3_900_000),
             beds: [['Giường King', 1]],
             amenities: [
               'Điều hòa',
@@ -578,7 +579,7 @@ const PARTNERS: DemoPartner[] = [
               'Suite có phòng khách riêng và quyền vào executive lounge.',
             maxOccupancy: 3,
             areaSqm: 65,
-            basePrice: 6500000,
+            basePrice: demoPrice(6_500_000),
             beds: [
               ['Giường King', 1],
               ['Sofa giường', 1],
@@ -645,7 +646,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng nhìn ra sông Sài Gòn và cầu Thủ Thiêm.',
             maxOccupancy: 2,
             areaSqm: 35,
-            basePrice: 3200000,
+            basePrice: demoPrice(3_200_000),
             beds: [['Giường King', 1]],
             amenities: [
               'Điều hòa',
@@ -668,7 +669,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Phòng hai giường đơn, phù hợp công tác.',
             maxOccupancy: 2,
             areaSqm: 35,
-            basePrice: 3000000,
+            basePrice: demoPrice(3_000_000),
             beds: [['Giường đơn', 2]],
             amenities: [
               'Điều hòa',
@@ -689,7 +690,7 @@ const PARTNERS: DemoPartner[] = [
             description: 'Suite góc toà nhà, cửa kính kịch trần nhìn ra sông.',
             maxOccupancy: 4,
             areaSqm: 80,
-            basePrice: 8200000,
+            basePrice: demoPrice(8_200_000),
             beds: [
               ['Giường King', 1],
               ['Sofa giường', 1],
@@ -1125,7 +1126,7 @@ const demoRules = (today: string): [string, string, DemoRule][] => [
       name: 'Tết Đinh Mùi 2027',
       ruleType: 'SEASON',
       adjustmentType: 'SET_PRICE',
-      adjustmentValue: 5500000,
+      adjustmentValue: demoPrice(5_500_000),
       validFrom: '2027-02-03',
       validTo: '2027-02-12',
       priority: 20,
