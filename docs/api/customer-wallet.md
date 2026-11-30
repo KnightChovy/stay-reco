@@ -6,9 +6,9 @@ Status: `BE Done` — merged into `develop`, FE can integrate.
 
 ## Where the money comes from
 
-A customer wallet is filled by **refunds** only. When a hotel approves a cancellation refund, the money moves from the hotel wallet's pending balance to the customer wallet's available balance ([money-rules.md §7.2](../money-rules.md)) — it is not transferred back to a bank account.
+A customer wallet is filled by **refunds** and by **top-ups for a booking** (W4). When a hotel approves a cancellation refund, the money moves from the hotel wallet's pending balance to the customer wallet's available balance ([money-rules.md §7.2](../money-rules.md)) — it is not transferred back to a bank account.
 
-There is no top-up: a customer cannot put money in. So the balance is whatever past cancellations left behind.
+A customer tops up only **to pay a booking** (W4, 2026-11-30): when the balance is short of a booking waiting for payment, the customer transfers the **shortfall** with the booking code, and the wallet then pays the whole booking. There is no "top up any amount" screen and no separate code. See [Topping up a short wallet](#topping-up-a-short-wallet).
 
 The wallet is created on its first movement, so a customer who has never been refunded reads a balance of 0, not a 404.
 
@@ -18,7 +18,35 @@ The wallet is created on its first movement, so a customer who has never been re
 
 The reason is the SePay flow: a transfer is matched against the booking code **and exactly its amount** ([money-rules.md §4](../money-rules.md)). Part payment would make that amount depend on a balance held at booking time, which brings three failures that are easy to hit and hard to recover from — one balance paying two bookings opened in two tabs, a hold expiring without the held money being returned, and a transfer landing after the booking is already gone.
 
-Since the wallet is only ever filled by refunds, and a refund is usually most of a previous booking, a balance normally covers a whole new booking anyway. Part payment can be revisited if customers turn out to be blocked by a small shortfall.
+A wallet that is short is not split between two payments: it is **filled first** (W4), then pays the whole booking, so W1 still holds.
+
+## Topping up a short wallet
+
+**Decision W4 (2026-11-30).** For a customer whose balance is above 0 but below the booking, `Booking.payment.walletTopUp` shows the way out:
+
+```jsonc
+"payment": {
+  "amount": 2000000,                       // the whole booking: transfer this, or…
+  "transferContent": "SR-261130-0842",
+  "qrImageUrl": "https://…amount=2000000…",
+  "walletTopUp": {                         // …only the shortfall; null when the wallet is empty or already covers it
+    "walletBalance": 500000,
+    "amount": 1500000,                     // total − balance
+    "qrImageUrl": "https://…amount=1500000…"   // same account, same content
+  }
+}
+```
+
+What happens when SePay reports a transfer with the booking code **below** the total:
+
+1. The amount is credited to the customer's wallet as `TOPUP` (key `sepay:<transaction>`, so a resent notification credits it once).
+2. If the booking is still `PENDING` and the wallet now covers the **whole** total, the wallet pays it in the same transaction, exactly like `pay-with-wallet`: `CONFIRMED`, invoice `PAID` with method `WALLET`, the confirmation email.
+3. If the wallet is still short, the booking stays `PENDING` and the customer gets a notification (and an email) with the balance and what is still missing; another transfer of the rest finishes it.
+4. If the booking is no longer waiting (the hold expired, it was cancelled), the money **stays in the wallet** for another booking, and the customer is told.
+
+A transfer of exactly the total pays the booking as before; one **above** the total is still left for manual handling. The hotel never sees `walletTopUp` (always null on its side). For testing, `POST /dev/bookings/:id/simulate-payment?amount=1500000` simulates such a transfer.
+
+**What the payment screen should say** (web and mobile): when `walletTopUp` is set, offer the two choices plainly — "Chuyển toàn bộ X" or "Dùng ví (Y) + nạp thêm Z" — and for the second, number the steps: 1. chuyển Z với nội dung `SR-…`; 2. hệ thống cộng Z vào ví; 3. ví đủ thì tự thanh toán trọn đơn. Poll the booking as for a transfer: it turns `CONFIRMED` by itself.
 
 ## What does *not* change
 

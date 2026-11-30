@@ -128,6 +128,8 @@ export const platformCashflowResponseSchema = z
       sepay: z.number().describe('Bookings paid by SePay transfer in the period.'),
       transfers: z.number().int(),
       wallet: z.number().describe('Bookings paid from customer wallets: money already in the bank.'),
+      topUps: z.number().describe('Transfers below a booking total credited to customer wallets in the period (W4).'),
+      topUpCount: z.number().int(),
     }),
     split: z
       .object({
@@ -144,7 +146,9 @@ export const platformCashflowResponseSchema = z
     payoutsPaid: z.object({ count: z.number().int(), amount: z.number() }),
     reconciliation: z
       .object({
-        bankExpected: z.number().describe('SePay received for bookings, all time, minus the withdrawals paid.'),
+        bankExpected: z
+          .number()
+          .describe('SePay received for bookings and wallet top-ups, all time, minus the withdrawals paid.'),
         walletTotal: z.number().describe('Every wallet: available + pending + reserved, now.'),
         difference: z.number(),
       })

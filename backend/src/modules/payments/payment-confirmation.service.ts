@@ -6,6 +6,7 @@ import { AuditAction } from '../audit/audit.service';
 import { recordBookingEvent } from '../bookings/booking-history';
 import { BookingMailer } from '../bookings/booking-mailer';
 import { WalletLedger } from '../wallets/wallet-ledger';
+import { WalletPaymentService } from '../wallets/wallet-payment.service';
 
 /** One incoming transfer, as SePay (or the dev simulator) reports it. */
 export interface PaymentNotice {
@@ -19,6 +20,11 @@ export interface PaymentNotice {
 
 export type PaymentResult =
   | { status: 'CONFIRMED'; bookingId: string }
+  /**
+   * Less than the booking total, credited to the customer's wallet (W4), which still does not cover the booking or the
+   * booking no longer waits for payment. A top-up that completed the balance pays the booking and answers CONFIRMED.
+   */
+  | { status: 'TOPPED_UP'; bookingId: string; walletBalance: number }
   /** This transaction was already processed: nothing changes, the caller answers success. */
   | { status: 'DUPLICATE' }
   | { status: 'UNKNOWN_CODE' }
@@ -29,8 +35,10 @@ export type PaymentResult =
 /**
  * Confirms a booking when a transfer matches its code and exactly its amount (BR-04, decision P7), in one
  * transaction: booking CONFIRMED, invoice PAID, held nights BOOKED, and the full amount credited to the hotel
- * wallet's pending balance (BR-22; commission is taken at check-out). The webhook and the dev simulator both call it;
- * what to do with the other results (log them for manual handling) is up to the caller.
+ * wallet's pending balance (BR-22; commission is taken at check-out). A transfer **below** the total is a wallet
+ * top-up (W4): credited to the customer's wallet, which then pays the whole booking once it covers it. The webhook
+ * and the dev simulator both call it; what to do with the other results (log them for manual handling) is up to the
+ * caller.
  */
 @Injectable()
 export class PaymentConfirmationService {
@@ -38,6 +46,7 @@ export class PaymentConfirmationService {
     private readonly prisma: PrismaService,
     private readonly ledger: WalletLedger,
     private readonly mailer: BookingMailer,
+    private readonly walletPayment: WalletPaymentService,
   ) {}
 
   async confirm(notice: PaymentNotice): Promise<PaymentResult> {
@@ -50,17 +59,22 @@ export class PaymentConfirmationService {
         bookingId: true,
         invoiceNumber: true,
         totalAmount: true,
-        booking: { select: { hotelId: true } },
+        booking: { select: { hotelId: true, customerId: true } },
       },
     });
     if (!invoice) return { status: 'UNKNOWN_CODE' };
     const { bookingId } = invoice;
     const amount = new Prisma.Decimal(notice.amount);
+    if (amount.greaterThan(0) && amount.lessThan(invoice.totalAmount)) {
+      return this.once(idempotencyKey, () =>
+        this.topUp(notice, idempotencyKey, invoice, amount),
+      );
+    }
     if (!invoice.totalAmount.equals(amount)) {
       return { status: 'AMOUNT_MISMATCH', bookingId };
     }
 
-    try {
+    return this.once(idempotencyKey, async () => {
       const result = await this.prisma.$transaction(
         async (tx): Promise<PaymentResult> => {
           // Conditional on PENDING: the expiry job flips the same row, so exactly one of them wins.
@@ -124,6 +138,80 @@ export class PaymentConfirmationService {
         this.mailer.bookingConfirmed(bookingId);
       }
       return result;
+    });
+  }
+
+  /**
+   * W4: the customer transferred less than the booking to fill their wallet and pay the booking from it. The money is
+   * credited whatever happened to the booking meanwhile, so a top-up arriving after the hold expired stays the
+   * customer's. If the booking still waits for payment and the wallet now covers it, the wallet pays the **whole**
+   * booking in the same transaction (W1 unchanged: a booking is never paid in parts).
+   */
+  private async topUp(
+    notice: PaymentNotice,
+    idempotencyKey: string,
+    invoice: {
+      bookingId: string;
+      invoiceNumber: string;
+      totalAmount: Prisma.Decimal;
+      booking: { hotelId: string; customerId: string };
+    },
+    amount: Prisma.Decimal,
+  ): Promise<PaymentResult> {
+    const { bookingId, booking } = invoice;
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const wallet = await this.ledger.customerWallet(tx, booking.customerId);
+      // The credit locks the wallet row until the commit: a "pay with wallet" racing it waits and sees the new balance.
+      await this.ledger.post(tx, {
+        walletId: wallet.walletId,
+        type: 'TOPUP',
+        amount,
+        balance: 'available',
+        idempotencyKey,
+        bookingId,
+        description: `Top-up for ${invoice.invoiceNumber}`,
+      });
+      const topped = await tx.wallet.findUniqueOrThrow({
+        where: { walletId: wallet.walletId },
+        select: { balanceAvailable: true },
+      });
+      const paid =
+        topped.balanceAvailable.greaterThanOrEqualTo(invoice.totalAmount) &&
+        (await this.walletPayment.settle(tx, {
+          customerId: booking.customerId,
+          bookingId,
+          hotelId: booking.hotelId,
+          invoiceNumber: invoice.invoiceNumber,
+          amount: invoice.totalAmount,
+          at: notice.paidAt,
+          actor: null,
+          topUpTransactionId: notice.transactionId,
+        }));
+      const balance = paid
+        ? topped.balanceAvailable.minus(invoice.totalAmount)
+        : topped.balanceAvailable;
+      return { paid, balance: balance.toNumber() };
+    });
+
+    // After the commit, like a transfer confirmation (P10).
+    if (outcome.paid) {
+      this.mailer.bookingConfirmed(bookingId);
+      return { status: 'CONFIRMED', bookingId };
+    }
+    this.mailer.walletToppedUp(bookingId, {
+      amount: amount.toNumber(),
+      walletBalance: outcome.balance,
+    });
+    return { status: 'TOPPED_UP', bookingId, walletBalance: outcome.balance };
+  }
+
+  /** Runs one transaction-writing step of a transfer, answering DUPLICATE when the same transfer raced it. */
+  private async once(
+    idempotencyKey: string,
+    run: () => Promise<PaymentResult>,
+  ): Promise<PaymentResult> {
+    try {
+      return await run();
     } catch (err) {
       // The same transaction processed twice at once: the second insert hits the unique key and is rolled back.
       // A clash on another key (two first payments creating one hotel wallet) is rethrown; SePay retries it.

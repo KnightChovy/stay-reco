@@ -82,7 +82,7 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
 - Two customers booking the last room at the same time: one gets the hold, the other `ROOM_SOLD_OUT`.
 - A hold not paid in time: the booking becomes `EXPIRED`, its invoice `FAILED`, and the rooms are released (a job runs every minute).
 
-**Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking. It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
+**Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking; `?amount=` below the total simulates a wallet top-up instead (W4). It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
 
 **Payment (SePay).** While the booking is `PENDING`, `Booking.payment` holds what the payment page shows:
 
@@ -93,11 +93,12 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
   "amount": 3600000,
   "transferContent": "SR-261022-0842",   // must be copied exactly
   "qrImageUrl": "https://…",              // VietQR image with amount and content filled in
-  "expiresAt": "2026-10-22T10:15:00.000Z"
+  "expiresAt": "2026-10-22T10:15:00.000Z",
+  "walletTopUp": null                      // or { walletBalance, amount, qrImageUrl }: transfer only the shortfall (W4)
 }
 ```
 
-The booking becomes `CONFIRMED` only when SePay reports a transfer with this content and **exactly** this amount (BR-04); there is no "I have paid" button. The confirmation email and the voucher follow. A transfer that matches no booking, or arrives after the hold expired, is logged for manual handling and refunded (see the rules document).
+The booking becomes `CONFIRMED` only when SePay reports a transfer with this content and **exactly** this amount (BR-04), or a smaller transfer that lets the customer's wallet pay the whole booking (`walletTopUp`, [customer-wallet.md](./customer-wallet.md#topping-up-a-short-wallet)); there is no "I have paid" button. The confirmation email and the voucher follow. A transfer that matches no booking, or arrives after the hold expired, is logged for manual handling and refunded (see the rules document).
 
 **My trips** (`GET /me/bookings`). `tab` is one of `upcoming` (default: `PENDING` and `CONFIRMED` not checked in yet), `staying` (`CHECKED_IN`), `completed` (`COMPLETED` and `NO_SHOW`), `cancelled` (`CANCELLED` and `EXPIRED`). `search` matches the booking code, ignoring case. Newest first.
 

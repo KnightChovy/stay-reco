@@ -20,6 +20,7 @@ import { type GuestChanges, loadBookingHistory } from './booking-history';
 
 const detailsSelect = {
   bookingId: true,
+  status: true,
   checkInDate: true,
   checkOutDate: true,
   numGuests: true,
@@ -117,6 +118,41 @@ export class BookingMailer {
         '',
         'Cảm ơn bạn đã đặt phòng qua StayReco.',
       ]);
+    });
+  }
+
+  /**
+   * A transfer below the booking total was credited to the wallet (W4) and the wallet still does not pay the booking:
+   * either it is still short, or the booking stopped waiting for payment and the money stays in the wallet.
+   */
+  walletToppedUp(
+    bookingId: string,
+    topUp: { amount: number; walletBalance: number },
+  ) {
+    return this.safely(bookingId, async (b, out) => {
+      const received = `StayReco đã nhận ${money(topUp.amount)} chuyển khoản với nội dung ${code(b)} và cộng vào ví của bạn. Số dư ví: ${money(topUp.walletBalance)}.`;
+      const lines =
+        b.status === 'PENDING'
+          ? [
+              received,
+              `Đơn ${code(b)} cần ${money(b.totalAmount)}, ví còn thiếu ${money(Number(b.totalAmount) - topUp.walletBalance)}.`,
+              `Hãy chuyển thêm số còn thiếu với cùng nội dung ${code(b)} trước khi hết thời gian giữ phòng; khi ví đủ, đơn được thanh toán trọn bằng ví và xác nhận tự động.`,
+              '',
+              `Xem đơn: ${this.customerLink(b)}`,
+            ]
+          : [
+              received,
+              `Đơn ${code(b)} không còn chờ thanh toán, nên số tiền này vẫn nằm trong ví. Bạn có thể dùng ví để thanh toán trọn một đơn khác.`,
+              '',
+              `Xem đơn: ${this.customerLink(b)}`,
+            ];
+      await this.toCustomer(
+        out,
+        b,
+        `Đã nạp ${money(topUp.amount)} vào ví cho đơn ${code(b)}`,
+        lines,
+        'PAYMENT',
+      );
     });
   }
 

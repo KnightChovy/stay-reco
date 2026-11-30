@@ -184,7 +184,7 @@ function PaymentContent() {
           title={cancelled ? 'Đơn đặt phòng đã huỷ' : 'Đã hết thời gian giữ phòng'}
           description={
             stillChecking
-              ? 'Nếu bạn vừa chuyển khoản, đợi vài giây để hệ thống kiểm tra. Tiền chuyển đến sau khi hết hạn sẽ được hoàn lại cho bạn.'
+              ? 'Nếu bạn vừa chuyển khoản, đợi vài giây để hệ thống kiểm tra. Tiền chuyển đến sau khi hết hạn sẽ được hoàn lại cho bạn; khoản nạp ví vẫn nằm trong ví của bạn.'
               : 'Phòng đã được mở bán lại. Bạn có thể đặt lại cùng ngày nếu còn phòng.'
           }
           action={
@@ -208,6 +208,15 @@ function PaymentContent() {
   }
 
   const total = payment.amount;
+  // Development only: a transfer of the whole total, or of the wallet's shortfall (W4).
+  const simulate = (amount?: number) => {
+    setDevError(null);
+    simulatePayment.mutate(
+      { bookingId: booking.id, amount },
+      { onError: (error) => setDevError(getApiErrorMessage(error, 'Chưa bật PAYMENT_SIMULATOR ở backend.')) },
+    );
+  };
+  const simulating = (amount?: number) => simulatePayment.isPending && simulatePayment.variables?.amount === amount;
 
   return (
     <>
@@ -218,7 +227,7 @@ function PaymentContent() {
           <div>
             <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Thanh toán đơn {booking.code}</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Chuyển {formatMoney(total)} để giữ chắc phòng
+              {payment.walletTopUp ? 'Thanh toán' : 'Chuyển'} {formatMoney(total)} để giữ chắc phòng
             </h1>
           </div>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -235,31 +244,47 @@ function PaymentContent() {
               onCheckNow={() => void bookingQuery.refetch()}
             />
 
-            {booking.paymentStatus === 'UNPAID' && <WalletPayPanel bookingId={booking.id} total={total} />}
+            {booking.paymentStatus === 'UNPAID' && (
+              <WalletPayPanel bookingId={booking.id} bookingCode={booking.code} payment={payment} />
+            )}
 
             {process.env.NODE_ENV !== 'production' && (
               <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3">
                 <p className="mb-2 text-xs font-semibold text-muted-foreground">
                   Chế độ dev · mô phỏng SePay (không cần chuyển khoản thật)
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    simulatePayment.mutate(booking.id, {
-                      onError: (error) => setDevError(getApiErrorMessage(error, 'Chưa bật PAYMENT_SIMULATOR ở backend.')),
-                    })
-                  }
-                  disabled={simulatePayment.isPending}
-                  className="h-10 gap-1.5"
-                >
-                  {simulatePayment.isPending ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                  ) : (
-                    <FlaskConical className="size-4" aria-hidden />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => simulate()}
+                    disabled={simulatePayment.isPending}
+                    className="h-10 gap-1.5"
+                  >
+                    {simulating(undefined) ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                    ) : (
+                      <FlaskConical className="size-4" aria-hidden />
+                    )}
+                    Giả lập thanh toán
+                  </Button>
+                  {payment.walletTopUp && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => simulate(payment.walletTopUp?.amount)}
+                      disabled={simulatePayment.isPending}
+                      className="h-10 gap-1.5"
+                    >
+                      {simulating(payment.walletTopUp.amount) ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
+                      ) : (
+                        <FlaskConical className="size-4" aria-hidden />
+                      )}
+                      Giả lập nạp {formatMoney(payment.walletTopUp.amount)}
+                    </Button>
                   )}
-                  Giả lập thanh toán
-                </Button>
+                </div>
                 {devError && <p className="mt-2 text-xs text-red-700">{devError}</p>}
               </div>
             )}

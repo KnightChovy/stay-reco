@@ -1,5 +1,7 @@
+import { BookingMailer } from '../src/modules/bookings/booking-mailer';
 import { HoldExpiryService } from '../src/modules/bookings/hold-expiry.service';
 import { PaymentConfirmationService } from '../src/modules/payments/payment-confirmation.service';
+import { PlatformStatsService } from '../src/modules/platform/platform-stats.service';
 import { createTestApp } from './helpers';
 
 describe('Payment confirmation (e2e)', () => {
@@ -203,7 +205,7 @@ describe('Payment confirmation (e2e)', () => {
       expect(wallet!.balancePending.toNumber()).toBe(2000000);
     });
 
-    it('confirms nothing for an unknown code or a different amount', async () => {
+    it('confirms nothing for an unknown code or more than the total', async () => {
       const h = await hotel();
       const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await book(customer.token, h.roomTypeId);
@@ -212,7 +214,7 @@ describe('Payment confirmation (e2e)', () => {
         status: 'UNKNOWN_CODE',
       });
       expect(
-        await payments.confirm(notice(booking.code, { amount: 1999999 })),
+        await payments.confirm(notice(booking.code, { amount: 2000001 })),
       ).toEqual({ status: 'AMOUNT_MISMATCH', bookingId: booking.id });
       const stored = await t.prisma.booking.findUniqueOrThrow({
         where: { bookingId: booking.id },
@@ -273,6 +275,219 @@ describe('Payment confirmation (e2e)', () => {
         wallet!.walletTransactions.map((w) => w.balanceAfter.toNumber()),
       ).toEqual([2000000, 4000000]);
       expect(wallet!.balancePending.toNumber()).toBe(4000000);
+    });
+  });
+
+  describe('Topping up a short wallet (W4)', () => {
+    const customerWallet = (customerId: string) =>
+      t.prisma.wallet.findUnique({
+        where: { customerId },
+        include: { walletTransactions: { orderBy: { createdAt: 'asc' } } },
+      });
+    /** Stands in for an earlier refund. */
+    const giveBalance = (customerId: string, amount: number) =>
+      t.prisma.wallet.create({
+        data: { customerId, ownerType: 'CUSTOMER', balanceAvailable: amount },
+      });
+    const payment = async (token: string, bookingId: string) =>
+      (
+        await t
+          .api()
+          .get(`/api/v1/bookings/${bookingId}`)
+          .set(auth(token))
+          .expect(200)
+      ).body.data.payment as {
+        amount: number;
+        walletTopUp: {
+          walletBalance: number;
+          amount: number;
+          qrImageUrl: string;
+        } | null;
+      };
+    const stored = (bookingId: string) =>
+      t.prisma.booking.findUniqueOrThrow({
+        where: { bookingId },
+        include: { invoice: true },
+      });
+
+    it('shows the customer the shortfall to transfer, and nothing to the hotel', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+      expect(
+        (await payment(customer.token, booking.id)).walletTopUp,
+      ).toBeNull();
+
+      await giveBalance(customer.id, 500000);
+      const shown = await payment(customer.token, booking.id);
+      expect(shown.amount).toBe(2000000);
+      expect(shown.walletTopUp).toMatchObject({
+        walletBalance: 500000,
+        amount: 1500000,
+      });
+      const qr = new URL(shown.walletTopUp!.qrImageUrl).searchParams;
+      expect([qr.get('amount'), qr.get('des')]).toEqual([
+        '1500000',
+        booking.code,
+      ]);
+      // The hotel never sees the customer's balance.
+      expect((await payment(h.token, booking.id)).walletTopUp).toBeNull();
+    });
+
+    it('credits a transfer below the total, then pays the whole booking from the wallet once it covers it', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+
+      expect(
+        await payments.confirm(
+          notice(booking.code, { amount: 800000, transactionId: 'top-1' }),
+        ),
+      ).toEqual({
+        status: 'TOPPED_UP',
+        bookingId: booking.id,
+        walletBalance: 800000,
+      });
+      const waiting = await stored(booking.id);
+      expect([waiting.status, waiting.invoice!.paymentStatus]).toEqual([
+        'PENDING',
+        'UNPAID',
+      ]);
+      expect(
+        (await payment(customer.token, booking.id)).walletTopUp,
+      ).toMatchObject({ walletBalance: 800000, amount: 1200000 });
+      expect(
+        await t.prisma.wallet.count({ where: { hotelId: h.hotelId } }),
+      ).toBe(0);
+
+      expect(
+        await payments.confirm(
+          notice(booking.code, { amount: 1200000, transactionId: 'top-2' }),
+        ),
+      ).toEqual({ status: 'CONFIRMED', bookingId: booking.id });
+      const paid = await stored(booking.id);
+      expect([
+        paid.status,
+        paid.invoice!.paymentStatus,
+        paid.invoice!.paymentMethod,
+      ]).toEqual(['CONFIRMED', 'PAID', 'WALLET']);
+      expect(
+        await t.prisma.roomCalendars.count({
+          where: { bookingId: booking.id, status: 'BOOKED' },
+        }),
+      ).toBe(2);
+
+      const wallet = await customerWallet(customer.id);
+      expect(wallet!.balanceAvailable.toNumber()).toBe(0);
+      expect(
+        wallet!.walletTransactions.map((w) => [
+          w.type,
+          w.amount.toNumber(),
+          w.idempotencyKey,
+        ]),
+      ).toEqual([
+        ['TOPUP', 800000, 'sepay:top-1'],
+        ['TOPUP', 1200000, 'sepay:top-2'],
+        ['BOOKING_PAYMENT', -2000000, `wallet:${booking.id}:customer`],
+      ]);
+      const hotelSide = await hotelWallet(h.hotelId);
+      expect(hotelSide!.balancePending.toNumber()).toBe(2000000);
+
+      // The bank received the two top-ups; every wallet together holds the same.
+      const today = day(0);
+      const cash = await t.app
+        .get(PlatformStatsService)
+        .cashflow({ from: today, to: today });
+      expect(cash.received).toMatchObject({
+        sepay: 0,
+        wallet: 2000000,
+        topUps: 2000000,
+        topUpCount: 2,
+      });
+      expect(cash.reconciliation).toEqual({
+        bankExpected: 2000000,
+        walletTotal: 2000000,
+        difference: 0,
+      });
+    });
+
+    it('adds the top-up to a balance the customer already had', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+      await giveBalance(customer.id, 500000);
+
+      // One transfer of the shortfall shown on the payment page is enough.
+      const res = await t
+        .api()
+        .post(
+          `/api/v1/dev/bookings/${booking.id}/simulate-payment?amount=1500000`,
+        )
+        .set(auth(customer.token))
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        status: 'CONFIRMED',
+        paymentStatus: 'PAID',
+        invoice: { paymentMethod: 'WALLET' },
+      });
+      expect(
+        (await customerWallet(customer.id))!.balanceAvailable.toNumber(),
+      ).toBe(0);
+    });
+
+    it('keeps a top-up that arrives after the hold expired in the wallet, and tells the customer', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+      await t.prisma.roomCalendars.updateMany({
+        where: { bookingId: booking.id },
+        data: { holdExpiresAt: new Date(Date.now() - 1000) },
+      });
+      await t.app.get(HoldExpiryService).expireDue();
+
+      expect(
+        await payments.confirm(
+          notice(booking.code, { amount: 800000, transactionId: 'late-top' }),
+        ),
+      ).toEqual({
+        status: 'TOPPED_UP',
+        bookingId: booking.id,
+        walletBalance: 800000,
+      });
+      expect((await stored(booking.id)).status).toBe('EXPIRED');
+      expect(
+        (await customerWallet(customer.id))!.balanceAvailable.toNumber(),
+      ).toBe(800000);
+
+      await t.app.get(BookingMailer).idle();
+      const [notification] = await t.prisma.notification.findMany({
+        where: { userAccountId: customer.id },
+      });
+      expect(notification).toMatchObject({
+        type: 'PAYMENT',
+        title: `Đã nạp 800.000 ₫ vào ví cho đơn ${booking.code}`,
+      });
+      expect(notification.message).toContain('không còn chờ thanh toán');
+    });
+
+    it('credits a resent top-up once', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+      const top = notice(booking.code, {
+        amount: 300000,
+        transactionId: 'again',
+      });
+
+      expect(
+        (await Promise.all([payments.confirm(top), payments.confirm(top)]))
+          .map((r) => r.status)
+          .sort(),
+      ).toEqual(['DUPLICATE', 'TOPPED_UP']);
+      expect((await payments.confirm(top)).status).toBe('DUPLICATE');
+      const wallet = await customerWallet(customer.id);
+      expect(wallet!.walletTransactions).toHaveLength(1);
+      expect(wallet!.balanceAvailable.toNumber()).toBe(300000);
     });
   });
 });

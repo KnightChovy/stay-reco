@@ -22,8 +22,9 @@ const MAX_RAW_PAYLOAD = 4000;
 
 /**
  * SePay's webhook for every bank transaction on the platform account (decision P7, money-rules §4). Incoming
- * transfers carrying a booking code and exactly its amount confirm the booking through `PaymentConfirmationService`;
- * anything else is written to `audit_log` for the team to handle by hand (SRS 3.5.4, 3.5.5). Every notification that
+ * transfers carrying a booking code and exactly its amount confirm the booking through `PaymentConfirmationService`,
+ * and those below it top up the customer's wallet, which pays the booking once it covers it (W4); anything else is
+ * written to `audit_log` for the team to handle by hand (SRS 3.5.4, 3.5.5). Every notification that
  * passed the API key check is answered with success, so SePay does not resend what was already handled.
  */
 @Injectable()
@@ -100,6 +101,11 @@ export class SepayWebhookService {
       case 'CONFIRMED':
         this.logger.log(`Booking ${code} paid (SePay ${transaction.id})`);
         return 'CONFIRMED';
+      case 'TOPPED_UP':
+        this.logger.log(
+          `Top-up for ${code} credited to the wallet (SePay ${transaction.id})`,
+        );
+        return 'TOPPED_UP';
       case 'DUPLICATE':
         return 'DUPLICATE';
       case 'UNKNOWN_CODE':

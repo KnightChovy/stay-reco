@@ -50,8 +50,9 @@ export function PendingRefundsCard({ bookings }: { bookings: BookingSummary[] })
   );
 }
 
-/** A booking waiting for payment that the balance covers: the payment page offers "Thanh toán bằng ví". */
-export function PayWithWalletHint({ booking }: { booking: BookingSummary }) {
+/** A booking waiting for payment that the wallet pays: at once, or once the shortfall is topped up (W4). */
+export function PayWithWalletHint({ booking, balance }: { booking: BookingSummary; balance: number }) {
+  const shortfall = booking.totalAmount - balance;
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
@@ -59,7 +60,10 @@ export function PayWithWalletHint({ booking }: { booking: BookingSummary }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">Đơn #{booking.code} đang chờ thanh toán</p>
           <p className="text-sm text-muted-foreground">
-            {booking.hotel.name} · {formatMoney(booking.totalAmount)}. Số dư ví của bạn đủ để trả toàn bộ đơn này.
+            {booking.hotel.name} · {formatMoney(booking.totalAmount)}.{' '}
+            {shortfall > 0
+              ? `Ví còn thiếu ${formatMoney(shortfall)}: nạp thêm số này với mã đơn, ví sẽ tự trả trọn đơn.`
+              : 'Số dư ví của bạn đủ để trả toàn bộ đơn này.'}
           </p>
         </div>
       </div>
@@ -67,7 +71,7 @@ export function PayWithWalletHint({ booking }: { booking: BookingSummary }) {
         href={`/booking/payment?id=${booking.id}`}
         className={cn(buttonVariants(), 'h-10 w-full shrink-0 px-5 sm:w-auto')}
       >
-        Thanh toán bằng ví
+        {shortfall > 0 ? 'Nạp thêm và thanh toán' : 'Thanh toán bằng ví'}
       </Link>
     </div>
   );
