@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation } from '@tanstack/react-query';
 import type { CustomerProfile, Gender, UpdateProfileInput } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
+import { BirthdayInput } from '@/components/ui/birthday-input';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { formatDate, parseDate } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { deleteAvatar, updateProfile, uploadAvatar } from '@/services/auth.service';
 import { pickImageForm } from '@/lib/pick-image';
@@ -44,7 +44,7 @@ export default function EditProfileScreen() {
 
   const [fullName, setFullName] = useState(account?.fullName ?? '');
   const [phone, setPhone] = useState(account?.phone ?? '');
-  const [birthday, setBirthday] = useState(profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : '');
+  const [birthday, setBirthday] = useState(profile?.dateOfBirth ?? '');
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
   const [nationality, setNationality] = useState(profile?.nationality ?? '');
   const [error, setError] = useState('');
@@ -79,9 +79,9 @@ export default function EditProfileScreen() {
     if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.');
     const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.replace(/\s/g, '') || null };
     if (isCustomer) {
-      const dateOfBirth = parseDate(birthday);
-      if (dateOfBirth === undefined) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');
-      Object.assign(payload, { dateOfBirth, gender, nationality: nationality.trim() || null });
+      // Chỉ web còn gõ tay được nên mới có chuỗi sai dạng.
+      if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');
+      Object.assign(payload, { dateOfBirth: birthday || null, gender, nationality: nationality.trim() || null });
     }
     setError('');
     save.mutate(payload);
@@ -153,14 +153,7 @@ export default function EditProfileScreen() {
           <>
             <SectionTitle icon="hotel" title="THÔNG TIN BỔ SUNG" />
             <View className="gap-4 rounded-lg bg-surface-container-lowest p-4 shadow-card">
-              <Input
-                label="Ngày sinh"
-                icon="cake"
-                placeholder="DD/MM/YYYY"
-                keyboardType="numbers-and-punctuation"
-                value={birthday}
-                onChangeText={setBirthday}
-              />
+              <BirthdayInput label="Ngày sinh" value={birthday} onChange={setBirthday} />
               <View className="gap-1.5">
                 <Text variant="label" weight="semibold">
                   Giới tính

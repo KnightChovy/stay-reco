@@ -113,7 +113,12 @@ apiService.interceptors.response.use(
 /** Config cho request gửi FormData: ghi đè Content-Type JSON mặc định (nếu không axios đổi form thành JSON), nới timeout cho ảnh. */
 export const multipart = { headers: { "Content-Type": "multipart/form-data" }, timeout: 60000 };
 
-/** Thông báo lỗi backend (`message` trong body) hoặc câu dự phòng khi mất mạng. */
+/** Thông báo lỗi backend (`message` trong body) hoặc câu dự phòng khi mất mạng / lỗi hệ thống. */
 export function apiErrorMessage(error: unknown, fallback: string) {
-  return (isAxiosError(error) && (error.response?.data as { message?: string } | undefined)?.message) || fallback;
+  const res = isAxiosError(error) ? error.response : undefined;
+  const message = (res?.data as { message?: string } | undefined)?.message;
+  // Lỗi của framework (route không có "Cannot GET …", 5xx) là tiếng Anh nội bộ, khách không nên thấy.
+  if (res && res.status < 500 && message && !message.startsWith("Cannot ")) return message;
+  if (__DEV__) console.warn("[api]", res?.status ?? "network", res?.config.url ?? "", message ?? error);
+  return fallback;
 }

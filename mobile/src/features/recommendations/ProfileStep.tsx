@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { updateProfileSchema, type CustomerProfile, type Gender } from '@stayreco/shared';
+import { BirthdayInput } from '@/components/ui/birthday-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { formatDate, parseDate } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { updateProfile } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -22,7 +22,8 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
   const account = useAuthStore((st) => st.account);
   const profile = (account?.profile ?? null) as CustomerProfile | null;
   const [phone, setPhone] = useState(account?.phone ?? '');
-  const [birthday, setBirthday] = useState(profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : '');
+  // "YYYY-MM-DD", dạng backend nhận.
+  const [birthday, setBirthday] = useState(profile?.dateOfBirth ?? '');
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
   const [nationality, setNationality] = useState(profile?.nationality ?? '');
   const [error, setError] = useState('');
@@ -40,9 +41,8 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
     if (save.isPending) return;
     const cleanPhone = phone.replace(/\s/g, '');
     if (!cleanPhone) return setError('Vui lòng nhập số điện thoại.');
-    const dateOfBirth = parseDate(birthday);
-    if (!dateOfBirth) return setError(dateOfBirth === null ? 'Vui lòng nhập ngày sinh.' : 'Ngày sinh cần theo dạng DD/MM/YYYY.');
-    const parsed = updateProfileSchema.safeParse({ phone: cleanPhone, dateOfBirth, gender, nationality: nationality.trim() || null });
+    if (!birthday) return setError('Vui lòng chọn ngày sinh.');
+    const parsed = updateProfileSchema.safeParse({ phone: cleanPhone, dateOfBirth: birthday, gender, nationality: nationality.trim() || null });
     if (!parsed.success) {
       const field = parsed.error.issues[0]?.path[0];
       return setError(field === 'phone' ? 'Số điện thoại không hợp lệ.' : field === 'dateOfBirth' ? 'Ngày sinh không hợp lệ.' : 'Vui lòng kiểm tra lại thông tin.');
@@ -55,15 +55,7 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
     <>
       <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <Input label="Số điện thoại *" icon="call" placeholder="0912345678" keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
-        <Input
-          label="Ngày sinh *"
-          icon="cake"
-          placeholder="DD/MM/YYYY"
-          keyboardType="numbers-and-punctuation"
-          autoComplete="birthdate-full"
-          value={birthday}
-          onChangeText={setBirthday}
-        />
+        <BirthdayInput label="Ngày sinh *" value={birthday} onChange={setBirthday} />
         <View className="gap-1.5">
           <Text variant="label" weight="semibold">
             Giới tính
