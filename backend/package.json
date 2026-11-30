@@ -28,6 +28,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed:reco": "tsx prisma/seed-reco.ts",
+    "db:seed:marketing": "tsx prisma/seed-marketing-demo.ts",
     "db:studio": "prisma studio",
     "postinstall": "npm run shared:build && prisma generate"
   },
