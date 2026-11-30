@@ -1,133 +1,134 @@
 import type { AxiosError } from "axios";
 import type { z } from "@stayreco/shared";
 import type { APIError } from "@/types/response.type";
+import i18n from "@/i18n";
 
 /** Field path ("legal.taxCode", "documents.0.fileId") → message shown under the input. */
 export type FieldErrors = Record<string, string>;
 
-/** Vietnamese messages for the error codes the partner screens can receive (docs/api-guide.md §4.3). */
-const errorMessages: Record<string, string> = {
-  VALIDATION_ERROR: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường được đánh dấu.",
-  BAD_REQUEST: "Yêu cầu không hợp lệ.",
-  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
-  NOT_FOUND: "Không tìm thấy dữ liệu.",
-  CONFLICT: "Dữ liệu đã thay đổi. Vui lòng tải lại và thử lại.",
-  TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh. Vui lòng thử lại sau.",
-  INTERNAL_ERROR: "Máy chủ gặp sự cố. Vui lòng thử lại sau.",
-  SERVICE_UNAVAILABLE: "Dịch vụ tạm thời gián đoạn, vui lòng thử lại.",
-  AUTH_EMAIL_TAKEN: "Email này đã được sử dụng.",
-  AUTH_WRONG_PASSWORD: "Mật khẩu hiện tại không đúng.",
-  AUTH_SESSION_NOT_FOUND: "Phiên đăng nhập không còn tồn tại. Danh sách đã được tải lại.",
-  AUTH_TOKEN_INVALID: "Liên kết không hợp lệ hoặc đã hết hạn. Vui lòng liên hệ người đã mời bạn để gửi lại.",
-  AUTH_INVITATION_ACCEPTED: "Lời mời này đã được chấp nhận. Vui lòng đăng nhập.",
-  HOTEL_NOT_FOUND: "Không tìm thấy khách sạn.",
-  PARTNER_SUSPENDED: "Tài khoản đối tác đang bị tạm ngưng: bạn chỉ có thể xem dữ liệu, không thể tạo hoặc chỉnh sửa.",
-  HOTEL_STATUS_CONFLICT: "Trạng thái hiện tại của khách sạn không cho phép thao tác này.",
-  ROOM_TYPE_NOT_FOUND: "Không tìm thấy loại phòng. Danh sách đã được tải lại.",
-  ROOM_NOT_FOUND: "Không tìm thấy phòng. Danh sách đã được tải lại.",
-  ROOM_NUMBER_TAKEN: "Số phòng này đã tồn tại trong khách sạn.",
-  ROOM_LIMIT_REACHED: "Đã đạt giới hạn số phòng. Hãy kiểm tra cấu hình phòng của khách sạn.",
-  ROOM_TYPE_IN_USE: "Loại phòng vẫn còn phòng hoặc booking. Hãy xoá các phòng trước.",
-  ROOM_NOT_LOCKABLE: "Không thể đổi trạng thái: phòng đang có khách hoặc không ở trạng thái khoá.",
-  STAFF_NOT_FOUND: "Không tìm thấy nhân viên. Danh sách đã được tải lại.",
-  STAFF_STATUS_CONFLICT: "Trạng thái nhân viên đã thay đổi. Danh sách đã được tải lại.",
-  VERIFICATION_PENDING: "Khách sạn đã có hồ sơ đang chờ thẩm định.",
-  VERIFICATION_DOCUMENTS_MISSING: "Còn thiếu tài liệu bắt buộc (giấy phép kinh doanh, PCCC, an ninh trật tự).",
-  VERIFICATION_NOT_FOUND: "Không tìm thấy hồ sơ hoặc tài liệu.",
-  VERIFICATION_ALREADY_DECIDED: "Hồ sơ đã được một quản lý khác xử lý. Hồ sơ đã được tải lại.",
-  UPLOAD_INVALID_FILE: "Tệp không hợp lệ: sai định dạng, quá 10 MB hoặc bị hỏng.",
-  REPORT_ALREADY_RAISED: "Bạn đã báo cáo nội dung này rồi. Quản lý StayReco sẽ xem xét.",
-  REVIEW_IMAGE_REPORTED: "Ảnh đang bị báo cáo nên chưa xoá được cho tới khi quản lý StayReco xử lý xong.",
-  REVIEW_IMAGE_NOT_FOUND: "Không tìm thấy ảnh này; có thể ảnh đã bị xoá.",
-  UPLOAD_UNAVAILABLE: "Tải tệp tạm thời không khả dụng. Vui lòng thử lại sau.",
-  IMAGE_NOT_FOUND: "Không tìm thấy ảnh. Danh sách đã được tải lại.",
-  IMAGE_LIMIT_REACHED: "Đã đạt tối đa 30 ảnh. Hãy xoá bớt ảnh trước khi thêm.",
-  PRICING_RULE_NOT_FOUND: "Không tìm thấy luật giá. Danh sách đã được tải lại.",
-  AVAILABILITY_BELOW_BOOKED: "Một số ngày không còn đủ phòng trống để mở bán số lượng này.",
-  BOOKING_NOT_FOUND: "Không tìm thấy booking. Danh sách đã được tải lại.",
-  BOOKING_STATUS_CONFLICT: "Trạng thái booking đã thay đổi. Danh sách đã được tải lại.",
-  REFUND_STATUS_CONFLICT: "Yêu cầu hoàn tiền đã được xử lý. Danh sách đã được tải lại.",
-  DISPUTE_NOT_ALLOWED: "Chưa thể báo sự cố cho đơn này lúc này.",
-  DISPUTE_EXISTS: "Đơn này đã được báo sự cố. Mỗi đơn chỉ báo một lần.",
-  DISPUTE_NOT_FOUND: "Không tìm thấy khiếu nại.",
-  DISPUTE_STATUS_CONFLICT: "Khiếu nại vừa thay đổi (đã phân xử, đã giải trình hoặc không còn chờ bổ sung). Tải lại để xem.",
-  CHECK_IN_NOT_OPEN: "Chưa đến thời gian check-in của đơn này (từ ngày nhận phòng đến trước ngày trả phòng).",
-  CHECK_OUT_NOT_ALLOWED: "Đơn này chưa ở trạng thái có thể check-out.",
-  REFUND_DECISION_PENDING: "Đơn đang chờ xử lý yêu cầu hoàn tiền. Hãy xử lý hoàn tiền trước.",
-  ROOM_NOT_ASSIGNABLE: "Phòng đã chọn không còn trống hoặc không đúng hạng phòng. Vui lòng chọn lại.",
-  NO_SHOW_NOT_ALLOWED: "Chỉ có thể đánh dấu khách không đến sau ngày nhận phòng.",
-  VOUCHER_INVALID: "Mã QR voucher không hợp lệ hoặc đã bị chỉnh sửa.",
-  ROOM_STATUS_CONFLICT: "Trạng thái phòng đã thay đổi. Danh sách đã được tải lại.",
-  CHANGE_REQUEST_STATUS_CONFLICT: "Yêu cầu đổi thông tin đã được xử lý hoặc đã đóng. Booking đã được tải lại.",
+/** Error codes with a message in `common:errors.codes`  the partner screens can receive (docs/api-guide.md §4.3). */
+const errorCodes: Record<string, string> = {
+  VALIDATION_ERROR: "VALIDATION_ERROR",
+  BAD_REQUEST: "BAD_REQUEST",
+  FORBIDDEN: "FORBIDDEN",
+  NOT_FOUND: "NOT_FOUND",
+  CONFLICT: "CONFLICT",
+  TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
+  INTERNAL_ERROR: "INTERNAL_ERROR",
+  SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
+  AUTH_EMAIL_TAKEN: "AUTH_EMAIL_TAKEN",
+  AUTH_WRONG_PASSWORD: "AUTH_WRONG_PASSWORD",
+  AUTH_SESSION_NOT_FOUND: "AUTH_SESSION_NOT_FOUND",
+  AUTH_TOKEN_INVALID: "AUTH_TOKEN_INVALID",
+  AUTH_INVITATION_ACCEPTED: "AUTH_INVITATION_ACCEPTED",
+  HOTEL_NOT_FOUND: "HOTEL_NOT_FOUND",
+  PARTNER_SUSPENDED: "PARTNER_SUSPENDED",
+  HOTEL_STATUS_CONFLICT: "HOTEL_STATUS_CONFLICT",
+  ROOM_TYPE_NOT_FOUND: "ROOM_TYPE_NOT_FOUND",
+  ROOM_NOT_FOUND: "ROOM_NOT_FOUND",
+  ROOM_NUMBER_TAKEN: "ROOM_NUMBER_TAKEN",
+  ROOM_LIMIT_REACHED: "ROOM_LIMIT_REACHED",
+  ROOM_TYPE_IN_USE: "ROOM_TYPE_IN_USE",
+  ROOM_NOT_LOCKABLE: "ROOM_NOT_LOCKABLE",
+  STAFF_NOT_FOUND: "STAFF_NOT_FOUND",
+  STAFF_STATUS_CONFLICT: "STAFF_STATUS_CONFLICT",
+  VERIFICATION_PENDING: "VERIFICATION_PENDING",
+  VERIFICATION_DOCUMENTS_MISSING: "VERIFICATION_DOCUMENTS_MISSING",
+  VERIFICATION_NOT_FOUND: "VERIFICATION_NOT_FOUND",
+  VERIFICATION_ALREADY_DECIDED: "VERIFICATION_ALREADY_DECIDED",
+  UPLOAD_INVALID_FILE: "UPLOAD_INVALID_FILE",
+  REPORT_ALREADY_RAISED: "REPORT_ALREADY_RAISED",
+  REVIEW_IMAGE_REPORTED: "REVIEW_IMAGE_REPORTED",
+  REVIEW_IMAGE_NOT_FOUND: "REVIEW_IMAGE_NOT_FOUND",
+  UPLOAD_UNAVAILABLE: "UPLOAD_UNAVAILABLE",
+  IMAGE_NOT_FOUND: "IMAGE_NOT_FOUND",
+  IMAGE_LIMIT_REACHED: "IMAGE_LIMIT_REACHED",
+  PRICING_RULE_NOT_FOUND: "PRICING_RULE_NOT_FOUND",
+  AVAILABILITY_BELOW_BOOKED: "AVAILABILITY_BELOW_BOOKED",
+  BOOKING_NOT_FOUND: "BOOKING_NOT_FOUND",
+  BOOKING_STATUS_CONFLICT: "BOOKING_STATUS_CONFLICT",
+  REFUND_STATUS_CONFLICT: "REFUND_STATUS_CONFLICT",
+  DISPUTE_NOT_ALLOWED: "DISPUTE_NOT_ALLOWED",
+  DISPUTE_EXISTS: "DISPUTE_EXISTS",
+  DISPUTE_NOT_FOUND: "DISPUTE_NOT_FOUND",
+  DISPUTE_STATUS_CONFLICT: "DISPUTE_STATUS_CONFLICT",
+  CHECK_IN_NOT_OPEN: "CHECK_IN_NOT_OPEN",
+  CHECK_OUT_NOT_ALLOWED: "CHECK_OUT_NOT_ALLOWED",
+  REFUND_DECISION_PENDING: "REFUND_DECISION_PENDING",
+  ROOM_NOT_ASSIGNABLE: "ROOM_NOT_ASSIGNABLE",
+  NO_SHOW_NOT_ALLOWED: "NO_SHOW_NOT_ALLOWED",
+  VOUCHER_INVALID: "VOUCHER_INVALID",
+  ROOM_STATUS_CONFLICT: "ROOM_STATUS_CONFLICT",
+  CHANGE_REQUEST_STATUS_CONFLICT: "CHANGE_REQUEST_STATUS_CONFLICT",
   // Phase 4: discounts, points, wallet, reviews (docs/api/promotions.md, loyalty.md, customer-wallet.md, reviews.md).
-  BOOKING_PRICE_CHANGED: "Giá đã thay đổi so với lúc bạn xem. Tổng tiền đã được cập nhật, vui lòng kiểm tra lại.",
-  ROOM_SOLD_OUT: "Hạng phòng đã hết trong những ngày này. Vui lòng chọn hạng phòng khác.",
-  VOUCHER_NOT_FOUND: "Mã giảm giá không tồn tại hoặc không thuộc tài khoản của bạn.",
-  VOUCHER_ALREADY_USED: "Mã giảm giá này đã được dùng cho một đặt phòng khác.",
-  VOUCHER_EXPIRED: "Mã giảm giá đã hết hạn hoặc chương trình đã kết thúc.",
-  VOUCHER_NOT_APPLICABLE: "Mã giảm giá không áp dụng cho khách sạn này hoặc đơn chưa đạt giá trị tối thiểu.",
-  LOYALTY_PROGRAM_NOT_FOUND: "Chương trình điểm thưởng StayMiles hiện chưa hoạt động.",
-  LOYALTY_POINTS_INSUFFICIENT: "Bạn không đủ điểm StayMiles để dùng số điểm này.",
-  WALLET_INSUFFICIENT: "Số dư ví không đủ để thanh toán toàn bộ đơn. Vui lòng chuyển khoản.",
-  REVIEW_NOT_FOUND: "Không tìm thấy đánh giá. Danh sách đã được tải lại.",
-  REVIEW_NOT_ALLOWED: "Chuyến đi chưa hoàn tất hoặc chưa chấm đủ mọi tiêu chí nên chưa thể gửi đánh giá.",
-  REVIEW_ALREADY_EXISTS: "Bạn đã đánh giá chuyến đi này rồi.",
-  REVIEW_WINDOW_CLOSED: "Đã quá thời hạn đánh giá chuyến đi này.",
-  RATING_CRITERION_NOT_FOUND: "Tiêu chí chấm điểm không còn tồn tại. Vui lòng tải lại trang.",
+  BOOKING_PRICE_CHANGED: "BOOKING_PRICE_CHANGED",
+  ROOM_SOLD_OUT: "ROOM_SOLD_OUT",
+  VOUCHER_NOT_FOUND: "VOUCHER_NOT_FOUND",
+  VOUCHER_ALREADY_USED: "VOUCHER_ALREADY_USED",
+  VOUCHER_EXPIRED: "VOUCHER_EXPIRED",
+  VOUCHER_NOT_APPLICABLE: "VOUCHER_NOT_APPLICABLE",
+  LOYALTY_PROGRAM_NOT_FOUND: "LOYALTY_PROGRAM_NOT_FOUND",
+  LOYALTY_POINTS_INSUFFICIENT: "LOYALTY_POINTS_INSUFFICIENT",
+  WALLET_INSUFFICIENT: "WALLET_INSUFFICIENT",
+  REVIEW_NOT_FOUND: "REVIEW_NOT_FOUND",
+  REVIEW_NOT_ALLOWED: "REVIEW_NOT_ALLOWED",
+  REVIEW_ALREADY_EXISTS: "REVIEW_ALREADY_EXISTS",
+  REVIEW_WINDOW_CLOSED: "REVIEW_WINDOW_CLOSED",
+  RATING_CRITERION_NOT_FOUND: "RATING_CRITERION_NOT_FOUND",
   // Phase 5: AI marketing (docs/api/marketing.md).
-  AI_UNAVAILABLE: "Trợ lý viết AI chưa được cấu hình trên máy chủ (thiếu khoá Gemini) hoặc tạm thời không phản hồi.",
-  AI_BUDGET_EXCEEDED: "Khách sạn đã dùng hết ngân sách AI của tháng này. Ngân sách được làm mới vào đầu tháng sau.",
-  AI_REFUSED: "AI từ chối viết nội dung này. Hãy diễn đạt lại yêu cầu.",
-  AI_LIMIT_REACHED: "Đã hết lượt dùng AI trong hôm nay. Lượt mới có từ 0 giờ ngày mai.",
-  AI_BLOCKED_CONTENT: "Nội dung có từ bị chặn theo cấu hình AI.",
-  KNOWLEDGE_ARTICLE_NOT_FOUND: "Không tìm thấy bài tri thức. Danh sách đã được tải lại.",
-  ALERT_NOT_FOUND: "Không tìm thấy cảnh báo. Danh sách đã được tải lại.",
-  ALERT_STATUS_CONFLICT: "Cảnh báo đã được người khác nhận hoặc đã đóng. Danh sách đã được tải lại.",
-  CONTENT_NOT_FOUND: "Không tìm thấy nội dung. Danh sách đã được tải lại.",
-  CONTENT_STATUS_CONFLICT: "Trạng thái nội dung đã thay đổi nên không thể thực hiện thao tác này. Nội dung đã được tải lại.",
-  CONTENT_NOT_APPROVED: "Chỉ nội dung đã được chủ khách sạn duyệt mới lên lịch đăng được.",
-  SOCIAL_ACCOUNT_NOT_FOUND: "Không tìm thấy trang mạng xã hội đã kết nối.",
-  SCHEDULE_NOT_FOUND: "Không tìm thấy lịch đăng. Danh sách đã được tải lại.",
-  SCHEDULE_STATUS_CONFLICT: "Lịch đăng đã thay đổi trạng thái (đã đăng hoặc đã huỷ).",
-  SOCIAL_PUBLISH_FAILED: "Nền tảng mạng xã hội từ chối hoặc không phản hồi.",
-  SOCIAL_PLATFORM_UNSUPPORTED: "Nền tảng này chưa hỗ trợ đăng bài.",
+  AI_UNAVAILABLE: "AI_UNAVAILABLE",
+  AI_BUDGET_EXCEEDED: "AI_BUDGET_EXCEEDED",
+  AI_REFUSED: "AI_REFUSED",
+  AI_LIMIT_REACHED: "AI_LIMIT_REACHED",
+  AI_BLOCKED_CONTENT: "AI_BLOCKED_CONTENT",
+  KNOWLEDGE_ARTICLE_NOT_FOUND: "KNOWLEDGE_ARTICLE_NOT_FOUND",
+  ALERT_NOT_FOUND: "ALERT_NOT_FOUND",
+  ALERT_STATUS_CONFLICT: "ALERT_STATUS_CONFLICT",
+  CONTENT_NOT_FOUND: "CONTENT_NOT_FOUND",
+  CONTENT_STATUS_CONFLICT: "CONTENT_STATUS_CONFLICT",
+  CONTENT_NOT_APPROVED: "CONTENT_NOT_APPROVED",
+  SOCIAL_ACCOUNT_NOT_FOUND: "SOCIAL_ACCOUNT_NOT_FOUND",
+  SCHEDULE_NOT_FOUND: "SCHEDULE_NOT_FOUND",
+  SCHEDULE_STATUS_CONFLICT: "SCHEDULE_STATUS_CONFLICT",
+  SOCIAL_PUBLISH_FAILED: "SOCIAL_PUBLISH_FAILED",
+  SOCIAL_PLATFORM_UNSUPPORTED: "SOCIAL_PLATFORM_UNSUPPORTED",
 };
 
 /** Custom messages written in the shared zod schemas (packages/shared/src/schemas), also returned in `details`. */
 const schemaMessages: Record<string, string> = {
-  "phone must be a valid phone number": "Số điện thoại không hợp lệ.",
-  "password must contain at least one letter and one number": "Mật khẩu phải có ít nhất một chữ cái và một chữ số.",
-  "at least one field is required": "Chưa có thay đổi nào để lưu.",
-  "at least one field must be given": "Chưa có thay đổi nào để lưu.",
-  "dateOfBirth must be between 1900-01-01 and today": "Ngày sinh phải từ 01/01/1900 đến hôm nay.",
-  "time must be HH:mm": "Giờ phải có dạng HH:mm.",
-  "ids must be unique": "Danh sách có mục bị trùng.",
-  "latitude and longitude must be sent together": "Nhập đủ cả vĩ độ và kinh độ.",
-  "policy key must be snake_case": "Mã chỉ gồm chữ thường, số, dấu gạch dưới và bắt đầu bằng chữ.",
-  "at most 30 policies": "Tối đa 30 chính sách.",
-  "at most 2 decimal places": "Tối đa 2 chữ số thập phân.",
-  "bed types must be unique": "Mỗi loại giường chỉ chọn một lần.",
-  "permissions must be unique": "Quyền bị trùng.",
-  "tax code must be 10 or 13 digits": "Mã số thuế gồm 10 số hoặc dạng 0123456789-001.",
-  "ID number must be 8-12 letters or digits": "Gồm 8–12 chữ in hoa hoặc chữ số.",
-  "account number must be 6-20 digits": "Số tài khoản gồm 6–20 chữ số.",
-  "each document must be a different file": "Mỗi tài liệu phải là một tệp khác nhau.",
-  "the new price must be greater than 0": "Giá mới phải lớn hơn 0.",
-  "an adjustment of 0 changes nothing": "Mức điều chỉnh phải khác 0.",
-  "percent must be between -90 and 300": "Phần trăm phải trong khoảng −90 đến 300.",
-  "validFrom and validTo must be sent together": "Nhập đủ ngày bắt đầu và ngày kết thúc.",
-  "validTo must not be before validFrom": "Ngày kết thúc không được trước ngày bắt đầu.",
-  "a rule covers at most 366 days": "Một luật giá áp dụng tối đa 366 ngày.",
-  "a SEASON rule needs validFrom and validTo": "Luật theo mùa cần ngày bắt đầu và ngày kết thúc.",
-  "an EARLY_BIRD rule needs minDaysBefore": "Luật đặt sớm cần số ngày đặt trước tối thiểu.",
-  "a LAST_MINUTE rule needs maxDaysBefore": "Luật phút chót cần số ngày đặt trước tối đa.",
-  "only for EARLY_BIRD rules": "Chỉ dùng cho luật đặt sớm.",
-  "only for LAST_MINUTE rules": "Chỉ dùng cho luật phút chót.",
-  "to must not be before from": "Ngày kết thúc không được trước ngày bắt đầu.",
-  "at most 62 days per request": "Tối đa 62 ngày mỗi lần.",
-  "checkInTo must not be before checkInFrom": "Ngày kết thúc không được trước ngày bắt đầu.",
-  "at most 1 decimal place": "Điểm chỉ có tối đa 1 chữ số thập phân.",
-  "at least one preference must be given": "Chưa có sở thích nào để lưu.",
+  "phone must be a valid phone number": "s1",
+  "password must contain at least one letter and one number": "s2",
+  "at least one field is required": "s3",
+  "at least one field must be given": "s4",
+  "dateOfBirth must be between 1900-01-01 and today": "s5",
+  "time must be HH:mm": "s6",
+  "ids must be unique": "s7",
+  "latitude and longitude must be sent together": "s8",
+  "policy key must be snake_case": "s9",
+  "at most 30 policies": "s10",
+  "at most 2 decimal places": "s11",
+  "bed types must be unique": "s12",
+  "permissions must be unique": "s13",
+  "tax code must be 10 or 13 digits": "s14",
+  "ID number must be 8-12 letters or digits": "s15",
+  "account number must be 6-20 digits": "s16",
+  "each document must be a different file": "s17",
+  "the new price must be greater than 0": "s18",
+  "an adjustment of 0 changes nothing": "s19",
+  "percent must be between -90 and 300": "s20",
+  "validFrom and validTo must be sent together": "s21",
+  "validTo must not be before validFrom": "s22",
+  "a rule covers at most 366 days": "s23",
+  "a SEASON rule needs validFrom and validTo": "s24",
+  "an EARLY_BIRD rule needs minDaysBefore": "s25",
+  "a LAST_MINUTE rule needs maxDaysBefore": "s26",
+  "only for EARLY_BIRD rules": "s27",
+  "only for LAST_MINUTE rules": "s28",
+  "to must not be before from": "s29",
+  "at most 62 days per request": "s30",
+  "checkInTo must not be before checkInFrom": "s31",
+  "at most 1 decimal place": "s32",
+  "at least one preference must be given": "s33",
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
@@ -135,12 +136,12 @@ const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   [
     /^the price would be 0 or less \(base price ([\d.]+)\)$/,
     (match) =>
-      `Giá mỗi đêm sẽ bằng 0 hoặc âm (giá cơ bản ${new Intl.NumberFormat("vi-VN").format(Number(match[1]))} ₫).`,
+      i18n.t("common:errors.issues.priceNotPositive", { base: new Intl.NumberFormat("vi-VN").format(Number(match[1])) }),
   ],
 ];
 
 function translateMessage(message: string): string {
-  if (schemaMessages[message]) return schemaMessages[message];
+  if (schemaMessages[message]) return i18n.t(`common:errors.schema.${schemaMessages[message]}`);
   for (const [pattern, format] of patternMessages) {
     const match = message.match(pattern);
     if (match) return format(match);
@@ -157,11 +158,11 @@ export function getApiErrorCode(error: unknown): string | undefined {
   return getErrorBody(error)?.code;
 }
 
-export function getApiErrorMessage(error: unknown, fallback = "Đã có lỗi xảy ra. Vui lòng thử lại."): string {
+export function getApiErrorMessage(error: unknown, fallback = i18n.t("common:errors.issues.generic")): string {
   const code = getApiErrorCode(error);
-  if (code && errorMessages[code]) return errorMessages[code];
+  if (code && errorCodes[code]) return i18n.t(`common:errors.codes.${errorCodes[code]}`);
   if ((error as AxiosError | undefined)?.isAxiosError && !(error as AxiosError).response) {
-    return "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+    return i18n.t("common:errors.issues.network");
   }
   return fallback;
 }
@@ -178,29 +179,29 @@ export function getApiErrorDetails(error: unknown) {
 }
 
 function describeIssue(issue: z.core.$ZodIssue): string {
-  if (schemaMessages[issue.message]) return schemaMessages[issue.message];
+  if (schemaMessages[issue.message]) return i18n.t(`common:errors.schema.${schemaMessages[issue.message]}`);
   switch (issue.code) {
     case "too_small":
       if (issue.origin === "string") {
-        return Number(issue.minimum) <= 1 ? "Không được để trống." : `Tối thiểu ${issue.minimum} ký tự.`;
+        return Number(issue.minimum) <= 1 ? i18n.t("common:errors.issues.required") : i18n.t("common:errors.issues.minChars", { count: Number(issue.minimum) });
       }
-      if (issue.origin === "array") return `Chọn ít nhất ${issue.minimum} mục.`;
-      return `Giá trị tối thiểu là ${issue.minimum}.`;
+      if (issue.origin === "array") return i18n.t("common:errors.issues.minItems", { count: Number(issue.minimum) });
+      return i18n.t("common:errors.issues.minValue", { min: issue.minimum });
     case "too_big":
-      if (issue.origin === "string") return `Tối đa ${issue.maximum} ký tự.`;
-      if (issue.origin === "array") return `Tối đa ${issue.maximum} mục.`;
-      return `Giá trị tối đa là ${issue.maximum}.`;
+      if (issue.origin === "string") return i18n.t("common:errors.issues.maxChars", { count: Number(issue.maximum) });
+      if (issue.origin === "array") return i18n.t("common:errors.issues.maxItems", { count: Number(issue.maximum) });
+      return i18n.t("common:errors.issues.maxValue", { max: issue.maximum });
     case "invalid_type":
       // Issues drop `input` by default; zod's own message still says what was received.
-      return issue.message.endsWith("received undefined") ? "Trường này là bắt buộc." : "Giá trị không hợp lệ.";
+      return issue.message.endsWith("received undefined") ? i18n.t("common:errors.issues.requiredField") : i18n.t("common:errors.issues.invalidValue");
     case "invalid_format":
-      if (issue.format === "email") return "Email không hợp lệ.";
-      if (issue.format === "date") return "Ngày không hợp lệ.";
-      return "Định dạng không hợp lệ.";
+      if (issue.format === "email") return i18n.t("common:errors.issues.invalidEmail");
+      if (issue.format === "date") return i18n.t("common:errors.issues.invalidDate");
+      return i18n.t("common:errors.issues.invalidFormat");
     case "invalid_value":
-      return "Giá trị không hợp lệ.";
+      return i18n.t("common:errors.issues.invalidValue");
     default:
-      return "Giá trị không hợp lệ.";
+      return i18n.t("common:errors.issues.invalidValue");
   }
 }
 

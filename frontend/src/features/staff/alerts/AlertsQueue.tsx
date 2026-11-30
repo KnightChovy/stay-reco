@@ -2,35 +2,46 @@
 
 import { useState } from "react";
 import { CircleAlert, Hand, Loader2, ShieldAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { AlertListQuery, AlertSeverity, AlertType, HotelAlert } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 import { useAlertAction, useAlerts, useAlertSettings } from "@/features/staff/api/care-queries";
 import { formatDateTime, formatMoney } from "@/features/staff/lib/labels";
 
 export const ALERT_TYPE_LABELS: Record<AlertType, string> = {
-  BOOKING_BURST: "Đặt phòng dồn dập",
-  PAYMENT_FAILURES: "Nhiều lần không thanh toán",
-  LOW_RATING: "Đánh giá thấp",
-  NEGATIVE_BALANCE: "Số dư âm",
+  get BOOKING_BURST() {
+    return i18n.t("staffOps:alerts.type.BOOKING_BURST");
+  },
+  get PAYMENT_FAILURES() {
+    return i18n.t("staffOps:alerts.type.PAYMENT_FAILURES");
+  },
+  get LOW_RATING() {
+    return i18n.t("staffOps:alerts.type.LOW_RATING");
+  },
+  get NEGATIVE_BALANCE() {
+    return i18n.t("staffOps:alerts.type.NEGATIVE_BALANCE");
+  },
 };
 
-const SEVERITY: Record<AlertSeverity, { label: string; className: string }> = {
-  HIGH: { label: "Cao", className: "bg-red-50 text-red-700 border-red-200" },
-  MEDIUM: { label: "Trung bình", className: "bg-amber-50 text-amber-800 border-amber-200" },
-  LOW: { label: "Thấp", className: "bg-slate-100 text-slate-600 border-slate-200" },
+const SEVERITY: Record<AlertSeverity, { className: string }> = {
+  HIGH: { className: "bg-red-50 text-red-700 border-red-200" },
+  MEDIUM: { className: "bg-amber-50 text-amber-800 border-amber-200" },
+  LOW: { className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
-const STATUS_TABS: { value: AlertListQuery["status"]; label: string }[] = [
-  { value: "ACTIVE", label: "Cần xử lý" },
-  { value: "RESOLVED", label: "Đã đóng" },
+const STATUS_TABS: { value: AlertListQuery["status"]; labelKey: string }[] = [
+  { value: "ACTIVE", labelKey: "alerts.tabs.active" },
+  { value: "RESOLVED", labelKey: "alerts.tabs.resolved" },
 ];
 
 /** The evidence of an alert in words, by type. */
 function Evidence({ alert }: { alert: HotelAlert }) {
+  const { t } = useTranslation("staffOps");
   const e = alert.evidence as Record<string, unknown>;
   const codes = Array.isArray(e.bookingCodes) ? (e.bookingCodes as string[]) : [];
   switch (alert.type) {
@@ -38,18 +49,22 @@ function Evidence({ alert }: { alert: HotelAlert }) {
     case "PAYMENT_FAILURES":
       return (
         <p className="text-sm text-muted-foreground">
-          Khách <strong className="text-foreground">{String(e.customerName)}</strong>: {String(e.count)} đơn trong{" "}
-          {String(e.windowHours)} giờ
-          {alert.type === "PAYMENT_FAILURES" && typeof e.heldAmount === "number" && `, giữ ${formatMoney(e.heldAmount)} rồi bỏ`}
-          . Mã đơn: <span className="font-mono">{codes.join(", ")}</span>
+          {t("alerts.evidence.guest")} <strong className="text-foreground">{String(e.customerName)}</strong>:{" "}
+          {t("alerts.evidence.burst", { count: Number(e.count), hours: String(e.windowHours) })}
+          {alert.type === "PAYMENT_FAILURES" &&
+            typeof e.heldAmount === "number" &&
+            t("alerts.evidence.held", { amount: formatMoney(e.heldAmount) })}
+          {t("alerts.evidence.codes")} <span className="font-mono">{codes.join(", ")}</span>
         </p>
       );
     case "LOW_RATING":
       return (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>
-            {String(e.customerName)} chấm <strong className="text-foreground">{String(e.rating)}★</strong> (ngưỡng{" "}
-            {String(e.threshold)}★){e.bookingCode ? `, đơn ${String(e.bookingCode)}` : ""}.
+            {t("alerts.evidence.rated", { name: String(e.customerName) })}{" "}
+            <strong className="text-foreground">{String(e.rating)}★</strong>{" "}
+            {t("alerts.evidence.threshold", { threshold: String(e.threshold) })}
+            {e.bookingCode ? t("alerts.evidence.booking", { code: String(e.bookingCode) }) : ""}.
           </p>
           {typeof e.comment === "string" && <blockquote className="border-l-2 border-border pl-2 italic">{e.comment}</blockquote>}
         </div>
@@ -57,14 +72,15 @@ function Evidence({ alert }: { alert: HotelAlert }) {
     case "NEGATIVE_BALANCE":
       return (
         <p className="text-sm text-muted-foreground">
-          Số dư có thể rút: <strong className="text-red-700">{formatMoney(Number(e.availableBalance))}</strong>. Thường do
-          StayReco hoàn tiền khiếu nại sau khi tiền đã quyết toán; kiểm tra với chủ khách sạn.
+          {t("alerts.evidence.balance")}{" "}
+          <strong className="text-red-700">{formatMoney(Number(e.availableBalance))}</strong>. {t("alerts.evidence.balanceNote")}
         </p>
       );
   }
 }
 
 function AlertCard({ alert }: { alert: HotelAlert }) {
+  const { t } = useTranslation("staffOps");
   const action = useAlertAction();
   const [note, setNote] = useState("");
   const [closing, setClosing] = useState(false);
@@ -72,13 +88,13 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
   const severity = SEVERITY[alert.severity];
   const run = (a: Parameters<typeof action.mutate>[0]) => {
     setError(null);
-    action.mutate(a, { onError: (e) => setError(getApiErrorMessage(e, "Không thực hiện được. Vui lòng thử lại.")) });
+    action.mutate(a, { onError: (e) => setError(getApiErrorMessage(e, t("common.actionFailed"))) });
   };
 
   return (
     <li className="space-y-2 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("rounded-full border px-2 py-0.5 text-xs font-bold", severity.className)}>{severity.label}</span>
+        <span className={cn("rounded-full border px-2 py-0.5 text-xs font-bold", severity.className)}>{t(`alerts.severity.${alert.severity}`)}</span>
         <span className="text-xs font-semibold uppercase text-muted-foreground">{ALERT_TYPE_LABELS[alert.type]}</span>
         <span className="ml-auto text-xs text-muted-foreground">{formatDateTime(alert.createdAt)}</span>
       </div>
@@ -86,12 +102,13 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
       <Evidence alert={alert} />
       {alert.status === "IN_PROGRESS" && alert.takenBy && (
         <p className="text-xs text-sky-800">
-          {alert.takenBy.name} đang xử lý từ {formatDateTime(alert.takenAt)}
+          {t("alerts.takenBy", { name: alert.takenBy.name, time: formatDateTime(alert.takenAt) })}
         </p>
       )}
       {alert.status === "RESOLVED" ? (
         <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
-          <strong>{alert.resolvedBy?.name}</strong> đóng lúc {formatDateTime(alert.resolvedAt)}: {alert.resolutionNote}
+          <strong>{alert.resolvedBy?.name}</strong> {t("alerts.closedAt", { time: formatDateTime(alert.resolvedAt) })}{" "}
+          {alert.resolutionNote}
         </p>
       ) : closing ? (
         <div className="space-y-2">
@@ -100,19 +117,19 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
             maxLength={1000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Đã kiểm tra gì, xử lý thế nào (bắt buộc)"
-            aria-label="Ghi chú xử lý"
+            placeholder={t("alerts.notePlaceholder")}
+            aria-label={t("alerts.noteLabel")}
           />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" className="h-10" onClick={() => setClosing(false)}>
-              Huỷ
+              {t("common.cancel")}
             </Button>
             <Button
               className="h-10 gap-1.5"
               disabled={!note.trim() || action.isPending}
               onClick={() => run({ kind: "resolve", id: alert.id, note: note.trim() })}
             >
-              {action.isPending && <Loader2 className="size-4 animate-spin" />} Đóng cảnh báo
+              {action.isPending && <Loader2 className="size-4 animate-spin" />} {t("alerts.close")}
             </Button>
           </div>
         </div>
@@ -120,11 +137,11 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
         <div className="flex justify-end gap-2">
           {alert.status === "OPEN" && (
             <Button variant="outline" className="h-10 gap-1.5" disabled={action.isPending} onClick={() => run({ kind: "take", id: alert.id })}>
-              <Hand className="size-4" /> Nhận xử lý
+              <Hand className="size-4" /> {t("alerts.take")}
             </Button>
           )}
           <Button className="h-10" onClick={() => setClosing(true)}>
-            Đóng với ghi chú
+            {t("alerts.closeWithNote")}
           </Button>
         </div>
       )}
@@ -142,6 +159,7 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
  * one, then closes it with a resolution note.
  */
 export function AlertsQueue({ hotelId }: { hotelId: string }) {
+  const { t } = useTranslation("staffOps");
   const [status, setStatus] = useState<AlertListQuery["status"]>("ACTIVE");
   const alerts = useAlerts(hotelId, status);
   const settings = useAlertSettings(hotelId);
@@ -151,7 +169,7 @@ export function AlertsQueue({ hotelId }: { hotelId: string }) {
     <section aria-labelledby="alerts-queue" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="alerts-queue" className="flex items-center gap-2 text-lg font-bold">
-          <ShieldAlert className="size-5 text-primary" aria-hidden /> Cảnh báo bất thường
+          <ShieldAlert className="size-5 text-primary" aria-hidden /> {t("alerts.title")}
           {settings.data && settings.data.open + settings.data.inProgress > 0 && (
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">
               {settings.data.open + settings.data.inProgress}
@@ -171,25 +189,23 @@ export function AlertsQueue({ hotelId }: { hotelId: string }) {
                 status === tab.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
       </div>
       <p className="text-sm text-muted-foreground">
-        Hệ thống tự kiểm tra sau mỗi đơn đặt, mỗi lần giữ phòng hết hạn, mỗi đánh giá và mỗi lần hoàn tiền khiếu nại: một
-        khách đặt từ 3 đơn trong 1 giờ, để 3 đơn hết hạn không thanh toán trong 24 giờ, đánh giá dưới{" "}
-        {settings.data?.ratingThreshold ?? 3}★, hoặc số dư ví âm.
+        {t("alerts.description", { threshold: settings.data?.ratingThreshold ?? 3 })}
       </p>
       {alerts.isLoading ? (
-        <LoadingState label="Đang tải cảnh báo…" />
+        <LoadingState label={t("alerts.loading")} />
       ) : alerts.error ? (
         <ErrorState error={alerts.error} onRetry={() => void alerts.refetch()} />
       ) : !alerts.data?.items.length ? (
         <EmptyState
           icon={CircleAlert}
-          title={status === "ACTIVE" ? "Không có cảnh báo cần xử lý" : "Chưa đóng cảnh báo nào"}
-          description="Cảnh báo mới cũng được gửi vào chuông thông báo."
+          title={status === "ACTIVE" ? t("alerts.emptyActive") : t("alerts.emptyResolved")}
+          description={t("alerts.emptyDescription")}
         />
       ) : (
         <ul className="space-y-3">

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import i18n from '@/i18n';
 
 export type ArticleCardProps = {
   image: string;
@@ -48,7 +49,7 @@ export default function ArticleCard({
               <svg className="w-4 h-4 text-[#1b4360]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
               </svg>
-              <span>Tiêu điểm biên tập StayReco</span>
+              <span>{i18n.t('common:articleCard.editorsPick')}</span>
             </div>
             <Link href={href}>
               <h2 className="text-xl sm:text-[23px] font-bold text-slate-900 leading-snug mb-3 hover:text-[#1b4360] cursor-pointer transition-colors">
@@ -69,7 +70,7 @@ export default function ArticleCard({
               href={href}
               className="inline-flex items-center gap-1.5 bg-[#1b4360] hover:bg-[#122b47] text-white text-xs font-medium px-4 py-2 rounded-lg transition-colors shadow-xs"
             >
-              <span>Đọc bài viết</span>
+              <span>{i18n.t('common:articleCard.read')}</span>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
               </svg>

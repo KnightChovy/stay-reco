@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
@@ -24,6 +26,7 @@ import {
 } from '@/features/account/booking-detail/BookingPageParts';
 import { formatDate, formatDateTime, formatMoney } from '@/features/stays/lib/format';
 
+/** `label` is the text sent to the hotel (kept as is); the screen shows `cancel.reasons.<value>`. */
 const REASONS = [
   { value: 'schedule_change', label: 'Thay đổi lịch trình' },
   { value: 'found_other', label: 'Tìm được chỗ nghỉ khác phù hợp hơn' },
@@ -35,47 +38,48 @@ const REASONS = [
 const FEEDBACK_MAX = 400;
 
 /** Why this booking cannot be cancelled here, and what to do instead; never the raw status codes. */
-function notCancellableReason(booking: Booking): { text: string; action?: { label: string; href: string } } {
+function notCancellableReason(booking: Booking, t: TFunction<'account'>): { text: string; action?: { label: string; href: string } } {
   if (booking.paymentStatus === 'REFUND_PENDING') {
-    return { text: 'Bạn đã gửi yêu cầu huỷ đơn này. Khách sạn đang xem xét, kết quả sẽ báo qua email và thông báo.' };
+    return { text: t('cancel.notCancellable.refundPending') };
   }
   switch (booking.status) {
     case 'PENDING':
       return {
-        text: 'Đơn chưa được thanh toán nên không cần huỷ: nếu bạn không thanh toán, phòng sẽ tự được nhả khi hết thời gian giữ chỗ.',
-        action: { label: 'Thanh toán đơn này', href: `/booking/payment?id=${booking.id}` },
+        text: t('cancel.notCancellable.pending'),
+        action: { label: t('cancel.notCancellable.payThis'), href: `/booking/payment?id=${booking.id}` },
       };
     case 'CHECKED_IN':
-      return { text: 'Bạn đang lưu trú nên không thể huỷ trực tuyến. Vui lòng liên hệ lễ tân khách sạn.' };
+      return { text: t('cancel.notCancellable.checkedIn') };
     case 'COMPLETED':
     case 'NO_SHOW':
-      return { text: 'Kỳ lưu trú của đơn này đã kết thúc nên không thể huỷ.' };
+      return { text: t('cancel.notCancellable.ended') };
     case 'CANCELLED':
-      return { text: 'Đơn này đã được huỷ trước đó.' };
+      return { text: t('cancel.notCancellable.cancelled') };
     case 'EXPIRED':
-      return { text: 'Đơn đã hết hạn giữ chỗ, không còn gì để huỷ.' };
+      return { text: t('cancel.notCancellable.expired') };
     default:
-      return { text: `Đơn đang ở trạng thái "${bookingStatusText(booking)}" nên không thể huỷ.` };
+      return { text: t('cancel.notCancellable.other', { status: bookingStatusText(booking) }) };
   }
 }
 
 /** Paid, fee and refund, the figures the backend fixed for a cancellation made now. */
 function RefundFigures({ quote, compact = false }: { quote: CancellationQuote; compact?: boolean }) {
+  const { t } = useTranslation('account');
   return (
     <div className={cn('space-y-2 text-sm', compact && 'space-y-1.5')}>
       <div className="flex justify-between text-muted-foreground">
-        <span>Đã thanh toán</span>
+        <span>{t('cancel.figures.paid')}</span>
         <span className="font-semibold text-foreground">{formatMoney(quote.paid)}</span>
       </div>
       <div className="flex justify-between text-muted-foreground">
         {/* Before the deadline the fee is 0 whatever the percent: saying "100%" next to 0 ₫ only alarms. */}
-        <span>{quote.fee > 0 ? `Phí huỷ (${quote.feePercent}%)` : 'Phí huỷ'}</span>
+        <span>{quote.fee > 0 ? t('cancel.figures.feePercent', { percent: quote.feePercent }) : t('cancel.figures.fee')}</span>
         <span className={cn('font-semibold', quote.fee > 0 ? 'text-red-700' : 'text-emerald-700')}>
-          {quote.fee > 0 ? `−${formatMoney(quote.fee)}` : 'Miễn phí'}
+          {quote.fee > 0 ? `−${formatMoney(quote.fee)}` : t('cancel.figures.free')}
         </span>
       </div>
       <div className="flex items-baseline justify-between border-t border-border pt-2">
-        <span className="font-bold text-foreground">Bạn được hoàn</span>
+        <span className="font-bold text-foreground">{t('cancel.figures.refund')}</span>
         <span className="text-lg font-bold text-emerald-700">{formatMoney(quote.refund)}</span>
       </div>
     </div>
@@ -83,6 +87,7 @@ function RefundFigures({ quote, compact = false }: { quote: CancellationQuote; c
 }
 
 export default function CancelBookingPage() {
+  const { t } = useTranslation('account');
   const params = useParams<{ id: string }>();
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
@@ -105,7 +110,7 @@ export default function CancelBookingPage() {
   const review = () => {
     setError(null);
     if (!quote) {
-      setError('Chưa tính được số tiền hoàn. Vui lòng tải lại trang.');
+      setError(t('cancel.errors.noQuote'));
       return;
     }
     setReviewing(true);
@@ -123,21 +128,21 @@ export default function CancelBookingPage() {
           setReviewing(false);
           const code = getApiErrorCode(err);
           if (code === 'CANCELLATION_NOT_ALLOWED') {
-            setError('Đơn đã qua thời điểm nhận phòng nên không thể huỷ.');
+            setError(t('cancel.errors.notAllowed'));
             return;
           }
           if (code === 'BOOKING_STATUS_CONFLICT') {
-            setError('Trạng thái đơn vừa thay đổi. Trang đã được tải lại, vui lòng kiểm tra.');
+            setError(t('cancel.errors.conflict'));
             void bookingQuery.refetch();
             return;
           }
-          setError(getApiErrorMessage(err, 'Không thể huỷ đặt phòng. Vui lòng thử lại.'));
+          setError(getApiErrorMessage(err, t('cancel.errors.generic')));
         },
       },
     );
   };
 
-  if (bookingQuery.isLoading) return <BookingPageLoading label="Đang tải đơn đặt phòng…" />;
+  if (bookingQuery.isLoading) return <BookingPageLoading label={t('cancel.loading')} />;
   if (bookingQuery.error || !booking) {
     return <BookingPageError error={bookingQuery.error} onRetry={() => void bookingQuery.refetch()} />;
   }
@@ -145,10 +150,10 @@ export default function CancelBookingPage() {
   const breadcrumb = (
     <BookingBreadcrumb
       items={[
-        { label: 'Tài khoản', href: '/account/profile' },
-        { label: 'Chuyến đi của tôi', href: '/account/bookings' },
-        { label: `Chi tiết #${booking.code}`, href: `/account/bookings/${booking.id}` },
-        { label: 'Huỷ đặt phòng', active: true },
+        { label: t('bookingDetail.breadcrumb.account'), href: '/account/profile' },
+        { label: t('bookingDetail.breadcrumb.trips'), href: '/account/bookings' },
+        { label: t('bookingDetail.breadcrumb.detail', { code: booking.code }), href: `/account/bookings/${booking.id}` },
+        { label: t('cancel.title'), active: true },
       ]}
     />
   );
@@ -163,22 +168,22 @@ export default function CancelBookingPage() {
             <CheckCircle2 className="size-9" aria-hidden />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-foreground">
-            {done.needsApproval ? 'Đã gửi yêu cầu huỷ' : 'Đơn đã được huỷ'}
+            {done.needsApproval ? t('cancel.done.requestedTitle') : t('cancel.done.cancelledTitle')}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {done.needsApproval
-              ? `Khách sạn sẽ xem xét yêu cầu. Khi được duyệt, ${formatMoney(done.refund)} được hoàn về Ví StayReco của bạn; bạn sẽ nhận email và thông báo. Phòng vẫn được giữ trong lúc chờ.`
+              ? t('cancel.done.requested', { amount: formatMoney(done.refund) })
               : refunded
-                ? `${formatMoney(done.refund)} đã được hoàn về Ví StayReco của bạn.`
-                : 'Đơn đã được huỷ và phòng được trả lại cho khách sạn. Đơn này không có khoản hoàn tiền.'}
+                ? t('cancel.done.refunded', { amount: formatMoney(done.refund) })
+                : t('cancel.done.noRefund')}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Link href={`/account/bookings/${booking.id}`} className={linkButton('default')}>
-              Xem đơn
+              {t('cancel.done.viewBooking')}
             </Link>
             {refunded && (
               <Link href="/account/wallet" className={linkButton('outline')}>
-                <Wallet className="size-4" /> Xem ví
+                <Wallet className="size-4" /> {t('cancel.done.viewWallet')}
               </Link>
             )}
           </div>
@@ -188,21 +193,21 @@ export default function CancelBookingPage() {
   }
 
   if (!bookingActions(booking).canCancel) {
-    const { text, action } = notCancellableReason(booking);
+    const { text, action } = notCancellableReason(booking, t);
     return (
       <>
         {breadcrumb}
         <div className="mx-auto max-w-lg px-4 py-14">
           <EmptyState
             icon={XCircle}
-            title="Không thể huỷ đơn này"
+            title={t('cancel.notCancellable.title')}
             description={text}
             action={
               <Link
                 href={action?.href ?? `/account/bookings/${booking.id}`}
                 className={linkButton('default')}
               >
-                {action?.label ?? 'Về chi tiết đơn'}
+                {action?.label ?? t('cancel.notCancellable.backToDetail')}
               </Link>
             }
           />
@@ -213,7 +218,7 @@ export default function CancelBookingPage() {
 
   const image = booking.hotel.coverImageUrl ?? FALLBACK_HOTEL_IMAGE;
   const kind = quote ? cancelCaseOf(quote) : null;
-  const confirmLabel = quote?.needsApproval ? 'Gửi yêu cầu huỷ' : 'Huỷ đặt phòng ngay';
+  const confirmLabel = quote?.needsApproval ? t('cancel.confirm.request') : t('cancel.confirm.now');
   const confirmButton = (className?: string) => (
     <Button
       variant="destructive"
@@ -223,7 +228,7 @@ export default function CancelBookingPage() {
     >
       {cancelBooking.isPending ? (
         <>
-          <Loader2 className="size-4 animate-spin" /> Đang gửi…
+          <Loader2 className="size-4 animate-spin" /> {t('cancel.confirm.sending')}
         </>
       ) : (
         confirmLabel
@@ -238,19 +243,19 @@ export default function CancelBookingPage() {
         <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
-              <Info className="size-3.5" aria-hidden /> Thao tác không thể hoàn tác
+              <Info className="size-3.5" aria-hidden /> {t('cancel.irreversible')}
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Huỷ đặt phòng</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{t('cancel.title')}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Kiểm tra số tiền được hoàn, chọn lý do rồi gửi cho khách sạn.
+              {t('cancel.subtitle')}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3 self-start rounded-xl border border-border bg-card p-3.5 md:self-auto">
             <Clock className="size-5 text-amber-700" aria-hidden />
             <div>
-              <span className="block text-xs text-muted-foreground">Hạn huỷ miễn phí</span>
+              <span className="block text-xs text-muted-foreground">{t('cancel.freeDeadline')}</span>
               <span className="text-sm font-bold text-foreground">
-                {booking.cancellation.freeUntil ? formatDateTime(booking.cancellation.freeUntil) : 'Không có'}
+                {booking.cancellation.freeUntil ? formatDateTime(booking.cancellation.freeUntil) : t('cancel.none')}
               </span>
             </div>
           </div>
@@ -260,11 +265,11 @@ export default function CancelBookingPage() {
           <div className="space-y-6 lg:col-span-8">
             <Card className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
               <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-foreground">
-                <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> Số tiền được hoàn
+                <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> {t('cancel.refundTitle')}
               </h2>
               {quoteQuery.isLoading ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" /> Đang tính số tiền hoàn…
+                  <Loader2 className="size-4 animate-spin" /> {t('cancel.quoteLoading')}
                 </p>
               ) : quote ? (
                 <>
@@ -276,15 +281,15 @@ export default function CancelBookingPage() {
                     )}
                   >
                     {quote.needsApproval
-                      ? 'Khách sạn duyệt yêu cầu trước khi tiền về Ví StayReco. Phòng vẫn được giữ trong lúc chờ; nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự duyệt.'
-                      : 'Đơn không có khoản hoàn tiền: đơn được huỷ ngay và phòng được trả lại cho khách sạn.'}
+                      ? t('cancel.quoteNote.needsApproval')
+                      : t('cancel.quoteNote.noRefund')}
                     {booking.invoice.addOnsTotal > 0 &&
-                      ` Phí huỷ chỉ tính trên tiền phòng; dịch vụ đặt kèm (${formatMoney(booking.invoice.addOnsTotal)}) được hoàn đủ.`}
+                      ` ${t('cancel.quoteNote.addOns', { amount: formatMoney(booking.invoice.addOnsTotal) })}`}
                   </p>
                 </>
               ) : (
                 <ErrorState
-                  title="Không tính được số tiền hoàn"
+                  title={t('cancel.quoteError')}
                   error={quoteQuery.error}
                   onRetry={() => void quoteQuery.refetch()}
                 />
@@ -305,14 +310,14 @@ export default function CancelBookingPage() {
                 </p>
                 <p className="mt-1 flex items-center gap-1 text-muted-foreground">
                   <Calendar className="size-4" aria-hidden /> {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)} ·{' '}
-                  {booking.nights} đêm · {booking.rooms} phòng
+                  {t('bookingDetail.nights', { count: booking.nights })} · {t('bookingDetail.rooms', { count: booking.rooms })}
                 </p>
               </div>
             </Card>
 
             <Card className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
-              <h2 className="text-base font-bold text-foreground">Lý do huỷ</h2>
-              <div className="space-y-2" role="radiogroup" aria-label="Lý do huỷ">
+              <h2 className="text-base font-bold text-foreground">{t('cancel.reasonTitle')}</h2>
+              <div className="space-y-2" role="radiogroup" aria-label={t('cancel.reasonTitle')}>
                 {REASONS.map((item) => (
                   <label
                     key={item.value}
@@ -329,14 +334,14 @@ export default function CancelBookingPage() {
                       onChange={() => setReason(item.value)}
                       className="size-4 accent-primary"
                     />
-                    <span className="font-medium text-foreground">{item.label}</span>
+                    <span className="font-medium text-foreground">{t(`cancel.reasons.${item.value}`)}</span>
                   </label>
                 ))}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <label htmlFor="feedback" className="text-sm font-semibold text-foreground">
-                    Ghi chú thêm (không bắt buộc)
+                    {t('cancel.feedbackLabel')}
                   </label>
                   <span id="feedback-count" className="text-xs text-muted-foreground">
                     {feedback.length}/{FEEDBACK_MAX}
@@ -350,14 +355,14 @@ export default function CancelBookingPage() {
                   aria-describedby="feedback-count"
                   onChange={(event) => setFeedback(event.target.value)}
                   className="w-full resize-none rounded-lg border border-input bg-background p-3 text-base focus:ring-2 focus:ring-ring focus:outline-none sm:text-sm"
-                  placeholder="Cho khách sạn biết thêm lý do…"
+                  placeholder={t('cancel.feedbackPlaceholder')}
                 />
               </div>
             </Card>
 
             {error && (
               <Alert variant="destructive" className="bg-red-50 p-3 lg:hidden">
-                <AlertTitle className="text-sm">Không thể huỷ</AlertTitle>
+                <AlertTitle className="text-sm">{t('cancel.errorTitle')}</AlertTitle>
                 <AlertDescription className="mt-1 text-sm">{error}</AlertDescription>
               </Alert>
             )}
@@ -365,17 +370,17 @@ export default function CancelBookingPage() {
 
           <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:col-span-4 lg:block">
             <Card className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-md">
-              <h2 className="text-sm font-bold text-foreground">Xác nhận huỷ</h2>
+              <h2 className="text-sm font-bold text-foreground">{t('cancel.confirmTitle')}</h2>
               {quote && <RefundFigures quote={quote} compact />}
               {error && (
                 <Alert variant="destructive" className="bg-red-50 p-3">
-                  <AlertTitle className="text-sm">Không thể huỷ</AlertTitle>
+                  <AlertTitle className="text-sm">{t('cancel.errorTitle')}</AlertTitle>
                   <AlertDescription className="mt-1 text-sm">{error}</AlertDescription>
                 </Alert>
               )}
               {confirmButton()}
               <Link href={`/account/bookings/${booking.id}`} className={linkButton('ghost', 'w-full')}>
-                Giữ đơn, quay lại
+                {t('cancel.keep')}
               </Link>
             </Card>
             <SupportCard />
@@ -386,7 +391,7 @@ export default function CancelBookingPage() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 py-3 shadow-[0_-4px_16px_rgb(0_0_0/8%)] backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-marketplace items-center gap-3">
           <div className="min-w-0 flex-1">
-            <span className="block text-xs text-muted-foreground">Bạn được hoàn</span>
+            <span className="block text-xs text-muted-foreground">{t('cancel.figures.refund')}</span>
             <span className="text-base font-bold text-emerald-700">{quote ? formatMoney(quote.refund) : '—'}</span>
           </div>
           <div className="w-44 shrink-0">{confirmButton()}</div>

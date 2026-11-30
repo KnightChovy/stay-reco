@@ -1,0 +1,178 @@
+{
+  "errors": {
+    "aiUnavailable": "The AI assistant is taking a break. You can still search and book rooms as usual.",
+    "budgetExceeded": "You have used all your assistant chats for this month. New ones arrive at the start of next month.",
+    "refused": "The assistant can't answer this one. Try asking another way.",
+    "conversationNotFound": "This conversation was not found. Please start a new one.",
+    "proposalInvalid": "This proposal has already been booked or has expired (30 minutes). Ask the assistant for a new quote.",
+    "proposalNotFound": "This booking proposal was not found.",
+    "priceChanged": "The room price just changed. Ask the assistant for a new quote to see it.",
+    "statusConflict": "This conversation has been handed to staff or has ended. You can start a new conversation.",
+    "needHotel": "Ask the assistant about the hotel you're interested in first, then tap “Talk to staff”.",
+    "invalid": "The information sent is not valid.",
+    "soldOut": "This room type just sold out. Ask the assistant to find another room.",
+    "timeout": "The assistant took too long to reply. Your message wasn't saved, please send it again.",
+    "sendFailed": "Couldn't send the message. It wasn't saved, please send it again."
+  },
+  "speech": {
+    "noService": "Couldn't pick up your voice. Only Chrome and Edge offer speech recognition; Opera, Brave, Coc Coc and Firefox don't yet, so please open the page in Chrome or Edge.",
+    "noSpeech": "No speech heard. Check your microphone and try again.",
+    "blocked": "The microphone is blocked: click the lock icon in the address bar and allow the microphone."
+  },
+  "suggestions": {
+    "title": "Quick questions:",
+    "vegBuffet": "Is there a vegetarian buffet?",
+    "airportShuttle": "Does the hotel have an airport shuttle?",
+    "dragonBridge": "How far is it from the Dragon Bridge?"
+  },
+  "voice": {
+    "stop": "Stop listening",
+    "speak": "Speak your question"
+  },
+  "page": {
+    "opening": "Opening the assistant…"
+  },
+  "hotels": {
+    "listLabel": "Hotels suggested by the assistant",
+    "view": "View {{name}}",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "nights_one": "{{count}} night",
+    "nights_other": "{{count}} nights",
+    "from": "From {{price}}",
+    "perNight": "per night",
+    "priceByDate": "See prices by date",
+    "book": "Book this hotel",
+    "showMore_one": "Show {{count}} more hotel",
+    "showMore_other": "Show {{count}} more hotels"
+  },
+  "proposal": {
+    "title": "Booking proposal",
+    "booked": "Booked",
+    "expired": "Expired",
+    "holdUntil": "Price held until",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests",
+    "freeCancelUntil": "Free cancellation until {{date}}",
+    "noFreeCancel": "No free cancellation",
+    "points": "{{points}} StayMiles points",
+    "total": "Total",
+    "expiredHint": "Proposals hold the price for 30 minutes only. Ask the assistant to “quote again” for a new one.",
+    "confirm": "Confirm booking",
+    "afterConfirm": "Once you confirm, the bank transfer QR code appears right here; the room is held for 15 minutes."
+  },
+  "viewBooking": "View booking",
+  "payment": {
+    "loading": "Loading payment details…",
+    "paid": "Paid. Booking code {{code}}.",
+    "transferBefore": "Transfer before {{time}} to keep the room",
+    "qrAlt": "Transfer QR code for {{amount}}",
+    "bank": "Bank",
+    "accountNumber": "Account number",
+    "accountName": "Account holder",
+    "amount": "Amount",
+    "content": "Reference",
+    "walletHint": "Your wallet has <b>{{balance}}</b>. To use it, transfer just <b>{{amount}}</b> with the same reference: it tops up your wallet and the wallet then pays the whole booking. The wallet top-up QR is on the full payment page.",
+    "payWithWallet": "Pay with wallet ({{balance}})",
+    "walletFailed": "Couldn't pay with the wallet. Please pay by bank transfer.",
+    "openFull": "Open the full payment page"
+  },
+  "cancel": {
+    "title": "Cancellation proposal",
+    "refundPending": "Waiting for the hotel to approve the refund",
+    "cancelled": "Cancelled",
+    "paid": "Paid",
+    "fee": "Cancellation fee",
+    "free": "Free",
+    "refund": "Refunded to wallet",
+    "refundAfterApproval": "The refund goes to your StayReco wallet once the hotel approves the request. Your room stays held until then.",
+    "refundNow": "The refund goes to your StayReco wallet as soon as you cancel.",
+    "noRefund": "Under the cancellation policy, this booking is not refundable.",
+    "freeUntil": "Free cancellation until {{date}}.",
+    "expiredHint": "Proposals are valid for 30 minutes only. Ask the assistant to “cancel booking {{code}} again” to recalculate.",
+    "confirm": "Confirm cancellation"
+  },
+  "staff": "Hotel staff",
+  "sources": "Source:",
+  "replySuggestions": "Suggested replies",
+  "send": {
+    "bookHotel": "I'd like to book a room at {{name}}",
+    "trip": "I'd like to stay in {{destination}} from {{checkIn}} to {{checkOut}}, {{guests}} guests, {{rooms}} rooms."
+  },
+  "feedback": {
+    "up": "Helpful answer",
+    "down": "Not a good answer",
+    "thanks": "Thanks for your feedback"
+  },
+  "trip": {
+    "submit": "Send to the assistant"
+  },
+  "thinking": "The assistant is thinking…",
+  "welcome": {
+    "starters": {
+      "daNangWeekend": "Find a hotel in Da Nang for 2 people this weekend",
+      "matchTaste": "Suggest places that match my taste",
+      "beachPool": "A hotel near the beach with a pool, under 2 million VND / night",
+      "haNoiBooking": "Book me 1 room in Hanoi from Friday to Sunday"
+    },
+    "hello": "Hello!",
+    "helloName": "Hello {{name}}!",
+    "intro": "I'm StayReco's booking assistant: I find available rooms, compare prices and prepare bookings for you.",
+    "note": "The assistant never books on its own: you always tap confirm."
+  },
+  "composer": {
+    "label": "Message to the assistant",
+    "listening": "Listening, go ahead…",
+    "toStaff": "Message the hotel staff…",
+    "toAssistant": "Message the assistant…",
+    "send": "Send message",
+    "staffHint": "Hotel staff will reply here; new messages appear automatically.",
+    "aiHint": "The AI assistant can make mistakes. Check prices and dates before confirming."
+  },
+  "list": {
+    "new": "New conversation",
+    "loading": "Loading history…",
+    "empty": "No conversations yet.",
+    "label": "Conversations",
+    "assistantName": "StayReco AI assistant",
+    "escalated": "With staff",
+    "closed": "Ended"
+  },
+  "chat": {
+    "loginTitle": "Sign in to chat with the assistant",
+    "loginBody": "The assistant finds available rooms, compares prices and prepares bookings to your taste, and keeps your chat history.",
+    "login": "Sign in",
+    "customersOnly": "The booking assistant is for customer accounts.",
+    "sending": "Sending…",
+    "handledBy": "{{name}} is helping you",
+    "waitingStaff": "Waiting for {{hotel}} staff",
+    "hotelFallback": "the hotel",
+    "ended": "The conversation has ended",
+    "opening": "Opening the conversation…",
+    "openFailed": "Couldn't open this conversation.",
+    "retry": "Try again",
+    "hideNoticeLabel": "Hide notice",
+    "hideNotice": "Hide",
+    "withStaffNamed": "You're chatting with {{name}} ({{hotel}}). The AI assistant is paused.",
+    "handedOver": "Handed over to {{hotel}} staff. Your messages will be answered soon.",
+    "staffEnded": "The staff ended this conversation.",
+    "off": "The assistant is taking a break.",
+    "manualSearch": "Search rooms yourself",
+    "subtitlePanel": "Find rooms · compare prices · book",
+    "subtitlePage": "Find rooms · compare prices · prepare bookings",
+    "backToChat": "Back to the conversation",
+    "history": "Chat history",
+    "fullScreen": "Open full screen",
+    "chats": "Chats",
+    "close": "Close",
+    "panelLabel": "Chat with the StayReco AI assistant",
+    "closePanel": "Close chat"
+  },
+  "staffButton": {
+    "label": "Talk to staff",
+    "forHotel": "Talk to {{hotel}} staff",
+    "title": "Talk to hotel staff",
+    "empty": "Ask the assistant about the hotel you're interested in first, then pick the hotel to talk to its staff.",
+    "pick": "Talk to a hotel's staff"
+  }
+}

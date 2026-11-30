@@ -5,6 +5,7 @@ import { CalendarDays, Loader2, MapPin, RefreshCw } from "lucide-react";
 import type { AddOnLineInput, DiscountQuote, HotelAddOn } from "@stayreco/shared";
 
 type NightlyPrice = { date: string; price: number };
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatDate, formatMoney, formatWeekday } from "@/features/stays/lib/format";
@@ -66,14 +67,15 @@ function Line({
  * and the total. While a new quote loads the old figures fade so nobody reads a stale total as the final one.
  */
 export function BookingSummary(props: Props) {
+  const { t } = useTranslation("booking");
   const { quote, requoting } = props;
   const saving = (quote?.discount?.amount ?? 0) + (quote?.points?.amount ?? 0);
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
       <div className="border-b border-border bg-muted/60 p-5">
-        <h2 className="text-base font-bold tracking-tight text-foreground">Tóm tắt chuyến đi</h2>
-        <p className="text-xs text-muted-foreground">Giá đã bao gồm thuế và phí dịch vụ</p>
+        <h2 className="text-base font-bold tracking-tight text-foreground">{t("summary.title")}</h2>
+        <p className="text-xs text-muted-foreground">{t("summary.taxIncluded")}</p>
       </div>
 
       <div className="space-y-4 p-5 text-sm">
@@ -96,21 +98,21 @@ export function BookingSummary(props: Props) {
         <div className="overflow-hidden rounded-lg border border-border">
           <div className="grid grid-cols-2 divide-x divide-border bg-muted/40">
             <div className="p-3">
-              <span className="block text-xs text-muted-foreground">Nhận phòng</span>
+              <span className="block text-xs text-muted-foreground">{t("voucherQr.checkIn")}</span>
               <span className="block font-bold text-foreground">{formatDate(props.checkIn)}</span>
               <span className="text-xs capitalize text-muted-foreground">{formatWeekday(props.checkIn)}</span>
             </div>
             <div className="p-3">
-              <span className="block text-xs text-muted-foreground">Trả phòng</span>
+              <span className="block text-xs text-muted-foreground">{t("voucherQr.checkOut")}</span>
               <span className="block font-bold text-foreground">{formatDate(props.checkOut)}</span>
               <span className="text-xs capitalize text-muted-foreground">{formatWeekday(props.checkOut)}</span>
             </div>
           </div>
           <p className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <CalendarDays className="size-3.5 text-primary" aria-hidden />
-            {props.nights} đêm · {props.guests} khách · {props.rooms} phòng
+            {t("summary.stay", { nights: props.nights, guests: props.guests, rooms: props.rooms })}
             {props.lines.length === 1 && (
-              <span className="ml-auto font-semibold text-emerald-700">Còn {props.lines[0].available} phòng trống</span>
+              <span className="ml-auto font-semibold text-emerald-700">{t("summary.available", { count: props.lines[0].available })}</span>
             )}
           </p>
         </div>
@@ -119,8 +121,8 @@ export function BookingSummary(props: Props) {
           <details className="group">
             <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3">
               <span className="text-foreground">
-                Tiền phòng ({props.rooms} phòng × {props.nights} đêm)
-                <span className="block text-xs text-primary group-open:hidden">Xem giá từng đêm</span>
+                {t("invoice.rooms", { rooms: props.rooms, nights: props.nights })}
+                <span className="block text-xs text-primary group-open:hidden">{t("invoice.showNights")}</span>
               </span>
               <span className="font-semibold">{quote ? formatMoney(quote.subtotal) : "—"}</span>
             </summary>
@@ -136,8 +138,8 @@ export function BookingSummary(props: Props) {
                   {line.nightlyPrices.map((night) => (
                     <Line
                       key={night.date}
-                      label={`Đêm ${formatDate(night.date)}`}
-                      value={`${formatMoney(night.price)} / phòng`}
+                      label={t("summary.night", { date: formatDate(night.date) })}
+                      value={t("summary.perRoom", { price: formatMoney(night.price) })}
                       tone="muted"
                     />
                   ))}
@@ -148,7 +150,7 @@ export function BookingSummary(props: Props) {
 
           {quote?.discount && (
             <Line
-              label={quote.discount.kind === "VOUCHER" ? `Voucher ${quote.discount.code ?? ""}`.trim() : "Khuyến mãi của khách sạn"}
+              label={quote.discount.kind === "VOUCHER" ? `Voucher ${quote.discount.code ?? ""}`.trim() : t("summary.hotelPromotion")}
               hint={quote.discount.name}
               value={`−${formatMoney(quote.discount.amount)}`}
               tone="minus"
@@ -156,7 +158,7 @@ export function BookingSummary(props: Props) {
           )}
           {quote?.points && quote.points.amount > 0 && (
             <Line
-              label="Điểm StayMiles"
+              label={t("invoice.points")}
               hint={formatPoints(quote.points.pointsUsed)}
               value={`−${formatMoney(quote.points.amount)}`}
               tone="minus"
@@ -170,35 +172,35 @@ export function BookingSummary(props: Props) {
                 return (
                   <Line
                     key={line.addOnId}
-                    label={`${addOn?.name ?? "Dịch vụ"} × ${line.quantity}`}
-                    value={`${formatMoney(addOn?.price)}/lần`}
+                    label={`${addOn?.name ?? t("frontDesk.service")} × ${line.quantity}`}
+                    value={t("summary.perTime", { price: formatMoney(addOn?.price) })}
                     tone="muted"
                   />
                 );
               })}
-              <Line label="Dịch vụ thêm" value={quote ? `+${formatMoney(quote.addOnsTotal)}` : "—"} />
+              <Line label={t("summary.addOns")} value={quote ? `+${formatMoney(quote.addOnsTotal)}` : "—"} />
             </div>
           )}
 
           <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
             <span className="flex items-center gap-1.5 font-bold text-foreground">
-              Tổng thanh toán
-              {requoting && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Đang tính lại giá" />}
+              {t("summary.total")}
+              {requoting && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("summary.requoting")} />}
             </span>
             <span className="text-2xl font-bold text-primary">{quote ? formatMoney(quote.expectedTotal) : "—"}</span>
           </div>
           {saving > 0 && (
-            <p className="text-right text-xs font-semibold text-emerald-700">Bạn tiết kiệm {formatMoney(saving)}</p>
+            <p className="text-right text-xs font-semibold text-emerald-700">{t("summary.saving", { amount: formatMoney(saving) })}</p>
           )}
           {props.quoteError && !quote ? (
             <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-700">
-              {getApiErrorMessage(props.quoteError, "Không tính được tổng tiền.")}
+              {getApiErrorMessage(props.quoteError, t("summary.quoteFailed"))}
               <button
                 type="button"
                 onClick={props.onRetryQuote}
                 className="inline-flex min-h-10 shrink-0 items-center gap-1 font-semibold underline"
               >
-                <RefreshCw className="size-3.5" /> Thử lại
+                <RefreshCw className="size-3.5" /> {t("summary.retry")}
               </button>
             </div>
           ) : null}

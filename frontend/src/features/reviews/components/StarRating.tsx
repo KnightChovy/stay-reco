@@ -1,20 +1,20 @@
 "use client";
 
 import { Star } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 
-export const SCORE_LABELS: Record<number, string> = {
-  1: "Kém",
-  2: "Trung bình",
-  3: "Khá",
-  4: "Tốt",
-  5: "Tuyệt hảo",
-};
+/** The word for a whole-star score (1–5), in the current language. */
+export function scoreLabel(score: number) {
+  return i18n.t(`reviews:starRating.score${score}`);
+}
 
 /** Read-only stars for a 1.0–5.0 score; a fractional star is drawn partly filled. */
 export function StarDisplay({ value, className, size = "size-4" }: { value: number; className?: string; size?: string }) {
+  const { t } = useTranslation("reviews");
   return (
-    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={`${value.toFixed(1)} trên 5 sao`}>
+    <span className={cn("inline-flex items-center gap-0.5", className)} role="img" aria-label={t("starRating.outOfFive", { value: value.toFixed(1) })}>
       {[1, 2, 3, 4, 5].map((star) => {
         const fill = Math.max(0, Math.min(1, value - (star - 1)));
         return (
@@ -44,6 +44,7 @@ export function StarInput({
   label: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("reviews");
   return (
     <div className="flex items-center gap-2">
       <div className="flex items-center gap-1" role="radiogroup" aria-label={label}>
@@ -55,7 +56,7 @@ export function StarInput({
               type="button"
               role="radio"
               aria-checked={value === star}
-              aria-label={`${star} sao: ${SCORE_LABELS[star]}`}
+              aria-label={t("starRating.starOption", { star, label: scoreLabel(star) })}
               disabled={disabled}
               onClick={() => onChange(star)}
               className="flex size-10 items-center justify-center rounded-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60"
@@ -66,7 +67,7 @@ export function StarInput({
         })}
       </div>
       <span className="min-w-20 text-xs font-semibold text-muted-foreground">
-        {value !== undefined ? SCORE_LABELS[Math.round(value)] : "Chưa chấm"}
+        {value !== undefined ? scoreLabel(Math.round(value)) : t("starRating.notRated")}
       </span>
     </div>
   );

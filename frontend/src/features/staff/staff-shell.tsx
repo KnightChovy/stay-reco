@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   BadgePercent,
@@ -29,24 +30,25 @@ import { useWaitingCount } from './api/inbox-queries';
 import { useStaffHotel } from './components/StaffHotelProvider';
 import { hotelStatusLabels } from './lib/labels';
 
-const navigation: Omit<SidebarItem, 'isActive'>[] = [
-  { href: '/staff/dashboard', label: 'Tổng quan ca làm', icon: LayoutDashboard, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/bookings', label: 'Danh sách đặt phòng', icon: ReceiptText, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/check-in', label: 'Check-in & Gán phòng', icon: KeyRound, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/check-out', label: 'Check-out', icon: LogOut, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/rooms', label: 'Tình trạng phòng', icon: BedDouble, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/availability', label: 'Phòng trống & Giá', icon: CalendarRange, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/promotions', label: 'Ưu đãi của khách sạn', icon: Tag, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/refunds', label: 'Hoàn tiền & Chính sách', icon: BadgePercent, section: 'TÁC VỤ VẬN HÀNH' },
+const navigation: (Omit<SidebarItem, 'isActive' | 'label' | 'section'> & { labelKey: string; sectionKey: string })[] = [
+  { href: '/staff/dashboard', labelKey: 'shell.nav.dashboard', icon: LayoutDashboard, sectionKey: 'shell.section.operations' },
+  { href: '/staff/bookings', labelKey: 'shell.nav.bookings', icon: ReceiptText, sectionKey: 'shell.section.operations' },
+  { href: '/staff/check-in', labelKey: 'shell.nav.checkIn', icon: KeyRound, sectionKey: 'shell.section.operations' },
+  { href: '/staff/check-out', labelKey: 'shell.nav.checkOut', icon: LogOut, sectionKey: 'shell.section.operations' },
+  { href: '/staff/rooms', labelKey: 'shell.nav.rooms', icon: BedDouble, sectionKey: 'shell.section.operations' },
+  { href: '/staff/availability', labelKey: 'shell.nav.availability', icon: CalendarRange, sectionKey: 'shell.section.operations' },
+  { href: '/staff/promotions', labelKey: 'shell.nav.promotions', icon: Tag, sectionKey: 'shell.section.operations' },
+  { href: '/staff/refunds', labelKey: 'shell.nav.refunds', icon: BadgePercent, sectionKey: 'shell.section.operations' },
   // Alerts are real (action items + notifications); the inbox lists the conversations handed to the hotel.
-  { href: '/staff/alerts', label: 'Thông báo & cảnh báo', icon: AlertTriangle, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/inbox', label: 'Hộp thư khách', icon: Inbox, section: 'TÁC VỤ VẬN HÀNH' },
-  { href: '/staff/marketing/content', label: 'Thư viện nội dung AI', icon: Sparkles, section: 'NỘI DUNG & MARKETING' },
-  { href: '/staff/marketing/calendar', label: 'Lịch đăng & Kết nối kênh', icon: CalendarDays, section: 'NỘI DUNG & MARKETING' },
-  { href: '/staff/marketing/analytics', label: 'Hiệu quả tiếp thị', icon: LineChart, section: 'NỘI DUNG & MARKETING' },
+  { href: '/staff/alerts', labelKey: 'shell.nav.alerts', icon: AlertTriangle, sectionKey: 'shell.section.operations' },
+  { href: '/staff/inbox', labelKey: 'shell.nav.inbox', icon: Inbox, sectionKey: 'shell.section.operations' },
+  { href: '/staff/marketing/content', labelKey: 'shell.nav.marketingContent', icon: Sparkles, sectionKey: 'shell.section.marketing' },
+  { href: '/staff/marketing/calendar', labelKey: 'shell.nav.marketingCalendar', icon: CalendarDays, sectionKey: 'shell.section.marketing' },
+  { href: '/staff/marketing/analytics', labelKey: 'shell.nav.marketingAnalytics', icon: LineChart, sectionKey: 'shell.section.marketing' },
 ];
 
 export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
+  const { t } = useTranslation('staffOps');
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -67,14 +69,16 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
       (alertCounts.data ? alertCounts.data.open + alertCounts.data.inProgress : 0) + (unread.data ?? 0) || undefined,
     '/staff/inbox': waitingChats.data || undefined,
   };
-  const items = navigation.map((item) => ({
+  const items = navigation.map(({ labelKey, sectionKey, ...item }) => ({
     ...item,
+    label: t(labelKey),
+    section: t(sectionKey),
     badge: badges[item.href] || item.badge,
     isActive: pathname === item.href || pathname.startsWith(`${item.href}/`),
   }));
-  const hotelName = hotel?.summary.name ?? 'Chưa có khách sạn';
+  const hotelName = hotel?.summary.name ?? t('shell.noHotel');
   const hotelMeta = hotel
-    ? [hotel.summary.starRating ? `${hotel.summary.starRating} sao` : null, hotel.summary.city]
+    ? [hotel.summary.starRating ? t('shell.stars', { count: hotel.summary.starRating }) : null, hotel.summary.city]
         .filter(Boolean)
         .join(' · ')
     : undefined;
@@ -94,13 +98,13 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
               : undefined
           }
           user={{
-            name: user?.name ?? 'Nhân viên',
-            role: 'Nhân viên khách sạn',
+            name: user?.name ?? t('shell.staff'),
+            role: t('shell.role'),
             avatarUrl: user?.avatarUrl,
           }}
           notifications={<NotificationBell allHref="/staff/alerts" />}
           // The bookings list is the searchable list (code or guest name), so the header search opens it.
-          searchPlaceholder="Tìm mã booking hoặc tên khách"
+          searchPlaceholder={t('shell.searchPlaceholder')}
           onSearch={(query) => {
             if (query) router.push(`/staff/bookings?search=${encodeURIComponent(query)}`);
           }}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { BedDouble, CheckCircle2, Loader2, Lock, RefreshCw, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import type { Room, RoomStatus } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
@@ -25,6 +26,7 @@ const STATUS_ICON: Record<RoomStatus, LucideIcon> = {
  * left (`POST /rooms/:id/clean`, FRONT_DESK). Locking a room for maintenance stays with the partner.
  */
 export default function StaffRoomsPage() {
+  const { t } = useTranslation("staff");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const [status, setStatus] = useState<RoomStatus | "all">("all");
@@ -56,11 +58,10 @@ export default function StaffRoomsPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <BedDouble className="size-6 text-primary" aria-hidden /> Tình trạng phòng
+            <BedDouble className="size-6 text-primary" aria-hidden /> {t("rooms.title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Phòng khách vừa trả chuyển sang “Đang dọn”; bấm “Đã dọn xong” khi phòng sẵn sàng đón khách mới. Khoá phòng
-            bảo trì do chủ khách sạn thực hiện.
+            {t("rooms.subtitle")}
           </p>
         </div>
         <Button
@@ -69,11 +70,11 @@ export default function StaffRoomsPage() {
           onClick={() => void roomsQuery.refetch()}
           disabled={roomsQuery.isFetching}
         >
-          <RefreshCw className={cn("size-4", roomsQuery.isFetching && "animate-spin")} aria-hidden /> Làm mới
+          <RefreshCw className={cn("size-4", roomsQuery.isFetching && "animate-spin")} aria-hidden /> {t("rooms.refresh")}
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Lọc theo trạng thái">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label={t("rooms.filterByStatus")}>
         {counts.map(({ value, count }) => {
           const label = roomStatusLabels[value];
           const Icon = STATUS_ICON[value];
@@ -102,8 +103,8 @@ export default function StaffRoomsPage() {
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Lọc theo hạng phòng">
-          {[{ id: "all", name: "Tất cả hạng" }, ...(roomTypes.data ?? [])].map((type) => (
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1" role="group" aria-label={t("rooms.filterByType")}>
+          {[{ id: "all", name: t("rooms.allTypes") }, ...(roomTypes.data ?? [])].map((type) => (
             <button
               key={type.id}
               type="button"
@@ -119,24 +120,24 @@ export default function StaffRoomsPage() {
           ))}
         </div>
         <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
-          {visible.length}/{total} phòng
+          {t("rooms.count", { visible: visible.length, total })}
         </span>
       </div>
 
       {cleanRoom.error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-          {getApiErrorMessage(cleanRoom.error, "Không cập nhật được phòng.")}
+          {getApiErrorMessage(cleanRoom.error, t("rooms.updateError"))}
         </p>
       )}
 
       {roomsQuery.error ? (
-        <ErrorState title="Không tải được danh sách phòng" error={roomsQuery.error} onRetry={() => void roomsQuery.refetch()} />
+        <ErrorState title={t("rooms.loadError")} error={roomsQuery.error} onRetry={() => void roomsQuery.refetch()} />
       ) : loading ? (
-        <LoadingState rows={4} label="Đang tải phòng…" />
+        <LoadingState rows={4} label={t("rooms.loading")} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={BedDouble}
-          title="Không có phòng nào khớp bộ lọc"
+          title={t("rooms.empty")}
           action={
             status !== "all" || roomTypeId !== "all" ? (
               <Button
@@ -147,7 +148,7 @@ export default function StaffRoomsPage() {
                   setRoomTypeId("all");
                 }}
               >
-                Xoá bộ lọc
+                {t("rooms.clearFilters")}
               </Button>
             ) : undefined
           }
@@ -156,7 +157,7 @@ export default function StaffRoomsPage() {
         floors.map((floor) => (
           <section key={floor ?? "none"} className="space-y-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              {floor == null ? "Chưa ghi tầng" : `Tầng ${floor}`}
+              {floor == null ? t("rooms.noFloor") : t("rooms.floor", { floor })}
             </h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {visible
@@ -192,14 +193,14 @@ export default function StaffRoomsPage() {
                           className="h-10 gap-1.5"
                           onClick={() => markCleaned(room)}
                           disabled={cleanRoom.isPending}
-                          aria-label={`Đánh dấu phòng ${room.roomNumber} đã dọn xong`}
+                          aria-label={t("rooms.markCleanedAria", { room: room.roomNumber })}
                         >
                           {cleaningId === room.id ? (
                             <Loader2 className="size-4 animate-spin" />
                           ) : (
                             <Sparkles className="size-4" />
                           )}
-                          Đã dọn xong
+                          {t("rooms.markCleaned")}
                         </Button>
                       )}
                     </article>

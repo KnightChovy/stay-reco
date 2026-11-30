@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { vi } from "date-fns/locale";
+import { enUS, vi } from "date-fns/locale";
+import { Trans, useTranslation } from "react-i18next";
 import {
   ArrowUpRight,
   BedDouble,
@@ -98,6 +99,7 @@ export function HotelCards({
   /** Asks the assistant to book this hotel; absent when nothing new can be sent from this reply. */
   onBook?: (hotel: AssistantHotel) => void;
 }) {
+  const { t } = useTranslation("assistant");
   const [all, setAll] = useState(false);
   if (hotels.length === 0) return null;
   const shown = all ? hotels : hotels.slice(0, HOTELS_SHOWN);
@@ -105,7 +107,7 @@ export function HotelCards({
 
   return (
     <div className="max-w-md space-y-2">
-      <ul className="space-y-2" aria-label="Khách sạn trợ lý gợi ý">
+      <ul className="space-y-2" aria-label={t("hotels.listLabel")}>
         {shown.map((hotel) => {
           const href = hotelHref(hotel, dates);
           return (
@@ -113,7 +115,7 @@ export function HotelCards({
               <Link
                 href={href}
                 className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-24"
-                aria-label={`Xem ${hotel.name}`}
+                aria-label={t("hotels.view", { name: hotel.name })}
               >
                 <Image src={hotel.coverImageUrl ?? FALLBACK_HOTEL} alt="" fill sizes="96px" className="object-cover" />
               </Link>
@@ -123,7 +125,7 @@ export function HotelCards({
                 </Link>
                 <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                   <MapPin className="size-3" aria-hidden /> {hotel.city}
-                  {hotel.starRating ? <span>· {hotel.starRating} sao</span> : null}
+                  {hotel.starRating ? <span>· {t("hotels.stars", { count: hotel.starRating })}</span> : null}
                   {hotel.rating !== null && (
                     <span className="inline-flex items-center gap-0.5 font-semibold text-foreground">
                       · <Star className="size-3 fill-amber-400 text-amber-400" aria-hidden /> {hotel.rating.toFixed(1)}
@@ -137,20 +139,20 @@ export function HotelCards({
                     {hotel.fromTotal !== null ? (
                       <>
                         {formatMoney(hotel.fromTotal)}
-                        <span className="block text-xs font-normal text-muted-foreground">{hotel.nights} đêm</span>
+                        <span className="block text-xs font-normal text-muted-foreground">{t("hotels.nights", { count: hotel.nights })}</span>
                       </>
                     ) : hotel.pricePerNightFrom !== null ? (
                       <>
-                        Từ {formatMoney(hotel.pricePerNightFrom)}
-                        <span className="block text-xs font-normal text-muted-foreground">mỗi đêm</span>
+                        <span className="whitespace-nowrap">{t("hotels.from", { price: formatMoney(hotel.pricePerNightFrom) })}</span>
+                        <span className="block whitespace-nowrap text-xs font-normal text-muted-foreground">{t("hotels.perNight")}</span>
                       </>
                     ) : (
-                      <span className="text-xs font-normal text-muted-foreground">Xem giá theo ngày</span>
+                      <span className="text-xs font-normal text-muted-foreground">{t("hotels.priceByDate")}</span>
                     )}
                   </p>
                   {onBook && (
                     <Button type="button" size="sm" className="h-10 shrink-0 px-3" onClick={() => onBook(hotel)}>
-                      Đặt phòng này
+                      {t("hotels.book")}
                     </Button>
                   )}
                 </div>
@@ -165,7 +167,7 @@ export function HotelCards({
           onClick={() => setAll(true)}
           className="inline-flex min-h-10 items-center px-1 text-sm font-semibold text-primary hover:underline"
         >
-          Xem thêm {hidden} khách sạn
+          {t("hotels.showMore", { count: hidden })}
         </button>
       )}
     </div>
@@ -187,21 +189,22 @@ export function ProposalCard({
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("assistant");
   const booked = proposal.bookingId !== null;
   const expired = !booked && Date.parse(proposal.expiresAt) <= now;
   return (
     <div className="w-full max-w-sm overflow-hidden rounded-xl border border-primary/20 bg-card shadow-xs">
       <div className="flex items-center justify-between gap-2 border-b border-border bg-primary/5 px-3.5 py-2.5">
-        <p className="text-xs font-bold tracking-wide text-primary uppercase">Đề xuất đặt phòng</p>
+        <p className="text-xs font-bold tracking-wide text-primary uppercase">{t("proposal.title")}</p>
         {booked ? (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="size-3.5" aria-hidden /> Đã đặt
+            <CheckCircle2 className="size-3.5" aria-hidden /> {t("proposal.booked")}
           </span>
         ) : expired ? (
-          <span className="text-xs font-semibold text-muted-foreground">Đã hết hạn</span>
+          <span className="text-xs font-semibold text-muted-foreground">{t("proposal.expired")}</span>
         ) : (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock className="size-3.5" aria-hidden /> Giữ giá đến{" "}
+            <Clock className="size-3.5" aria-hidden /> {t("proposal.holdUntil")}{" "}
             {new Date(proposal.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
           </span>
         )}
@@ -218,14 +221,14 @@ export function ProposalCard({
             <CalendarDays className="size-3.5" aria-hidden /> {formatDate(proposal.checkIn)} → {formatDate(proposal.checkOut)}
           </span>
           <span className="inline-flex items-center gap-1">
-            <Users className="size-3.5" aria-hidden /> {proposal.guests} khách · {proposal.guestName}
+            <Users className="size-3.5" aria-hidden /> {t("proposal.guests", { count: proposal.guests })} · {proposal.guestName}
           </span>
         </div>
         <p className="flex items-center gap-1 text-xs text-emerald-700">
           <ShieldCheck className="size-3.5" aria-hidden />
           {proposal.freeCancellationUntil
-            ? `Huỷ miễn phí đến ${formatDateTime(proposal.freeCancellationUntil)}`
-            : "Không huỷ miễn phí"}
+            ? t("proposal.freeCancelUntil", { date: formatDateTime(proposal.freeCancellationUntil) })
+            : t("proposal.noFreeCancel")}
         </p>
         {(proposal.addOns?.length || proposal.discount || proposal.points) && (
           <dl className="space-y-1 border-t border-border pt-2 text-xs">
@@ -248,31 +251,31 @@ export function ProposalCard({
             )}
             {proposal.points && (
               <div className="flex justify-between gap-2 text-emerald-700">
-                <dt>{proposal.points.used.toLocaleString("vi-VN")} điểm StayMiles</dt>
+                <dt>{t("proposal.points", { points: proposal.points.used.toLocaleString("vi-VN") })}</dt>
                 <dd>−{formatMoney(proposal.points.amount)}</dd>
               </div>
             )}
           </dl>
         )}
         <div className="flex items-baseline justify-between border-t border-border pt-2">
-          <span className="text-xs text-muted-foreground">Tổng tiền</span>
+          <span className="text-xs text-muted-foreground">{t("proposal.total")}</span>
           <span className="text-lg font-bold text-primary">{formatMoney(proposal.total)}</span>
         </div>
         {booked ? (
           <ChatPayment bookingId={proposal.bookingId!} />
         ) : expired ? (
           <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Đề xuất chỉ giữ giá 30 phút. Nhắn trợ lý “báo giá lại” để có đề xuất mới.
+            {t("proposal.expiredHint")}
           </p>
         ) : (
           <Button type="button" onClick={onConfirm} disabled={pending} className="h-10 w-full gap-1.5">
             {pending && <Loader2 className="size-4 animate-spin" />}
-            Xác nhận đặt phòng
+            {t("proposal.confirm")}
           </Button>
         )}
         {!booked && !expired && (
           <p className="text-center text-xs text-muted-foreground">
-            Sau khi xác nhận, mã QR chuyển khoản hiện ngay tại đây; phòng được giữ 15 phút.
+            {t("proposal.afterConfirm")}
           </p>
         )}
       </div>
@@ -286,19 +289,20 @@ export function ProposalCard({
  * so a transfer that lands shows here within seconds. The full payment page stays one link away.
  */
 function ChatPayment({ bookingId }: { bookingId: string }) {
+  const { t } = useTranslation("assistant");
   const bookingQuery = useBooking(bookingId, { poll: true });
   const walletQuery = useMyWallet();
   const payWithWallet = usePayWithWallet();
   const booking = bookingQuery.data;
   const detailsLink = (
     <Link href={`/account/bookings/${bookingId}`} className={cn(buttonVariants({ variant: "outline" }), "h-10 w-full")}>
-      Xem đơn đặt phòng
+      {t("viewBooking")}
     </Link>
   );
   if (!booking) {
     return bookingQuery.isLoading ? (
       <p className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground">
-        <Loader2 className="size-3.5 animate-spin" aria-hidden /> Đang tải thông tin thanh toán…
+        <Loader2 className="size-3.5 animate-spin" aria-hidden /> {t("payment.loading")}
       </p>
     ) : (
       detailsLink
@@ -311,7 +315,7 @@ function ChatPayment({ bookingId }: { bookingId: string }) {
       <div className="space-y-2">
         {paid && (
           <p className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-            <CheckCircle2 className="size-4" aria-hidden /> Đã thanh toán. Mã đặt phòng {booking.code}.
+            <CheckCircle2 className="size-4" aria-hidden /> {t("payment.paid", { code: booking.code })}
           </p>
         )}
         {detailsLink}
@@ -323,41 +327,48 @@ function ChatPayment({ bookingId }: { bookingId: string }) {
   return (
     <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
       <p className="text-xs font-semibold text-foreground">
-        Chuyển khoản trước {new Date(payment.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} để
-        giữ phòng
+        {t("payment.transferBefore", {
+          time: new Date(payment.expiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+        })}
       </p>
       <a href={payment.qrImageUrl} target="_blank" rel="noreferrer" className="mx-auto block w-44">
         {/* A third-party VietQR image (qr.sepay.vn): a plain img, as on the payment page. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={payment.qrImageUrl} alt={`Mã QR chuyển khoản ${formatMoney(payment.amount)}`} className="w-44 rounded-md bg-white" />
+        <img src={payment.qrImageUrl} alt={t("payment.qrAlt", { amount: formatMoney(payment.amount) })} className="w-44 rounded-md bg-white" />
       </a>
       <dl className="space-y-1 text-xs">
         <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Ngân hàng</dt>
+          <dt className="text-muted-foreground">{t("payment.bank")}</dt>
           <dd className="text-right font-medium">{payment.bankName}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Số tài khoản</dt>
+          <dt className="text-muted-foreground">{t("payment.accountNumber")}</dt>
           <dd className="font-mono font-medium select-all">{payment.accountNumber}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Chủ tài khoản</dt>
+          <dt className="text-muted-foreground">{t("payment.accountName")}</dt>
           <dd className="text-right font-medium">{payment.accountName}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Số tiền</dt>
+          <dt className="text-muted-foreground">{t("payment.amount")}</dt>
           <dd className="font-bold text-primary">{formatMoney(payment.amount)}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-muted-foreground">Nội dung</dt>
+          <dt className="text-muted-foreground">{t("payment.content")}</dt>
           <dd className="font-mono font-bold select-all">{payment.transferContent}</dd>
         </div>
       </dl>
       {payment.walletTopUp && (
         <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Ví của bạn có <strong className="text-foreground">{formatMoney(payment.walletTopUp.walletBalance)}</strong>. Muốn
-          dùng ví: chỉ chuyển <strong className="text-foreground">{formatMoney(payment.walletTopUp.amount)}</strong> với
-          cùng nội dung, số này được nạp vào ví rồi ví tự trả trọn đơn. Mã QR nạp ví ở trang thanh toán đầy đủ.
+          <Trans
+            t={t}
+            i18nKey="payment.walletHint"
+            values={{
+              balance: formatMoney(payment.walletTopUp.walletBalance),
+              amount: formatMoney(payment.walletTopUp.amount),
+            }}
+            components={{ b: <strong className="text-foreground" /> }}
+          />
         </p>
       )}
       {canWallet && (
@@ -369,19 +380,19 @@ function ChatPayment({ bookingId }: { bookingId: string }) {
           onClick={() => payWithWallet.mutate(booking.id)}
         >
           {payWithWallet.isPending && <Loader2 className="size-4 animate-spin" />}
-          Trả bằng ví ({formatMoney(balance)})
+          {t("payment.payWithWallet", { balance: formatMoney(balance) })}
         </Button>
       )}
       {payWithWallet.error && (
         <p role="alert" className="text-xs text-destructive">
-          {getApiErrorMessage(payWithWallet.error, "Không trả được bằng ví. Vui lòng chuyển khoản.")}
+          {getApiErrorMessage(payWithWallet.error, t("payment.walletFailed"))}
         </p>
       )}
       <Link
         href={`/booking/payment?id=${booking.id}`}
         className="block text-center text-xs font-semibold text-primary underline-offset-2 hover:underline"
       >
-        Mở trang thanh toán đầy đủ
+        {t("payment.openFull")}
       </Link>
     </div>
   );
@@ -402,19 +413,20 @@ export function CancellationCard({
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("assistant");
   const done = proposal.outcome !== null;
   const expired = !done && Date.parse(proposal.expiresAt) <= now;
   return (
     <div className="w-full max-w-sm overflow-hidden rounded-xl border border-destructive/25 bg-card shadow-xs">
       <div className="flex items-center justify-between gap-2 border-b border-border bg-destructive/5 px-3.5 py-2.5">
-        <p className="text-xs font-bold tracking-wide text-destructive uppercase">Đề xuất huỷ phòng</p>
+        <p className="text-xs font-bold tracking-wide text-destructive uppercase">{t("cancel.title")}</p>
         {done ? (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
             <CheckCircle2 className="size-3.5" aria-hidden />
-            {proposal.outcome === "REFUND_PENDING" ? "Chờ khách sạn duyệt hoàn tiền" : "Đã huỷ"}
+            {proposal.outcome === "REFUND_PENDING" ? t("cancel.refundPending") : t("cancel.cancelled")}
           </span>
         ) : expired ? (
-          <span className="text-xs font-semibold text-muted-foreground">Đã hết hạn</span>
+          <span className="text-xs font-semibold text-muted-foreground">{t("proposal.expired")}</span>
         ) : null}
       </div>
       <div className="space-y-2 p-3.5 text-sm">
@@ -427,38 +439,38 @@ export function CancellationCard({
         </div>
         <dl className="space-y-1 border-t border-border pt-2 text-xs">
           <div className="flex justify-between gap-2 text-muted-foreground">
-            <dt>Đã thanh toán</dt>
+            <dt>{t("cancel.paid")}</dt>
             <dd>{formatMoney(proposal.paid)}</dd>
           </div>
           <div className="flex justify-between gap-2 text-muted-foreground">
-            <dt>Phí huỷ</dt>
-            <dd>{proposal.fee > 0 ? `−${formatMoney(proposal.fee)}` : "Miễn phí"}</dd>
+            <dt>{t("cancel.fee")}</dt>
+            <dd>{proposal.fee > 0 ? `−${formatMoney(proposal.fee)}` : t("cancel.free")}</dd>
           </div>
           <div className="flex items-baseline justify-between gap-2 pt-1">
-            <dt className="font-semibold text-foreground">Được hoàn về ví</dt>
+            <dt className="font-semibold text-foreground">{t("cancel.refund")}</dt>
             <dd className="text-base font-bold text-primary">{formatMoney(proposal.refund)}</dd>
           </div>
         </dl>
         <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
           {proposal.refund > 0
             ? proposal.needsApproval
-              ? "Tiền hoàn về ví StayReco sau khi khách sạn duyệt yêu cầu. Phòng vẫn giữ cho bạn tới lúc đó."
-              : "Tiền hoàn về ví StayReco ngay khi huỷ."
-            : "Theo chính sách huỷ, đơn này không được hoàn tiền."}
-          {proposal.freeUntil && ` Huỷ miễn phí đến ${formatDateTime(proposal.freeUntil)}.`}
+              ? t("cancel.refundAfterApproval")
+              : t("cancel.refundNow")
+            : t("cancel.noRefund")}
+          {proposal.freeUntil && ` ${t("cancel.freeUntil", { date: formatDateTime(proposal.freeUntil) })}`}
         </p>
         {done ? (
           <Link href={`/account/bookings/${proposal.bookingId}`} className={cn(buttonVariants({ variant: "outline" }), "h-10 w-full")}>
-            Xem đơn đặt phòng
+            {t("viewBooking")}
           </Link>
         ) : expired ? (
           <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Đề xuất chỉ có hiệu lực 30 phút. Nhắn trợ lý “huỷ lại đơn {proposal.bookingCode}” để tính lại.
+            {t("cancel.expiredHint", { code: proposal.bookingCode })}
           </p>
         ) : (
           <Button type="button" variant="destructive" onClick={onConfirm} disabled={pending} className="h-10 w-full gap-1.5">
             {pending && <Loader2 className="size-4 animate-spin" />}
-            Xác nhận huỷ
+            {t("cancel.confirm")}
           </Button>
         )}
       </div>
@@ -497,6 +509,7 @@ export function MessageRow({
   latest?: boolean;
   actions?: ReplyActions;
 }) {
+  const { t } = useTranslation("assistant");
   if (message.role === "SYSTEM") {
     return (
       <p className="mx-auto max-w-[85%] rounded-full bg-muted px-3 py-1.5 text-center text-xs text-muted-foreground">
@@ -519,8 +532,8 @@ export function MessageRow({
         <StaffAvatar className="mb-0.5" />
         <div className="min-w-0 max-w-[92%] space-y-1">
           <p className="px-1 text-xs font-semibold text-emerald-800">
-            {message.author ?? "Nhân viên khách sạn"}
-            <span className="font-normal text-muted-foreground"> · Nhân viên khách sạn</span>
+            {message.author ?? t("staff")}
+            <span className="font-normal text-muted-foreground"> · {t("staff")}</span>
           </p>
           <div className="w-fit rounded-2xl rounded-bl-md bg-emerald-50 px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground ring-1 ring-emerald-200">
             {message.content}
@@ -542,13 +555,13 @@ export function MessageRow({
         {message.sources.length > 0 && (
           <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <BookOpen className="size-3.5 shrink-0" aria-hidden />
-            Theo: {message.sources.map((s) => s.title).join(" · ")}
+            {t("sources")} {message.sources.map((s) => s.title).join(" · ")}
           </p>
         )}
         <HotelCards
           hotels={message.hotels}
           dates={dates}
-          onBook={live ? (hotel) => live.onSend(`Mình muốn đặt phòng ở ${hotel.name}`) : undefined}
+          onBook={live ? (hotel) => live.onSend(t("send.bookHotel", { name: hotel.name })) : undefined}
         />
         {message.proposal && (
           <ProposalCard
@@ -568,7 +581,7 @@ export function MessageRow({
         )}
         {live && message.askTrip && <TripPicker ask={message.askTrip} onSend={live.onSend} />}
         {live && message.suggestions.length > 0 && (
-          <div className="flex flex-wrap gap-2" aria-label="Gợi ý trả lời">
+          <div className="flex flex-wrap gap-2" aria-label={t("replySuggestions")}>
             {message.suggestions.map((text) => (
               <button
                 key={text}
@@ -597,9 +610,10 @@ function Feedback({
   value: AssistantMessage["feedback"];
   onRate: (value: "UP" | "DOWN" | null) => void;
 }) {
+  const { t } = useTranslation("assistant");
   const choices = [
-    { id: "UP" as const, Icon: ThumbsUp, label: "Câu trả lời hữu ích" },
-    { id: "DOWN" as const, Icon: ThumbsDown, label: "Câu trả lời chưa tốt" },
+    { id: "UP" as const, Icon: ThumbsUp, label: t("feedback.up") },
+    { id: "DOWN" as const, Icon: ThumbsDown, label: t("feedback.down") },
   ];
   return (
     <div className="flex items-center gap-1">
@@ -619,7 +633,7 @@ function Feedback({
           <Icon className={cn("size-4", value === id && "fill-primary/20")} aria-hidden />
         </button>
       ))}
-      {value && <span className="text-xs text-muted-foreground">Cảm ơn bạn đã góp ý</span>}
+      {value && <span className="text-xs text-muted-foreground">{t("feedback.thanks")}</span>}
     </div>
   );
 }
@@ -629,6 +643,7 @@ function Feedback({
  * with a message in words ("Mình muốn ở Đà Lạt từ 12/12/2026 đến 14/12/2026, 2 khách, 1 phòng.").
  */
 function TripPicker({ ask, onSend }: { ask: NonNullable<AssistantMessage["askTrip"]>; onSend: (text: string) => void }) {
+  const { t } = useTranslation("assistant");
   return (
     <div className="max-w-sm">
       <StaySearchBar
@@ -637,10 +652,16 @@ function TripPicker({ ask, onSend }: { ask: NonNullable<AssistantMessage["askTri
         initialCheckIn={ask.checkIn ?? undefined}
         initialCheckOut={ask.checkOut ?? undefined}
         initialGuests={ask.guests ?? undefined}
-        submitLabel="Gửi cho trợ lý"
+        submitLabel={t("trip.submit")}
         onSearch={(trip) =>
           onSend(
-            `Mình muốn ở ${trip.destination} từ ${formatDate(trip.checkIn)} đến ${formatDate(trip.checkOut)}, ${trip.guests} khách, ${trip.rooms} phòng.`,
+            t("send.trip", {
+              destination: trip.destination,
+              checkIn: formatDate(trip.checkIn),
+              checkOut: formatDate(trip.checkOut),
+              guests: trip.guests,
+              rooms: trip.rooms,
+            }),
           )
         }
       />
@@ -674,6 +695,7 @@ export function StreamingBubble({ text }: { text: string }) {
 }
 
 export function TypingBubble({ status }: { status?: string | null }) {
+  const { t } = useTranslation("assistant");
   return (
     <div className="flex items-end gap-2" role="status" aria-live="polite">
       <AssistantAvatar />
@@ -683,32 +705,28 @@ export function TypingBubble({ status }: { status?: string | null }) {
           <span className="size-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.15s]" />
           <span className="size-1.5 animate-bounce rounded-full bg-primary" />
         </span>
-        <span className="text-xs text-muted-foreground">{status ?? "Trợ lý đang suy nghĩ…"}</span>
+        <span className="text-xs text-muted-foreground">{status ?? t("thinking")}</span>
       </div>
     </div>
   );
 }
 
-export const STARTERS = [
-  "Tìm khách sạn ở Đà Nẵng cho 2 người cuối tuần này",
-  "Gợi ý chỗ nghỉ hợp với sở thích của tôi",
-  "Khách sạn gần biển, có hồ bơi, dưới 2 triệu/đêm",
-  "Đặt giúp tôi 1 phòng ở Hà Nội từ thứ Sáu đến Chủ nhật",
-];
+export const STARTER_KEYS = ["daNangWeekend", "matchTaste", "beachPool", "haNoiBooking"] as const;
 
 /** What an empty conversation shows: who the assistant is, what it can do, and a few ways to start. */
 export function ChatWelcome({ name, onPick }: { name?: string; onPick: (text: string) => void }) {
+  const { t } = useTranslation("assistant");
   return (
     <div className="flex flex-col items-center gap-4 py-6 text-center">
       <AssistantAvatar className="size-14 [&>img]:size-10" />
       <div className="space-y-1">
-        <p className="text-base font-bold text-foreground">Xin chào{name ? ` ${name}` : ""}!</p>
+        <p className="text-base font-bold text-foreground">{name ? t("welcome.helloName", { name }) : t("welcome.hello")}</p>
         <p className="mx-auto max-w-xs text-sm text-muted-foreground">
-          Mình là trợ lý đặt phòng của StayReco: tìm phòng còn trống, so sánh giá và chuẩn bị đơn đặt cho bạn.
+          {t("welcome.intro")}
         </p>
       </div>
       <div className="flex w-full flex-col gap-2">
-        {STARTERS.map((text) => (
+        {STARTER_KEYS.map((key) => t(`welcome.starters.${key}`)).map((text) => (
           <button
             key={text}
             type="button"
@@ -720,7 +738,7 @@ export function ChatWelcome({ name, onPick }: { name?: string; onPick: (text: st
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Trợ lý không tự đặt phòng: bạn luôn là người bấm xác nhận.</p>
+      <p className="text-xs text-muted-foreground">{t("welcome.note")}</p>
     </div>
   );
 }
@@ -744,6 +762,7 @@ export function ChatComposer({
   /** Handed to the hotel's staff: the words go to them, not to the assistant. */
   withStaff?: boolean;
 }) {
+  const { t } = useTranslation("assistant");
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = area.current;
@@ -765,7 +784,7 @@ export function ChatComposer({
       <div className="flex items-end gap-2">
         <VoiceButton voice={voice} className="size-10 rounded-full" />
         <label className="sr-only" htmlFor="assistant-input">
-          Tin nhắn cho trợ lý
+          {t("composer.label")}
         </label>
         <textarea
           id="assistant-input"
@@ -776,7 +795,7 @@ export function ChatComposer({
           autoFocus={autoFocus}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={voice.listening ? "Đang nghe, bạn nói đi…" : withStaff ? "Nhắn cho nhân viên khách sạn…" : "Nhắn cho trợ lý…"}
+          placeholder={voice.listening ? t("composer.listening") : withStaff ? t("composer.toStaff") : t("composer.toAssistant")}
           className="min-h-10 flex-1 resize-none rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-base leading-5 outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 sm:text-sm"
         />
         <Button
@@ -784,7 +803,7 @@ export function ChatComposer({
           size="icon"
           onClick={onSend}
           disabled={disabled || !value.trim()}
-          aria-label="Gửi tin nhắn"
+          aria-label={t("composer.send")}
           className="size-10 shrink-0 rounded-full"
         >
           <Send className="size-4" aria-hidden />
@@ -793,8 +812,8 @@ export function ChatComposer({
       <div className="flex justify-between px-1 text-xs text-muted-foreground">
         <span>{voice.error ??
             (withStaff
-              ? "Nhân viên khách sạn sẽ trả lời tại đây; tin mới tự hiện."
-              : "Trợ lý AI có thể nhầm. Hãy kiểm tra giá và ngày trước khi xác nhận.")}</span>
+              ? t("composer.staffHint")
+              : t("composer.aiHint"))}</span>
         {near && (
           <span>
             {value.length}/{ASSISTANT_MESSAGE_MAX}
@@ -818,22 +837,23 @@ export function ConversationList({
   onNew: () => void;
   loading: boolean;
 }) {
+  const { t, i18n } = useTranslation("assistant");
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="p-3">
         <Button type="button" variant="outline" onClick={onNew} className="h-10 w-full justify-start gap-2">
-          <MessageSquarePlus className="size-4" aria-hidden /> Cuộc trò chuyện mới
+          <MessageSquarePlus className="size-4" aria-hidden /> {t("list.new")}
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {loading ? (
           <p className="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> Đang tải lịch sử…
+            <Loader2 className="size-4 animate-spin" aria-hidden /> {t("list.loading")}
           </p>
         ) : conversations.length === 0 ? (
-          <p className="px-3 py-4 text-sm text-muted-foreground">Chưa có cuộc trò chuyện nào.</p>
+          <p className="px-3 py-4 text-sm text-muted-foreground">{t("list.empty")}</p>
         ) : (
-          <ul className="space-y-0.5" aria-label="Các cuộc trò chuyện">
+          <ul className="space-y-0.5" aria-label={t("list.label")}>
             {conversations.map((conversation) => {
               const active = conversation.id === activeId;
               return (
@@ -855,10 +875,10 @@ export function ConversationList({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-sm font-semibold text-foreground">
-                          {conversation.status === "OPEN" ? "Trợ lý AI StayReco" : (conversation.hotel?.name ?? "Nhân viên khách sạn")}
+                          {conversation.status === "OPEN" ? t("list.assistantName") : (conversation.hotel?.name ?? t("staff"))}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(conversation.updatedAt), { locale: vi, addSuffix: false })}
+                          {formatDistanceToNow(new Date(conversation.updatedAt), { locale: i18n.language === "en" ? enUS : vi, addSuffix: false })}
                         </span>
                       </span>
                       {conversation.status !== "OPEN" && (
@@ -868,7 +888,7 @@ export function ConversationList({
                             conversation.status === "ESCALATED" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground",
                           )}
                         >
-                          {conversation.status === "ESCALATED" ? "Đang gặp nhân viên" : "Đã kết thúc"}
+                          {conversation.status === "ESCALATED" ? t("list.escalated") : t("list.closed")}
                         </span>
                       )}
                       <span className="line-clamp-2 text-xs text-muted-foreground">{conversation.preview}</span>

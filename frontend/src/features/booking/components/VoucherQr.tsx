@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Download, Loader2, Maximize2, Sun } from "lucide-react";
 import QRCode from "qrcode";
+import { useTranslation } from "react-i18next";
 import type { BookingVoucher } from "@stayreco/shared";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ function useQrDataUrl(token: string) {
 
 /** Copies the booking code and says so for two seconds. */
 export function CopyCodeButton({ code, className }: { code: string; className?: string }) {
+  const { t } = useTranslation("booking");
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copied = state === "copied";
   useEffect(() => {
@@ -42,7 +44,7 @@ export function CopyCodeButton({ code, className }: { code: string; className?: 
   if (state === "failed") {
     return (
       <span role="status" className={cn("text-xs font-semibold text-amber-700", className)}>
-        Không chép được, hãy chép thủ công
+        {t("voucherQr.copyFailed")}
       </span>
     );
   }
@@ -64,10 +66,10 @@ export function CopyCodeButton({ code, className }: { code: string; className?: 
         "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#013758]",
         className,
       )}
-      aria-label={copied ? "Đã sao chép mã đặt phòng" : `Sao chép mã ${code}`}
+      aria-label={copied ? t("voucherQr.copiedAria") : t("voucherQr.copyAria", { code })}
     >
       {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
-      {copied ? "Đã chép" : "Chép mã"}
+      {copied ? t("copy.copied") : t("voucherQr.copyCode")}
     </button>
   );
 }
@@ -91,6 +93,7 @@ export function VoucherQr({
   size?: number;
   className?: string;
 }) {
+  const { t } = useTranslation("booking");
   const dataUrl = useQrDataUrl(token);
   const [zoomed, setZoomed] = useState(false);
 
@@ -102,18 +105,18 @@ export function VoucherQr({
         disabled={!dataUrl}
         className="group relative flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#013758] disabled:cursor-wait"
         style={{ width: size + 16, height: size + 16 }}
-        aria-label={`Phóng to mã QR check-in của đơn ${code}`}
+        aria-label={t("voucherQr.zoomAria", { code })}
       >
         {dataUrl ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn in the browser, nothing to optimize */}
             <img src={dataUrl} alt="" width={size} height={size} />
             <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-[#013758]/90 px-1.5 py-1 text-[10px] font-semibold text-white opacity-90 transition-opacity group-hover:opacity-100">
-              <Maximize2 className="size-3" /> Phóng to
+              <Maximize2 className="size-3" /> {t("transfer.zoom")}
             </span>
           </>
         ) : (
-          <Loader2 className="size-6 animate-spin text-slate-400" aria-label="Đang tạo mã QR" />
+          <Loader2 className="size-6 animate-spin text-slate-400" aria-label={t("voucherQr.generating")} />
         )}
       </button>
       <div className="mt-3 flex items-center gap-1">
@@ -126,15 +129,15 @@ export function VoucherQr({
           download={`stayreco-voucher-${code}.png`}
           className="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
-          <Download className="size-3.5" /> Tải mã QR
+          <Download className="size-3.5" /> {t("voucherQr.download")}
         </a>
       )}
 
       <Dialog open={zoomed} onOpenChange={setZoomed}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:max-w-md">
           <DialogHeader className="text-center sm:text-center">
-            <DialogTitle className="text-base">Mã QR check-in</DialogTitle>
-            <DialogDescription>Đưa màn hình này cho lễ tân quét khi nhận và trả phòng.</DialogDescription>
+            <DialogTitle className="text-base">{t("voucherQr.title")}</DialogTitle>
+            <DialogDescription>{t("voucherQr.description")}</DialogDescription>
           </DialogHeader>
 
           {dataUrl && (
@@ -142,7 +145,7 @@ export function VoucherQr({
               {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn in the browser, nothing to optimize */}
               <img
                 src={dataUrl}
-                alt={`Mã QR check-in của đơn ${code}`}
+                alt={t("voucherQr.alt", { code })}
                 className="aspect-square h-auto w-full [image-rendering:pixelated]"
               />
             </div>
@@ -156,29 +159,29 @@ export function VoucherQr({
           {voucher && (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-[#f1f3f9] p-3 text-xs">
               <div className="col-span-2">
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Khách sạn</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.hotel")}</dt>
                 <dd className="font-semibold text-[#202B36]">{voucher.hotelName}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Khách nhận phòng</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.guest")}</dt>
                 <dd className="font-semibold text-[#202B36]">{voucher.guestName}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Phòng · khách</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.roomsGuests")}</dt>
                 <dd className="font-semibold text-[#202B36]">
-                  {voucher.rooms} phòng · {voucher.guests} khách
+                  {t("voucherQr.roomsGuestsValue", { rooms: voucher.rooms, guests: voucher.guests })}
                 </dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Nhận phòng</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.checkIn")}</dt>
                 <dd className="font-semibold text-[#202B36]">{formatDate(voucher.checkIn)}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Trả phòng</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.checkOut")}</dt>
                 <dd className="font-semibold text-[#202B36]">{formatDate(voucher.checkOut)}</dd>
               </div>
               <div className="col-span-2">
-                <dt className="text-[10px] font-semibold uppercase text-slate-400">Hạng phòng</dt>
+                <dt className="text-[10px] font-semibold uppercase text-slate-400">{t("voucherQr.roomTypes")}</dt>
                 <dd className="font-semibold text-[#202B36]">
                   {voucher.items.map((item) => `${item.roomTypeName} × ${item.rooms}`).join(", ")}
                 </dd>
@@ -188,7 +191,7 @@ export function VoucherQr({
 
           <p className="flex items-start gap-1.5 text-[11px] text-slate-500">
             <Sun className="mt-px size-3.5 shrink-0 text-amber-500" />
-            Tăng độ sáng màn hình để máy quét đọc nhanh hơn. Không chia sẻ mã này cho người khác.
+            {t("voucherQr.brightness")}
           </p>
 
           {dataUrl && (
@@ -197,7 +200,7 @@ export function VoucherQr({
               download={`stayreco-voucher-${code}.png`}
               className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#013758] text-xs font-semibold text-white hover:bg-[#193B56]"
             >
-              <Download className="size-3.5" /> Lưu ảnh mã QR
+              <Download className="size-3.5" /> {t("voucherQr.save")}
             </a>
           )}
         </DialogContent>

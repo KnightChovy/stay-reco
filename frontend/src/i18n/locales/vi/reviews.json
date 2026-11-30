@@ -1,0 +1,191 @@
+{
+  "starRating": {
+    "score1": "Kém",
+    "score2": "Trung bình",
+    "score3": "Khá",
+    "score4": "Tốt",
+    "score5": "Tuyệt hảo",
+    "outOfFive": "{{value}} trên 5 sao",
+    "starOption": "{{star}} sao: {{label}}",
+    "notRated": "Chưa chấm"
+  },
+  "photos": {
+    "listLabel": "Ảnh của {{name}}",
+    "viewPhoto": "Xem ảnh {{index}} trên {{total}} của {{name}}",
+    "viewerTitle": "Ảnh của {{name}} · {{index}}/{{total}}",
+    "arrowHint": "Dùng phím mũi tên để chuyển ảnh.",
+    "photoAlt": "Ảnh {{index}} của {{name}}",
+    "previous": "Ảnh trước",
+    "next": "Ảnh sau",
+    "reportPhoto": "Báo cáo ảnh này"
+  },
+  "photoPicker": {
+    "errors": {
+      "type": "\"{{name}}\" không phải ảnh JPEG, PNG hoặc WebP.",
+      "size": "\"{{name}}\" lớn hơn {{max}} MB.",
+      "tooSmall": "\"{{name}}\" quá nhỏ (cạnh ngắn cần từ {{min}}px).",
+      "aspect": "\"{{name}}\" quá dài hoặc quá hẹp: tỉ lệ cần từ 1:1 đến 4:3 (ngang hoặc dọc).",
+      "unreadable": "Không đọc được \"{{name}}\"."
+    },
+    "title": "Ảnh kỳ nghỉ",
+    "optional": "(không bắt buộc)",
+    "rules": "Tối đa {{max}} ảnh JPEG, PNG hoặc WebP, mỗi ảnh đến {{maxMb}} MB, tỉ lệ từ 1:1 đến 4:3 (ngang hoặc dọc). Không chụp rõ mặt người khác hay giấy tờ cá nhân.",
+    "savedAlt": "Ảnh đã đăng",
+    "removeSaved": "Xoá ảnh này",
+    "pendingAlt": "Ảnh sẽ tải lên: {{name}}",
+    "notUploaded": "Chưa tải lên",
+    "removePending": "Bỏ ảnh {{name}}",
+    "add": "Thêm ảnh"
+  },
+  "reportDialog": {
+    "reasons": {
+      "offensive": {
+        "label": "Xúc phạm, thô tục",
+        "hint": "Ngôn từ lăng mạ, phản cảm"
+      },
+      "notAStay": {
+        "label": "Không phải khách đã ở",
+        "hint": "Người viết có vẻ chưa từng lưu trú"
+      },
+      "personalData": {
+        "label": "Lộ thông tin cá nhân",
+        "hint": "Khuôn mặt, tên, số điện thoại, giấy tờ"
+      },
+      "spamOrAdvert": {
+        "label": "Spam hoặc quảng cáo",
+        "hint": "Nội dung rác, chèn liên kết, quảng cáo"
+      },
+      "wrongHotel": {
+        "label": "Sai khách sạn",
+        "hint": "Đánh giá về một nơi khác"
+      },
+      "aiGenerated": {
+        "label": "Ảnh hoặc nội dung do AI tạo",
+        "hint": "Trông như được tạo ra, không phải ảnh chụp thật"
+      },
+      "other": {
+        "label": "Lý do khác",
+        "hint": "Mô tả ở ô ghi chú"
+      }
+    },
+    "errors": {
+      "chooseReason": "Chọn một lý do báo cáo.",
+      "describeOther": "Mô tả ngắn lý do ở ô ghi chú.",
+      "invalid": "Thông tin chưa hợp lệ.",
+      "sendFailed": "Không gửi được báo cáo. Vui lòng thử lại."
+    },
+    "doneTitle": "Đã nhận báo cáo",
+    "doneBodyPhoto": "Quản lý StayReco sẽ xem xét ảnh này. Nội dung vẫn hiển thị cho tới khi có quyết định; bạn không cần báo cáo lại.",
+    "doneBodyReview": "Quản lý StayReco sẽ xem xét đánh giá này. Nội dung vẫn hiển thị cho tới khi có quyết định; bạn không cần báo cáo lại.",
+    "close": "Đóng",
+    "titlePhoto": "Báo cáo ảnh",
+    "titleReview": "Báo cáo đánh giá",
+    "descriptionPhoto": "Ảnh của {{name}}. Quản lý StayReco xem xét trước khi ẩn; báo cáo không tự gỡ nội dung.",
+    "descriptionReview": "Đánh giá của {{name}}. Quản lý StayReco xem xét trước khi ẩn; báo cáo không tự gỡ nội dung.",
+    "reason": "Lý do",
+    "note": "Ghi chú",
+    "required": "(bắt buộc)",
+    "optional": "(không bắt buộc)",
+    "notePlaceholder": "Điều gì khiến bạn thấy nội dung này vi phạm?",
+    "cancel": "Huỷ",
+    "submit": "Gửi báo cáo"
+  },
+  "hotelReviews": {
+    "ratingWord": {
+      "exceptional": "Tuyệt hảo",
+      "veryGood": "Rất tốt",
+      "good": "Tốt",
+      "average": "Trung bình",
+      "poor": "Kém"
+    },
+    "sort": {
+      "newest": "Mới nhất",
+      "ratingDesc": "Điểm cao nhất",
+      "ratingAsc": "Điểm thấp nhất"
+    },
+    "title": "Đánh giá từ khách đã ở",
+    "loading": "Đang tải đánh giá…",
+    "loadFailed": "Không tải được đánh giá.",
+    "retry": "Thử lại",
+    "emptyTitle": "Chưa có đánh giá nào",
+    "emptyBody": "Chỉ khách đã hoàn tất kỳ nghỉ tại đây mới có thể đánh giá.",
+    "countFromGuests_other": "{{count}} đánh giá từ khách đã ở",
+    "filterStars_other": "Lọc đánh giá từ {{star}} sao trở lên ({{count}} đánh giá)",
+    "sortLabel": "Sắp xếp đánh giá",
+    "clearFilter": "Đang lọc từ {{star}} sao · Bỏ lọc",
+    "noMatch": "Không có đánh giá nào khớp bộ lọc.",
+    "stayedUntil": "Lưu trú đến {{date}}",
+    "actionsFor": "Thao tác với đánh giá của {{name}}",
+    "report": "Báo cáo đánh giá",
+    "reportHint": "Gửi cho quản lý StayReco xem xét",
+    "reportNeedsLogin": "Cần đăng nhập để báo cáo"
+  },
+  "reviewPage": {
+    "reasons": {
+      "REVIEW_NOT_ALLOWED": "Bạn chỉ có thể đánh giá sau khi đã trả phòng và chuyến đi được ghi nhận là hoàn tất.",
+      "REVIEW_WINDOW_CLOSED": "Đã quá thời hạn đánh giá chuyến đi này.",
+      "REVIEW_ALREADY_EXISTS": "Bạn đã đánh giá chuyến đi này.",
+      "default": "Chuyến đi này chưa thể đánh giá."
+    },
+    "form": {
+      "confirmRemovePhoto": "Xoá ảnh này khỏi đánh giá? Không thể hoàn tác.",
+      "photoRemoved": "Đã xoá ảnh",
+      "photoReported": "Ảnh này đang bị báo cáo nên chưa xoá được; bạn xoá được sau khi quản lý StayReco xử lý xong.",
+      "removePhotoFailed": "Không xoá được ảnh.",
+      "missingCriteria_other": "Còn {{count}} tiêu chí chưa chấm điểm.",
+      "sendFailed": "Không gửi được đánh giá. Vui lòng thử lại.",
+      "uploadFailedOne": "không tải lên được",
+      "uploadFailed_other": "{{count}} ảnh chưa tải lên được",
+      "criteriaTitle": "Chấm điểm theo từng tiêu chí",
+      "overall": "Điểm tổng",
+      "overallHint": "Điểm tổng được tính tự động theo trọng số của từng tiêu chí; bạn cần chấm đủ mọi tiêu chí.",
+      "notRated": "Chưa chấm",
+      "shareTitle": "Chia sẻ trải nghiệm",
+      "titleLabel": "Tiêu đề",
+      "optional": "(không bắt buộc)",
+      "titlePlaceholder": "Ví dụ: Phòng sạch, nhân viên dễ thương",
+      "contentLabel": "Nội dung đánh giá",
+      "contentPlaceholder": "Phòng ốc, vị trí, dịch vụ, bữa sáng… điều gì khiến bạn hài lòng hoặc cần cải thiện?",
+      "contentMin": "Tối thiểu {{min}} ký tự.",
+      "publicNotice": "Đánh giá được đăng công khai ngay trên trang khách sạn với tên rút gọn của bạn (ví dụ “Nguyễn Văn A.”). Khách sạn không thể ẩn đánh giá; chỉ quản lý StayReco ẩn một đánh giá vi phạm sau khi nó bị báo cáo.",
+      "editUntil": " Bạn có thể chỉnh sửa đến {{date}}.",
+      "errorTitle": "Chưa gửi được đánh giá",
+      "uploading": "Đang tải ảnh {{current}}/{{total}}…",
+      "saveEdit": "Lưu chỉnh sửa",
+      "submit": "Gửi đánh giá"
+    },
+    "summary": {
+      "hidden": "Đang bị ẩn sau khi bị báo cáo",
+      "photoAlt": "Ảnh trong đánh giá của bạn",
+      "writtenAt": "Viết lúc {{date}}"
+    },
+    "breadcrumb": {
+      "account": "Tài khoản",
+      "myTrips": "Chuyến đi của tôi",
+      "detailCode": "Chi tiết #{{code}}",
+      "detail": "Chi tiết",
+      "yourReview": "Đánh giá của bạn",
+      "write": "Viết đánh giá"
+    },
+    "loading": "Đang tải trang đánh giá…",
+    "error": {
+      "title": "Không mở được trang đánh giá",
+      "fallback": "Không tải được thông tin chuyến đi hoặc tiêu chí đánh giá."
+    },
+    "heading": {
+      "edit": "Chỉnh sửa đánh giá",
+      "yours": "Đánh giá của bạn",
+      "new": "Đánh giá kỳ nghỉ"
+    },
+    "intro": "Chia sẻ trải nghiệm thực tế tại {{hotel}} để giúp những du khách khác chọn chỗ nghỉ phù hợp.",
+    "editClosed": "Đã hết thời hạn chỉnh sửa. Đánh giá của bạn vẫn được giữ nguyên như dưới đây.",
+    "backToBooking": "Về chi tiết đặt phòng",
+    "aside": {
+      "verified": "Lưu trú đã xác thực",
+      "nights_other": "{{count}} đêm",
+      "bookingCode": "Mã đặt phòng:",
+      "deadline": "Hạn đánh giá:",
+      "policy": "Chỉ khách đã hoàn tất kỳ nghỉ mới được đánh giá, mỗi chuyến đi một đánh giá."
+    }
+  }
+}

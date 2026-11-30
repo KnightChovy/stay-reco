@@ -6,6 +6,7 @@ import { cn } from 'cn';
 
 import { buttonVariants, type Button } from '@/components/ui/button';
 import { CheckIcon } from 'lucide-react';
+import i18n from '@/i18n';
 
 function Questionnaire({
   className,
@@ -228,7 +229,7 @@ function QuestionnairePrevious({
       )}
       {...props}
     >
-      {children ?? 'Quay lại'}
+      {children ?? i18n.t('common:ui.back')}
     </QuestionnairePrimitive.Previous>
   );
 }
@@ -278,7 +279,7 @@ function QuestionnaireNext({
       )}
       {...props}
     >
-      {children ?? 'Tiếp tục'}
+      {children ?? i18n.t('common:ui.continue')}
     </QuestionnairePrimitive.Next>
   );
 }
@@ -303,7 +304,7 @@ function QuestionnaireSubmit({
       )}
       {...props}
     >
-      {children ?? 'Gửi'}
+      {children ?? i18n.t('common:ui.submit')}
     </QuestionnairePrimitive.Submit>
   );
 }

@@ -1,4 +1,5 @@
 import type { Booking } from "@stayreco/shared";
+import i18n from "@/i18n";
 
 /** Today as `YYYY-MM-DD` in Vietnam, the time zone every stay date is in. */
 export function todayInVietnam() {
@@ -14,9 +15,9 @@ export function daysBetween(from: string, to: string) {
 export function checkInCountdown(checkIn: string, today = todayInVietnam()) {
   const days = daysBetween(today, checkIn);
   if (days < 0) return null;
-  if (days === 0) return "Nhận phòng hôm nay";
-  if (days === 1) return "Nhận phòng ngày mai";
-  return `Còn ${days} ngày nữa là đến ngày nhận phòng`;
+  if (days === 0) return i18n.t("booking:status.checkInToday");
+  if (days === 1) return i18n.t("booking:status.checkInTomorrow");
+  return i18n.t("booking:status.checkInCountdown", { count: days });
 }
 
 const icsText = (value: string) => value.replace(/[\\;,]/g, (match) => `\\${match}`).replace(/\n/g, "\\n");
@@ -34,9 +35,9 @@ export function downloadStayCalendar(booking: Booking) {
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${booking.checkIn.replaceAll("-", "")}`,
     `DTEND;VALUE=DATE:${booking.checkOut.replaceAll("-", "")}`,
-    `SUMMARY:${icsText(`Lưu trú tại ${booking.hotel.name}`)}`,
+    `SUMMARY:${icsText(i18n.t("booking:calendar.summary", { hotel: booking.hotel.name }))}`,
     `LOCATION:${icsText(`${booking.hotel.name}, ${booking.hotel.city}`)}`,
-    `DESCRIPTION:${icsText(`Mã đặt phòng ${booking.code}. Mang theo mã QR check-in trong ứng dụng StayReco.`)}`,
+    `DESCRIPTION:${icsText(i18n.t("booking:calendar.description", { code: booking.code }))}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ];

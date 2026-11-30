@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 import {
   Calendar,
   CheckCircle2,
@@ -53,11 +54,8 @@ import { formatDate, formatDateTime } from '@/features/stays/lib/format';
 const CONTENT_MIN = 10;
 const CONTENT_MAX = 5000;
 
-const REASON_TEXT: Record<string, string> = {
-  REVIEW_NOT_ALLOWED: 'Bạn chỉ có thể đánh giá sau khi đã trả phòng và chuyến đi được ghi nhận là hoàn tất.',
-  REVIEW_WINDOW_CLOSED: 'Đã quá thời hạn đánh giá chuyến đi này.',
-  REVIEW_ALREADY_EXISTS: 'Bạn đã đánh giá chuyến đi này.',
-};
+/** Eligibility reasons the page explains; others fall back to a generic line. */
+const KNOWN_REASONS = ['REVIEW_NOT_ALLOWED', 'REVIEW_WINDOW_CLOSED', 'REVIEW_ALREADY_EXISTS'];
 
 /** The weighted average the backend will compute, shown live so the guest sees what their stars add up to. */
 function previewOverall(criteria: RatingCriterion[], scores: Record<string, number>) {
@@ -79,6 +77,7 @@ function ReviewForm({
   existing: Review | null;
   closesAt: string | null;
 }) {
+  const { t } = useTranslation('reviews');
   const router = useRouter();
   const createReview = useCreateReview();
   const updateReview = useUpdateReview();
@@ -105,15 +104,15 @@ function ReviewForm({
   };
 
   const removeSaved = (image: ReviewImage) => {
-    if (!window.confirm('Xoá ảnh này khỏi đánh giá? Không thể hoàn tác.')) return;
+    if (!window.confirm(t('reviewPage.form.confirmRemovePhoto'))) return;
     setPhotoError(null);
     deleteImage.mutate(image.id, {
-      onSuccess: () => notify.success('Đã xoá ảnh'),
+      onSuccess: () => notify.success(t('reviewPage.form.photoRemoved')),
       onError: (error) =>
         setPhotoError(
           getApiErrorCode(error) === 'REVIEW_IMAGE_REPORTED'
-            ? 'Ảnh này đang bị báo cáo nên chưa xoá được; bạn xoá được sau khi quản lý StayReco xử lý xong.'
-            : getApiErrorMessage(error, 'Không xoá được ảnh.'),
+            ? t('reviewPage.form.photoReported')
+            : getApiErrorMessage(error, t('reviewPage.form.removePhotoFailed')),
         ),
     });
   };
@@ -157,7 +156,7 @@ function ReviewForm({
     setFormError(null);
     if (missing.length > 0) {
       setShowMissing(true);
-      setFormError(`Còn ${missing.length} tiêu chí chưa chấm điểm.`);
+      setFormError(t('reviewPage.form.missingCriteria', { count: missing.length }));
       document
         .getElementById(`criterion-${missing[0].id}`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -177,7 +176,7 @@ function ReviewForm({
 
     const onError = (error: unknown) => {
       setErrors(getApiFieldErrors(error));
-      setFormError(getApiErrorMessage(error, 'Không gửi được đánh giá. Vui lòng thử lại.'));
+      setFormError(getApiErrorMessage(error, t('reviewPage.form.sendFailed')));
     };
     // The words are saved first; then each picked photo is sent one by one, so a refused photo does not lose the
     // review. Whatever could not be uploaded is reported, and the guest can add it again while editing is open.
@@ -190,13 +189,13 @@ function ReviewForm({
           try {
             await uploadImage.mutateAsync({ reviewId: review.id, file: photo.file });
           } catch (error) {
-            failed.push(`${photo.file.name}: ${getApiErrorMessage(error, 'không tải lên được')}`);
+            failed.push(`${photo.file.name}: ${getApiErrorMessage(error, t('reviewPage.form.uploadFailedOne'))}`);
           }
           setUploading({ done: index + 1, total: photos.length });
         }
       }
       if (failed.length > 0) {
-        notify.error(`${failed.length} ảnh chưa tải lên được`, failed.join(' · '));
+        notify.error(t('reviewPage.form.uploadFailed', { count: failed.length }), failed.join(' · '));
       }
       router.replace(`/account/bookings/${bookingId}?reviewed=${review.isVisible ? 'visible' : 'hidden'}`);
     };
@@ -213,15 +212,15 @@ function ReviewForm({
     <form onSubmit={submit} className="space-y-6" noValidate>
       <Card className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <h2 className="text-lg font-bold text-foreground">Chấm điểm theo từng tiêu chí</h2>
+          <h2 className="text-lg font-bold text-foreground">{t('reviewPage.form.criteriaTitle')}</h2>
           <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5">
-            <span className="text-xs font-semibold text-muted-foreground uppercase">Điểm tổng</span>
+            <span className="text-xs font-semibold text-muted-foreground uppercase">{t('reviewPage.form.overall')}</span>
             <span className="text-lg font-bold text-primary">{overall !== null ? overall.toFixed(1) : '—'}</span>
             {overall !== null && <StarDisplay value={overall} size="size-3.5" />}
           </div>
         </div>
         <p className="-mt-2 text-xs text-muted-foreground">
-          Điểm tổng được tính tự động theo trọng số của từng tiêu chí; bạn cần chấm đủ mọi tiêu chí.
+          {t('reviewPage.form.overallHint')}
         </p>
 
         <ul className="divide-y divide-border">
@@ -238,7 +237,7 @@ function ReviewForm({
                 <p className="text-sm font-semibold text-foreground">{criterion.name}</p>
                 {criterion.description && <p className="text-sm text-muted-foreground">{criterion.description}</p>}
                 {showMissing && scores[criterion.id] === undefined && (
-                  <p className="text-sm font-semibold text-red-600">Chưa chấm</p>
+                  <p className="text-sm font-semibold text-red-600">{t('reviewPage.form.notRated')}</p>
                 )}
               </div>
               <StarInput
@@ -253,11 +252,11 @@ function ReviewForm({
       </Card>
 
       <Card className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
-        <h2 className="border-b border-border pb-3 text-lg font-bold text-foreground">Chia sẻ trải nghiệm</h2>
+        <h2 className="border-b border-border pb-3 text-lg font-bold text-foreground">{t('reviewPage.form.shareTitle')}</h2>
 
         <div className="space-y-1.5">
           <Label htmlFor="title" className="text-xs font-semibold text-foreground sm:text-sm">
-            Tiêu đề <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+            {t('reviewPage.form.titleLabel')} <span className="font-normal text-muted-foreground">{t('reviewPage.form.optional')}</span>
           </Label>
           <Input
             id="title"
@@ -265,7 +264,7 @@ function ReviewForm({
             maxLength={255}
             disabled={pending}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Ví dụ: Phòng sạch, nhân viên dễ thương"
+            placeholder={t('reviewPage.form.titlePlaceholder')}
             aria-invalid={!!errors.title}
             className="h-11"
           />
@@ -274,7 +273,7 @@ function ReviewForm({
 
         <div className="space-y-1.5">
           <Label htmlFor="content" className="text-xs font-semibold text-foreground sm:text-sm">
-            Nội dung đánh giá <span className="text-red-500">*</span>
+            {t('reviewPage.form.contentLabel')} <span className="text-red-500">*</span>
           </Label>
           <Textarea
             id="content"
@@ -283,13 +282,13 @@ function ReviewForm({
             maxLength={CONTENT_MAX}
             disabled={pending}
             onChange={(event) => setContent(event.target.value)}
-            placeholder="Phòng ốc, vị trí, dịch vụ, bữa sáng… điều gì khiến bạn hài lòng hoặc cần cải thiện?"
+            placeholder={t('reviewPage.form.contentPlaceholder')}
             aria-invalid={!!errors.content}
             className="min-h-36 text-base sm:text-sm"
           />
           <div className="flex justify-between text-xs">
             <span className={errors.content ? 'text-red-600' : 'text-muted-foreground'}>
-              {errors.content ?? `Tối thiểu ${CONTENT_MIN} ký tự.`}
+              {errors.content ?? t('reviewPage.form.contentMin', { min: CONTENT_MIN })}
             </span>
             <span className="text-muted-foreground">
               {content.trim().length}/{CONTENT_MAX}
@@ -311,17 +310,15 @@ function ReviewForm({
         <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" />
           <p className="leading-relaxed">
-            Đánh giá được đăng công khai ngay trên trang khách sạn với tên rút gọn của bạn (ví dụ &ldquo;Nguyễn Văn
-            A.&rdquo;). Khách sạn không thể ẩn đánh giá; chỉ quản lý StayReco ẩn một đánh giá vi phạm sau khi nó bị báo
-            cáo.
-            {closesAt && ` Bạn có thể chỉnh sửa đến ${formatDateTime(closesAt)}.`}
+            {t('reviewPage.form.publicNotice')}
+            {closesAt && t('reviewPage.form.editUntil', { date: formatDateTime(closesAt) })}
           </p>
         </div>
       </Card>
 
       {formError && (
         <Alert variant="destructive" className="bg-red-50">
-          <AlertTitle className="text-xs">Chưa gửi được đánh giá</AlertTitle>
+          <AlertTitle className="text-xs">{t('reviewPage.form.errorTitle')}</AlertTitle>
           <AlertDescription className="mt-1 text-xs">{formError}</AlertDescription>
         </Alert>
       )}
@@ -330,10 +327,10 @@ function ReviewForm({
         <Button type="submit" disabled={pending} className="h-11 w-full gap-2 px-8 sm:w-auto">
           {pending ? <Loader2 className="size-4 animate-spin" /> : existing ? <Edit2 className="size-4" /> : <Send className="size-4" />}
           {uploading
-            ? `Đang tải ảnh ${Math.min(uploading.done + 1, uploading.total)}/${uploading.total}…`
+            ? t('reviewPage.form.uploading', { current: Math.min(uploading.done + 1, uploading.total), total: uploading.total })
             : existing
-              ? 'Lưu chỉnh sửa'
-              : 'Gửi đánh giá'}
+              ? t('reviewPage.form.saveEdit')
+              : t('reviewPage.form.submit')}
         </Button>
       </div>
     </form>
@@ -341,6 +338,7 @@ function ReviewForm({
 }
 
 function ReviewSummary({ review }: { review: Review }) {
+  const { t } = useTranslation('reviews');
   return (
     <Card className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
       <div className="flex flex-wrap items-center gap-3">
@@ -348,7 +346,7 @@ function ReviewSummary({ review }: { review: Review }) {
         <StarDisplay value={review.overallRating} />
         {!review.isVisible && (
           <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-            Đang bị ẩn sau khi bị báo cáo
+            {t('reviewPage.summary.hidden')}
           </span>
         )}
       </div>
@@ -359,7 +357,7 @@ function ReviewSummary({ review }: { review: Review }) {
           {review.images.map((image) => (
             <li key={image.id} className="aspect-square overflow-hidden rounded-lg bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element -- review photos come from storage at their own size */}
-              <img src={image.url} alt="Ảnh trong đánh giá của bạn" className="size-full object-cover" />
+              <img src={image.url} alt={t('reviewPage.summary.photoAlt')} className="size-full object-cover" />
             </li>
           ))}
         </ul>
@@ -372,12 +370,13 @@ function ReviewSummary({ review }: { review: Review }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Viết lúc {formatDateTime(review.createdAt)}</p>
+      <p className="text-xs text-muted-foreground">{t('reviewPage.summary.writtenAt', { date: formatDateTime(review.createdAt) })}</p>
     </Card>
   );
 }
 
 export default function ReviewBookingPage() {
+  const { t } = useTranslation('reviews');
   const params = useParams<{ id: string }>();
   const bookingId = params.id;
   // When the page was opened; the API still refuses an edit sent after the window closes.
@@ -409,10 +408,10 @@ export default function ReviewBookingPage() {
   const breadcrumb = (
     <BookingBreadcrumb
       items={[
-        { label: 'Tài khoản', href: '/account/profile' },
-        { label: 'Chuyến đi của tôi', href: '/account/bookings' },
-        { label: booking ? `Chi tiết #${booking.code}` : 'Chi tiết', href: `/account/bookings/${bookingId}` },
-        { label: existing ? 'Đánh giá của bạn' : 'Viết đánh giá', active: true },
+        { label: t('reviewPage.breadcrumb.account'), href: '/account/profile' },
+        { label: t('reviewPage.breadcrumb.myTrips'), href: '/account/bookings' },
+        { label: booking ? t('reviewPage.breadcrumb.detailCode', { code: booking.code }) : t('reviewPage.breadcrumb.detail'), href: `/account/bookings/${bookingId}` },
+        { label: existing ? t('reviewPage.breadcrumb.yourReview') : t('reviewPage.breadcrumb.write'), active: true },
       ]}
     />
   );
@@ -421,7 +420,7 @@ export default function ReviewBookingPage() {
     return (
       <>
         {breadcrumb}
-        <BookingPageLoading label="Đang tải trang đánh giá…" />
+        <BookingPageLoading label={t('reviewPage.loading')} />
       </>
     );
   }
@@ -432,9 +431,9 @@ export default function ReviewBookingPage() {
         {breadcrumb}
         <div className="mx-auto max-w-lg px-4 py-14">
           <ErrorState
-            title="Không mở được trang đánh giá"
+            title={t('reviewPage.error.title')}
             error={error}
-            fallback="Không tải được thông tin chuyến đi hoặc tiêu chí đánh giá."
+            fallback={t('reviewPage.error.fallback')}
             onRetry={() => {
               void bookingQuery.refetch();
               void eligibilityQuery.refetch();
@@ -443,7 +442,7 @@ export default function ReviewBookingPage() {
             }}
             action={
               <Link href="/account/bookings" className={linkButton('ghost')}>
-                Chuyến đi của tôi
+                {t('reviewPage.breadcrumb.myTrips')}
               </Link>
             }
           />
@@ -458,10 +457,10 @@ export default function ReviewBookingPage() {
       <div className="mx-auto w-full max-w-marketplace px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {existing ? (editable ? 'Chỉnh sửa đánh giá' : 'Đánh giá của bạn') : 'Đánh giá kỳ nghỉ'}
+            {existing ? (editable ? t('reviewPage.heading.edit') : t('reviewPage.heading.yours')) : t('reviewPage.heading.new')}
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm text-muted-foreground">
-            Chia sẻ trải nghiệm thực tế tại {booking.hotel.name} để giúp những du khách khác chọn chỗ nghỉ phù hợp.
+            {t('reviewPage.intro', { hotel: booking.hotel.name })}
           </p>
         </div>
 
@@ -479,7 +478,7 @@ export default function ReviewBookingPage() {
                 <Alert className="border-border bg-card">
                   <Clock className="size-4" />
                   <AlertDescription className="text-sm">
-                    Đã hết thời hạn chỉnh sửa. Đánh giá của bạn vẫn được giữ nguyên như dưới đây.
+                    {t('reviewPage.editClosed')}
                   </AlertDescription>
                 </Alert>
                 <ReviewSummary review={existing} />
@@ -487,10 +486,14 @@ export default function ReviewBookingPage() {
             ) : (
               <EmptyState
                 icon={Info}
-                title={REASON_TEXT[eligibility.reason ?? ''] ?? 'Chuyến đi này chưa thể đánh giá.'}
+                title={
+                  KNOWN_REASONS.includes(eligibility.reason ?? '')
+                    ? t(`reviewPage.reasons.${eligibility.reason}`)
+                    : t('reviewPage.reasons.default')
+                }
                 action={
                   <Link href={`/account/bookings/${booking.id}`} className={linkButton('default')}>
-                    Về chi tiết đặt phòng
+                    {t('reviewPage.backToBooking')}
                   </Link>
                 }
               />
@@ -510,7 +513,7 @@ export default function ReviewBookingPage() {
               </div>
               <div className="space-y-3 p-5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="size-3.5" aria-hidden /> Lưu trú đã xác thực
+                  <CheckCircle2 className="size-3.5" aria-hidden /> {t('reviewPage.aside.verified')}
                 </span>
                 <h2 className="text-base font-bold text-foreground">{booking.hotel.name}</h2>
                 <p className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -519,14 +522,14 @@ export default function ReviewBookingPage() {
                 <div className="space-y-1.5 border-t border-border pt-3 text-sm text-muted-foreground">
                   <p className="flex items-center gap-1.5">
                     <Calendar className="size-4 text-primary" aria-hidden /> {formatDate(booking.checkIn)} –{' '}
-                    {formatDate(booking.checkOut)} · {booking.nights} đêm
+                    {formatDate(booking.checkOut)} · {t('reviewPage.aside.nights', { count: booking.nights })}
                   </p>
                   <p>
-                    Mã đặt phòng: <strong className="text-foreground">#{booking.code}</strong>
+                    {t('reviewPage.aside.bookingCode')} <strong className="text-foreground">#{booking.code}</strong>
                   </p>
                   {eligibility.closesAt && (
                     <p className="flex items-center gap-1.5">
-                      <Clock className="size-4 text-amber-700" aria-hidden /> Hạn đánh giá:{' '}
+                      <Clock className="size-4 text-amber-700" aria-hidden /> {t('reviewPage.aside.deadline')}{' '}
                       {formatDateTime(eligibility.closesAt)}
                     </p>
                   )}
@@ -535,7 +538,7 @@ export default function ReviewBookingPage() {
             </Card>
             <div className="flex items-start gap-2 rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
-              <p>Chỉ khách đã hoàn tất kỳ nghỉ mới được đánh giá, mỗi chuyến đi một đánh giá.</p>
+              <p>{t('reviewPage.aside.policy')}</p>
             </div>
           </aside>
         </div>

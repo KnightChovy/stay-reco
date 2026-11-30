@@ -1,0 +1,136 @@
+{
+  "hero": {
+    "badge": "Verified boutique & local hotels",
+    "titleLine1": "Find a stay that suits you,",
+    "titleLine2": " for your next trip",
+    "intro": "A platform connecting travellers with characterful, cosy stays with transparent pricing across Vietnam.",
+    "weeklyPick": "This week's pick",
+    "from": "From",
+    "perNight": "/ night"
+  },
+  "featured": {
+    "eyebrow": "Featured picks",
+    "title": "Discover stays for your trip",
+    "subtitle": "Places guests rate highly for warmth and quality of service.",
+    "viewAll": "View all stays",
+    "loadError": "Couldn't load featured stays.",
+    "retry": "Try again",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "stay": "Stay",
+    "freeCancel": "Free cancellation",
+    "nonRefundable": "Non-refundable",
+    "freeCancelPolicy": "Free cancellation",
+    "empty": "No stays in {{destination}} for these dates yet."
+  },
+  "destinations": {
+    "eyebrow": "Top destinations",
+    "title": "Explore by destination",
+    "subtitle": "Places with a network of boutique stays and culturally rich service.",
+    "count": "{{count}} stays",
+    "explore": "See hotels →",
+    "from": "from {{price}} / night"
+  },
+  "trust": {
+    "eyebrow": "Our commitments",
+    "title": "Honest booking, total peace of mind",
+    "subtitle": "No pressure tactics, fake countdown timers or hidden fees, so you can plan at ease.",
+    "verifiedTitle": "100% verified on site",
+    "verifiedText": "Every partner hotel is inspected by the StayReco team for service standards, cleanliness and real photo quality before it goes live.",
+    "priceTitle": "Transparent prices, no hidden fees",
+    "priceText": "Clear nightly and total prices; all VAT and service charges are shown from the very first search.",
+    "assistantTitle": "An assistant that gets your taste",
+    "assistantText": "Discover stays that match your real preferences in natural language, without sharing private data or ad tracking."
+  },
+  "blog": {
+    "eyebrow": "Guides & inspiration",
+    "title": "Recent articles",
+    "subtitle": "Experience tips, local architecture and stories from people doing travel right.",
+    "viewAll": "Visit the blog",
+    "readTime_one": "{{count}} min read",
+    "readTime_other": "{{count}} min read",
+    "a1": {
+      "category": "Stay guides",
+      "title": "A guide to choosing Indochine-style boutique hotels in Hoi An",
+      "excerpt": "How to spot hotels that stay true to Hoi An's old-town architecture and enjoy spaces alive with heritage.",
+      "date": "October 12, 2025"
+    },
+    "a2": {
+      "category": "Travel seasons",
+      "title": "Persimmon season in Da Lat: quiet stays overlooking the pine hills",
+      "excerpt": "Wooden houses tucked beside the valley, where you wake to morning mist and a warm cup of tea.",
+      "date": "October 8, 2025"
+    },
+    "a3": {
+      "category": "Food & identity",
+      "title": "Phu Quoc cuisine through the eyes of boutique chefs",
+      "excerpt": "The stories behind fragrant pepper, traditional fish sauce and the subtle flavours of the island in every meal.",
+      "date": "October 1, 2025"
+    }
+  },
+  "promotions": {
+    "home": "Home",
+    "breadcrumb": "Deals",
+    "badge": "StayReco deals",
+    "title": "Deals for you",
+    "intro": "Your discount codes, your StayMiles and stays worth the price. Hotel promotions are taken off automatically when you search.",
+    "search": "Search hotels",
+    "signIn": "Sign in",
+    "retry": "Try again",
+    "codes": {
+      "title": "Your discount codes",
+      "all": "See all",
+      "signIn": "Sign in to see the discount codes hotels have given you.",
+      "error": "Couldn't load your discount codes.",
+      "empty": "You have no usable discount codes yet. Hotels give codes after a stay or during promotions — new ones will show up here.",
+      "minimum": "Orders from {{amount}}",
+      "noMinimum": "No minimum spend",
+      "oneHotel": "At one hotel",
+      "anyHotel": "At any hotel",
+      "expires": "Expires {{date}}"
+    },
+    "points": {
+      "title": "StayMiles points",
+      "signIn": "Sign in to see your StayMiles points and membership tier.",
+      "none": "You haven't joined the points programme yet.",
+      "worth": "Worth {{amount}} on a booking",
+      "nextTier": "{{points}} more to reach {{tier}}.",
+      "more": "How to earn and use points"
+    },
+    "how": {
+      "title": "How do deals work?",
+      "collect": {
+        "title": "Collect codes and points",
+        "text": "Every completed stay earns StayMiles; hotels may give you a personal discount code."
+      },
+      "pick": {
+        "title": "Pick a room",
+        "text": "Search prices already include the hotel's automatic promotions (early bird, last minute, seasonal)."
+      },
+      "apply": {
+        "title": "Apply at booking",
+        "text": "At checkout, pick a code or use points — we always apply the discount that saves you most."
+      }
+    },
+    "deals": {
+      "title": "Good-value stays in {{destination}}",
+      "subtitle": "Cheapest first, for 2 guests and 2 nights.",
+      "all": "See more"
+    },
+    "active": {
+      "title": "Promotions running now",
+      "all": "All",
+      "error": "Could not load promotions.",
+      "empty": "No promotions right now.",
+      "offAmount": "{{amount}} off",
+      "offPct": "{{pct}}% off",
+      "upTo": "Up to {{pct}}% off",
+      "platform": "At every hotel",
+      "min": "Bookings from {{amount}}",
+      "until": "Until {{date}}",
+      "noEnd": "No end date",
+      "hotelTitle": "Deals that apply here",
+      "autoApplied": "Taken off the price automatically, no code needed."
+    }
+  }
+}

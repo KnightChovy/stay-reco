@@ -1,0 +1,113 @@
+{
+  "articles": {
+    "hanhTrinh48GioHoiAn": {
+      "category": "Điểm đến nổi bật • Đà Nẵng – Hội An",
+      "title": "Hành trình 48 giờ giữa phố cổ Hội An và nhịp thở biển Mỹ Khê: Chọn chỗ nghỉ nào để trọn vẹn yên bình?",
+      "excerpt": "Không chỉ là chuyến đi nghỉ dưỡng đơn thuần, hành trình dẫn bạn qua những ngõ nhỏ đầy hoa giấy, thưởng thức tách cà phê mộc bên sông Hoài và dừng chân tại những chốn dừng bình yên...",
+      "date": "14/10/2026",
+      "readTime": "6 phút đọc",
+      "author": "Bảo Ngọc (Biên tập viên Du lịch StayReco)"
+    },
+    "khachSanBoutiqueVenSongHan": {
+      "category": "Đà Nẵng & Hội An",
+      "title": "Khách sạn boutique ven sông Hàn: Gợi ý 5 chốn dừng chân bình yên cho kỳ nghỉ thu",
+      "excerpt": "Tổng hợp những chỗ nghỉ có tầm nhìn đẹp hướng dòng sông Hàn hiền hòa, không gian tĩnh lặng và phong cách phục vụ chu đáo.",
+      "date": "12 Tháng 10, 2025",
+      "readTime": "5 phút đọc"
+    },
+    "muaHongChinDaLat": {
+      "category": "Đà Lạt & Tây Nguyên",
+      "title": "Mùa hồng chín Đà Lạt: Những căn nhà gỗ nép mình bên thung lũng sương mờ",
+      "excerpt": "Tìm về không gian ngập tràn sắc thu Đà Lạt với mây mù ôm trọn đỉnh đồi và hương cà phê mộc ngát thơm mỗi sáng.",
+      "date": "08 Tháng 10, 2025",
+      "readTime": "4 phút đọc"
+    },
+    "biQuyetNangHang": {
+      "category": "Kinh nghiệm lưu trú",
+      "title": "Bí quyết nhận ưu đãi nâng hạng phòng boutique mà không phát sinh thêm chi phí",
+      "excerpt": "Những mẹo nhỏ hữu ích giúp bạn tối ưu trải nghiệm đặt phòng, chọn được căn phòng có tầm nhìn đẹp nhất.",
+      "date": "05 Tháng 10, 2025",
+      "readTime": "3 phút đọc"
+    },
+    "amThucMiQuang": {
+      "category": "Ẩm thực & Bản sắc",
+      "title": "Thưởng thức mì Quảng và văn hóa ẩm thực địa phương qua góc nhìn người bản địa",
+      "excerpt": "Khám phá hương vị đậm đà truyền thống và câu chuyện đằng sau những tô mì Quảng chuẩn vị xứ Quảng.",
+      "date": "01 Tháng 10, 2025",
+      "readTime": "6 phút đọc"
+    },
+    "phuQuocMuaBienLang": {
+      "category": "Biển đảo Việt Nam",
+      "title": "Phú Quốc mùa biển lặng: Trải nghiệm lưu trú tại các resort xanh bền vững",
+      "excerpt": "Hòa mình vào làn nước trong xanh và tận hưởng kỳ nghỉ thân thiện với môi trường tại đảo ngọc.",
+      "date": "28 Tháng 9, 2025",
+      "readTime": "5 phút đọc"
+    },
+    "tinhThanIndochine": {
+      "category": "Kiến trúc & Cảm hứng",
+      "title": "Tinh thần Indochine trong kiến trúc lưu trú Việt Nam hiện đại",
+      "excerpt": "Sự kết hợp tinh tế giữa đường nét hoài cổ và tiện nghi hiện đại mang đến chiều sâu cho từng không gian nghỉ dưỡng.",
+      "date": "25 Tháng 9, 2025",
+      "readTime": "7 phút đọc"
+    },
+    "camNangHoiAn": {
+      "category": "Cẩm nang lưu trú",
+      "title": "Cẩm nang chọn khách sạn boutique Hội An mang phong cách Indochine",
+      "excerpt": "Cách nhận biết các khách sạn bảo tồn đúng tinh thần kiến trúc phố Hội và trải nghiệm không gian sống động đậm nét di sản.",
+      "date": "08 Tháng 10, 2025",
+      "readTime": "4 phút đọc"
+    }
+  },
+  "breadcrumb": {
+    "home": "Trang chủ",
+    "blog": "Blog du lịch"
+  },
+  "list": {
+    "tabs": {
+      "all": "Tất cả bài viết",
+      "danang": "Đà Nẵng & Hội An",
+      "dalat": "Đà Lạt phố sương",
+      "boutique": "Nghệ thuật lưu trú Boutique",
+      "food": "Ẩm thực & Văn hóa",
+      "tips": "Kinh nghiệm đặt phòng..."
+    },
+    "title": "Cảm hứng cho chuyến đi tiếp theo",
+    "subtitle": "Khám phá câu chuyện lưu trú bản địa, kinh nghiệm du lịch thực tế và văn hóa nghỉ dưỡng từ các chuyên gia StayReco.",
+    "searchPlaceholder": "Tìm kiếm bài viết, điểm đến (ví dụ: Đà Nẵng, Hội An, Đà Lạt)...",
+    "search": "Tìm kiếm",
+    "recentTitle": "Bài viết mới cập nhật",
+    "recentSubtitle": "Chọn lọc các địa điểm độc bản, chia sẻ phong vị ẩm thực và góc nhìn lưu trú",
+    "sortBy": "Sắp xếp theo:",
+    "newest": "Mới nhất",
+    "error": "Không tải được bài viết.",
+    "retry": "Thử lại",
+    "empty": "Chưa có bài viết nào.",
+    "emptySearch": "Không có bài viết nào khớp \"{{search}}\"."
+  },
+  "detail": {
+    "crumb": "Hành trình 48 giờ giữa phố cổ Hội An và biển Mỹ Khê",
+    "lead": "Không chỉ là chuyến đi nghỉ dưỡng đơn thuần, hành trình dẫn bạn qua những ngõ nhỏ đầy hoa giấy, thưởng thức tách cà phê mộc bên sông Hoài và dừng chân tại những chốn dừng bình yên ven sông Hàn.",
+    "authorName": "Bảo Ngọc",
+    "authorRole": "Biên tập viên Du lịch StayReco",
+    "liked": "Đã yêu thích",
+    "save": "Lưu bài viết",
+    "share": "Chia sẻ",
+    "hotelBadge": "Gợi ý chốn nghỉ đúng gu StayReco",
+    "priceFrom": "Từ {{price}} / đêm",
+    "viewRooms": "Xem phòng trống",
+    "tags": "Thẻ bài viết:",
+    "authorBio": "Đam mê khám phá nét đẹp văn hóa bản địa, kiến trúc di sản và mang đến cho du khách những trải nghiệm nghỉ dưỡng chân thực nhất trên khắp Việt Nam.",
+    "related": "Bài viết cùng chủ đề",
+    "notFoundTitle": "Không tìm thấy bài viết",
+    "notFoundBody": "Bài viết này không tồn tại hoặc đã bị gỡ.",
+    "backToBlog": "Về trang Blog",
+    "reviews": "{{count}} đánh giá",
+    "bookNow": "Đặt phòng"
+  },
+  "readMinutes": "{{count}} phút đọc",
+  "hotelTeam": "Đội ngũ {{hotel}}",
+  "home": {
+    "empty": "Chưa có bài viết nào."
+  },
+  "hotelSection": "Bài viết về khách sạn"
+}

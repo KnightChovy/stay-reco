@@ -1,6 +1,7 @@
 'use client';
 
 import { Timer } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 export function formatCountdown(milliseconds: number) {
@@ -15,14 +16,15 @@ export function formatCountdown(milliseconds: number) {
  * Screen readers hear it once a minute (and at 30 s), not every second.
  */
 export function HoldCountdown({ remaining, expiresAtLabel }: { remaining: number; expiresAtLabel: string }) {
+  const { t } = useTranslation('booking');
   const minutesLeft = Math.ceil(remaining / 60_000);
   const urgent = remaining <= 3 * 60_000;
   const announcement =
     remaining <= 0
-      ? 'Đã hết thời gian giữ chỗ.'
+      ? t('hold.expired')
       : remaining <= 30_000
-        ? 'Còn dưới 30 giây giữ chỗ.'
-        : `Còn khoảng ${minutesLeft} phút giữ chỗ.`;
+        ? t('hold.under30s')
+        : t('hold.minutesLeft', { count: minutesLeft });
 
   return (
     <div
@@ -35,8 +37,8 @@ export function HoldCountdown({ remaining, expiresAtLabel }: { remaining: number
         <p className="flex min-w-0 items-center gap-2 text-sm">
           <Timer className={cn('size-5 shrink-0', urgent && 'motion-safe:animate-pulse')} aria-hidden />
           <span className="min-w-0">
-            <span className="font-semibold">Phòng đang được giữ cho bạn</span>
-            <span className="hidden sm:inline"> · chuyển khoản trước {expiresAtLabel}</span>
+            <span className="font-semibold">{t('hold.title')}</span>
+            <span className="hidden sm:inline">{t('hold.transferBefore', { time: expiresAtLabel })}</span>
           </span>
         </p>
         <span

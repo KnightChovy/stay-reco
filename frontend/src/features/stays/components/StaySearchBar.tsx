@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { addDays, format, isSameDay, parseISO } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { enUS, vi } from 'date-fns/locale';
+import { useTranslation } from 'react-i18next';
 import type { DateRange } from 'react-day-picker';
 import { CalendarDays, MapPin, Minus, Plus, Search, Users } from 'lucide-react';
 import { BOOKING_LIMITS } from '@stayreco/shared';
@@ -55,9 +56,10 @@ export function StaySearchBar({
   initialRooms,
   onSearch,
   showDestination = true,
-  submitLabel = 'Tìm khách sạn',
+  submitLabel,
   stacked = false,
 }: StaySearchBarProps) {
+  const { t, i18n } = useTranslation('stays');
   const router = useRouter();
   const fallback = defaultStay(1, 2);
   const checkInStart = initialCheckIn ?? fallback.checkIn;
@@ -100,8 +102,8 @@ export function StaySearchBar({
   const dateLabel = range?.from
     ? range.to
       ? `${format(range.from, 'dd/MM')} – ${format(range.to, 'dd/MM')}`
-      : `${format(range.from, 'dd/MM/yyyy')} – chọn ngày trả`
-    : 'Chọn ngày nhận – trả phòng';
+      : t('searchBar.pickCheckOut', { date: format(range.from, 'dd/MM/yyyy') })
+    : t('searchBar.pickDates');
 
   const handleSearch = () => {
     if (disabled) return;
@@ -135,14 +137,14 @@ export function StaySearchBar({
         {showDestination && (
           <label className="group flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl px-3 py-2 transition-colors hover:bg-muted">
             <span className={fieldLabel}>
-              <MapPin className="size-3.5" aria-hidden /> Điểm đến
+              <MapPin className="size-3.5" aria-hidden /> {t('searchBar.destination')}
             </span>
             <input
               type="text"
               value={destination}
               onChange={(event) => setDestination(event.target.value)}
               className={inputClass}
-              placeholder="Thành phố, khách sạn…"
+              placeholder={t('searchBar.destinationPlaceholder')}
             />
           </label>
         )}
@@ -150,13 +152,13 @@ export function StaySearchBar({
         <Popover>
           <PopoverTrigger className="group flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
             <span className={fieldLabel}>
-              <CalendarDays className="size-3.5 shrink-0" aria-hidden /> Ngày nhận – trả
+              <CalendarDays className="size-3.5 shrink-0" aria-hidden /> {t('searchBar.dates')}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
               <span className="truncate">{dateLabel}</span>
               {nights > 0 && (
                 <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                  {nights} đêm
+                  {t('units.nights', { count: nights })}
                 </span>
               )}
             </span>
@@ -166,7 +168,7 @@ export function StaySearchBar({
               mode="range"
               selected={range}
               onSelect={handleRangeSelect}
-              locale={vi}
+              locale={i18n.language === 'en' ? enUS : vi}
               numberOfMonths={1}
               disabled={{ before: parseISO(dateInput(0)) }}
               className="[--cell-size:--spacing(8)]"
@@ -177,16 +179,16 @@ export function StaySearchBar({
         <Popover>
           <PopoverTrigger className="group flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary">
             <span className={cn(fieldLabel, 'whitespace-nowrap')}>
-              <Users className="size-3.5 shrink-0" aria-hidden /> Khách &amp; phòng
+              <Users className="size-3.5 shrink-0" aria-hidden /> {t('searchBar.guestsAndRooms')}
             </span>
             <span className="truncate text-sm font-semibold text-foreground">
-              {guests} khách · {rooms} phòng
+              {t('units.guests', { count: guests })} · {t('units.rooms', { count: rooms })}
             </span>
           </PopoverTrigger>
           <PopoverContent align="end" sideOffset={8} className="w-64 rounded-xl p-3">
             <div className="flex flex-col gap-3">
-              <Stepper label="Khách" value={guests} min={1} max={BOOKING_LIMITS.maxGuests} onChange={setGuests} />
-              <Stepper label="Phòng" value={rooms} min={1} max={BOOKING_LIMITS.maxRooms} onChange={setRooms} />
+              <Stepper label={t('searchBar.guests')} value={guests} min={1} max={BOOKING_LIMITS.maxGuests} onChange={setGuests} />
+              <Stepper label={t('searchBar.rooms')} value={rooms} min={1} max={BOOKING_LIMITS.maxRooms} onChange={setRooms} />
             </div>
           </PopoverContent>
         </Popover>
@@ -199,7 +201,7 @@ export function StaySearchBar({
             className="h-full min-h-11 w-full gap-2 rounded-xl px-5 text-sm font-semibold whitespace-nowrap shadow-xs"
           >
             <Search className="size-4 shrink-0" aria-hidden />
-            <span>{submitLabel}</span>
+            <span>{submitLabel ?? t('searchBar.submit')}</span>
           </Button>
         </div>
       </div>
@@ -220,6 +222,7 @@ function Stepper({
   max: number;
   onChange: (value: number) => void;
 }) {
+  const { t } = useTranslation('stays');
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-sm font-medium text-foreground">{label}</span>
@@ -231,7 +234,7 @@ function Stepper({
           className="size-8 rounded-full"
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
-          aria-label={`Giảm ${label.toLowerCase()}`}
+          aria-label={t('searchBar.decrease', { label: label.toLowerCase() })}
         >
           <Minus className="size-4" aria-hidden />
         </Button>
@@ -245,7 +248,7 @@ function Stepper({
           className="size-8 rounded-full"
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
-          aria-label={`Tăng ${label.toLowerCase()}`}
+          aria-label={t('searchBar.increase', { label: label.toLowerCase() })}
         >
           <Plus className="size-4" aria-hidden />
         </Button>

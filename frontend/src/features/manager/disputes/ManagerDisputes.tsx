@@ -102,7 +102,7 @@ export default function ManagerDisputes() {
 
 function DisputeItem({ dispute }: { dispute: BookingDispute }) {
   const open = dispute.status === "OPEN";
-  const status = disputeStatusLabels[dispute.status];
+  const status = disputeStatusLabels()[dispute.status];
   return (
     <li>
       <ManagerPanel className="space-y-4 p-5">
@@ -112,7 +112,7 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-base font-bold text-primary">{dispute.bookingCode}</span>
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                {disputeReasonLabels[dispute.reason].label}
+                {disputeReasonLabels()[dispute.reason].label}
               </span>
               {!open && (
                 <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", status.className)}>
@@ -201,7 +201,7 @@ function DisputeItem({ dispute }: { dispute: BookingDispute }) {
               {dispute.status === "RESOLVED_FOR_HOTEL"
                 ? "Giữ nguyên đơn, không hoàn tiền"
                 : [
-                    dispute.outcome && disputeOutcomeLabels[dispute.outcome].label,
+                    dispute.outcome && disputeOutcomeLabels()[dispute.outcome].label,
                     dispute.refundAmount !== null
                       ? `Đã hoàn ${formatMoney(dispute.refundAmount)} cho khách`
                       : "Không hoàn tiền",
@@ -541,8 +541,8 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
                   outcome === value ? "border-primary ring-1 ring-primary" : "border-border hover:bg-muted/50",
                 )}
               >
-                <span className="block text-sm font-semibold text-foreground">{disputeOutcomeLabels[value].label}</span>
-                <span className="block text-xs text-muted-foreground">{disputeOutcomeLabels[value].hint}</span>
+                <span className="block text-sm font-semibold text-foreground">{disputeOutcomeLabels()[value].label}</span>
+                <span className="block text-xs text-muted-foreground">{disputeOutcomeLabels()[value].hint}</span>
               </button>
             ))}
           </div>

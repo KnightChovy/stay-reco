@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Scale } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   DISPUTE_LIMITS,
   type Booking,
@@ -12,10 +13,11 @@ import {
   type DisputeSide,
   type DisputeStatus,
 } from "@stayreco/shared";
+import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
 import * as disputesService from "@/services/disputes.service";
 import { EvidenceList, SupplementForm } from "./evidence";
-export { EVIDENCE_HINTS, EvidenceHints, EvidenceList, EvidencePicker, type PickedFile } from "./evidence";
+export { evidenceHints, EvidenceHints, EvidenceList, EvidencePicker, type PickedFile } from "./evidence";
 import { disputeKeys } from "./keys";
 
 /**
@@ -32,32 +34,47 @@ export function useBookingDispute(bookingId: string | undefined, enabled = true)
   });
 }
 
-export const disputeReasonLabels: Record<DisputeReason, { label: string; hint: string }> = {
-  NO_ROOM: { label: "Tới nơi không có phòng", hint: "Khách sạn báo hết phòng hoặc không nhận đơn khi bạn tới." },
-  WRONG_NO_SHOW: { label: "Bị ghi không đến dù đã tới", hint: "Bạn đã tới hoặc đã ở, nhưng đơn bị ghi là không đến." },
-  REFUND_REFUSED: { label: "Bị từ chối hoàn tiền không đúng", hint: "Bạn huỷ đúng chính sách mà khách sạn không hoàn." },
-  OTHER: { label: "Sự cố khác", hint: "Vấn đề khác liên quan tới tiền của đơn này." },
-};
+const REASONS: DisputeReason[] = ["NO_ROOM", "WRONG_NO_SHOW", "REFUND_REFUSED", "OTHER"];
+const OUTCOMES: DisputeOutcome[] = ["STAYED", "TURNED_AWAY"];
+
+/** Read at call time so the labels follow the current language. */
+export function disputeReasonLabels(): Record<DisputeReason, { label: string; hint: string }> {
+  return Object.fromEntries(
+    REASONS.map((reason) => [
+      reason,
+      { label: i18n.t(`disputes:reasons.${reason}.label`), hint: i18n.t(`disputes:reasons.${reason}.hint`) },
+    ]),
+  ) as Record<DisputeReason, { label: string; hint: string }>;
+}
 
 /** How a no-show the customer won ended (money-rules §7.4). */
-export const disputeOutcomeLabels: Record<DisputeOutcome, { label: string; hint: string; result: string }> = {
-  STAYED: {
-    label: "Khách đã ở",
-    hint: "Lễ tân quên nhận phòng trên hệ thống. Không hoàn tiền; đơn thành đã ở xong, khách được cộng điểm và viết đánh giá.",
-    result: "Đơn được ghi lại là khách đã ở xong, không còn tính là không đến.",
-  },
-  TURNED_AWAY: {
-    label: "Khách bị từ chối nhận phòng",
-    hint: "Khách tới nhưng phòng đã bị bán hoặc không được nhận. Hoàn tiền; đơn được huỷ, không tính là không đến.",
-    result: "Khách tới mà không được nhận phòng: đơn được huỷ, không tính là không đến.",
-  },
+export function disputeOutcomeLabels(): Record<DisputeOutcome, { label: string; hint: string; result: string }> {
+  return Object.fromEntries(
+    OUTCOMES.map((outcome) => [
+      outcome,
+      {
+        label: i18n.t(`disputes:outcomes.${outcome}.label`),
+        hint: i18n.t(`disputes:outcomes.${outcome}.hint`),
+        result: i18n.t(`disputes:outcomes.${outcome}.result`),
+      },
+    ]),
+  ) as Record<DisputeOutcome, { label: string; hint: string; result: string }>;
+}
+
+const STATUS_CLASSES: Record<DisputeStatus, string> = {
+  OPEN: "bg-amber-50 text-amber-800 border-amber-200",
+  RESOLVED_FOR_CUSTOMER: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  RESOLVED_FOR_HOTEL: "bg-slate-100 text-slate-700 border-slate-200",
 };
 
-export const disputeStatusLabels: Record<DisputeStatus, { label: string; className: string }> = {
-  OPEN: { label: "Đang chờ StayReco phân xử", className: "bg-amber-50 text-amber-800 border-amber-200" },
-  RESOLVED_FOR_CUSTOMER: { label: "Đã phân xử: khách đúng", className: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  RESOLVED_FOR_HOTEL: { label: "Đã phân xử: khách sạn đúng", className: "bg-slate-100 text-slate-700 border-slate-200" },
-};
+export function disputeStatusLabels(): Record<DisputeStatus, { label: string; className: string }> {
+  return Object.fromEntries(
+    (Object.keys(STATUS_CLASSES) as DisputeStatus[]).map((status) => [
+      status,
+      { label: i18n.t(`disputes:statuses.${status}`), className: STATUS_CLASSES[status] },
+    ]),
+  ) as Record<DisputeStatus, { label: string; className: string }>;
+}
 
 /** Today in Vietnam, as YYYY-MM-DD: the dates of a booking are Vietnam dates. */
 const todayInVietnam = (now = Date.now()) => new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -103,7 +120,9 @@ export function DisputeSummary({
   viewer: "customer" | "hotel" | "manager";
   canSupplement?: boolean;
 }) {
-  const status = disputeStatusLabels[dispute.status];
+  const { t } = useTranslation("disputes");
+  const dateLocale = i18n.language === "en" ? "en-US" : "vi-VN";
+  const status = disputeStatusLabels()[dispute.status];
   const filesOf = (side: DisputeSide) => dispute.evidence.filter((e) => e.side === side && !e.supplement);
   const request = dispute.evidenceRequest;
   const Icon = dispute.status === "OPEN" ? AlertTriangle : dispute.status === "RESOLVED_FOR_CUSTOMER" ? CheckCircle2 : Scale;
@@ -112,26 +131,27 @@ export function DisputeSummary({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-bold text-foreground">
           <Icon className="size-4 text-primary" aria-hidden />
-          {viewer === "customer" ? "Sự cố bạn đã báo" : "Khách báo sự cố"}: {disputeReasonLabels[dispute.reason].label}
+          {viewer === "customer" ? t("summary.youReported") : t("summary.guestReported")}: {disputeReasonLabels()[dispute.reason].label}
         </p>
         <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", status.className)}>{status.label}</span>
       </div>
-      <Block title={viewer === "customer" ? "Bạn đã viết" : "Khách viết"}>{dispute.description}</Block>
+      <Block title={viewer === "customer" ? t("summary.youWrote") : t("summary.guestWrote")}>{dispute.description}</Block>
       <EvidenceList bookingId={dispute.bookingId} files={filesOf("CUSTOMER")} />
       <Supplements
         dispute={dispute}
         side="CUSTOMER"
-        title={viewer === "customer" ? "Bạn đã bổ sung theo yêu cầu" : "Khách bổ sung theo yêu cầu"}
+        title={viewer === "customer" ? t("summary.youSupplemented") : t("summary.guestSupplemented")}
       />
-      <Block title="Giải trình của khách sạn">
-        {dispute.hotelResponse ?? <span className="text-muted-foreground">Chưa có.</span>}
+      <Block title={t("summary.hotelResponse")}>
+        {dispute.hotelResponse ?? <span className="text-muted-foreground">{t("summary.none")}</span>}
       </Block>
       <EvidenceList bookingId={dispute.bookingId} files={filesOf("HOTEL")} />
-      <Supplements dispute={dispute} side="HOTEL" title="Khách sạn bổ sung theo yêu cầu" />
+      <Supplements dispute={dispute} side="HOTEL" title={t("summary.hotelSupplemented")} />
       {viewer === "manager" && request && (
         <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
-          Đang chờ {request.from === "CUSTOMER" ? "khách" : "khách sạn"} bổ sung bằng chứng, hạn{" "}
-          {new Date(request.dueAt).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}
+          {t(request.from === "CUSTOMER" ? "summary.waitingGuest" : "summary.waitingHotel", {
+            time: new Date(request.dueAt).toLocaleString(dateLocale, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }),
+          })}
           : {request.note}
         </p>
       )}
@@ -142,21 +162,22 @@ export function DisputeSummary({
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {viewer !== "manager" && (
             <strong>
-              StayReco sẽ phân xử trước{" "}
-              {new Date(dispute.decideBy).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.{" "}
+              {t("summary.decideBy", {
+                date: new Date(dispute.decideBy).toLocaleDateString(dateLocale, { timeZone: "Asia/Ho_Chi_Minh" }),
+              })}{" "}
             </strong>
           )}
           {viewer === "hotel"
-            ? "Tiền của đơn này được giữ lại, chưa chuyển sang số dư có thể rút, cho tới khi StayReco phân xử."
+            ? t("summary.heldHotel")
             : viewer === "manager"
-              ? "Tiền của đơn đang được giữ lại, chưa quyết toán cho khách sạn, cho tới khi bạn phân xử."
-              : "Tiền của đơn được giữ lại cho tới khi StayReco phân xử. Bạn sẽ nhận thông báo khi có kết quả."}
+              ? t("summary.heldManager")
+              : t("summary.heldCustomer")}
         </p>
       ) : (
-        <Block title="Kết quả phân xử">
-          {dispute.outcome && <strong>{disputeOutcomeLabels[dispute.outcome].result} </strong>}
+        <Block title={t("summary.result")}>
+          {dispute.outcome && <strong>{disputeOutcomeLabels()[dispute.outcome].result} </strong>}
           {dispute.status === "RESOLVED_FOR_CUSTOMER" && dispute.refundAmount !== null && (
-            <strong>Hoàn {money(dispute.refundAmount)} vào ví StayReco của khách. </strong>
+            <strong>{t("summary.refunded", { amount: money(dispute.refundAmount) })} </strong>
           )}
           {dispute.resolutionNote}
         </Block>
@@ -181,6 +202,7 @@ const stampOf = (iso: string) =>
  * time it was asked, with its note and its files (matched by the time they were sent).
  */
 export function Supplements({ dispute, side, title }: { dispute: BookingDispute; side: DisputeSide; title: string }) {
+  const { t } = useTranslation("disputes");
   const text = side === "CUSTOMER" ? dispute.customerAddendum : dispute.hotelAddendum;
   const files = dispute.evidence.filter((e) => e.side === side && e.supplement);
   if (!text && !files.length) return null;
@@ -206,7 +228,7 @@ export function Supplements({ dispute, side, title }: { dispute: BookingDispute;
       <p className="text-xs font-semibold uppercase text-sky-900">{title}</p>
       {groups.map((group, index) => (
         <div key={`${group.at}-${index}`} className={cn("space-y-1.5", index > 0 && "border-t border-sky-100 pt-2")}>
-          {group.at && <p className="text-xs font-semibold text-sky-800">Lần {index + 1} · gửi lúc {group.at}</p>}
+          {group.at && <p className="text-xs font-semibold text-sky-800">{t("summary.round", { index: index + 1, at: group.at })}</p>}
           {group.note && <p className="whitespace-pre-line text-sm text-foreground">{group.note}</p>}
           <EvidenceList bookingId={dispute.bookingId} files={group.files} />
         </div>

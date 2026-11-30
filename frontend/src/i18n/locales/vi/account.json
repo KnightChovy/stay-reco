@@ -1,0 +1,675 @@
+{
+  "profile": {
+    "gender": {
+      "male": "Nam",
+      "female": "Nữ",
+      "other": "Khác"
+    },
+    "statusNotice": {
+      "pendingVerification": "Tài khoản đang chờ xác thực email.",
+      "invited": "Tài khoản chưa được kích hoạt.",
+      "suspended": "Tài khoản đang bị tạm khoá. Liên hệ hỗ trợ để biết thêm.",
+      "deactivated": "Tài khoản đã bị vô hiệu hoá.",
+      "deleted": "Tài khoản đã bị xoá."
+    },
+    "title": "Hồ sơ cá nhân",
+    "description": "Thông tin liên lạc để khách sạn nhận diện và liên hệ khi bạn lưu trú.",
+    "loading": "Đang tải hồ sơ…",
+    "loadError": "Không tải được hồ sơ",
+    "supportNote": "Cần đổi email đăng nhập hoặc gặp sự cố với tài khoản? Liên hệ chúng tôi.",
+    "toast": {
+      "saved": "Đã lưu hồ sơ",
+      "avatarUpdated": "Đã cập nhật ảnh đại diện",
+      "avatarRemoved": "Đã gỡ ảnh đại diện"
+    },
+    "avatar": {
+      "invalidType": "Ảnh đại diện phải là JPG, PNG hoặc WebP.",
+      "tooLarge": "Ảnh đại diện tối đa {{size}} MB.",
+      "alt": "Ảnh đại diện của {{name}}",
+      "processing": "Đang xử lý ảnh",
+      "rules": "JPG, PNG hoặc WebP, tối đa {{size}} MB.",
+      "choose": "Chọn ảnh đại diện",
+      "change": "Đổi ảnh",
+      "upload": "Tải ảnh lên",
+      "remove": "Gỡ ảnh"
+    },
+    "fields": {
+      "fullName": "Họ và tên",
+      "fullNameHint": "Như trên CCCD hoặc hộ chiếu.",
+      "email": "Email đăng nhập",
+      "emailHint": "Nhận voucher và hoá đơn. Không đổi được.",
+      "verified": "Đã xác thực",
+      "unverified": "Chưa xác thực",
+      "phone": "Số điện thoại",
+      "phoneHint": "Khách sạn gọi khi cần hỗ trợ nhận phòng.",
+      "dateOfBirth": "Ngày sinh",
+      "gender": "Giới tính",
+      "nationality": "Quốc tịch",
+      "nationalityHint": "Dùng khi khai báo lưu trú.",
+      "nationalityPlaceholder": "Việt Nam"
+    },
+    "actions": {
+      "saving": "Đang lưu…",
+      "save": "Lưu thay đổi",
+      "discard": "Huỷ thay đổi"
+    },
+    "summary": {
+      "tier": "{{program}} · Hạng {{tier}}",
+      "points": "Điểm StayMiles",
+      "endedTrips": "Chuyến đi đã kết thúc",
+      "tripCount_one": "{{count}} chuyến",
+      "tripCount_other": "{{count}} chuyến",
+      "usableVouchers": "Voucher còn dùng được",
+      "voucherCount_one": "{{count}} voucher",
+      "voucherCount_other": "{{count}} voucher",
+      "ariaLabel": "Tóm tắt tài khoản"
+    }
+  },
+  "security": {
+    "device": {
+      "unknown": "Thiết bị không xác định",
+      "app": "Ứng dụng StayReco",
+      "browser": "Trình duyệt",
+      "browserOnOs": "{{browser}} trên {{os}}"
+    },
+    "strength": {
+      "veryWeak": "Rất yếu",
+      "weak": "Yếu",
+      "medium": "Trung bình",
+      "fair": "Khá",
+      "strong": "Mạnh",
+      "empty": "Chưa nhập",
+      "label": "Độ mạnh mật khẩu"
+    },
+    "status": {
+      "emailUnverified": "Email chưa xác thực",
+      "otherDevices_one": "{{count}} thiết bị khác đang đăng nhập",
+      "otherDevices_other": "{{count}} thiết bị khác đang đăng nhập",
+      "onlyThisDevice": "Chỉ thiết bị này đang đăng nhập"
+    },
+    "title": "Mật khẩu & bảo mật",
+    "description": "Đổi mật khẩu và kiểm soát các thiết bị đang đăng nhập tài khoản của bạn.",
+    "contact": {
+      "title": "Email và số điện thoại",
+      "noPhone": "chưa có số điện thoại",
+      "manage": "Quản lý trong Hồ sơ cá nhân"
+    },
+    "password": {
+      "hide": "Ẩn mật khẩu",
+      "show": "Hiện mật khẩu",
+      "confirmMismatch": "Mật khẩu xác nhận chưa khớp.",
+      "sameAsCurrent": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+      "changedToast": "Đã đổi mật khẩu",
+      "changedToastDetail": "Các thiết bị khác đã được đăng xuất.",
+      "heading": "Đổi mật khẩu",
+      "headingHint": "Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.",
+      "current": "Mật khẩu hiện tại",
+      "currentPlaceholder": "Mật khẩu bạn đang dùng",
+      "forgot": "Quên mật khẩu?",
+      "new": "Mật khẩu mới",
+      "newPlaceholder": "Tối thiểu 8 ký tự",
+      "confirm": "Nhập lại mật khẩu mới",
+      "matched": "Đã khớp",
+      "notMatched": "Chưa khớp",
+      "updating": "Đang cập nhật…",
+      "submit": "Đổi mật khẩu"
+    },
+    "rules": {
+      "minLength": "Tối thiểu 8 ký tự",
+      "letterAndNumber": "Có chữ cái và chữ số",
+      "special": "Ký tự đặc biệt (nên có)",
+      "long": "Từ 12 ký tự (nên có)",
+      "met": ": đạt",
+      "notMet": ": chưa đạt"
+    },
+    "sessions": {
+      "revokedToast": "Đã đăng xuất thiết bị",
+      "heading": "Thiết bị đang đăng nhập",
+      "headingHint": "Đăng xuất thiết bị bạn không nhận ra.",
+      "loading": "Đang tải danh sách thiết bị…",
+      "loadError": "Không tải được danh sách thiết bị",
+      "noOthers": "Không có thiết bị nào khác đang đăng nhập.",
+      "menuLabel": "Thao tác với {{device}}",
+      "revoke": "Đăng xuất thiết bị này",
+      "revokeDescription": "{{device}} phải đăng nhập lại để dùng tài khoản.",
+      "collapse": "Thu gọn",
+      "showAll_one": "Xem tất cả {{count}} thiết bị khác",
+      "showAll_other": "Xem tất cả {{count}} thiết bị khác",
+      "logoutAll": "Đăng xuất tất cả thiết bị",
+      "confirmTitle": "Đăng xuất tất cả thiết bị?",
+      "confirmDescription": "Mọi thiết bị, kể cả thiết bị bạn đang dùng, sẽ bị đăng xuất. Bạn cần đăng nhập lại để tiếp tục.",
+      "back": "Quay lại",
+      "confirmAction": "Đăng xuất tất cả",
+      "thisDevice": "Thiết bị này",
+      "active": "Hoạt động",
+      "loggingOut": "Đang đăng xuất"
+    }
+  },
+  "shell": {
+    "navLabel": "Tài khoản",
+    "breadcrumbAccount": "Tài khoản",
+    "unread": "chưa đọc",
+    "tabs": {
+      "trips": "Chuyến đi của tôi",
+      "profile": "Hồ sơ cá nhân",
+      "rewards": "Voucher & Điểm thưởng",
+      "wallet": "Ví & Hoàn tiền",
+      "notifications": "Thông báo",
+      "preferences": "Sở thích du lịch",
+      "security": "Mật khẩu & bảo mật"
+    },
+    "needSupport": "Cần hỗ trợ?",
+    "supportHours": "8:00 – 22:00 mỗi ngày"
+  },
+  "preferences": {
+    "styles": {
+      "resort": {
+        "title": "Nghỉ dưỡng & thư giãn",
+        "desc": "Khu nghỉ dưỡng yên tĩnh, view biển hoặc sông"
+      },
+      "nature": {
+        "title": "Thiên nhiên & sinh thái",
+        "desc": "Nhà gỗ trong rừng thông, khu du lịch sinh thái"
+      },
+      "foodie": {
+        "title": "Ẩm thực & văn hoá",
+        "desc": "Khách sạn nhỏ gần phố cổ và quán ăn ngon"
+      },
+      "business": {
+        "title": "Công tác",
+        "desc": "Khách sạn trung tâm, có bàn làm việc"
+      },
+      "family": {
+        "title": "Gia đình & trẻ nhỏ",
+        "desc": "Phòng rộng, hồ bơi và khu vui chơi"
+      },
+      "chill": {
+        "title": "Cà phê & chụp ảnh",
+        "desc": "Homestay (nhà dân) thiết kế đẹp, nhiều góc chụp"
+      }
+    },
+    "amenities": {
+      "pool": "Hồ bơi",
+      "view": "View sông / view biển",
+      "breakfast": "Bữa sáng bao gồm",
+      "spa": "Spa & massage",
+      "quiet": "Phòng yên tĩnh, tầng cao",
+      "tub": "Bồn tắm",
+      "shuttle": "Đưa đón sân bay",
+      "parking": "Chỗ đậu xe"
+    },
+    "budgets": {
+      "none": "Không giới hạn",
+      "under1m": "Dưới 1 triệu",
+      "under2m": "Dưới 2 triệu",
+      "under4m": "Dưới 4 triệu",
+      "under8m": "Dưới 8 triệu"
+    },
+    "savedToast": "Đã lưu sở thích du lịch",
+    "savedToastHint": "Gợi ý khách sạn sẽ theo các lựa chọn mới của bạn.",
+    "savedBanner": "Đã lưu. Gợi ý cho bạn đã được cập nhật theo sở thích mới.",
+    "viewRecommendations": "Xem gợi ý cho bạn",
+    "stylesTitle": "Phong cách du lịch yêu thích",
+    "multiSelect": "Chọn nhiều.",
+    "amenitiesTitle": "Tiện nghi ưu tiên",
+    "citiesTitle": "Điểm đến hay đi",
+    "citiesSelected": "Điểm đến đã chọn",
+    "removeCity": "Bỏ {{city}}",
+    "addAnotherCity": "Thêm điểm đến khác",
+    "cityExample": "Ví dụ: Đà Nẵng",
+    "add": "Thêm",
+    "citiesHint": "Chọn tối đa {{max}} nơi, ví dụ “Đà Nẵng”, “Hà Nội”. Nơi đầu tiên được ưu tiên nhất.",
+    "budgetTitle": "Ngân sách mỗi đêm",
+    "unsaved": "Bạn có thay đổi chưa lưu.",
+    "discard": "Huỷ thay đổi",
+    "save": "Lưu sở thích",
+    "title": "Sở thích du lịch",
+    "eyebrow": "Cá nhân hoá gợi ý",
+    "description": "StayReco dùng các lựa chọn này để gợi ý khách sạn và phòng nghỉ hợp gu của bạn. Bạn có thể đổi bất cứ lúc nào.",
+    "loading": "Đang tải sở thích…",
+    "loadError": "Không tải được sở thích"
+  },
+  "notifications": {
+    "filters": {
+      "all": "Tất cả",
+      "booking": "Đặt phòng",
+      "promo": "Ưu đãi & voucher",
+      "system": "Bảo mật & hệ thống"
+    },
+    "unreadPrefix": "Chưa đọc: ",
+    "viewDetails": "Xem chi tiết →",
+    "actionsLabel": "Thao tác với thông báo \"{{title}}\"",
+    "markRead": "Đánh dấu đã đọc",
+    "markReadHint": "Không mở thông báo",
+    "title": "Thông báo",
+    "description": "Cập nhật đơn đặt phòng, thanh toán, hoàn tiền và các thay đổi từ khách sạn.",
+    "markAllSuccess": "Đã đánh dấu tất cả là đã đọc",
+    "markAllError": "Không đánh dấu được",
+    "markAll": "Đánh dấu tất cả đã đọc ({{count}})",
+    "filterLabel": "Lọc theo loại thông báo",
+    "unreadOnly": "Chỉ chưa đọc",
+    "loading": "Đang tải thông báo…",
+    "loadError": "Không tải được thông báo",
+    "emptyFiltered": "Không có thông báo nào khớp bộ lọc",
+    "empty": "Chưa có thông báo nào",
+    "emptyUnreadHint": "Bạn đã đọc hết thông báo trong mục này.",
+    "emptyFilteredHint": "Thử xem tất cả thông báo của bạn.",
+    "emptyHint": "Thông báo về đơn đặt phòng, thanh toán và ưu đãi sẽ xuất hiện ở đây.",
+    "showAll": "Xem tất cả thông báo",
+    "updating": "Đang cập nhật…"
+  },
+  "rewards": {
+    "tiers": {
+      "MEMBER": "Thành viên",
+      "SILVER": "Bạc",
+      "GOLD": "Vàng",
+      "PLATINUM": "Bạch kim"
+    },
+    "entryKinds": {
+      "EARNED": "Tích điểm sau kỳ nghỉ",
+      "SPENT": "Dùng điểm khi đặt phòng",
+      "REFUNDED": "Hoàn điểm do đơn không diễn ra",
+      "REVOKED": "Thu lại điểm do đơn được hoàn tiền"
+    },
+    "points_one": "{{formatted}} điểm",
+    "points_other": "{{formatted}} điểm",
+    "discountCap": ", tối đa {{amount}}",
+    "discountPercent": "Giảm {{value}}%{{cap}}",
+    "discountAmount": "Giảm {{amount}}",
+    "copy": {
+      "copiedAria": "Đã sao chép mã {{code}}",
+      "copyAria": "Sao chép mã {{code}}",
+      "copied": "Đã chép",
+      "failed": "Không chép được, hãy chép thủ công"
+    },
+    "pointsLabel": "Điểm StayMiles",
+    "tier": "Hạng {{tier}}",
+    "worth": "Trị giá <strong>{{value}}</strong> khi dùng cho kỳ nghỉ tiếp theo (1 điểm = {{pointValue}}).",
+    "progressLabel": "Tiến độ lên hạng",
+    "nextTier": "Tích thêm {{points}} để lên hạng {{tier}}.",
+    "topTier": "Bạn đang ở hạng cao nhất.",
+    "lifetime": "Tổng điểm đã tích luỹ",
+    "lifetimeHint": "Dùng điểm không làm giảm hạng",
+    "expiresToday": "Hết hạn hôm nay",
+    "daysLeft_one": "Còn {{count}} ngày",
+    "daysLeft_other": "Còn {{count}} ngày",
+    "voucher": {
+      "used": "Đã dùng",
+      "invalid": "Hết hiệu lực",
+      "minBooking": "Đơn từ {{amount}}",
+      "hotelOnly": "Chỉ dùng tại khách sạn phát mã",
+      "anyHotel": "Dùng ở mọi khách sạn",
+      "usedAt": "Đã dùng lúc {{date}}",
+      "expiresAt": "Hạn dùng: {{date}}",
+      "noExpiry": "Không giới hạn thời gian",
+      "bookHere": "Đặt tại khách sạn này",
+      "useNow": "Dùng ngay"
+    },
+    "vouchersTitle": "Voucher của tôi",
+    "vouchersFilter": "Lọc voucher",
+    "filters": {
+      "usable": "Còn dùng được",
+      "all": "Tất cả (gồm đã dùng, hết hạn)"
+    },
+    "vouchersIntro": "Mã giảm giá cá nhân do khách sạn gửi tặng. Ở bước đặt phòng, hệ thống tự chọn ưu đãi có lợi nhất cho bạn.",
+    "loadingVouchers": "Đang tải voucher…",
+    "loadVouchersError": "Không tải được voucher",
+    "emptyUsable": "Bạn chưa có voucher nào còn dùng được",
+    "emptyAll": "Bạn chưa nhận voucher nào",
+    "emptyHint": "Các khách sạn thường gửi mã ưu đãi cho khách quen. Khuyến mãi chung của khách sạn được tự áp dụng khi đặt phòng.",
+    "findStay": "Tìm chỗ nghỉ",
+    "historyTitle": "Lịch sử điểm StayMiles",
+    "loadingHistory": "Đang tải lịch sử điểm…",
+    "loadHistoryError": "Không tải được lịch sử điểm",
+    "emptyHistory": "Chưa có biến động điểm",
+    "emptyHistoryHint": "Điểm được cộng sau khi bạn trả phòng.",
+    "viewBooking": "Xem đơn",
+    "how": {
+      "title": "StayMiles hoạt động thế nào?",
+      "show": "Xem",
+      "hide": "Thu gọn",
+      "earnTitle": "Tích điểm",
+      "earnBody": "Mỗi 1.000 ₫ bạn thực trả được 1 điểm, cộng khi trả phòng.",
+      "spendTitle": "Dùng điểm",
+      "spendBody": "Nhập số điểm ở bước đặt phòng; {{deduction}}, cộng dồn với khuyến mãi.",
+      "perPoint": "mỗi điểm trừ {{amount}}",
+      "direct": "điểm trừ thẳng vào tiền phòng",
+      "refundTitle": "Hoàn điểm",
+      "refundBody": "Đơn hết hạn giữ chỗ hoặc bị huỷ có hoàn tiền: điểm đã dùng được trả lại."
+    },
+    "title": "Voucher & Điểm thưởng",
+    "description": "Điểm StayMiles tích từ các kỳ nghỉ và mã giảm giá khách sạn gửi riêng cho bạn.",
+    "loadingPoints": "Đang tải điểm StayMiles…",
+    "loadPointsError": "Không tải được điểm StayMiles"
+  },
+  "wallet": {
+    "txnTypes": {
+      "BOOKING_PAYMENT": "Thanh toán đặt phòng",
+      "COMMISSION": "Hoa hồng",
+      "PAYOUT": "Rút tiền",
+      "REFUND": "Hoàn tiền huỷ phòng",
+      "TOPUP": "Nạp tiền",
+      "SETTLEMENT": "Tất toán",
+      "ADJUSTMENT": "Điều chỉnh"
+    },
+    "pendingRefunds": {
+      "title": "Đang chờ khách sạn duyệt hoàn tiền",
+      "description": "Tiền hoàn chưa vào số dư cho đến khi khách sạn duyệt. Nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự duyệt.",
+      "checkIn": "nhận phòng {{date}}",
+      "viewAmount": "Xem số tiền hoàn"
+    },
+    "payHint": {
+      "title": "Đơn #{{code}} đang chờ thanh toán",
+      "shortfall": "Ví còn thiếu {{amount}}: nạp thêm số này với mã đơn, ví sẽ tự trả trọn đơn.",
+      "enough": "Số dư ví của bạn đủ để trả toàn bộ đơn này.",
+      "topUpAndPay": "Nạp thêm và thanh toán",
+      "payWithWallet": "Thanh toán bằng ví"
+    },
+    "filters": {
+      "all": "Tất cả",
+      "refund": "Tiền hoàn",
+      "topup": "Nạp ví",
+      "payment": "Thanh toán"
+    },
+    "historyTitle": "Lịch sử giao dịch ví",
+    "updating": "Đang cập nhật",
+    "filterLabel": "Lọc giao dịch",
+    "loadingTxns": "Đang tải giao dịch…",
+    "loadTxnsError": "Không tải được giao dịch",
+    "emptyTxns": "Chưa có giao dịch nào",
+    "emptyTxnsFiltered": "Không có giao dịch loại này",
+    "emptyTxnsHint": "Tiền hoàn từ các đơn huỷ, tiền nạp thêm cho một đơn và các lần thanh toán bằng ví sẽ xuất hiện tại đây.",
+    "balanceAfter": "Số dư sau: {{amount}}",
+    "title": "Ví & Hoàn tiền",
+    "description": "Tiền hoàn từ các đơn huỷ và tiền bạn nạp thêm cho một đơn được cộng vào ví, dùng để trả trọn đơn đặt phòng.",
+    "loadingBalance": "Đang tải số dư…",
+    "loadBalanceError": "Không tải được số dư ví",
+    "balanceLabel": "Số dư ví",
+    "available": "Số dư khả dụng",
+    "balanceSource": "Từ tiền hoàn và tiền nạp thêm cho đơn đặt phòng",
+    "updatedAt": " · cập nhật {{date}}",
+    "bookAndPay": "Đặt phòng và trả bằng ví",
+    "info": {
+      "payWithWallet": "<strong>Thanh toán bằng ví:</strong> số dư phải đủ trả <strong>toàn bộ</strong> đơn; chọn “Thanh toán bằng ví” ở trang thanh toán. Nếu không đủ, bạn chỉ cần chuyển <strong>phần còn thiếu</strong> với mã đơn làm nội dung: số tiền đó được nạp vào ví, rồi ví tự trả trọn đơn.",
+      "noWithdraw": "Hiện chưa hỗ trợ rút số dư về tài khoản ngân hàng."
+    }
+  },
+  "bookings": {
+    "tabs": {
+      "upcoming": {
+        "label": "Sắp tới",
+        "empty": "Bạn chưa có chuyến đi sắp tới",
+        "hint": "Tìm chỗ nghỉ và đặt phòng, chuyến đi sẽ hiện ở đây cùng voucher check-in."
+      },
+      "staying": {
+        "label": "Đang lưu trú",
+        "empty": "Không có chuyến nào đang lưu trú",
+        "hint": "Đơn chuyển sang đây khi lễ tân check-in cho bạn."
+      },
+      "completed": {
+        "label": "Đã hoàn tất",
+        "empty": "Chưa có chuyến đi đã hoàn tất",
+        "hint": "Sau khi trả phòng, bạn có thể đánh giá kỳ nghỉ từ đây."
+      },
+      "cancelled": {
+        "label": "Đã huỷ / hết hạn",
+        "empty": "Không có đơn đã huỷ hay hết hạn",
+        "hint": "Đơn bạn huỷ và đơn hết hạn giữ chỗ sẽ hiện ở đây."
+      }
+    },
+    "loyalty": {
+      "points": "Điểm {{program}}",
+      "tier": "Hạng {{tier}}"
+    },
+    "nextTrip": {
+      "title": "Chuyến đi gần nhất",
+      "openVoucher": "Mở voucher check-in",
+      "none": "Bạn chưa có chuyến đi nào đã xác nhận."
+    },
+    "nights_one": "{{count}} đêm",
+    "nights_other": "{{count}} đêm",
+    "findStay": "Tìm chỗ nghỉ",
+    "breadcrumbAccount": "Tài khoản",
+    "title": "Chuyến đi của tôi",
+    "description": "Theo dõi đặt phòng, mở voucher check-in và quản lý đơn ở một nơi.",
+    "search": {
+      "ariaLabel": "Tìm đặt phòng theo mã đơn",
+      "placeholder": "Tìm theo mã đơn, ví dụ SR-261020-0842",
+      "clear": "Xoá tìm kiếm"
+    },
+    "filterByStatus": "Lọc theo trạng thái",
+    "loadError": "Không tải được chuyến đi",
+    "loading": "Đang tải chuyến đi…",
+    "noMatch": {
+      "title": "Không tìm thấy đơn khớp “{{query}}”",
+      "description": "Trong mục “{{tab}}”. Kiểm tra lại mã đơn hoặc xem các mục khác."
+    },
+    "supportNote": "Cần đổi thông tin khách hoặc hỏi về hoàn tiền? Liên hệ StayReco.",
+    "trip": {
+      "payNow": "Thanh toán ngay",
+      "viewVoucher": "Xem voucher",
+      "review": "Đánh giá",
+      "rebook": "Đặt lại",
+      "viewDetail": "Xem chi tiết đơn",
+      "viewDetailHint": "Hoá đơn, lịch sử và chính sách huỷ",
+      "copyCode": "Sao chép mã đặt phòng",
+      "copied": "Đã sao chép mã đặt phòng",
+      "copyFailed": "Không sao chép được",
+      "copyFailedHint": "Hãy chép mã thủ công.",
+      "change": "Đổi thông tin khách",
+      "changeHint": "Tên, số điện thoại, giờ đến, yêu cầu",
+      "cancel": "Huỷ đặt phòng",
+      "cancelHint": "Xem phí huỷ và số tiền hoàn trước khi xác nhận",
+      "bookedOn": "Đặt ngày {{date}}",
+      "moreActions": "Thao tác khác cho đơn {{code}}",
+      "guests_one": "{{count}} khách",
+      "guests_other": "{{count}} khách"
+    }
+  },
+  "bookingDetail": {
+    "qr": {
+      "title": "Mã QR check-in",
+      "hintCheckedIn": "Đưa mã này cho lễ tân khi trả phòng",
+      "hint": "Bấm vào mã để phóng to khi đưa lễ tân quét",
+      "loading": "Đang tạo mã QR…",
+      "error": "Không tải được mã QR. Vui lòng thử lại sau."
+    },
+    "pending": {
+      "title": "Hoàn tất thanh toán để nhận mã QR",
+      "body": "Mã QR check-in xuất hiện ngay khi thanh toán được xác nhận.",
+      "heldUntil": "Phòng được giữ đến <strong>{{time}}</strong>."
+    },
+    "payNow": "Thanh toán ngay",
+    "viewVoucher": "Xem voucher",
+    "review": {
+      "write": "Viết đánh giá",
+      "view": "Xem đánh giá của bạn"
+    },
+    "reviewed": {
+      "visible": "Cảm ơn bạn! Đánh giá đã được lưu và hiển thị trên trang khách sạn.",
+      "hidden": "Cảm ơn bạn! Đánh giá đã được lưu. Đánh giá này đang bị ẩn sau khi bị báo cáo, nên chưa hiện trên trang khách sạn."
+    },
+    "menu": {
+      "change": "Đổi thông tin khách",
+      "changeHint": "Tên, số điện thoại, giờ đến, yêu cầu",
+      "cancel": "Huỷ đặt phòng",
+      "dispute": "Báo sự cố",
+      "disputeHint": "Không có phòng, bị ghi không đến, bị từ chối hoàn tiền"
+    },
+    "breadcrumb": {
+      "account": "Tài khoản",
+      "trips": "Chuyến đi của tôi",
+      "detail": "Chi tiết #{{code}}"
+    },
+    "eyebrow": "Chi tiết đặt phòng",
+    "manage": "Quản lý đơn",
+    "assignedRooms": "Phòng:",
+    "checkIn": "Nhận phòng",
+    "checkOut": "Trả phòng",
+    "guest": {
+      "title": "Thông tin khách lưu trú",
+      "name": "Khách nhận phòng",
+      "phone": "Số điện thoại",
+      "arrival": "Giờ đến dự kiến",
+      "notChosen": "Chưa chọn",
+      "requests": "Yêu cầu đặc biệt",
+      "none": "Không có"
+    },
+    "history": "Lịch sử đơn đặt phòng",
+    "policy": {
+      "title": "Chính sách huỷ",
+      "freeUntil": "Miễn phí huỷ trước {{time}}. Sau đó phí huỷ là {{percent}}% tiền phòng.",
+      "noFree": "Đơn không huỷ miễn phí. Phí huỷ là {{percent}}% tiền phòng.",
+      "addOnsRefunded": "Dịch vụ đặt kèm luôn được hoàn đủ."
+    },
+    "cancelReason": "Lý do huỷ: {{reason}}",
+    "refundRejected": "Khách sạn từ chối hoàn tiền ({{time}}): {{reason}}",
+    "refund": {
+      "title": "Hoàn tiền {{amount}}",
+      "pending": "Đang chờ khách sạn duyệt. Tiền về Ví StayReco ngay khi được duyệt.",
+      "done": "{{status}}, tiền đã vào Ví StayReco của bạn.",
+      "viewWallet": "Xem ví"
+    },
+    "invoice": "Hoá đơn & thanh toán",
+    "supportNote": "Đổi tên khách hoặc giờ đến ngay trong menu Quản lý đơn.",
+    "page": {
+      "loading": "Đang tải đặt phòng…",
+      "notFound": "Không tìm thấy đặt phòng",
+      "notFoundHint": "Đơn không tồn tại hoặc không thuộc tài khoản của bạn.",
+      "loadError": "Không tải được đặt phòng"
+    },
+    "nights_one": "{{count}} đêm",
+    "nights_other": "{{count}} đêm",
+    "rooms_one": "{{count}} phòng",
+    "rooms_other": "{{count}} phòng",
+    "guests_one": "{{count}} khách",
+    "guests_other": "{{count}} khách"
+  },
+  "cancel": {
+    "reasons": {
+      "schedule_change": "Thay đổi lịch trình",
+      "found_other": "Tìm được chỗ nghỉ khác phù hợp hơn",
+      "health": "Vấn đề sức khoẻ",
+      "weather": "Thời tiết không thuận lợi",
+      "other": "Lý do khác"
+    },
+    "notCancellable": {
+      "refundPending": "Bạn đã gửi yêu cầu huỷ đơn này. Khách sạn đang xem xét, kết quả sẽ báo qua email và thông báo.",
+      "pending": "Đơn chưa được thanh toán nên không cần huỷ: nếu bạn không thanh toán, phòng sẽ tự được nhả khi hết thời gian giữ chỗ.",
+      "payThis": "Thanh toán đơn này",
+      "checkedIn": "Bạn đang lưu trú nên không thể huỷ trực tuyến. Vui lòng liên hệ lễ tân khách sạn.",
+      "ended": "Kỳ lưu trú của đơn này đã kết thúc nên không thể huỷ.",
+      "cancelled": "Đơn này đã được huỷ trước đó.",
+      "expired": "Đơn đã hết hạn giữ chỗ, không còn gì để huỷ.",
+      "other": "Đơn đang ở trạng thái \"{{status}}\" nên không thể huỷ.",
+      "title": "Không thể huỷ đơn này",
+      "backToDetail": "Về chi tiết đơn"
+    },
+    "figures": {
+      "paid": "Đã thanh toán",
+      "feePercent": "Phí huỷ ({{percent}}%)",
+      "fee": "Phí huỷ",
+      "free": "Miễn phí",
+      "refund": "Bạn được hoàn"
+    },
+    "errors": {
+      "noQuote": "Chưa tính được số tiền hoàn. Vui lòng tải lại trang.",
+      "notAllowed": "Đơn đã qua thời điểm nhận phòng nên không thể huỷ.",
+      "conflict": "Trạng thái đơn vừa thay đổi. Trang đã được tải lại, vui lòng kiểm tra.",
+      "generic": "Không thể huỷ đặt phòng. Vui lòng thử lại."
+    },
+    "loading": "Đang tải đơn đặt phòng…",
+    "title": "Huỷ đặt phòng",
+    "done": {
+      "requestedTitle": "Đã gửi yêu cầu huỷ",
+      "cancelledTitle": "Đơn đã được huỷ",
+      "requested": "Khách sạn sẽ xem xét yêu cầu. Khi được duyệt, {{amount}} được hoàn về Ví StayReco của bạn; bạn sẽ nhận email và thông báo. Phòng vẫn được giữ trong lúc chờ.",
+      "refunded": "{{amount}} đã được hoàn về Ví StayReco của bạn.",
+      "noRefund": "Đơn đã được huỷ và phòng được trả lại cho khách sạn. Đơn này không có khoản hoàn tiền.",
+      "viewBooking": "Xem đơn",
+      "viewWallet": "Xem ví"
+    },
+    "confirm": {
+      "request": "Gửi yêu cầu huỷ",
+      "now": "Huỷ đặt phòng ngay",
+      "sending": "Đang gửi…"
+    },
+    "irreversible": "Thao tác không thể hoàn tác",
+    "subtitle": "Kiểm tra số tiền được hoàn, chọn lý do rồi gửi cho khách sạn.",
+    "freeDeadline": "Hạn huỷ miễn phí",
+    "none": "Không có",
+    "refundTitle": "Số tiền được hoàn",
+    "quoteLoading": "Đang tính số tiền hoàn…",
+    "quoteNote": {
+      "needsApproval": "Khách sạn duyệt yêu cầu trước khi tiền về Ví StayReco. Phòng vẫn được giữ trong lúc chờ; nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự duyệt.",
+      "noRefund": "Đơn không có khoản hoàn tiền: đơn được huỷ ngay và phòng được trả lại cho khách sạn.",
+      "addOns": "Phí huỷ chỉ tính trên tiền phòng; dịch vụ đặt kèm ({{amount}}) được hoàn đủ."
+    },
+    "quoteError": "Không tính được số tiền hoàn",
+    "reasonTitle": "Lý do huỷ",
+    "feedbackLabel": "Ghi chú thêm (không bắt buộc)",
+    "feedbackPlaceholder": "Cho khách sạn biết thêm lý do…",
+    "errorTitle": "Không thể huỷ",
+    "confirmTitle": "Xác nhận huỷ",
+    "keep": "Giữ đơn, quay lại"
+  },
+  "change": {
+    "summary": {
+      "name": "Họ tên:",
+      "phone": "Số điện thoại:",
+      "arrival": "Giờ đến:",
+      "requests": "Yêu cầu:",
+      "cleared": "Xoá"
+    },
+    "loading": "Đang tải đơn đặt phòng…",
+    "title": "Đổi thông tin khách",
+    "subtitle": "Đổi họ tên, số điện thoại, giờ đến và yêu cầu đặc biệt. Khách sạn duyệt trước khi thông tin được cập nhật.",
+    "sent": {
+      "title": "Đã gửi yêu cầu đổi thông tin",
+      "body": "Khách sạn sẽ xem và phản hồi. Bạn nhận email và thông báo khi yêu cầu được duyệt hoặc bị từ chối."
+    },
+    "backToDetail": "Về chi tiết đơn",
+    "pending": {
+      "title": "Đang chờ khách sạn duyệt",
+      "body": "Yêu cầu gửi lúc {{time}}. Bạn chưa thể gửi yêu cầu mới cho đến khi khách sạn phản hồi."
+    },
+    "unavailable": {
+      "title": "Không thể đổi thông tin",
+      "refundPending": "Đơn đang chờ khách sạn xử lý yêu cầu huỷ và hoàn tiền.",
+      "checkedIn": "Bạn đang lưu trú: hãy báo trực tiếp cho lễ tân.",
+      "other": "Chỉ đơn đã xác nhận và đã thanh toán, chưa nhận phòng, mới đổi được thông tin khách."
+    },
+    "last": {
+      "label": "Yêu cầu gần nhất: {{status}}",
+      "accepted": "Đã được duyệt",
+      "rejected": "Bị từ chối",
+      "reason": "Lý do: {{reason}}"
+    },
+    "aside": {
+      "title": "Đơn đặt phòng",
+      "note": "Khách sạn nhận email và duyệt yêu cầu. Thông tin chỉ đổi sau khi được duyệt."
+    },
+    "errors": {
+      "nameRequired": "Vui lòng nhập họ tên khách.",
+      "noChange": "Bạn chưa thay đổi thông tin nào.",
+      "phoneInvalid": "Số điện thoại không hợp lệ (8–20 chữ số).",
+      "pending": "Đơn đã có một yêu cầu đang chờ khách sạn duyệt.",
+      "refundPending": "Đơn đang chờ xử lý hoàn tiền, chưa thể đổi thông tin.",
+      "conflict": "Trạng thái đơn đã thay đổi. Vui lòng tải lại trang.",
+      "generic": "Không gửi được yêu cầu. Vui lòng thử lại."
+    },
+    "form": {
+      "title": "Thông tin mới",
+      "subtitle": "Sửa trường cần đổi, giữ nguyên phần còn lại.",
+      "guestName": "Họ và tên khách nhận phòng",
+      "phone": "Số điện thoại",
+      "arrival": "Giờ đến dự kiến",
+      "requests": "Yêu cầu đặc biệt",
+      "requestsPlaceholder": "Để trống nếu muốn xoá yêu cầu cũ…",
+      "note": "Ngày nhận/trả phòng, hạng phòng và số khách không đổi được ở đây. Nếu cần, hãy huỷ và đặt lại.",
+      "errorTitle": "Không gửi được yêu cầu",
+      "submit": "Gửi yêu cầu",
+      "back": "Quay lại"
+    }
+  }
+}

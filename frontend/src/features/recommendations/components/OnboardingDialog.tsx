@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, Copy, Gift, Loader2, MapPin, Star } from "lucide-react";
@@ -125,6 +126,7 @@ export function OnboardingDialog({
     { key: "hotels", show: true },
   ].filter((step) => step.show);
 
+  const { t } = useTranslation("recommendations");
   const [stepIndex, setStepIndex] = useState(0);
   const [picks, setPicks] = useState<Picks>(EMPTY);
   const [voucher, setVoucher] = useState<Voucher | null>(null);
@@ -189,30 +191,32 @@ export function OnboardingDialog({
           <>
             <DialogHeader className="gap-1 border-b border-border px-5 pt-5 pb-4">
               <p className="text-xs font-semibold text-primary">
-                Bước {stepIndex + 1}/{steps.length}
+                {t("onboarding.step", { current: stepIndex + 1, total: steps.length })}
               </p>
               <DialogTitle className="text-lg font-bold">
                 {step === "profile"
-                  ? "Hoàn thiện hồ sơ"
+                  ? t("onboarding.titleProfile")
                   : step === "destinations"
-                    ? "Bạn muốn đi đâu?"
+                    ? t("onboarding.titleDestinations")
                     : step === "hotels"
-                      ? "Khách sạn hợp gu của bạn"
-                      : "Gu nghỉ dưỡng của bạn"}
+                      ? t("onboarding.titleHotels")
+                      : t("onboarding.titleTaste")}
               </DialogTitle>
               <DialogDescription className="text-sm">
                 {step === "profile" ? (
-                  "Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân."
+                  t("onboarding.descProfile")
                 ) : (
                   <>
                     {step === "hotels" &&
-                      "Dựa trên điểm đến và gu bạn vừa chọn. Tick những nơi bạn thấy thích. "}
-                    Chọn ít nhất {ONBOARDING_LIMITS.minPicks} mục để StayReco
-                    gợi ý hợp gu hơn, kèm{" "}
-                    <strong className="font-semibold text-foreground">
-                      voucher chào mừng
-                    </strong>
-                    .
+                      `${t("onboarding.descHotels")} `}
+                    <Trans
+                      ns="recommendations"
+                      i18nKey="onboarding.descPicks"
+                      values={{ count: ONBOARDING_LIMITS.minPicks }}
+                      components={{
+                        b: <strong className="font-semibold text-foreground" />,
+                      }}
+                    />
                   </>
                 )}
               </DialogDescription>
@@ -238,7 +242,7 @@ export function OnboardingDialog({
                     <div
                       className="grid grid-cols-2 gap-3 sm:grid-cols-3"
                       role="group"
-                      aria-label="Điểm đến"
+                      aria-label={t("onboarding.destinationsAria")}
                     >
                       {options.destinations.map((destination) => {
                         const active = picks.cities.includes(destination.city);
@@ -254,7 +258,7 @@ export function OnboardingDialog({
                             }
                             image={destination.imageUrl}
                             title={destination.city}
-                            subtitle={`${destination.hotels} khách sạn`}
+                            subtitle={t("onboarding.hotelCount", { count: destination.hotels })}
                           />
                         );
                       })}
@@ -268,7 +272,7 @@ export function OnboardingDialog({
                         role="status"
                       >
                         <Loader2 className="size-4 animate-spin" aria-hidden />{" "}
-                        Đang tìm khách sạn hợp gu…
+                        {t("onboarding.searchingHotels")}
                       </div>
                     ) : suggestions.isError ? (
                       <div className="flex min-h-40 flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
@@ -281,20 +285,18 @@ export function OnboardingDialog({
                           className="h-10 px-4"
                           onClick={() => void suggestions.refetch()}
                         >
-                          Thử lại
+                          {t("onboarding.retry")}
                         </Button>
                       </div>
                     ) : !suggestions.data.length ? (
                       <p className="flex min-h-40 items-center justify-center px-4 text-center text-sm text-muted-foreground">
-                        Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu
-                        này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi điểm
-                        đến hay phong cách.
+                        {t("onboarding.noHotels")}
                       </p>
                     ) : (
                       <div
                         className="grid grid-cols-2 gap-3 sm:grid-cols-3"
                         role="group"
-                        aria-label="Khách sạn hợp gu"
+                        aria-label={t("onboarding.hotelsAria")}
                       >
                         {suggestions.data.map((hotel) => {
                           const active = picks.hotelIds.includes(hotel.id);
@@ -332,14 +334,13 @@ export function OnboardingDialog({
                                           "font-semibold text-amber-700",
                                       )}
                                     >
-                                      Từ {formatMoney(hotel.pricePerNightFrom)}
-                                      /đêm
-                                      {hotel.overBudget && " · trên ngân sách"}
+                                      {t("onboarding.priceFrom", { price: formatMoney(hotel.pricePerNightFrom) })}
+                                      {hotel.overBudget && ` · ${t("onboarding.overBudget")}`}
                                     </span>
                                   )}
                                   {hotel.matches.length > 0 && (
                                     <span className="line-clamp-2 text-primary">
-                                      Hợp: {hotel.matches.join(" · ")}
+                                      {t("onboarding.matches", { matches: hotel.matches.join(" · ") })}
                                     </span>
                                   )}
                                 </span>
@@ -353,7 +354,7 @@ export function OnboardingDialog({
                   {step === "taste" && (
                     <div className="space-y-5">
                       <ChipGroup
-                        label="Phong cách du lịch"
+                        label={t("onboarding.travelStyles")}
                         items={STYLES.map((style) => ({
                           id: style.id,
                           label: style.title,
@@ -367,7 +368,7 @@ export function OnboardingDialog({
                         }
                       />
                       <ChipGroup
-                        label="Tiện nghi ưu tiên"
+                        label={t("onboarding.amenities")}
                         items={AMENITIES}
                         selected={picks.roomAmenities}
                         onToggle={(id) =>
@@ -379,7 +380,7 @@ export function OnboardingDialog({
                       />
                       {!!options?.views.length && (
                         <ChipGroup
-                          label="Tầm nhìn yêu thích"
+                          label={t("onboarding.views")}
                           items={options.views.map((view) => ({
                             id: view.id,
                             label: view.name,
@@ -395,12 +396,12 @@ export function OnboardingDialog({
                       )}
                       <fieldset className="space-y-2">
                         <legend className="text-sm font-bold text-foreground">
-                          Ngân sách mỗi đêm
+                          {t("onboarding.budget")}
                         </legend>
                         <div
                           className="flex flex-wrap gap-2"
                           role="radiogroup"
-                          aria-label="Ngân sách mỗi đêm"
+                          aria-label={t("onboarding.budget")}
                         >
                           {BUDGETS.map((budget) => (
                             <button
@@ -444,15 +445,15 @@ export function OnboardingDialog({
                       onClick={required ? skipNow : later}
                       disabled={busy}
                     >
-                      {required ? "Bỏ qua" : "Để sau"}
+                      {required ? t("onboarding.skip") : t("onboarding.later")}
                     </Button>
                     <span
                       className="ml-auto hidden text-xs text-muted-foreground sm:inline"
                       aria-live="polite"
                     >
-                      Đã chọn {picked}
+                      {t("onboarding.picked", { count: picked })}
                       {!enough &&
-                        ` · cần thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
+                        ` · ${t("onboarding.needMore", { count: ONBOARDING_LIMITS.minPicks - picked })}`}
                     </span>
                     {stepIndex > 0 && (
                       <Button
@@ -462,7 +463,7 @@ export function OnboardingDialog({
                         onClick={() => setStepIndex((index) => index - 1)}
                         disabled={busy}
                       >
-                        Quay lại
+                        {t("onboarding.back")}
                       </Button>
                     )}
                     {isLast ? (
@@ -484,8 +485,8 @@ export function OnboardingDialog({
                           <Gift className="size-4" aria-hidden />
                         )}
                         {enough
-                          ? "Hoàn tất & nhận voucher"
-                          : `Chọn thêm ${ONBOARDING_LIMITS.minPicks - picked}`}
+                          ? t("onboarding.finish")
+                          : t("onboarding.pickMore", { count: ONBOARDING_LIMITS.minPicks - picked })}
                       </Button>
                     ) : (
                       <Button
@@ -497,7 +498,7 @@ export function OnboardingDialog({
                         onClick={() => setStepIndex((index) => index + 1)}
                         disabled={busy}
                       >
-                        Tiếp tục
+                        {t("onboarding.continue")}
                       </Button>
                     )}
                   </div>
@@ -608,6 +609,7 @@ function WelcomeDone({
   voucher: Voucher | null;
   onClose: () => void;
 }) {
+  const { t, i18n } = useTranslation("recommendations");
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     if (!voucher) return;
@@ -625,16 +627,16 @@ function WelcomeDone({
         <Gift className="size-7" aria-hidden />
       </span>
       <DialogHeader className="items-center gap-1">
-        <DialogTitle className="text-xl font-bold">Cảm ơn bạn!</DialogTitle>
+        <DialogTitle className="text-xl font-bold">{t("welcome.title")}</DialogTitle>
         <DialogDescription className="text-sm">
-          Đã lưu sở thích của bạn. Gợi ý sẽ hợp gu hơn từ lần cập nhật tới.
+          {t("welcome.description")}
         </DialogDescription>
       </DialogHeader>
 
       {voucher && (
         <div className="w-full rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 p-4">
           <p className="text-xs font-semibold text-muted-foreground uppercase">
-            Voucher chào mừng
+            {t("welcome.voucher")}
           </p>
           <div className="mt-1 flex items-center justify-center gap-2">
             <span className="font-mono text-2xl font-bold tracking-wider text-primary">
@@ -646,7 +648,7 @@ function WelcomeDone({
               size="icon"
               className="size-10"
               onClick={copy}
-              aria-label="Sao chép mã"
+              aria-label={t("welcome.copy")}
             >
               {copied ? (
                 <Check className="size-4 text-emerald-600" />
@@ -660,15 +662,15 @@ function WelcomeDone({
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {voucher.minBookingAmount
-              ? `Đơn từ ${formatMoney(voucher.minBookingAmount)} · `
+              ? `${t("welcome.minOrder", { amount: formatMoney(voucher.minBookingAmount) })} · `
               : ""}
-            Mọi khách sạn
+            {t("welcome.allHotels")}
             {voucher.expiresAt
-              ? ` · Hết hạn ${new Date(voucher.expiresAt).toLocaleDateString("vi-VN")}`
+              ? ` · ${t("welcome.expires", { date: new Date(voucher.expiresAt).toLocaleDateString(i18n.language === "en" ? "en-US" : "vi-VN") })}`
               : ""}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Nhập mã ở bước đặt phòng. Mã cũng có trong mục Ưu đãi của bạn.
+            {t("welcome.hint")}
           </p>
         </div>
       )}
@@ -680,14 +682,14 @@ function WelcomeDone({
           className="h-10 px-4"
           onClick={onClose}
         >
-          Xong
+          {t("welcome.done")}
         </Button>
         <Link
           href="/recommendations"
           onClick={onClose}
           className={cn(buttonVariants(), "h-10 px-5")}
         >
-          Xem gợi ý cho bạn
+          {t("welcome.viewRecommendations")}
         </Link>
       </div>
     </div>

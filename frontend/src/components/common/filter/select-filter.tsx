@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select';
 
 import type { FilterOption } from './filter-types';
+import i18n from '@/i18n';
 
 type SelectFilterProps = {
   label: string;
@@ -27,7 +28,7 @@ export function SelectFilter({
 }: SelectFilterProps) {
   const selectedLabel = value
     ? options.find((option) => option.value === value)?.label
-    : (allLabel ?? `Tất cả ${label.toLowerCase()}`);
+    : (allLabel ?? i18n.t('common:filter.all', { label: label.toLowerCase() }));
 
   return (
     <Select
@@ -41,7 +42,7 @@ export function SelectFilter({
       </SelectTrigger>
       <SelectContent align="start" className="rounded-xl p-1.5">
         <SelectItem value="__all__" className="min-h-9 px-2.5">
-          {allLabel ?? `Tất cả ${label.toLowerCase()}`}
+          {allLabel ?? i18n.t('common:filter.all', { label: label.toLowerCase() })}
         </SelectItem>
         {options.map((option) => (
           <SelectItem

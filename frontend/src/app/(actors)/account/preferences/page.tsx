@@ -13,6 +13,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
 import { ErrorState, LoadingState } from '@/components/common/StateViews';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -85,6 +86,7 @@ function SectionTitle({ id, icon: Icon, title, hint }: { id: string; icon: typeo
 }
 
 function PreferencesForm({ initial }: { initial: FormState }) {
+  const { t } = useTranslation('account');
   const [form, setForm] = useState<FormState>(initial);
   const [justSaved, setJustSaved] = useState(false);
   const [cityDraft, setCityDraft] = useState('');
@@ -120,7 +122,7 @@ function PreferencesForm({ initial }: { initial: FormState }) {
     update.mutate(toPayload(form), {
       onSuccess: () => {
         setJustSaved(true);
-        notify.success('Đã lưu sở thích du lịch', 'Gợi ý khách sạn sẽ theo các lựa chọn mới của bạn.');
+        notify.success(t('preferences.savedToast'), t('preferences.savedToastHint'));
       },
     });
   };
@@ -133,19 +135,19 @@ function PreferencesForm({ initial }: { initial: FormState }) {
           className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between"
         >
           <span className="flex items-center gap-2 font-semibold">
-            <Check className="size-4" aria-hidden /> Đã lưu. Gợi ý cho bạn đã được cập nhật theo sở thích mới.
+            <Check className="size-4" aria-hidden /> {t('preferences.savedBanner')}
           </span>
           <Link
             href="/recommendations"
             className={cn(buttonVariants({ variant: 'outline' }), 'h-10 shrink-0 gap-1.5 px-4')}
           >
-            <Sparkles className="size-4" aria-hidden /> Xem gợi ý cho bạn
+            <Sparkles className="size-4" aria-hidden /> {t('preferences.viewRecommendations')}
           </Link>
         </div>
       )}
 
       <Card className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-8">
-        <SectionTitle id="styles-title" icon={Compass} title="Phong cách du lịch yêu thích" hint="Chọn nhiều." />
+        <SectionTitle id="styles-title" icon={Compass} title={t('preferences.stylesTitle')} hint={t('preferences.multiSelect')} />
         <div role="group" aria-labelledby="styles-title" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {STYLES.map((item) => {
             const Icon = item.icon;
@@ -176,7 +178,7 @@ function PreferencesForm({ initial }: { initial: FormState }) {
       </Card>
 
       <Card className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-8">
-        <SectionTitle id="amenities-title" icon={Sparkles} title="Tiện nghi ưu tiên" hint="Chọn nhiều." />
+        <SectionTitle id="amenities-title" icon={Sparkles} title={t('preferences.amenitiesTitle')} hint={t('preferences.multiSelect')} />
         <div role="group" aria-labelledby="amenities-title" className="flex flex-wrap gap-2.5">
           {AMENITIES.map((item) => {
             const active = form.amenities.includes(item.id);
@@ -203,10 +205,10 @@ function PreferencesForm({ initial }: { initial: FormState }) {
       <Card className="grid grid-cols-1 gap-6 rounded-2xl border border-border bg-card p-6 shadow-xs sm:grid-cols-2 sm:p-8">
         <div className="space-y-2">
           <Label htmlFor="favouriteCity" className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-            <MapPin className="size-4 text-primary" aria-hidden /> Điểm đến hay đi
+            <MapPin className="size-4 text-primary" aria-hidden /> {t('preferences.citiesTitle')}
           </Label>
           {form.cities.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="Điểm đến đã chọn">
+            <ul className="flex flex-wrap gap-2" aria-label={t('preferences.citiesSelected')}>
               {form.cities.map((city) => (
                 <li
                   key={city}
@@ -215,7 +217,7 @@ function PreferencesForm({ initial }: { initial: FormState }) {
                   {city}
                   <button
                     type="button"
-                    aria-label={`Bỏ ${city}`}
+                    aria-label={t('preferences.removeCity', { city })}
                     onClick={() => edit((prev) => ({ ...prev, cities: prev.cities.filter((item) => item !== city) }))}
                     className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
@@ -238,7 +240,7 @@ function PreferencesForm({ initial }: { initial: FormState }) {
                   event.preventDefault();
                   addCity();
                 }}
-                placeholder={form.cities.length ? 'Thêm điểm đến khác' : 'Ví dụ: Đà Nẵng'}
+                placeholder={form.cities.length ? t('preferences.addAnotherCity') : t('preferences.cityExample')}
                 aria-describedby="favouriteCity-hint"
                 className="h-11 text-base sm:text-sm"
               />
@@ -249,17 +251,17 @@ function PreferencesForm({ initial }: { initial: FormState }) {
                 onClick={addCity}
                 className="h-11 shrink-0 gap-1.5 px-4"
               >
-                <Plus className="size-4" aria-hidden /> Thêm
+                <Plus className="size-4" aria-hidden /> {t('preferences.add')}
               </Button>
             </div>
           )}
           <p id="favouriteCity-hint" className="text-xs text-muted-foreground">
-            Chọn tối đa {MAX_CITIES} nơi, ví dụ &ldquo;Đà Nẵng&rdquo;, &ldquo;Hà Nội&rdquo;. Nơi đầu tiên được ưu tiên nhất.
+            {t('preferences.citiesHint', { max: MAX_CITIES })}
           </p>
         </div>
         <div className="space-y-2">
           <span id="budget-title" className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-            <Wallet className="size-4 text-primary" aria-hidden /> Ngân sách mỗi đêm
+            <Wallet className="size-4 text-primary" aria-hidden /> {t('preferences.budgetTitle')}
           </span>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="budget-title">
             {BUDGETS.map((item) => (
@@ -293,7 +295,7 @@ function PreferencesForm({ initial }: { initial: FormState }) {
       {dirty && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-4px_16px_rgb(40_48_54/8%)] backdrop-blur">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <p className="hidden text-sm text-muted-foreground sm:block">Bạn có thay đổi chưa lưu.</p>
+            <p className="hidden text-sm text-muted-foreground sm:block">{t('preferences.unsaved')}</p>
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
               <Button
                 type="button"
@@ -302,11 +304,11 @@ function PreferencesForm({ initial }: { initial: FormState }) {
                 onClick={() => setForm(initial)}
                 className="h-10 px-4 whitespace-nowrap"
               >
-                Huỷ thay đổi
+                {t('preferences.discard')}
               </Button>
               <Button type="submit" disabled={update.isPending} className="h-10 flex-1 gap-2 px-6 whitespace-nowrap sm:flex-none">
                 {update.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                Lưu sở thích
+                {t('preferences.save')}
               </Button>
             </div>
           </div>
@@ -317,29 +319,30 @@ function PreferencesForm({ initial }: { initial: FormState }) {
 }
 
 export default function PreferencesPage() {
+  const { t } = useTranslation('account');
   const query = useMyPreferences();
 
   return (
     <div className={cn(accountContainer.narrow, 'space-y-6')}>
       <AppBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Sở thích du lịch', active: true },
+          { label: t('shell.breadcrumbAccount'), href: '/account/profile' },
+          { label: t('preferences.title'), active: true },
         ]}
       />
 
       <AccountPageHeader
-        eyebrow="Cá nhân hoá gợi ý"
-        title="Sở thích du lịch"
-        description="StayReco dùng các lựa chọn này để gợi ý khách sạn và phòng nghỉ hợp gu của bạn. Bạn có thể đổi bất cứ lúc nào."
+        eyebrow={t('preferences.eyebrow')}
+        title={t('preferences.title')}
+        description={t('preferences.description')}
       />
 
       <OnboardingOffer />
 
       {query.isLoading ? (
-        <LoadingState rows={3} label="Đang tải sở thích…" />
+        <LoadingState rows={3} label={t('preferences.loading')} />
       ) : query.error || !query.data ? (
-        <ErrorState title="Không tải được sở thích" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t('preferences.loadError')} error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         // A save writes the stored values back to the cache, so `initial` then equals the form and it is clean.
         // Keyed by the stored values: finishing onboarding here rewrites them, and the form starts again from those.
