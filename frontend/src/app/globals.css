@@ -630,3 +630,8 @@ html:has(.manager-role) {
   z-index: -1;
 }
 .sr-map-link { font-weight: 600; color: #1b4360; }
+.sr-map-popup { max-width: 240px !important; }
+.sr-map-popup .maplibregl-popup-content { padding: 8px 12px; font-size: 12px; line-height: 1.4; pointer-events: none; }
+.sr-map-popup strong { display: block; color: #1b4360; font-size: 13px; }
+.sr-map-hotel:hover { background: #e11d48; }
+.sr-map-hotel:hover::after { background: #e11d48; }

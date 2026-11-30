@@ -469,14 +469,15 @@ function SearchContent() {
             {showMap && hotels.some((h) => h.latitude != null && h.longitude != null) && (
               <HotelMap
                 className="mb-4 h-64 sm:h-80"
+                onSelect={(point) => router.push(point.href!)}
                 points={hotels
                   .filter((h) => h.latitude != null && h.longitude != null)
                   .map((h) => ({
                     id: h.id,
                     lat: h.latitude!,
                     lng: h.longitude!,
-                    label: formatMoney(h.fromTotal),
                     title: h.name,
+                    subtitle: `${formatMoney(h.fromTotal)} · ${t('units.nights', { count: nights })}`,
                     href: `/hotels/${h.id}?checkIn=${query.checkIn}&checkOut=${query.checkOut}&guests=${query.guests}&rooms=${query.rooms}`,
                   }))}
               />

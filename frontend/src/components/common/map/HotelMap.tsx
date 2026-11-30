@@ -12,6 +12,9 @@ export type MapPoint = {
   label?: string;
   /** Shown when the pin is clicked. */
   title?: string;
+  /** A second line under the name on hover, e.g. the price. */
+  subtitle?: string;
+  /** Where a click on the pin goes. */
   href?: string;
 };
 
@@ -24,8 +27,24 @@ const HOTEL_ICON =
  * (Vietnamese labels), OpenStreetMap otherwise so the map always renders without a key. MapLibre touches `window`,
  * so it is loaded inside the effect only. Pins are HTML elements, so no marker images need serving.
  */
-export function HotelMap({ points, zoom = 15, className }: { points: MapPoint[]; zoom?: number; className?: string }) {
+export function HotelMap({
+  points,
+  zoom = 15,
+  className,
+  onSelect,
+}: {
+  points: MapPoint[];
+  zoom?: number;
+  className?: string;
+  /** Called with the clicked pin instead of a full page load to `href`, so the app can route client-side. */
+  onSelect?: (point: MapPoint) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  // Read at click time, so a new callback each render does not rebuild the map.
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  });
   const key = points.map((p) => `${p.id}:${p.lat}:${p.lng}:${p.label ?? ""}`).join("|");
 
   useEffect(() => {
@@ -62,17 +81,36 @@ export function HotelMap({ points, zoom = 15, className }: { points: MapPoint[];
           .setLngLat([p.lng, p.lat])
           .addTo(map);
         if (p.title) {
-          const popup = new maplibre.Popup({ offset: p.label ? 28 : 46, closeButton: false });
-          if (p.href) {
-            const a = document.createElement("a");
-            a.href = p.href;
-            a.className = "sr-map-link";
-            a.textContent = p.title;
-            popup.setDOMContent(a);
-          } else {
-            popup.setText(p.title);
+          // Hover shows the name (and a line under it, e.g. the price); the pin itself is the click target.
+          const popup = new maplibre.Popup({ offset: p.label ? 28 : 46, closeButton: false, closeOnClick: false, className: "sr-map-popup" });
+          const box = document.createElement("div");
+          const name = document.createElement("strong");
+          name.textContent = p.title;
+          box.appendChild(name);
+          if (p.subtitle) {
+            const sub = document.createElement("div");
+            sub.textContent = p.subtitle;
+            box.appendChild(sub);
           }
-          marker.setPopup(popup);
+          popup.setDOMContent(box).setLngLat([p.lng, p.lat]);
+          el.addEventListener("mouseenter", () => {
+            el.style.zIndex = "2";
+            if (map) popup.addTo(map);
+          });
+          el.addEventListener("mouseleave", () => {
+            el.style.zIndex = "";
+            popup.remove();
+          });
+        }
+        if (p.href || onSelectRef.current) {
+          el.setAttribute("role", "link");
+          el.tabIndex = 0;
+          el.setAttribute("aria-label", p.title ?? "");
+          const go = () => (onSelectRef.current ? onSelectRef.current(p) : window.location.assign(p.href!));
+          el.addEventListener("click", go);
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") go();
+          });
         }
       }
 
