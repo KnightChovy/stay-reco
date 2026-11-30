@@ -29,6 +29,22 @@ export const login = async (payload: LoginInput): Promise<APIResponse<AuthResult
   return data;
 };
 
+// shortcut: kiểu payload viết tay vì nhánh này chưa có `GoogleSignInInput`/`AppleSignInInput` của shared (PR #173); đổi sang kiểu shared khi merge develop.
+/** ID token Google; email chưa có tài khoản thì tạo customer mới. Kết quả giống login. */
+export const googleSignIn = async (payload: { idToken: string }): Promise<APIResponse<AuthResult>> => {
+  const { data } = await apiService.post<APIResponse<AuthResult>>("/auth/google", payload);
+  return data;
+};
+
+/** Identity token Apple; `fullName` chỉ Apple trả ở lần đăng nhập đầu tiên. */
+export const appleSignIn = async (payload: {
+  identityToken: string;
+  fullName?: string;
+}): Promise<APIResponse<AuthResult>> => {
+  const { data } = await apiService.post<APIResponse<AuthResult>>("/auth/apple", payload);
+  return data;
+};
+
 /** Tạo tài khoản PENDING_VERIFICATION và gửi mã 6 số qua email; chưa cấp token. */
 export const registerCustomer = async (
   payload: RegisterCustomerInput,
