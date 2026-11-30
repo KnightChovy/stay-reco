@@ -172,7 +172,8 @@ export function PartnerShell({ children }: { children: ReactNode }) {
                   selectedId: hotel.id,
                   // Every screen follows the selected hotel, so unsaved edits of the current one would be lost.
                   onSelect: (id) => {
-                    if (id !== hotel.id && confirmDiscard()) selectHotel(id);
+                    if (id === hotel.id) return;
+                    void confirmDiscard().then((proceed) => proceed && selectHotel(id));
                   },
                 }
               : undefined

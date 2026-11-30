@@ -66,6 +66,8 @@ const errorMessages: Record<string, string> = {
   VOUCHER_ALREADY_USED: "Mã giảm giá này đã được dùng cho một đặt phòng khác.",
   VOUCHER_EXPIRED: "Mã giảm giá đã hết hạn hoặc chương trình đã kết thúc.",
   VOUCHER_NOT_APPLICABLE: "Mã giảm giá không áp dụng cho khách sạn này hoặc đơn chưa đạt giá trị tối thiểu.",
+  PROMOTION_NOT_FOUND: "Không tìm thấy chiến dịch. Danh sách đã được tải lại.",
+  PROMOTION_NOT_ACTIVE: "Chiến dịch đã tắt, ngoài thời gian chạy hoặc hết lượt nên không phát mã được.",
   LOYALTY_PROGRAM_NOT_FOUND: "Chương trình điểm thưởng StayMiles hiện chưa hoạt động.",
   LOYALTY_POINTS_INSUFFICIENT: "Bạn không đủ điểm StayMiles để dùng số điểm này.",
   WALLET_INSUFFICIENT: "Số dư ví không đủ để thanh toán toàn bộ đơn. Vui lòng chuyển khoản.",
@@ -128,6 +130,9 @@ const schemaMessages: Record<string, string> = {
   "checkInTo must not be before checkInFrom": "Ngày kết thúc không được trước ngày bắt đầu.",
   "at most 1 decimal place": "Điểm chỉ có tối đa 1 chữ số thập phân.",
   "at least one preference must be given": "Chưa có sở thích nào để lưu.",
+  "name at least one room": "Nhập ít nhất một số phòng.",
+  "send either customerIds or audience": "Chọn đúng một nhóm khách nhận mã.",
+  "stayedSince goes with audience": "Ngày lọc chỉ dùng khi phát cho khách cũ.",
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
@@ -137,9 +142,16 @@ const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
     (match) =>
       `Giá mỗi đêm sẽ bằng 0 hoặc âm (giá cơ bản ${new Intl.NumberFormat("vi-VN").format(Number(match[1]))} ₫).`,
   ],
+  // Room number lists of `POST /hotels/:hotelId/rooms/bulk` (`expandRoomNumbers` in @stayreco/shared).
+  [/^"(.+)": both ends need the same prefix$/, (match) => `"${match[1]}": hai đầu khoảng phải cùng tiền tố.`],
+  [/^"(.+)": the range goes down$/, (match) => `"${match[1]}": số đầu phải nhỏ hơn số cuối.`],
+  [/^at most (\d+) rooms at once$/, (match) => `Tối đa ${match[1]} phòng mỗi lần.`],
+  [/^"(.+)" is longer than 20 characters$/, (match) => `"${match[1]}" dài quá 20 ký tự.`],
+  [/^written twice: (.+)$/, (match) => `Bị lặp: ${match[1]}.`],
 ];
 
-function translateMessage(message: string): string {
+/** A backend or shared-schema message in Vietnamese; unknown messages are returned as they are. */
+export function translateMessage(message: string): string {
   if (schemaMessages[message]) return schemaMessages[message];
   for (const [pattern, format] of patternMessages) {
     const match = message.match(pattern);
@@ -178,7 +190,8 @@ export function getApiErrorDetails(error: unknown) {
 }
 
 function describeIssue(issue: z.core.$ZodIssue): string {
-  if (schemaMessages[issue.message]) return schemaMessages[issue.message];
+  const translated = translateMessage(issue.message);
+  if (translated !== issue.message) return translated;
   switch (issue.code) {
     case "too_small":
       if (issue.origin === "string") {

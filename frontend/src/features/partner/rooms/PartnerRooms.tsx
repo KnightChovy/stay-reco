@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BedDouble, ImageIcon, Lock, LockOpen, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
@@ -35,6 +34,7 @@ import {
   usePartnerHotel,
 } from "../components";
 import { formatMoney, roomStatusLabels } from "../lib/labels";
+import { RoomConfigForm } from "../hotel/RoomConfigForm";
 import { RoomDialog } from "./RoomDialog";
 import { RoomTypeDialog } from "./RoomTypeDialog";
 import { RoomTypeImagesDialog } from "./RoomTypeImagesDialog";
@@ -57,7 +57,7 @@ export default function PartnerRooms() {
     <div className="space-y-6">
       <PartnerTitle
         title="Kho phòng"
-        description="Khai báo loại phòng, giá cơ bản và từng phòng vật lý; khoá phòng khi bảo trì để ngừng nhận đặt."
+        description="Cấu hình tổng số phòng, khai báo loại phòng và từng phòng vật lý; khoá phòng khi bảo trì để ngừng nhận đặt."
       />
       {isSuspended && <SuspendedBanner />}
       {isLoading ? (
@@ -80,22 +80,41 @@ function RoomsWorkspace({ hotelId }: { hotelId: string }) {
   const roomConfig = hotelQuery.data?.roomConfig;
   const roomTypes = roomTypesQuery.data ?? [];
   const roomCount = roomTypes.reduce((sum, type) => sum + type.roomCount, 0);
+  const remaining = roomConfig ? Math.max(roomConfig.totalRooms - roomCount, 0) : undefined;
+
+  // `?focus=room-config` comes from the onboarding steps and the old hotel tab: scroll to the form once it is there.
+  const focusConfig = useSearchParams().get("focus") === "room-config";
+  const hotelLoaded = !!hotelQuery.data;
+  const focusPending = useRef(focusConfig);
+  useEffect(() => {
+    if (!hotelLoaded || !focusPending.current) return;
+    focusPending.current = false;
+    document.getElementById("room-config")?.scrollIntoView({ block: "start" });
+  }, [hotelLoaded]);
 
   return (
     <>
-      {hotelQuery.data && !roomConfig && (
-        <p className="rounded-xl bg-warning-soft p-4 text-sm text-warning">
-          Khách sạn chưa có cấu hình phòng nên chưa thể tạo phòng.{" "}
-          <Link href="/partner/hotel?tab=room-config" className="font-semibold underline">
-            Khai báo cấu hình phòng
-          </Link>
-        </p>
-      )}
       <section className="grid gap-4 sm:grid-cols-3">
         <Metric label="Loại phòng" value={roomTypes.length} />
         <Metric label="Phòng đã tạo" value={roomConfig ? `${roomCount}/${roomConfig.totalRooms}` : roomCount} />
-        <Metric label="Giá cơ bản mặc định" value={formatMoney(roomConfig?.basePrice)} />
+        <Metric label="Còn tạo được" value={remaining ?? "—"} />
       </section>
+      {/* Not clipped: the form's save bar sticks to the bottom of the viewport. */}
+      <PartnerPanel id="room-config" className="scroll-mt-24 overflow-visible! p-5">
+        <div className="mb-4 space-y-1">
+          <h2 className="font-bold text-primary">Cấu hình phòng</h2>
+          <p className="text-sm text-muted-foreground">
+            Tổng số phòng vật lý giới hạn số phòng tạo được bên dưới; giá cơ bản là giá gợi ý cho loại phòng mới.
+          </p>
+        </div>
+        {hotelQuery.isLoading ? (
+          <LoadingPanel rows={1} />
+        ) : hotelQuery.data ? (
+          <RoomConfigForm hotel={hotelQuery.data} />
+        ) : (
+          <ErrorPanel error={hotelQuery.error} onRetry={() => void hotelQuery.refetch()} />
+        )}
+      </PartnerPanel>
       <RoomTypesSection
         hotelId={hotelId}
         roomTypes={roomTypes}
@@ -110,6 +129,7 @@ function RoomsWorkspace({ hotelId }: { hotelId: string }) {
         roomTypes={roomTypes}
         canEdit={canEdit}
         canCreate={!!roomConfig && roomTypes.length > 0 && roomCount < roomConfig.totalRooms}
+        remaining={remaining}
         createHint={
           !roomConfig
             ? "Cần cấu hình phòng trước."
@@ -273,12 +293,14 @@ function RoomsSection({
   roomTypes,
   canEdit,
   canCreate,
+  remaining,
   createHint,
 }: {
   hotelId: string;
   roomTypes: RoomType[];
   canEdit: boolean;
   canCreate: boolean;
+  remaining?: number;
   createHint?: string;
 }) {
   // `?status=MAINTENANCE` comes from the dashboard's "phòng bị khoá lâu" item: filter and scroll to the list.
@@ -507,6 +529,7 @@ function RoomsSection({
         hotelId={hotelId}
         roomTypes={roomTypes}
         room={editing.room}
+        remaining={remaining}
       />
       <ConfirmDialog
         open={!!locking}

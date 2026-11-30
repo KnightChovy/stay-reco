@@ -119,7 +119,7 @@ export function HotelInfoForm({
   const readOnly = isCreate ? isSuspended : !canEdit;
   // Edits are compared with the stored hotel, which the save refetches, so a saved form is clean again.
   const changes = hotel && !readOnly ? countChanges(values, toValues(hotel)) : 0;
-  useUnsavedChanges(changes > 0);
+  useUnsavedChanges(changes > 0, save);
 
   const mutation = usePartnerMutation(
     (body: CreateHotelInput | UpdateHotelInput) =>
@@ -146,8 +146,7 @@ export function HotelInfoForm({
   const set = (key: keyof HotelFormValues) => (value: string) =>
     setValues((prev) => ({ ...prev, [key]: value }));
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     setFormError(undefined);
     const optional = (value: string) =>
       isCreate ? toOptionalText(value) : (toOptionalText(value) ?? null);
@@ -174,15 +173,22 @@ export function HotelInfoForm({
     );
     if (result.errors) {
       setErrors(result.errors);
-      return;
+      return false;
     }
     setErrors({});
-    mutation.mutate(result.data, {
-      onError: (error) => {
-        setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
-      },
-    });
+    try {
+      await mutation.mutateAsync(result.data);
+      return true;
+    } catch (error) {
+      setErrors(getApiFieldErrors(error));
+      setFormError(getApiErrorMessage(error));
+      return false;
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void save();
   }
 
   const field = (key: keyof HotelFormValues) => ({

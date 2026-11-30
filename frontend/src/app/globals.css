@@ -575,8 +575,9 @@ body:has(.partner-role)
   }
 }
 
-/* MGR-13: keep the scrollbar's room in the manager portal, so short pages (no scrollbar) do not shift the layout
+/* MGR-13: keep the scrollbar's room in the manager and partner portals, so short pages (no scrollbar) do not shift the layout
    sideways compared with long ones. */
-html:has(.manager-role) {
+html:has(.manager-role),
+html:has(.partner-role) {
   scrollbar-gutter: stable;
 }

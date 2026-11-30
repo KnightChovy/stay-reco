@@ -24,7 +24,9 @@ import type {
   WalletTxnType,
   CreatePricingRuleInput,
   CreatePromotionInput,
+  CreateRoomsBulkInput,
   HotelBookingsQuery,
+  IssueVouchersInput,
   LateCheckoutPolicyInput,
   PricePreview,
   PricingRule,
@@ -64,6 +66,7 @@ import type {
   UploadedDocument,
   VerificationFileLink,
   VerificationRequest,
+  Voucher,
 } from "@stayreco/shared";
 import type { APIResponse, PageMeta } from "@/types/response.type";
 
@@ -274,6 +277,18 @@ export async function createRoom(hotelId: string, input: CreateRoomInput) {
   return data.data;
 }
 
+/**
+ * Many rooms of one room type at once (`rooms`: "101-120, 125", see `expandRoomNumbers`). All of them or none; answers
+ * the rooms created, in room-number order.
+ */
+export async function createRooms(hotelId: string, input: CreateRoomsBulkInput) {
+  const { data } = await api.post<APIResponse<Room[]>>(
+    `/hotels/${hotelId}/rooms/bulk`,
+    input,
+  );
+  return data.data;
+}
+
 export async function updateRoom(roomId: string, input: UpdateRoomInput) {
   const { data } = await api.patch<APIResponse<Room>>(
     `/rooms/${roomId}`,
@@ -444,6 +459,16 @@ export async function updatePromotion(promotionId: string, input: UpdatePromotio
 
 export async function deactivatePromotion(promotionId: string) {
   const { data } = await api.delete<APIResponse<Promotion>>(`/promotions/${promotionId}`);
+  return data.data;
+}
+
+/**
+ * Hands personal codes out under the campaign terms. With `audience: "PAST_GUESTS"` the server picks every guest who
+ * completed a stay at the hotel and holds no code of this campaign yet; an empty list back means they all have one.
+ * The campaign then applies only through codes (`requiresCode`).
+ */
+export async function issueVouchers(promotionId: string, input: IssueVouchersInput) {
+  const { data } = await api.post<APIResponse<Voucher[]>>(`/promotions/${promotionId}/vouchers`, input);
   return data.data;
 }
 
