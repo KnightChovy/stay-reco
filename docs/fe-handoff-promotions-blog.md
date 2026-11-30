@@ -1,6 +1,6 @@
-# Bàn giao cho FE: Khuyến mãi và Blog
+# Bàn giao cho FE: Khuyến mãi, Blog và Điểm đến
 
-Trả lời hai file `be-request-promotions.md` và `be-request-blog.md`. Backend đã làm xong cả hai; phần còn lại là các trang phía khách.
+Trả lời ba file `be-request-promotions.md`, `be-request-blog.md` và yêu cầu API điểm đến cho trang chủ. Backend đã làm xong cả hai; phần còn lại là các trang phía khách.
 
 Type dùng chung đều có trong `@stayreco/shared`. Swagger (`/api/docs`) có đủ mô tả, xem tag `promotions`, `stays` và `blog`.
 
@@ -134,6 +134,31 @@ Mỗi phần tử: type `BlogPostSummary`, đúng như yêu cầu: `id, slug, ti
 
 ---
 
+## 2b. Điểm đến: `GET /destinations` (công khai)
+
+Các thành phố có khách sạn **đang bán** (`ACTIVE`, đối tác đã duyệt và không bị tạm ngưng, có ít nhất một loại phòng đang mở bán), nhiều khách sạn nhất trước.
+
+| Query | Ý nghĩa |
+|---|---|
+| `limit` | Mặc định 8, tối đa 20 |
+
+Trả về **mảng** (không phân trang), type `Destination`:
+
+```ts
+{
+  city: string;                      // đúng chuỗi GET /hotels?destination= nhận
+  hotelCount: number;
+  coverImageUrl: string | null;      // ảnh bìa của khách sạn điểm cao nhất (rồi nhiều đánh giá nhất)
+  fromPricePerNight: number | null;  // giá phòng thấp nhất một đêm trong thành phố
+}
+```
+
+- Không trả id hay chủ khách sạn.
+- **`hotelCount` đếm mọi khách sạn đang bán, không theo ngày.** Kết quả `GET /hotels?destination=<city>&checkIn=…` có thể **ít hơn**, vì tìm kiếm chỉ hiện nơi còn phòng trống cho ngày đó. Ngược lại, tìm kiếm cũng khớp tên và địa chỉ khách sạn, nên đôi khi ra thêm khách sạn ở thành phố khác có tên chứa chữ đó. Ghi trên thẻ "N chỗ nghỉ" là đúng.
+- Với dữ liệu seed hiện tại (có `db:seed:reco`), API ra khoảng 10 thành phố: Đà Nẵng, Hà Nội, Hội An, TP. Hồ Chí Minh, Phú Quốc, Nha Trang, Huế, Vũng Tàu…
+
+---
+
 ## 3. Việc FE cần làm
 
 ### Khuyến mãi
@@ -142,6 +167,10 @@ Mỗi phần tử: type `BlogPostSummary`, đúng như yêu cầu: `id, slug, ti
 - [ ] Bộ lọc **"Đang giảm giá"** ở trang tìm kiếm: `hasPromotion=true`.
 - [ ] **Trang khách sạn**: khối "Ưu đãi đang áp dụng" từ `GET /promotions?hotelId=`.
 - [ ] (Đối tác) Màn **phát mã cho khách cũ**: nút gửi `{ audience: "PAST_GUESTS" }`, tuỳ chọn ngày `stayedSince`; báo "Đã gửi N mã" hoặc "Mọi khách cũ đều đã có mã" khi mảng rỗng.
+
+### Điểm đến
+- [ ] **Trang chủ**, mục "Điểm đến nổi bật": thay 4 thành phố cứng bằng `GET /destinations?limit=4`. Mỗi thẻ: ảnh, tên thành phố, "N chỗ nghỉ", "từ X / đêm", dẫn tới `/search?destination=<city>`. `coverImageUrl` null thì dùng ảnh mặc định.
+- [ ] (Tuỳ chọn) Ô "Điểm đến" ở thanh tìm kiếm: gợi ý thành phố từ API này.
 
 ### Blog
 - [ ] `/blog`: thay 8 bài viết cứng bằng `GET /blog/posts`: ô tìm kiếm, tab thành phố từ `meta.cities`, phân trang, bài mới nhất làm bài nổi bật.

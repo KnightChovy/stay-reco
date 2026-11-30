@@ -1,6 +1,7 @@
 import { toHotelAddOn } from '../add-ons/add-on.mapper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  Destination,
   CancellationPolicy,
   HotelListing,
   HotelSearchQuery,
@@ -32,6 +33,7 @@ import {
   RecommendationsService,
 } from '../recommendations/recommendations.service';
 import { PriceEngine } from '../pricing/price-engine';
+import { basePriceWhere } from '../rooms/room.mapper';
 import { roomTypeNotFound } from '../rooms/room-types.service';
 import {
   roomTypeInclude,
@@ -380,6 +382,71 @@ export class StaysService {
       });
     }
     return ratings;
+  }
+
+  /**
+   * The cities with hotels on sale (ACTIVE, partner approved and not suspended, at least one room type on sale), the
+   * most hotels first: the home page's destinations, each linking to the search. Per city, the cover of its
+   * best-rated hotel (then the most reviewed, then by name) and the cheapest base price of a room per night. Nothing
+   * about a hotel itself leaves (no id, no owner).
+   */
+  async destinations(limit: number): Promise<Destination[]> {
+    const hotels = await this.prisma.hotel.findMany({
+      where: { ...bookableHotel, roomTypes: { some: sellableRoomType } },
+      select: {
+        hotelId: true,
+        name: true,
+        city: true,
+        hotelImages: {
+          where: { isCover: true },
+          take: 1,
+          select: { imageUrl: true },
+        },
+        roomTypes: {
+          where: sellableRoomType,
+          select: {
+            prices: { where: basePriceWhere, select: { pricePerNight: true } },
+          },
+        },
+      },
+    });
+    const ratings = await this.ratingsOf(hotels.map((h) => h.hotelId));
+    const byCity = new Map<string, typeof hotels>();
+    for (const h of hotels) {
+      byCity.set(h.city, [...(byCity.get(h.city) ?? []), h]);
+    }
+    return [...byCity]
+      .map(([city, list]) => {
+        const best = list
+          .filter((h) => h.hotelImages.length)
+          .sort(
+            (a, b) =>
+              (ratings.get(b.hotelId)?.rating ?? 0) -
+                (ratings.get(a.hotelId)?.rating ?? 0) ||
+              (ratings.get(b.hotelId)?.reviewCount ?? 0) -
+                (ratings.get(a.hotelId)?.reviewCount ?? 0) ||
+              a.name.localeCompare(b.name, 'vi'),
+          )[0];
+        const prices = list.flatMap((h) =>
+          h.roomTypes.flatMap((rt) =>
+            rt.prices.flatMap((p) => {
+              const value = toNumber(p.pricePerNight);
+              return value === null ? [] : [value];
+            }),
+          ),
+        );
+        return {
+          city,
+          hotelCount: list.length,
+          coverImageUrl: best?.hotelImages[0].imageUrl ?? null,
+          fromPricePerNight: prices.length ? Math.min(...prices) : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.hotelCount - a.hotelCount || a.city.localeCompare(b.city, 'vi'),
+      )
+      .slice(0, limit);
   }
 
   /** City, hotel name or address containing the text, ignoring case and Vietnamese accents (decision P9). */

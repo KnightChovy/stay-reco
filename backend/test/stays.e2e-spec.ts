@@ -82,6 +82,8 @@ describe('Search and listings (e2e)', () => {
 
   const search = (query: string) =>
     t.api().get(`/api/v1/hotels?${query}`).expect(200);
+  const cities = (body: unknown) =>
+    (body as { data: { city: string }[] }).data.map((d) => d.city);
   const names = (body: unknown) =>
     (body as { data: { name: string }[] }).data.map((h) => h.name);
 
@@ -108,6 +110,61 @@ describe('Search and listings (e2e)', () => {
 
   afterAll(async () => {
     await t.app.close();
+  });
+
+  describe('GET /destinations', () => {
+    it('groups the hotels on sale by city, the most first, with a cover and the cheapest room', async () => {
+      const covered = await hotel({ city: 'Đà Nẵng' }, [
+        { basePrice: 1500000, rooms: 1 },
+      ]);
+      await t.prisma.hotelImage.create({
+        data: {
+          hotelId: covered.hotelId,
+          imageUrl: 'https://img.test/da-nang.jpg',
+          storageKey: 'test/da-nang',
+          isCover: true,
+        },
+      });
+      await hotel({ city: 'Đà Nẵng' }, [{ basePrice: 900000, rooms: 1 }]);
+      const hanoi = await hotel({ city: 'Hà Nội' }, [
+        { basePrice: 2000000, rooms: 1 },
+      ]);
+      // Not on sale: a draft, and a hotel with no room type.
+      await hotel({ city: 'Huế' }, [{ basePrice: 500000, rooms: 1 }], 'DRAFT');
+      await hotel({ city: 'Đà Nẵng' }, []);
+
+      const res = await t.api().get('/api/v1/destinations').expect(200);
+      expect(res.body.data).toEqual([
+        {
+          city: 'Đà Nẵng',
+          hotelCount: 2,
+          coverImageUrl: 'https://img.test/da-nang.jpg',
+          fromPricePerNight: 900000,
+        },
+        {
+          city: 'Hà Nội',
+          hotelCount: 1,
+          coverImageUrl: null,
+          fromPricePerNight: 2000000,
+        },
+      ]);
+
+      const one = await t
+        .api()
+        .get('/api/v1/destinations')
+        .query({ limit: 1 })
+        .expect(200);
+      expect(cities(one.body)).toEqual(['Đà Nẵng']);
+      await t.api().get('/api/v1/destinations?limit=21').expect(400);
+
+      // A hotel taken off sale leaves, and a city with none left goes.
+      await t.prisma.hotel.update({
+        where: { hotelId: hanoi.hotelId },
+        data: { status: 'SUSPENDED' },
+      });
+      const after = await t.api().get('/api/v1/destinations').expect(200);
+      expect(cities(after.body)).toEqual(['Đà Nẵng']);
+    });
   });
 
   describe('GET /hotels', () => {

@@ -739,3 +739,20 @@ export const sepayWebhookResultResponseSchema = z
 export type SepayWebhookResult = z.infer<
   typeof sepayWebhookResultResponseSchema
 >;
+
+/** A city with hotels on sale, for the home page's destinations (`GET /destinations`). */
+export const destinationResponseSchema = z
+  .object({
+    city: z.string().describe("Exactly as `GET /hotels?destination=` takes it."),
+    hotelCount: z.number().int().describe("Hotels on sale there: ACTIVE, approved, with a room type on sale."),
+    coverImageUrl: z
+      .string()
+      .nullable()
+      .describe("The cover of its best-rated hotel (then the most reviewed); null when none has a picture."),
+    fromPricePerNight: z
+      .number()
+      .nullable()
+      .describe("The cheapest base price of a room per night there; null when no price is set."),
+  })
+  .register(responseSchemas, { id: "Destination" });
+export type Destination = z.infer<typeof destinationResponseSchema>;

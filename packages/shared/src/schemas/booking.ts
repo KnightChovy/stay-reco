@@ -94,6 +94,12 @@ export const hotelSearchQuerySchema = listQuerySchema
   });
 export type HotelSearchQuery = z.infer<typeof hotelSearchQuerySchema>;
 
+/** `GET /destinations` (public): the cities with hotels on sale, the most hotels first. */
+export const destinationListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+export type DestinationListQuery = z.infer<typeof destinationListQuerySchema>;
+
 /**
  * `GET /hotels/:hotelId/listing`, `GET /room-types/:id/listing`. Without dates the page has no prices; with dates both
  * `checkIn` and `checkOut` are required.
