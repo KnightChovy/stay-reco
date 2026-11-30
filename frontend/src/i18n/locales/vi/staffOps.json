@@ -90,8 +90,10 @@
       "marketingAnalytics": "Hiệu quả tiếp thị"
     },
     "section": {
-      "operations": "TÁC VỤ VẬN HÀNH",
-      "marketing": "NỘI DUNG & MARKETING"
+      "frontDesk": "Lễ tân & đặt phòng",
+      "inventory": "Phòng & giá",
+      "care": "Chăm sóc khách",
+      "marketing": "Nội dung & marketing"
     },
     "noHotel": "Chưa có khách sạn",
     "stars_one": "{{count}} sao",

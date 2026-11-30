@@ -411,7 +411,7 @@
     "otherCodeAria": "Nhập mã voucher khác",
     "codePlaceholder": "Nhập mã voucher",
     "apply": "Áp dụng",
-    "otherCode": "+ Nhập mã khác",
+    "otherCode": "Nhập mã khác",
     "vouchersNote": "Nếu khuyến mãi chung của khách sạn có lợi hơn, hệ thống dùng khuyến mãi đó và giữ lại voucher của bạn. Xem tất cả ở <link>Voucher & Điểm thưởng</link>.",
     "usePoints": "Dùng điểm StayMiles",
     "pointsBalance": "Bạn có <strong>{{points}}</strong> · 1 điểm = 100 ₫",
