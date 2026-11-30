@@ -67,6 +67,8 @@ const errorCodes: Record<string, string> = {
   VOUCHER_ALREADY_USED: 'VOUCHER_ALREADY_USED',
   VOUCHER_EXPIRED: 'VOUCHER_EXPIRED',
   VOUCHER_NOT_APPLICABLE: 'VOUCHER_NOT_APPLICABLE',
+  PROMOTION_NOT_FOUND: 'PROMOTION_NOT_FOUND',
+  PROMOTION_NOT_ACTIVE: 'PROMOTION_NOT_ACTIVE',
   LOYALTY_PROGRAM_NOT_FOUND: 'LOYALTY_PROGRAM_NOT_FOUND',
   LOYALTY_POINTS_INSUFFICIENT: 'LOYALTY_POINTS_INSUFFICIENT',
   WALLET_INSUFFICIENT: 'WALLET_INSUFFICIENT',
@@ -129,6 +131,9 @@ const schemaMessages: Record<string, string> = {
   'checkInTo must not be before checkInFrom': 's31',
   'at most 1 decimal place': 's32',
   'at least one preference must be given': 's33',
+  'name at least one room': 's34',
+  'send either customerIds or audience': 's35',
+  'stayedSince goes with audience': 's36',
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
@@ -143,24 +148,33 @@ const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
   // Room number lists of `POST /hotels/:hotelId/rooms/bulk` (`expandRoomNumbers` in @stayreco/shared).
   [
     /^"(.+)": both ends need the same prefix$/,
-    (match) => `"${match[1]}": hai đầu khoảng phải cùng tiền tố.`,
+    (match) =>
+      i18n.t('common:errors.issues.roomRangePrefix', { range: match[1] }),
   ],
   [
     /^"(.+)": the range goes down$/,
-    (match) => `"${match[1]}": số đầu phải nhỏ hơn số cuối.`,
+    (match) =>
+      i18n.t('common:errors.issues.roomRangeDown', { range: match[1] }),
   ],
   [
     /^at most (\d+) rooms at once$/,
-    (match) => `Tối đa ${match[1]} phòng mỗi lần.`,
+    (match) =>
+      i18n.t('common:errors.issues.roomBulkMax', { max: Number(match[1]) }),
   ],
   [
     /^"(.+)" is longer than 20 characters$/,
-    (match) => `"${match[1]}" dài quá 20 ký tự.`,
+    (match) =>
+      i18n.t('common:errors.issues.roomNumberTooLong', { value: match[1] }),
   ],
-  [/^written twice: (.+)$/, (match) => `Bị lặp: ${match[1]}.`],
+  [
+    /^written twice: (.+)$/,
+    (match) =>
+      i18n.t('common:errors.issues.roomNumberRepeated', { values: match[1] }),
+  ],
 ];
 
-function translateMessage(message: string): string {
+/** A backend or shared-schema message in the current language; unknown messages are returned as they are. */
+export function translateMessage(message: string): string {
   if (schemaMessages[message])
     return i18n.t(`common:errors.schema.${schemaMessages[message]}`);
   for (const [pattern, format] of patternMessages) {
@@ -209,8 +223,8 @@ export function getApiErrorDetails(error: unknown) {
 }
 
 function describeIssue(issue: z.core.$ZodIssue): string {
-  if (schemaMessages[issue.message])
-    return i18n.t(`common:errors.schema.${schemaMessages[issue.message]}`);
+  const translated = translateMessage(issue.message);
+  if (translated !== issue.message) return translated;
   switch (issue.code) {
     case 'too_small':
       if (issue.origin === 'string') {
