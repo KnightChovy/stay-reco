@@ -119,3 +119,26 @@ export const updateProfileSchema = z
   })
   .refine((v) => Object.keys(v).length > 0, 'at least one field is required');
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+/** A provider token is a JWT of a few KB at most; the cap only refuses garbage. */
+const providerTokenSchema = z.string().trim().min(1).max(8192);
+
+/**
+ * `POST /auth/google`: the ID token the Google Sign-In SDK of the app returns. A customer account is signed in, or
+ * created on the first sign-in, from its verified email.
+ */
+export const googleSignInSchema = z.strictObject({
+  idToken: providerTokenSchema,
+});
+export type GoogleSignInInput = z.infer<typeof googleSignInSchema>;
+
+/**
+ * `POST /auth/apple`: the identity token of Sign in with Apple. Apple gives the name to the app only on the very first
+ * sign-in, so the app sends it then (`fullName`); `nonce` is the raw nonce the app passed to Apple, when it used one.
+ */
+export const appleSignInSchema = z.strictObject({
+  identityToken: providerTokenSchema,
+  fullName: fullNameSchema.optional(),
+  nonce: z.string().min(1).max(256).optional(),
+});
+export type AppleSignInInput = z.infer<typeof appleSignInSchema>;

@@ -87,6 +87,20 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 404,
     description: "Session doesn't exist",
   },
+  AUTH_SOCIAL_TOKEN_INVALID: {
+    status: 401,
+    description:
+      'Google or Apple token not signed by the provider, expired, for another app, or without a verified email',
+  },
+  AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED: {
+    status: 409,
+    description:
+      'The email belongs to a hotel, staff, manager or admin account; it signs in with its password',
+  },
+  AUTH_SOCIAL_DISABLED: {
+    status: 503,
+    description: 'Google or Apple sign-in is not configured on this server',
+  },
 
   HOTEL_NOT_FOUND: {
     status: 404,

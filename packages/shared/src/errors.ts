@@ -37,6 +37,12 @@ export const ErrorCode = {
   AUTH_REFRESH_TOKEN_INVALID: 'AUTH_REFRESH_TOKEN_INVALID',
   AUTH_INVITATION_ACCEPTED: 'AUTH_INVITATION_ACCEPTED',
   AUTH_SESSION_NOT_FOUND: 'AUTH_SESSION_NOT_FOUND',
+  /** Google or Apple sign-in: the token is not signed by the provider, is expired, is for another app or has no verified email. */
+  AUTH_SOCIAL_TOKEN_INVALID: 'AUTH_SOCIAL_TOKEN_INVALID',
+  /** Google or Apple sign-in with the email of a hotel, staff, manager or admin account: those sign in with their password. */
+  AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED: 'AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED',
+  /** Google or Apple sign-in is not set up on this server (no client id configured). */
+  AUTH_SOCIAL_DISABLED: 'AUTH_SOCIAL_DISABLED',
 
   // Hotel (resources the caller cannot access are reported as not found, so existence is not revealed)
   /** Hotel does not exist or does not belong to the caller (the two cases are not distinguished). */

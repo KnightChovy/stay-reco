@@ -46,8 +46,10 @@ import { Env } from '../../config/env';
 import { UserRole } from '../../generated/prisma/client';
 import {
   AcceptInvitationDto,
+  AppleSignInDto,
   ChangePasswordDto,
   ForgotPasswordDto,
+  GoogleSignInDto,
   InviteAccountDto,
   InviteStaffDto,
   LoginDto,
@@ -59,6 +61,7 @@ import {
   VerifyEmailDto,
 } from './dto/auth.dto';
 import { AuthService } from './services/auth.service';
+import { SocialIdentityService } from './services/social-identity.service';
 import { type TokenPair, TokenService } from './services/token.service';
 
 const REFRESH_COOKIE = 'refresh_token';
@@ -78,6 +81,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly tokens: TokenService,
     private readonly config: ConfigService<Env, true>,
+    private readonly social: SocialIdentityService,
   ) {}
 
   @Public()
@@ -135,6 +139,76 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { account, tokens } = await this.auth.login(dto, meta);
+    return { account, ...this.deliverTokens(req, res, tokens) };
+  }
+
+  @Public()
+  @Throttle(LOGIN_LIMIT)
+  @ApiOperation({
+    summary: 'Sign in with Google (customers)',
+    description:
+      'Send the ID token the Google Sign-In SDK returns. The customer with that verified email is signed in, or created on the first sign-in (active, no email code, no password). A hotel, staff, manager or admin email answers 409 `AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED`: those accounts sign in with their password. The answer is the same as `POST /auth/login`.',
+  })
+  @ApiClientType()
+  @ApiData(authResultResponseSchema)
+  @ApiErrors(
+    ErrorCode.AUTH_SOCIAL_TOKEN_INVALID,
+    ErrorCode.AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED,
+    ErrorCode.AUTH_ACCOUNT_SUSPENDED,
+    ErrorCode.AUTH_ACCOUNT_INACTIVE,
+    ErrorCode.AUTH_SOCIAL_DISABLED,
+    ErrorCode.SERVICE_UNAVAILABLE,
+    ErrorCode.TOO_MANY_REQUESTS,
+  )
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  async google(
+    @Body() dto: GoogleSignInDto,
+    @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const identity = await this.social.verify('GOOGLE', dto.idToken);
+    const { account, tokens } = await this.auth.socialSignIn(identity, meta);
+    return { account, ...this.deliverTokens(req, res, tokens) };
+  }
+
+  @Public()
+  @Throttle(LOGIN_LIMIT)
+  @ApiOperation({
+    summary: 'Sign in with Apple (customers)',
+    description:
+      'Send the identity token of Sign in with Apple. Apple gives the name only on the first sign-in: send it then as `fullName`, it names the new account. Send `nonce` (the raw value) when the app passed one to Apple. Same rules and answer as `POST /auth/google`.',
+  })
+  @ApiClientType()
+  @ApiData(authResultResponseSchema)
+  @ApiErrors(
+    ErrorCode.AUTH_SOCIAL_TOKEN_INVALID,
+    ErrorCode.AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED,
+    ErrorCode.AUTH_ACCOUNT_SUSPENDED,
+    ErrorCode.AUTH_ACCOUNT_INACTIVE,
+    ErrorCode.AUTH_SOCIAL_DISABLED,
+    ErrorCode.SERVICE_UNAVAILABLE,
+    ErrorCode.TOO_MANY_REQUESTS,
+  )
+  @Post('apple')
+  @HttpCode(HttpStatus.OK)
+  async apple(
+    @Body() dto: AppleSignInDto,
+    @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const identity = await this.social.verify(
+      'APPLE',
+      dto.identityToken,
+      dto.nonce,
+    );
+    const { account, tokens } = await this.auth.socialSignIn(
+      identity,
+      meta,
+      dto.fullName,
+    );
     return { account, ...this.deliverTokens(req, res, tokens) };
   }
 

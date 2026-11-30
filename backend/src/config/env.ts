@@ -6,6 +6,17 @@ const booleanString = z
   .default('false')
   .transform((v) => v === 'true');
 
+/** "a, b,c" → ["a", "b", "c"]; empty or missing → []. */
+const commaList = z
+  .string()
+  .default('')
+  .transform((v) =>
+    v
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  );
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -27,6 +38,16 @@ const envSchema = z
     /** Signs the e-voucher QR tokens (`GET /bookings/:id/voucher`). Changing it invalidates the vouchers already shown. */
     VOUCHER_SIGNING_SECRET: z.string().min(32),
     JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    /**
+     * OAuth client ids whose Google ID tokens `POST /auth/google` accepts (the `aud` claim), comma-separated: the iOS,
+     * Android and web clients of the Google Cloud project. Empty: the endpoint answers 503 AUTH_SOCIAL_DISABLED.
+     */
+    GOOGLE_CLIENT_IDS: commaList,
+    /**
+     * Audiences of Sign in with Apple identity tokens `POST /auth/apple` accepts, comma-separated: the iOS bundle id
+     * (and a Services ID for the web, if one is added). Empty: the endpoint answers 503 AUTH_SOCIAL_DISABLED.
+     */
+    APPLE_CLIENT_IDS: commaList,
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     /** Email verification code mailed after registration. */
     EMAIL_OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
