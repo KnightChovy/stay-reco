@@ -93,7 +93,7 @@ export default function ProfilePage() {
   const account = me.data;
 
   return (
-    <div className={cn(accountContainer.narrow, 'space-y-6')}>
+    <div className={cn(accountContainer.wide, 'space-y-6')}>
       <AccountPageHeader
         title={t('profile.title')}
         description={t('profile.description')}

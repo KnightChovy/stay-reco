@@ -420,7 +420,7 @@
     "otherCodeAria": "Enter another voucher code",
     "codePlaceholder": "Enter voucher code",
     "apply": "Apply",
-    "otherCode": "+ Enter another code",
+    "otherCode": "Enter another code",
     "vouchersNote": "If the hotel's general promotion is better, the system uses it and keeps your voucher. See them all in <link>Vouchers & Rewards</link>.",
     "usePoints": "Use StayMiles points",
     "pointsBalance": "You have <strong>{{points}}</strong> · 1 point = 100 ₫",

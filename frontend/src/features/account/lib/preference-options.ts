@@ -46,8 +46,8 @@ const budget = (id: string, key: string) => ({
 
 export const BUDGETS = [
   budget("", "none"),
-  budget("1000000", "under1m"),
-  budget("2000000", "under2m"),
-  budget("4000000", "under4m"),
-  budget("8000000", "under8m"),
+  budget("150000", "under150k"),
+  budget("200000", "under200k"),
+  budget("250000", "under250k"),
+  budget("350000", "under350k"),
 ];

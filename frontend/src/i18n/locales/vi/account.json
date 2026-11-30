@@ -200,10 +200,10 @@
     },
     "budgets": {
       "none": "Không giới hạn",
-      "under1m": "Dưới 1 triệu",
-      "under2m": "Dưới 2 triệu",
-      "under4m": "Dưới 4 triệu",
-      "under8m": "Dưới 8 triệu"
+      "under150k": "Dưới 150.000 ₫",
+      "under200k": "Dưới 200.000 ₫",
+      "under250k": "Dưới 250.000 ₫",
+      "under350k": "Dưới 350.000 ₫"
     },
     "savedToast": "Đã lưu sở thích du lịch",
     "savedToastHint": "Gợi ý khách sạn sẽ theo các lựa chọn mới của bạn.",

@@ -15,6 +15,7 @@ import {
   Lock,
   ShieldCheck,
   Ticket,
+  TicketPercent,
   Timer,
   User,
   X,
@@ -719,9 +720,9 @@ function BookingContent() {
                   <button
                     type="button"
                     onClick={() => setShowCodeInput(true)}
-                    className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 px-4 text-sm font-semibold text-primary shadow-xs transition hover:border-primary hover:bg-primary/10 hover:shadow-sm"
                   >
-                    {t('form.otherCode')}
+                    <TicketPercent className="size-4" aria-hidden /> {t('form.otherCode')}
                   </button>
                 )}
                 {codeError && (
