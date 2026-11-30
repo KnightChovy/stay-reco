@@ -1,9 +1,11 @@
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  destinationResponseSchema,
   hotelListingResponseSchema,
   hotelSearchResultResponseSchema,
   roomTypeListingResponseSchema,
+  z,
 } from '@stayreco/shared';
 import {
   CurrentUser,
@@ -16,7 +18,11 @@ import {
   ApiErrors,
   ApiPage,
 } from '../../common/swagger/api-docs.decorators';
-import { HotelSearchQueryDto, StayQueryDto } from './dto/stay.dto';
+import {
+  DestinationListQueryDto,
+  HotelSearchQueryDto,
+  StayQueryDto,
+} from './dto/stay.dto';
 import { StaysService } from './stays.service';
 
 @ApiTags('search')
@@ -24,6 +30,17 @@ import { StaysService } from './stays.service';
 @Controller()
 export class StaysController {
   constructor(private readonly stays: StaysService) {}
+
+  @ApiOperation({
+    summary: 'Destinations with hotels on sale',
+    description:
+      'Public. The cities with hotels on sale (ACTIVE, partner approved and not suspended, at least one room type on sale), the most hotels first, for the home page. `city` is what `GET /hotels?destination=` takes; `coverImageUrl` is the cover of its best-rated hotel; `fromPricePerNight` the cheapest base price of a room there. `limit` 1-20, default 8. Counts every hotel on sale, whatever the dates: a search for a given stay shows the ones with rooms free then.',
+  })
+  @ApiData(z.array(destinationResponseSchema))
+  @Get('destinations')
+  destinations(@Query() query: DestinationListQueryDto) {
+    return this.stays.destinations(query.limit);
+  }
 
   @ApiOperation({
     summary: 'Search hotels for a stay',
