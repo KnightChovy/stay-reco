@@ -1,0 +1,89 @@
+@startuml
+skinparam dpi 180
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam entity {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+  FontStyle bold
+}
+skinparam ArrowColor #333333
+hide circle
+hide methods
+
+title Disputes and hotel alerts
+
+entity "booking_dispute" as booking_dispute {
+  * dispute_id : uuid <<PK>>
+  --
+  * booking_id : uuid <<FK, U>>
+  * reason : DisputeReason
+  * description : string
+  hotel_response : string
+  hotel_responded_at : datetime
+  * status : DisputeStatus
+  refund_amount : decimal
+  resolution_note : string
+  outcome : DisputeOutcome
+  resolved_by_id : uuid <<FK>>
+  * created_at : datetime
+  resolved_at : datetime
+  evidence_requested_from : DisputeSide
+  evidence_request_note : string
+  evidence_requested_at : datetime
+  customer_addendum : string
+  hotel_addendum : string
+}
+entity "dispute_evidence" as dispute_evidence {
+  * evidence_id : uuid <<PK>>
+  --
+  dispute_id : uuid <<FK>>
+  side : DisputeSide
+  * uploaded_by : uuid
+  * file_id : string
+  * content_type : string
+  * size_bytes : int
+  * sha256 : string
+  * created_at : datetime
+  attached_at : datetime
+  * supplement : boolean
+}
+entity "hotel_alert" as hotel_alert {
+  * alert_id : uuid <<PK>>
+  --
+  * hotel_id : uuid <<FK>>
+  * type : AlertType
+  * severity : AlertSeverity
+  * title : string
+  * evidence : json
+  * dedupe_key : string <<U>>
+  * status : AlertStatus
+  taken_by_id : uuid <<FK>>
+  taken_at : datetime
+  resolved_by_id : uuid <<FK>>
+  resolved_at : datetime
+  resolution_note : string
+  * created_at : datetime
+}
+entity "booking" as booking #EEEEEE {
+  * booking_id : uuid <<PK>>
+}
+entity "platform_manager" as platform_manager #EEEEEE {
+  * platform_manager_id : uuid <<PK, FK>>
+}
+entity "hotel" as hotel #EEEEEE {
+  * hotel_id : uuid <<PK>>
+}
+entity "user_account" as user_account #EEEEEE {
+  * user_account_id : uuid <<PK>>
+}
+
+booking ||--o| booking_dispute
+booking_dispute |o--o{ dispute_evidence
+hotel ||--o{ hotel_alert
+platform_manager |o--o{ booking_dispute
+user_account |o--o{ hotel_alert : resolved_by_id
+user_account |o--o{ hotel_alert : taken_by_id
+@enduml

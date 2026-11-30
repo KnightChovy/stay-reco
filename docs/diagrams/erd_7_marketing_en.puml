@@ -23,6 +23,7 @@ entity "marketing_content" as marketing_content {
   title : string
   * body : string
   media_url : string
+  media_storage_key : string
   * content_type : ContentType
   * status : ContentStatus
   * created_at : datetime
@@ -35,6 +36,9 @@ entity "content_schedule" as content_schedule {
   scheduled_at : datetime
   published_at : datetime
   * status : ScheduleStatus
+  external_post_id : string
+  failure_reason : string
+  claimed_at : datetime
 }
 entity "content_metric" as content_metric {
   * content_metric_id : uuid <<PK>>

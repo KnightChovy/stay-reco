@@ -1,141 +1,135 @@
 @startuml
-' Backend Package Diagram (Report 4, Figure 2). Generated from the imports of the code: an arrow means
-' "the tail package imports the head package".
+' Backend package diagram generated from the imports of backend/src (business groups of modules).
 skinparam dpi 150
+top to bottom direction
 skinparam shadowing false
 skinparam defaultFontName Helvetica
-skinparam defaultFontSize 13
-skinparam ArrowColor #333333
+skinparam defaultFontSize 12
 skinparam packageStyle folder
 skinparam package {
-  BorderColor #333333
   BackgroundColor #FFFFFF
+  BorderColor #333333
 }
-title Backend Package Diagram
-package "app" as APP {
-}
-package "modules" as MODULES {
-  package "audit" as M_audit {
+skinparam ArrowColor #333333
+title Back-end package diagram
+
+folder "app" as app
+package "modules" as modules {
+  package "Identity and access" as Identityandaccess {
+    folder "auth" as m_auth
+    folder "staff" as m_staff
+    folder "admin" as m_admin
+    folder "audit" as m_audit
   }
-  package "auth" as M_auth {
+  package "Hotel catalogue" as Hotelcatalogue {
+    folder "hotels" as m_hotels
+    folder "rooms" as m_rooms
+    folder "catalog" as m_catalog
+    folder "availability" as m_availability
+    folder "pricing" as m_pricing
+    folder "add-ons" as m_add_ons
+    folder "verification" as m_verification
   }
-  package "availability" as M_availability {
+  package "Search and booking" as Searchandbooking {
+    folder "stays" as m_stays
+    folder "bookings" as m_bookings
+    folder "payments" as m_payments
   }
-  package "bookings" as M_bookings {
+  package "Money and rewards" as Moneyandrewards {
+    folder "wallets" as m_wallets
+    folder "payouts" as m_payouts
+    folder "promotions" as m_promotions
+    folder "loyalty" as m_loyalty
   }
-  package "catalog" as M_catalog {
+  package "Guest experience and AI" as GuestexperienceandAI {
+    folder "reviews" as m_reviews
+    folder "recommendations" as m_recommendations
+    folder "preferences" as m_preferences
+    folder "onboarding" as m_onboarding
+    folder "assistant" as m_assistant
+    folder "knowledge" as m_knowledge
+    folder "ai-settings" as m_ai_settings
   }
-  package "hotels" as M_hotels {
+  package "Marketing" as Marketing {
+    folder "marketing" as m_marketing
   }
-  package "mail" as M_mail {
+  package "Operations and reporting" as Operationsandreporting {
+    folder "alerts" as m_alerts
+    folder "notifications" as m_notifications
+    folder "stats" as m_stats
+    folder "platform" as m_platform
   }
-  package "notifications" as M_notifications {
-  }
-  package "payments" as M_payments {
-  }
-  package "pricing" as M_pricing {
-  }
-  package "rooms" as M_rooms {
-  }
-  package "staff" as M_staff {
-  }
-  package "stats" as M_stats {
-  }
-  package "stays" as M_stays {
-  }
-  package "storage" as M_storage {
-  }
-  package "verification" as M_verification {
-  }
-  package "wallets" as M_wallets {
-  }
-}
-package "common" as COMMON {
-  package "crypto" as C_crypto {
-  }
-  package "db" as C_db {
-  }
-  package "decorators" as C_decorators {
-  }
-  package "errors" as C_errors {
-  }
-  package "filters" as C_filters {
-  }
-  package "guards" as C_guards {
-  }
-  package "hotel-access" as C_hotel_access {
-  }
-  package "http" as C_http {
-  }
-  package "interceptors" as C_interceptors {
-  }
-  package "jobs" as C_jobs {
-  }
-  package "pipes" as C_pipes {
-  }
-  package "swagger" as C_swagger {
-  }
-  package "upload" as C_upload {
+  package "Infrastructure services" as Infrastructureservices {
+    folder "mail" as m_mail
+    folder "storage" as m_storage
   }
 }
-package "prisma" as PRISMA {
+package "common" as common {
+  label "crypto, db, decorators, errors, filters, guards, hotel-access,\nhttp, interceptors, jobs, pipes, swagger, upload" as commonList
 }
-package "generated/prisma" as GENERATED #F5F5F5 {
-}
-package "config" as CONFIG {
-}
-package "@stayreco/shared" as SHARED {
-}
-APP ..> COMMON
-APP ..> CONFIG
-APP ..> MODULES
-APP ..> PRISMA
-COMMON ..> CONFIG
-COMMON ..> GENERATED
-COMMON ..> PRISMA
-COMMON ..> SHARED
-MODULES ..> COMMON
-MODULES ..> CONFIG
-MODULES ..> GENERATED
-MODULES ..> PRISMA
-MODULES ..> SHARED
-M_auth ..> APP
-M_auth ..> M_audit
-M_auth ..> M_mail
-M_auth ..> M_storage
-M_availability ..> M_rooms
-M_bookings ..> M_audit
-M_bookings ..> M_availability
-M_bookings ..> M_hotels
-M_bookings ..> M_mail
-M_bookings ..> M_notifications
-M_bookings ..> M_pricing
-M_bookings ..> M_rooms
-M_bookings ..> M_stays
-M_bookings ..> M_wallets
-M_hotels ..> M_catalog
-M_hotels ..> M_storage
-M_payments ..> M_audit
-M_payments ..> M_bookings
-M_payments ..> M_wallets
-M_pricing ..> M_rooms
-M_rooms ..> M_audit
-M_rooms ..> M_catalog
-M_rooms ..> M_storage
-M_staff ..> M_audit
-M_stats ..> M_bookings
-M_stats ..> M_hotels
-M_stats ..> M_stays
-M_stays ..> M_availability
-M_stays ..> M_hotels
-M_stays ..> M_pricing
-M_stays ..> M_rooms
-M_verification ..> M_audit
-M_verification ..> M_mail
-M_verification ..> M_storage
-PRISMA ..> CONFIG
-PRISMA ..> GENERATED
+folder "prisma" as prisma
+folder "generated/prisma" as generated
+folder "config" as config
+folder "@stayreco/shared" as shared
+
+Marketing -[hidden]down-> GuestexperienceandAI
+GuestexperienceandAI -[hidden]down-> Searchandbooking
+Searchandbooking -[hidden]down-> Moneyandrewards
+Moneyandrewards -[hidden]down-> Hotelcatalogue
+Hotelcatalogue -[hidden]down-> Operationsandreporting
+Operationsandreporting -[hidden]down-> Identityandaccess
+Identityandaccess -[hidden]down-> Infrastructureservices
+modules -[hidden]down-> common
+app ..> modules
+app ..> common
+app ..> config
+app ..> prisma
+GuestexperienceandAI ..> Hotelcatalogue
+GuestexperienceandAI ..> Identityandaccess
+GuestexperienceandAI ..> Infrastructureservices
+GuestexperienceandAI ..> Marketing
+GuestexperienceandAI ..> Moneyandrewards
+GuestexperienceandAI ..> Operationsandreporting
+GuestexperienceandAI ..> Searchandbooking
+Hotelcatalogue ..> Identityandaccess
+Hotelcatalogue ..> Infrastructureservices
+Identityandaccess ..> Infrastructureservices
+Identityandaccess ..> Operationsandreporting
+Identityandaccess ..> Searchandbooking
+Marketing ..> GuestexperienceandAI
+Marketing ..> Identityandaccess
+Marketing ..> Infrastructureservices
+Marketing ..> Moneyandrewards
+Marketing ..> Operationsandreporting
+Moneyandrewards ..> Hotelcatalogue
+Moneyandrewards ..> Identityandaccess
+Moneyandrewards ..> Infrastructureservices
+Moneyandrewards ..> Operationsandreporting
+Moneyandrewards ..> Searchandbooking
+Operationsandreporting ..> Hotelcatalogue
+Operationsandreporting ..> Identityandaccess
+Operationsandreporting ..> Infrastructureservices
+Operationsandreporting ..> Moneyandrewards
+Operationsandreporting ..> Searchandbooking
+Searchandbooking ..> GuestexperienceandAI
+Searchandbooking ..> Hotelcatalogue
+Searchandbooking ..> Identityandaccess
+Searchandbooking ..> Infrastructureservices
+Searchandbooking ..> Moneyandrewards
+Searchandbooking ..> Operationsandreporting
+modules ..> common
+modules ..> prisma
+modules ..> generated
+modules ..> config
+modules ..> shared
+common ..> prisma
+common ..> generated
+common ..> config
+common ..> shared
+prisma ..> generated
+prisma ..> config
 legend bottom right
-  - - -> : <<import>> (tail package imports head package)
+  Dashed arrow: the tail package imports the head package.
+  Between groups: at least one module of the tail group imports a module of the head group.
 endlegend
 @enduml

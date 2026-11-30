@@ -1,5 +1,5 @@
 @startuml
-' State machine of user_account.status (Report 4, Figure 17). States show the label of the figure and the value stored in the code.
+' State machine of user_account.status. States show the label of the figure and the value stored in the code.
 skinparam dpi 180
 skinparam shadowing false
 skinparam defaultFontName Helvetica
@@ -17,19 +17,24 @@ state "Staff account\ndeactivated\n(DEACTIVATED)" as DEACTIVATED
 state "Account suspended\n(SUSPENDED)" as SUSPENDED
 state "Account deleted\n(DELETED)" as DELETED
 state start_choice <<choice>>
+state lift <<choice>>
 [*] --> start_choice
-start_choice --> PENDING_VERIFICATION : [Customer or partner registers]
+start_choice --> PENDING_VERIFICATION : [Customer or partner\nregisters with a password]
+start_choice --> ACTIVE : [Customer signs in with\nGoogle or Apple the first time]
 start_choice --> INVITED : [Staff or manager invited]
 INVITED --> [*] : [Partner cancels the invitation]
-PENDING_VERIFICATION --> ACTIVE : [Correct email code entered]
-INVITED --> ACTIVE : [Invitation accepted, password set]
-ACTIVE --> DEACTIVATED : [Partner deactivates staff]
+PENDING_VERIFICATION --> ACTIVE : [Correct email code entered,\nor signs in with Google or Apple]
+INVITED --> ACTIVE : [Invitation accepted,\npassword set]
+ACTIVE --> DEACTIVATED : [Partner deactivates staff] /\nsessions revoked
 DEACTIVATED --> ACTIVE : [Partner reactivates staff]
-ACTIVE -[dashed]-> SUSPENDED : [Admin suspends] (planned)
-SUSPENDED -[dashed]-> ACTIVE : [Suspension lifted] (planned)
+ACTIVE --> SUSPENDED : [Admin suspends with a reason] /\nsessions revoked, email sent
+INVITED --> SUSPENDED : [Admin suspends with a reason]
+SUSPENDED --> lift : [Admin lifts the suspension]
+lift --> ACTIVE : [password set before]
+lift --> INVITED : [password never set]
 ACTIVE -[dashed]-> DELETED : [Account deleted] (planned)
 DELETED --> [*]
 legend bottom
-Dashed arrow: planned, not implemented yet.
+Dashed arrow: planned, not implemented yet. Admin accounts cannot be suspended.
 endlegend
 @enduml

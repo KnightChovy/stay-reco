@@ -1,0 +1,21 @@
+@startuml
+' State machine of hotel_alert.status. States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Open\n(OPEN)" as OPEN
+state "Being handled\n(IN_PROGRESS)" as IN_PROGRESS
+state "Resolved\n(RESOLVED)" as RESOLVED
+[*] --> OPEN : Detection job raises it: burst of bookings,\nrepeated unpaid holds, review below the hotel's\nthreshold, negative hotel wallet (once per case)
+OPEN --> IN_PROGRESS : [Staff member takes it]
+OPEN --> RESOLVED : [Staff resolves it\nwith a note]
+IN_PROGRESS --> RESOLVED : [The taker resolves it\nwith a note]
+RESOLVED --> [*]
+@enduml

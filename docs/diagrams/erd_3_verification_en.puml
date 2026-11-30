@@ -57,6 +57,22 @@ entity "policy_violation" as policy_violation {
   * created_at : datetime
   resolved_at : datetime
 }
+entity "content_report" as content_report {
+  * content_report_id : uuid <<PK>>
+  --
+  * reporter_id : uuid <<FK>>
+  * review_id : uuid <<FK>>
+  review_image_id : uuid <<FK>>
+  image_url : string
+  image_storage_key : string
+  * reason : ReportReason
+  note : string
+  * status : ViolationStatus
+  platform_manager_id : uuid <<FK>>
+  resolution : string
+  resolved_at : datetime
+  * created_at : datetime
+}
 entity "audit_log" as audit_log {
   * audit_log_id : uuid <<PK>>
   --
@@ -73,23 +89,32 @@ entity "audit_log" as audit_log {
   ip_address : string
   * created_at : datetime
 }
-entity "admin" as admin #EEEEEE {
-  * admin_id : uuid <<PK, FK>>
-}
-entity "customer" as customer #EEEEEE {
-  * customer_id : uuid <<PK, FK>>
-}
 entity "hotel" as hotel #EEEEEE {
   * hotel_id : uuid <<PK>>
+}
+entity "platform_manager" as platform_manager #EEEEEE {
+  * platform_manager_id : uuid <<PK, FK>>
 }
 entity "hotel_partner" as hotel_partner #EEEEEE {
   * hotel_partner_id : uuid <<PK, FK>>
 }
+entity "user_account" as user_account #EEEEEE {
+  * user_account_id : uuid <<PK>>
+}
+entity "review" as review #EEEEEE {
+  * review_id : uuid <<PK>>
+}
+entity "review_image" as review_image #EEEEEE {
+  * review_image_id : uuid <<PK>>
+}
+entity "customer" as customer #EEEEEE {
+  * customer_id : uuid <<PK, FK>>
+}
 entity "hotel_staff" as hotel_staff #EEEEEE {
   * hotel_staff_id : uuid <<PK, FK>>
 }
-entity "platform_manager" as platform_manager #EEEEEE {
-  * platform_manager_id : uuid <<PK, FK>>
+entity "admin" as admin #EEEEEE {
+  * admin_id : uuid <<PK, FK>>
 }
 
 admin |o--o{ audit_log
@@ -104,6 +129,10 @@ hotel_verification_document |o--o{ hotel_verification_document
 hotel_verification_request |o--o{ hotel_properties
 hotel_verification_request ||--o{ hotel_verification_document
 platform_manager |o--o{ audit_log
+platform_manager |o--o{ content_report
 platform_manager |o--o{ hotel_verification_request
 platform_manager |o--o{ policy_violation
+review ||--o{ content_report
+review_image |o--o{ content_report
+user_account ||--o{ content_report
 @enduml
