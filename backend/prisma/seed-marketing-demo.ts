@@ -10,8 +10,9 @@ import {
 } from '../src/generated/prisma/client';
 
 /**
- * Demo data for the staff marketing screens (phase 5) of Hồ Gươm Heritage Hotel, the hotel of staff.hanoi:
- * drafts, posts published over the last four weeks on its Facebook page with their likes, shares and comments, and a
+ * Demo data for the marketing screens (phase 5) of Hồ Gươm Heritage Hotel (staff.hanoi writes, partner.hanoi
+ * approves, BR-14 / UC47): drafts, pieces waiting for the owner, one approved and ready to schedule, one rejected with
+ * the owner's reason, posts published over the last four weeks on its Facebook page with their likes, shares and comments, and a
  * month of AI use for the budget card.
  *
  * Nothing here can reach a real page: published posts are already PUBLISHED, so the publisher never sends them, and
@@ -39,6 +40,8 @@ type Demo = {
   status: ContentStatus;
   /** Days ago it was written. */
   createdAgo: number;
+  /** The owner's reason when the piece is REJECTED (kept in the audit log, as the app does). */
+  rejection?: string;
   /** Published this many days ago on the hotel's Facebook page, with these final numbers. */
   published?: {
     ago: number;
@@ -94,14 +97,14 @@ const POSTS: Demo[] = [
     title: 'Giáng sinh ở phố cổ',
     body: 'Phố Hàng Mã đã lên đèn, nhà thờ Lớn chỉ cách 10 phút đi bộ. 🎄\n\nGói Giáng sinh tại Hồ Gươm Heritage Hotel: 2 đêm phòng Deluxe, bữa tối Giáng sinh cho 2 người và quà tặng thủ công từ làng gốm Bát Tràng. Số lượng có hạn!\n#GiangSinhHaNoi #HoGuomHeritage',
     type: 'PROMOTION',
-    status: 'DRAFT',
+    status: 'PENDING_APPROVAL',
     createdAgo: 2,
   },
   {
     title: 'Đếm ngược năm mới trên sân thượng',
     body: 'Đêm 31/12, sân thượng Hồ Gươm Heritage mở cửa cho khách lưu trú: nhạc acoustic, rượu vang nóng và pháo hoa Hồ Gươm ngay trước mặt. 🎆\n\nĐặt phòng từ hôm nay để giữ chỗ đẹp nhất!',
     type: 'POST',
-    status: 'DRAFT',
+    status: 'APPROVED',
     createdAgo: 1,
   },
   {
@@ -115,7 +118,7 @@ const POSTS: Demo[] = [
     title: 'Ẩm thực đêm phố cổ: 7 món phải thử',
     body: 'Đêm phố cổ Hà Nội có 7 món bạn không nên bỏ lỡ: nem chua rán Hàng Buồm, bánh mì Phố Huế, chè Hàng Bạc, ốc luộc Đinh Liệt, phở cuốn Ngũ Xã, kem Tràng Tiền và cà phê muối. Bài viết này tổng hợp địa chỉ, giờ mở cửa và quãng đường đi bộ từ khách sạn…',
     type: 'BLOG',
-    status: 'DRAFT',
+    status: 'PENDING_APPROVAL',
     createdAgo: 1,
   },
   {
@@ -129,7 +132,9 @@ const POSTS: Demo[] = [
     title: 'Ở lâu hơn, nhận nhiều hơn',
     body: 'Lưu trú từ 3 đêm tại Hồ Gươm Heritage Hotel: tặng 1 bữa tối cho 2 người và đưa đón sân bay Nội Bài một chiều. Áp dụng đến hết tháng 12.',
     type: 'PROMOTION',
-    status: 'DRAFT',
+    status: 'REJECTED',
+    rejection:
+      'Khách sạn chưa có xe đưa đón Nội Bài. Bỏ ý đưa đón sân bay, thay bằng bữa sáng tại phòng rồi gửi lại nhé.',
     createdAgo: 0,
   },
 ];
@@ -149,7 +154,7 @@ function snapshots(final: NonNullable<Demo['published']>, publishedAt: Date) {
 async function main() {
   const hotel = await prisma.hotel.findFirstOrThrow({
     where: { name: HOTEL },
-    select: { hotelId: true },
+    select: { hotelId: true, hotelPartnerId: true },
   });
   const staff = await prisma.userAccount.findUniqueOrThrow({
     where: { email: STAFF_EMAIL },
@@ -178,6 +183,14 @@ async function main() {
     prisma.marketingContent.deleteMany({
       where: { marketingContentId: { in: oldIds } },
     }),
+    ...oldIds.map((id) =>
+      prisma.auditLog.deleteMany({
+        where: {
+          action: 'CONTENT_REJECTED',
+          newValue: { contains: `"contentId":"${id}"` },
+        },
+      }),
+    ),
     prisma.aiUsage.deleteMany({
       where: { hotelId: hotel.hotelId, purpose: { startsWith: 'demo-' } },
     }),
@@ -239,6 +252,22 @@ async function main() {
       },
       select: { marketingContentId: true },
     });
+    if (p.rejection) {
+      // Where ContentService reads the reason back (rejectionOf): the owner's CONTENT_REJECTED entry.
+      await prisma.auditLog.create({
+        data: {
+          action: 'CONTENT_REJECTED',
+          hotelPartnerId: hotel.hotelPartnerId,
+          entityType: 'user_account',
+          entityId: hotel.hotelPartnerId,
+          newValue: JSON.stringify({
+            contentId: content.marketingContentId,
+            reason: p.rejection,
+          }),
+          createdAt: new Date(now - p.createdAgo * DAY + 7_200_000),
+        },
+      });
+    }
     if (p.published && facebook) {
       const publishedAt = new Date(now - p.published.ago * DAY);
       const schedule = await prisma.contentSchedule.create({
@@ -292,7 +321,7 @@ async function main() {
   await prisma.aiUsage.createMany({ data: usage });
 
   console.log(
-    `Marketing demo for ${HOTEL}: ${POSTS.length} pieces (5 published, 6 drafts), ${usage.length} AI calls.`,
+    `Marketing demo for ${HOTEL}: ${POSTS.length} pieces (5 published, 2 waiting for the owner, 1 approved, 1 rejected, 2 drafts), ${usage.length} AI calls.`,
   );
 }
 
