@@ -96,7 +96,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Đà Lạt',
       preferredCities: 'Đà Lạt,Sa Pa',
       roomAmenities: 'view,quiet',
-      budgetPerNight: '2000000',
+      budgetPerNight: '200000',
     },
     stays: [],
   },
@@ -133,7 +133,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Vũng Tàu',
       preferredCities: 'Vũng Tàu,Nha Trang',
       roomAmenities: 'pool,breakfast,parking',
-      budgetPerNight: '4000000',
+      budgetPerNight: '250000',
     },
     stays: [
       { style: 'family', city: 'Vũng Tàu', rating: 4.8 },
@@ -154,7 +154,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Hà Nội',
       preferredCities: 'Hà Nội,Hội An,Huế',
       roomAmenities: 'breakfast',
-      budgetPerNight: '2000000',
+      budgetPerNight: '200000',
     },
     stays: [
       ...rep(4, { style: 'foodie', city: 'Hà Nội', rating: 4.7 }),
@@ -178,7 +178,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'TP. Hồ Chí Minh',
       preferredCities: 'TP. Hồ Chí Minh,Hà Nội,Đà Nẵng',
       roomAmenities: 'quiet,shuttle,breakfast',
-      budgetPerNight: '4000000',
+      budgetPerNight: '250000',
     },
     stays: [
       ...rep(6, { style: 'business', city: 'TP. Hồ Chí Minh', rating: 4.6 }),
@@ -201,7 +201,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Phú Quốc',
       preferredCities: 'Phú Quốc',
       roomAmenities: 'pool,view,spa',
-      budgetPerNight: '8000000',
+      budgetPerNight: '350000',
     },
     stays: [
       ...rep(4, { style: 'resort', city: 'Phú Quốc', rating: 4.9 }),

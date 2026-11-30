@@ -2,15 +2,15 @@
 
 import React, { Suspense } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { OtpVerification } from '@/features/auth/OtpVerification';
 import { AlertTriangle } from 'lucide-react';
 import { postLoginPath, useAuthStore } from '@/lib/auth-store';
 
 function VerifyEmailContent() {
+  const { t } = useTranslation('auth');
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get('email');
@@ -18,8 +18,6 @@ function VerifyEmailContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <Header />
-
       <main className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
         <div className="w-full max-w-md bg-white rounded-2xl border border-border shadow-sm p-6 sm:p-8">
           {email ? (
@@ -33,16 +31,15 @@ function VerifyEmailContent() {
                 <AlertTriangle className="size-8" />
               </div>
               <h1 className="text-xl font-bold text-foreground">
-                Thiếu thông tin xác thực
+                {t('verifyEmail.missingTitle')}
               </h1>
               <p className="text-muted-foreground text-xs sm:text-sm mt-2 leading-relaxed">
-                Không tìm thấy địa chỉ email cần xác thực. Vui lòng đăng ký hoặc
-                đăng nhập để nhận mã xác thực mới.
+                {t('verifyEmail.missingBody')}
               </p>
               <div className="mt-6 space-y-3">
                 <Link href="/login" className="block w-full">
                   <Button className="w-full h-11 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm">
-                    Đến trang Đăng nhập
+                    {t('verifyEmail.toLogin')}
                   </Button>
                 </Link>
                 <Link href="/register" className="block w-full">
@@ -51,7 +48,7 @@ function VerifyEmailContent() {
                     variant="outline"
                     className="w-full h-11 text-sm font-semibold"
                   >
-                    Tạo tài khoản mới
+                    {t('verifyEmail.createAccount')}
                   </Button>
                 </Link>
               </div>
@@ -60,7 +57,6 @@ function VerifyEmailContent() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

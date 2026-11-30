@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import { ArrowRight, Bell, CheckCheck, Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,6 +24,7 @@ import {
  * panel does not navigate. `allHref` is the full list page; `null` for roles that have none (the page is customer only).
  */
 export function NotificationBell({ allHref = '/account/notifications' }: { allHref?: string | null } = {}) {
+  const { t } = useTranslation('notifications');
   const [open, setOpen] = useState(false);
   const notificationsQuery = useNotifications({ page: 1, pageSize: 5 });
   const unreadCountQuery = useUnreadNotificationCount();
@@ -36,7 +38,7 @@ export function NotificationBell({ allHref = '/account/notifications' }: { allHr
     <Popover open={open} onOpenChange={(next) => setOpen(next)}>
       <PopoverTrigger
         className="relative inline-flex size-10 items-center justify-center rounded-full text-primary transition-colors hover:bg-muted focus-visible:outline-none"
-        aria-label={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo'}
+        aria-label={unreadCount > 0 ? t('bell.ariaUnread', { count: unreadCount }) : t('bell.title')}
       >
         <Bell className="size-5" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -53,9 +55,9 @@ export function NotificationBell({ allHref = '/account/notifications' }: { allHr
       >
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
-            <p className="text-sm font-bold text-foreground">Thông báo</p>
+            <p className="text-sm font-bold text-foreground">{t('bell.title')}</p>
             <p className="text-[11px] text-muted-foreground">
-              {unreadCount > 0 ? `${unreadCount} thông báo chưa đọc` : 'Bạn đã đọc hết thông báo'}
+              {unreadCount > 0 ? t('bell.unread', { count: unreadCount }) : t('bell.allRead')}
             </p>
           </div>
           {unreadCount > 0 && (
@@ -65,7 +67,7 @@ export function NotificationBell({ allHref = '/account/notifications' }: { allHr
               disabled={markAllRead.isPending}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-60"
             >
-              <CheckCheck className="size-3.5" /> Đọc tất cả
+              <CheckCheck className="size-3.5" /> {t('bell.markAllRead')}
             </button>
           )}
         </div>
@@ -82,8 +84,8 @@ export function NotificationBell({ allHref = '/account/notifications' }: { allHr
           {!notificationsQuery.isLoading && notifications.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
               <Bell className="size-8 text-slate-300" />
-              <p className="text-xs font-semibold text-foreground">Chưa có thông báo nào</p>
-              <p className="text-[11px] text-muted-foreground">Thông báo mới sẽ xuất hiện ở đây.</p>
+              <p className="text-xs font-semibold text-foreground">{t('bell.emptyTitle')}</p>
+              <p className="text-[11px] text-muted-foreground">{t('bell.emptyDescription')}</p>
             </div>
           )}
 
@@ -157,7 +159,7 @@ export function NotificationBell({ allHref = '/account/notifications' }: { allHr
               onClick={() => setOpen(false)}
               className="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-primary transition-colors hover:bg-white"
             >
-              Xem tất cả thông báo <ArrowRight className="size-3.5" />
+              {t('bell.viewAll')} <ArrowRight className="size-3.5" />
             </Link>
           </div>
         )}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/lib/auth-store";
 import { useRecommendations } from "../api/recommendation-queries";
 import { useWaitingForOwnList } from "../lib/pending-list";
@@ -12,6 +13,7 @@ import { RecommendedHotelCard, RecommendedHotelSkeleton } from "./RecommendedHot
  */
 export function HomeRecommendations() {
   const isCustomer = useAuthStore((state) => state.user?.role === "customer");
+  const { t } = useTranslation("recommendations");
   const query = useRecommendations({ limit: 4 });
   // Just after onboarding the model's own list is seconds away: placeholders until it comes.
   const waiting = useWaitingForOwnList(query.data?.source, isCustomer);
@@ -26,26 +28,26 @@ export function HomeRecommendations() {
         <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <span className="mb-1 block text-xs font-bold tracking-wider text-[#d96a43] uppercase">
-              {personalized ? "Dành riêng cho bạn" : "Gợi ý từ StayReco"}
+              {personalized ? t("home.eyebrowPersonal") : t("home.eyebrowGeneral")}
             </span>
             <h2 className="text-2xl font-bold text-[#16364f] sm:text-3xl">
-              {personalized ? "Chốn nghỉ hợp gu của bạn" : "Được khách yêu thích"}
+              {personalized ? t("home.titlePersonal") : t("home.titleGeneral")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {query.data?.source === "PREFERENCES"
-                ? "Chọn riêng cho bạn theo những gì bạn vừa chọn."
+                ? t("home.subtitlePreferences")
                 : personalized
-                  ? "Chọn riêng cho bạn theo những chuyến đi và sở thích của bạn."
+                  ? t("home.subtitlePersonal")
                   : isCustomer
-                    ? "Chọn sở thích để nhận gợi ý riêng cho bạn."
-                    : "Đăng nhập để nhận gợi ý theo sở thích của riêng bạn."}
+                    ? t("home.subtitleCustomer")
+                    : t("home.subtitleGuest")}
             </p>
           </div>
           <Link
             href="/recommendations"
             className="inline-flex min-h-10 shrink-0 items-center text-sm font-semibold text-[#1b4360] hover:underline"
           >
-            Xem tất cả gợi ý →
+            {t("home.viewAll")}
           </Link>
         </div>
 

@@ -2,38 +2,43 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 
 const footerGroups = [
   {
-    title: 'Về StayReco',
+    id: 'footer-about',
+    titleKey: 'footer.about.title',
     links: [
-      { href: '/about', label: 'Giới thiệu' },
-      { href: '/careers', label: 'Cơ hội nghề nghiệp' },
-      { href: '/press', label: 'Báo chí & Tin tức' },
-      { href: '/partners', label: 'Đối tác khách sạn' },
+      { href: '/about', labelKey: 'footer.about.about' },
+      { href: '/careers', labelKey: 'footer.about.careers' },
+      { href: '/press', labelKey: 'footer.about.press' },
+      { href: '/partners', labelKey: 'footer.about.partners' },
     ],
   },
   {
-    title: 'Khám phá & Trải nghiệm',
+    id: 'footer-explore',
+    titleKey: 'footer.explore.title',
     links: [
-      { href: '/destinations', label: 'Khám phá điểm đến' },
-      { href: '/recommendations', label: 'Gợi ý cá nhân hóa' },
-      { href: '/boutique-hotels', label: 'Boutique Hotel nổi bật' },
-      { href: '/travel-guide', label: 'Cẩm nang du lịch' },
+      { href: '/destinations', labelKey: 'footer.explore.destinations' },
+      { href: '/recommendations', labelKey: 'footer.explore.recommendations' },
+      { href: '/boutique-hotels', labelKey: 'footer.explore.boutique' },
+      { href: '/travel-guide', labelKey: 'footer.explore.guide' },
     ],
   },
   {
-    title: 'Hỗ trợ & Pháp lý',
+    id: 'footer-support',
+    titleKey: 'footer.support.title',
     links: [
-      { href: '/support', label: 'Trung tâm trợ giúp' },
-      { href: '/privacy-policy', label: 'Chính sách bảo mật' },
-      { href: '/terms-of-service', label: 'Điều khoản dịch vụ' },
-      { href: '/contact', label: 'Liên hệ hỗ trợ 24/7' },
+      { href: '/support', labelKey: 'footer.support.help' },
+      { href: '/privacy-policy', labelKey: 'footer.support.privacy' },
+      { href: '/terms-of-service', labelKey: 'footer.support.terms' },
+      { href: '/contact', labelKey: 'footer.support.contact' },
     ],
   },
 ];
 
 export default function Footer() {
+  const { t } = useTranslation('common');
   const currentYear = new Date().getFullYear();
 
   return (
@@ -44,7 +49,7 @@ export default function Footer() {
             <Link
               href="/"
               className="inline-block rounded-md focus-visible:outline-none"
-              aria-label="StayReco - Trang chủ"
+              aria-label={t('header.homeAria')}
             >
               <Image
                 src="/images/logo_stayreco.png"
@@ -55,22 +60,20 @@ export default function Footer() {
               />
             </Link>
             <p className="mt-4 text-sm leading-6 text-muted-foreground">
-              Nền tảng đặt phòng khách sạn và boutique stay hàng đầu Việt Nam.
-              Tận hưởng kỳ nghỉ với trải nghiệm chân thực, minh bạch giá cả và
-              dịch vụ chăm sóc tận tâm.
+              {t('footer.tagline')}
             </p>
           </div>
 
           {footerGroups.map((group) => (
             <section
-              key={group.title}
-              aria-labelledby={group.title.replaceAll(' ', '-').toLowerCase()}
+              key={group.id}
+              aria-labelledby={group.id}
             >
               <h2
-                id={group.title.replaceAll(' ', '-').toLowerCase()}
+                id={group.id}
                 className="text-base font-semibold text-foreground"
               >
-                {group.title}
+                {t(group.titleKey)}
               </h2>
               <ul className="mt-4 space-y-2.5">
                 {group.links.map((link) => (
@@ -79,7 +82,7 @@ export default function Footer() {
                       href={link.href}
                       className="rounded-sm text-sm leading-5 text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none"
                     >
-                      {link.label}
+                      {t(link.labelKey)}
                     </Link>
                   </li>
                 ))}
@@ -90,12 +93,11 @@ export default function Footer() {
 
         <div className="mt-10 flex flex-col gap-4 border-t border-border pt-5 text-sm text-muted-foreground lg:mt-11 lg:flex-row lg:items-center lg:justify-between">
           <p className="leading-6">
-            © {currentYear} StayReco Hospitality Platform. Bản quyền thuộc về
-            StayReco. Nền tảng đặt phòng khách sạn boutique Việt Nam.
+            {t('footer.copyright', { year: currentYear })}
           </p>
           <div
             className="flex shrink-0 items-center gap-4"
-            aria-label="Ngôn ngữ và tiền tệ"
+            aria-label={t('footer.localeAria')}
           >
             <button
               type="button"

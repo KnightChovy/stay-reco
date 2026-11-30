@@ -1,6 +1,7 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ADD_ON_LIMITS, type AddOnLineInput, type HotelAddOn } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/features/stays/lib/format";
@@ -31,6 +32,7 @@ export function AddOnPicker({
   onChange: (quantities: AddOnQuantities) => void;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation("booking");
   const chosenCount = addOns.filter((addOn) => (quantities[addOn.id] ?? 0) > 0).length;
   const atLineLimit = chosenCount >= ADD_ON_LIMITS.maxLines;
 
@@ -54,7 +56,7 @@ export function AddOnPicker({
               <p className="text-sm font-semibold text-foreground">{addOn.name}</p>
               {addOn.description && <p className="mt-0.5 text-muted-foreground">{addOn.description}</p>}
               <p className="mt-1 text-muted-foreground">
-                <span className="font-semibold text-primary">{formatMoney(addOn.price)}</span> / lần ·{" "}
+                <span className="font-semibold text-primary">{formatMoney(addOn.price)}</span> {t("addOns.perTime")} ·{" "}
                 {addOnTimingLabels[addOn.timing].label}
               </p>
             </div>
@@ -64,7 +66,7 @@ export function AddOnPicker({
                 onClick={() => set(addOn.id, quantity - 1)}
                 disabled={disabled || quantity === 0}
                 className="flex size-10 items-center justify-center rounded-lg border border-input text-muted-foreground disabled:opacity-40"
-                aria-label={`Bớt ${addOn.name}`}
+                aria-label={t("addOns.decrease", { name: addOn.name })}
               >
                 <Minus className="size-3.5" />
               </button>
@@ -78,7 +80,7 @@ export function AddOnPicker({
                   disabled || quantity >= ADD_ON_LIMITS.maxQuantity || (!selected && atLineLimit)
                 }
                 className="flex size-10 items-center justify-center rounded-lg border border-primary text-primary disabled:opacity-40"
-                aria-label={`Thêm ${addOn.name}`}
+                aria-label={t("addOns.increase", { name: addOn.name })}
               >
                 <Plus className="size-3.5" />
               </button>
@@ -87,8 +89,7 @@ export function AddOnPicker({
         );
       })}
       <p className="text-xs text-muted-foreground">
-        Dịch vụ được trả cùng tiền phòng, không áp dụng voucher hay điểm, và được hoàn đủ nếu bạn huỷ đơn. Các dịch vụ
-        khác có thể gọi trực tiếp tại khách sạn và thanh toán khi trả phòng.
+        {t("addOns.note")}
       </p>
     </div>
   );

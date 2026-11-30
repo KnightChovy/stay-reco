@@ -1,0 +1,27 @@
+@startuml
+' State machine of hotel_partner.status. States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Registered\n(PENDING)" as PENDING
+state "Approved\n(APPROVED)" as APPROVED
+state "Suspended\n(SUSPENDED)" as SUSPENDED
+state "Rejected\n(REJECTED)" as REJECTED
+[*] --> PENDING : Partner registers\nand verifies the email
+PENDING --> APPROVED : [First hotel approved\nby a manager]
+APPROVED --> SUSPENDED : [Admin approves a suspension request] /\nhotels hidden, no new bookings
+SUSPENDED --> APPROVED : [Admin lifts the suspension\nwith a reason]
+PENDING -[dashed]-> REJECTED : (planned)
+REJECTED --> [*]
+legend bottom
+Dashed arrow: planned. While suspended the partner still signs in, serves existing bookings,
+approves refunds and cancels a withdrawal, but cannot create or change anything.
+endlegend
+@enduml

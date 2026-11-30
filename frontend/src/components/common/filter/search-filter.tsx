@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import i18n from '@/i18n';
 
 type SearchFilterProps = {
   value: string;
@@ -15,7 +16,7 @@ type SearchFilterProps = {
 export function SearchFilter({
   value,
   onValueChange,
-  placeholder = 'Tìm kiếm...',
+  placeholder = i18n.t('common:filter.searchPlaceholder'),
   className,
 }: SearchFilterProps) {
   return (
@@ -40,7 +41,7 @@ export function SearchFilter({
           size="icon-sm"
           onClick={() => onValueChange('')}
           className="absolute top-1/2 right-1 size-7 -translate-y-1/2 rounded-md text-muted-foreground"
-          aria-label="Xóa nội dung tìm kiếm"
+          aria-label={i18n.t('common:filter.clearSearch')}
         >
           <X className="size-4" aria-hidden="true" />
         </Button>

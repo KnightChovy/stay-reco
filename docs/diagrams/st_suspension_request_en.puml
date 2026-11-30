@@ -1,0 +1,21 @@
+@startuml
+' State machine of a partner suspension request (events on a policy violation). States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Waiting for the admin\n(PENDING)" as PENDING
+state "Approved\n(APPROVED)" as APPROVED
+state "Rejected\n(REJECTED)" as REJECTED
+[*] --> PENDING : Manager requests it with a reason\n(case OPEN or INVESTIGATING, partner not suspended,\nno other request waiting)
+PENDING --> APPROVED : [Admin approves with a reason] /\npartner SUSPENDED, emails sent
+PENDING --> REJECTED : [Admin rejects with a reason] /\nmanager notified
+APPROVED --> [*]
+REJECTED --> [*]
+@enduml

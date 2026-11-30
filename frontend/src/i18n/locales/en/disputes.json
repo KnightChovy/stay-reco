@@ -1,0 +1,168 @@
+{
+  "reasons": {
+    "NO_ROOM": {
+      "label": "No room on arrival",
+      "hint": "The hotel said it was full or would not honour the booking when you arrived."
+    },
+    "WRONG_NO_SHOW": {
+      "label": "Marked as no-show despite arriving",
+      "hint": "You arrived or stayed, but the booking was marked as a no-show."
+    },
+    "REFUND_REFUSED": {
+      "label": "Refund wrongly refused",
+      "hint": "You cancelled within the policy but the hotel did not refund."
+    },
+    "OTHER": {
+      "label": "Other problem",
+      "hint": "Another issue related to the money of this booking."
+    }
+  },
+  "outcomes": {
+    "STAYED": {
+      "label": "Guest stayed",
+      "hint": "Reception forgot to check in on the system. No refund; the booking becomes a completed stay, and the guest earns points and can write a review.",
+      "result": "The booking is recorded as a completed stay and no longer counts as a no-show."
+    },
+    "TURNED_AWAY": {
+      "label": "Guest was turned away",
+      "hint": "The guest arrived but the room had been sold or was refused. Refund; the booking is cancelled and does not count as a no-show.",
+      "result": "The guest arrived but was not given a room: the booking is cancelled and does not count as a no-show."
+    }
+  },
+  "statuses": {
+    "OPEN": "Awaiting StayReco's decision",
+    "RESOLVED_FOR_CUSTOMER": "Decided: guest was right",
+    "RESOLVED_FOR_HOTEL": "Decided: hotel was right"
+  },
+  "summary": {
+    "youReported": "Problem you reported",
+    "guestReported": "Guest reported a problem",
+    "youWrote": "You wrote",
+    "guestWrote": "The guest wrote",
+    "youSupplemented": "What you added on request",
+    "guestSupplemented": "What the guest added on request",
+    "hotelResponse": "Hotel's explanation",
+    "none": "None yet.",
+    "hotelSupplemented": "What the hotel added on request",
+    "waitingGuest": "Waiting for the guest to add evidence, due {{time}}",
+    "waitingHotel": "Waiting for the hotel to add evidence, due {{time}}",
+    "decideBy": "StayReco will decide before {{date}}.",
+    "heldHotel": "The money for this booking is held and not moved to your withdrawable balance until StayReco decides.",
+    "heldManager": "The money for this booking is held and not settled to the hotel until you decide.",
+    "heldCustomer": "The money for this booking is held until StayReco decides. You will be notified of the result.",
+    "result": "Decision",
+    "refunded": "Refunded {{amount}} to the guest's StayReco wallet.",
+    "round": "Round {{index}} · sent at {{at}}"
+  },
+  "evidence": {
+    "hints": {
+      "NO_ROOM": {
+        "CUSTOMER": [
+          "A photo of you at the front desk or outside the hotel (time-stamped)",
+          "Messages, emails or call history with the hotel",
+          "The bill for the other hotel you had to book instead"
+        ],
+        "HOTEL": [
+          "The registration form or check-in log for the booking",
+          "The front desk shift log for that night",
+          "Room status that night (which rooms were free, which were assigned)"
+        ]
+      },
+      "WRONG_NO_SHOW": {
+        "CUSTOMER": [
+          "A photo of you at the hotel on the check-in day (time-stamped)",
+          "A screenshot of your location that day",
+          "Messages or call history with the hotel"
+        ],
+        "HOTEL": [
+          "Lobby camera stills from the time the guest says they arrived",
+          "The front desk shift log for that day",
+          "Messages or calls the hotel made to the guest"
+        ]
+      },
+      "REFUND_REFUSED": {
+        "CUSTOMER": [
+          "A screenshot of your cancellation request",
+          "Messages with the hotel about the refund"
+        ],
+        "HOTEL": [
+          "Proof of an earlier refund (if refused as a duplicate)",
+          "Evidence of fraud (if refused on suspicion of fraud)"
+        ]
+      },
+      "OTHER": {
+        "CUSTOMER": [
+          "Photos, messages or bills showing what happened"
+        ],
+        "HOTEL": [
+          "The hotel's records for this booking: logs, messages, photos"
+        ]
+      }
+    },
+    "shouldAttach": "Worth attaching",
+    "hotelMustProve": "The hotel runs the front desk and the rooms, so it must prove its case: an explanation without files counts only as a statement.",
+    "customerOptional": "Optional, but evidence helps StayReco decide faster and more accurately.",
+    "picker": {
+      "tooMany": "Up to {{max}} files per submission.",
+      "wrongType": "\"{{name}}\" is not a JPG, PNG or PDF file.",
+      "tooLarge": "\"{{name}}\" is larger than 10 MB.",
+      "uploadFailed": "Could not upload \"{{name}}\".",
+      "remove": "Remove {{name}}",
+      "uploading": "Uploading…",
+      "attach": "Attach photos or PDFs ({{current}}/{{max}})",
+      "rules": "JPG, PNG or PDF, up to 10 MB each."
+    },
+    "list": {
+      "openFailed": "Could not open the file.",
+      "checksum": "SHA-256 checksum: {{sha}}",
+      "file": "File {{index}} · {{size}} · sent {{time}}"
+    },
+    "supplement": {
+      "sendFailed": "Could not send. Please try again.",
+      "title": "StayReco needs more evidence",
+      "deadline": "Due: {{time}}. After that, StayReco decides with what it has.",
+      "placeholder": "Briefly explain the files you are adding.",
+      "noteLabel": "Additional details",
+      "tooShort": "Write at least 10 characters.",
+      "submit": "Send additions"
+    }
+  },
+  "disputePage": {
+    "sendFailed": "Could not send. Please try again.",
+    "loading": "Loading booking…",
+    "breadcrumb": {
+      "account": "Account",
+      "myTrips": "My trips",
+      "detailCode": "Details #{{code}}",
+      "report": "Report a problem"
+    },
+    "viewBooking": "View booking",
+    "sent": {
+      "title": "Sent to StayReco",
+      "body": "The money for booking {{code}} is held and the hotel has not received it. StayReco will hear both sides and then decide; if you are right, the money is refunded to your StayReco Wallet. You will be notified of the result."
+    },
+    "notAllowed": {
+      "title": "You cannot report a problem for this booking yet",
+      "refundPending": "The hotel is reviewing your refund request. If it is wrongly refused, you can come back here.",
+      "beforeStay": "Before the check-in date, you can cancel under the cancellation policy. Reporting a problem is for issues on arrival, or when a refund is refused.",
+      "window_one": "Reporting a problem is open until {{count}} day after check-out, for paid bookings.",
+      "window_other": "Reporting a problem is open until {{count}} days after check-out, for paid bookings."
+    },
+    "errors": {
+      "chooseReason": "Choose what happened.",
+      "descriptionTooShort": "Describe what happened in at least 10 characters so StayReco understands."
+    },
+    "title": "Report a problem",
+    "paid": "paid",
+    "whatHappened": "What happened?",
+    "reasonLabel": "Reason",
+    "descriptionLabel": "Describe what happened",
+    "descriptionPlaceholder": "E.g. I arrived at 15:00 on 20/12, reception said they were full and did not arrange anywhere else.",
+    "descriptionHint": "Include the times and the people you dealt with. StayReco will also read the hotel's explanation before deciding.",
+    "evidenceTitle": "Evidence (optional)",
+    "evidencePrivate": "Only StayReco can see your files; the hotel cannot.",
+    "holdNotice": "Once sent, the money for this booking is held and the hotel cannot withdraw it. Each booking can be reported only once.",
+    "back": "Back",
+    "submit": "Send to StayReco"
+  }
+}

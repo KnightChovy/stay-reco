@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import i18n from '@/i18n';
 
 type HeroSearchProps = {
   initialDestination?: string;
@@ -11,9 +12,9 @@ type HeroSearchProps = {
 };
 
 export default function HeroSearch({
-  initialDestination = 'Hội An, Quảng Nam',
-  initialDates = '20/10 - 22/10 (2 đêm)',
-  initialGuests = '2 người lớn, 1 phòng',
+  initialDestination = '',
+  initialDates = '',
+  initialGuests = '',
   onSearch,
 }: HeroSearchProps) {
   const router = useRouter();
@@ -35,7 +36,7 @@ export default function HeroSearch({
         {/* Destination */}
         <div className="sm:col-span-4 p-2.5 rounded-xl hover:bg-gray-50 cursor-pointer transition border sm:border-0 border-gray-100">
           <div className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Điểm đến / Khách sạn
+            {i18n.t('common:heroSearch.destination')}
           </div>
           <div className="flex items-center text-sm font-bold text-gray-800 truncate">
             <svg className="w-4 h-4 text-gray-400 mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,7 +54,7 @@ export default function HeroSearch({
         {/* Dates */}
         <div className="sm:col-span-4 p-2.5 rounded-xl hover:bg-gray-50 cursor-pointer transition border sm:border-0 border-gray-100">
           <div className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Ngày nhận - Ngày trả phòng
+            {i18n.t('common:heroSearch.dates')}
           </div>
           <div className="flex items-center text-sm font-bold text-gray-800 truncate">
             <svg className="w-4 h-4 text-gray-400 mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -71,7 +72,7 @@ export default function HeroSearch({
         {/* Guests */}
         <div className="sm:col-span-4 p-2.5 rounded-xl hover:bg-gray-50 cursor-pointer transition border sm:border-0 border-gray-100">
           <div className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            Khách &amp; Phòng
+            {i18n.t('common:heroSearch.guests')}
           </div>
           <div className="flex items-center text-sm font-bold text-gray-800 truncate">
             <svg className="w-4 h-4 text-gray-400 mr-1.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -93,7 +94,7 @@ export default function HeroSearch({
           <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
           </svg>
-          <span>Không tính phí đặt phòng ẩn • Hỗ trợ 24/7</span>
+          <span>{i18n.t('common:heroSearch.noHiddenFees')}</span>
         </div>
         <button
           type="button"
@@ -103,7 +104,7 @@ export default function HeroSearch({
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" />
           </svg>
-          <span>Tìm khách sạn</span>
+          <span>{i18n.t('common:notFound.search')}</span>
         </button>
       </div>
     </div>

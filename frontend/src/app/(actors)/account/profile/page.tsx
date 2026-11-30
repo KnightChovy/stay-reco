@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Gender, UPLOAD_RULES, updateProfileSchema, type Account, type UpdateProfileInput } from '@stayreco/shared';
@@ -27,20 +29,25 @@ type ProfileForm = {
   nationality: string;
 };
 
-const genderOptions: Array<{ value: Gender; label: string }> = [
-  { value: Gender.MALE, label: 'Nam' },
-  { value: Gender.FEMALE, label: 'Nữ' },
-  { value: Gender.OTHER, label: 'Khác' },
+const genderOptions = (): Array<{ value: Gender; label: string }> => [
+  { value: Gender.MALE, label: i18n.t('account:profile.gender.male') },
+  { value: Gender.FEMALE, label: i18n.t('account:profile.gender.female') },
+  { value: Gender.OTHER, label: i18n.t('account:profile.gender.other') },
 ];
 
 /** Account states other than ACTIVE, worded for the customer (`Account.status`, docs/api/auth.md). */
-const ACCOUNT_STATUS_NOTICE: Record<string, string> = {
-  PENDING_VERIFICATION: 'Tài khoản đang chờ xác thực email.',
-  INVITED: 'Tài khoản chưa được kích hoạt.',
-  SUSPENDED: 'Tài khoản đang bị tạm khoá. Liên hệ hỗ trợ để biết thêm.',
-  DEACTIVATED: 'Tài khoản đã bị vô hiệu hoá.',
-  DELETED: 'Tài khoản đã bị xoá.',
+const ACCOUNT_STATUS_NOTICE_KEYS: Record<string, string> = {
+  PENDING_VERIFICATION: 'pendingVerification',
+  INVITED: 'invited',
+  SUSPENDED: 'suspended',
+  DEACTIVATED: 'deactivated',
+  DELETED: 'deleted',
 };
+
+function accountStatusNotice(status: string): string | null {
+  const key = ACCOUNT_STATUS_NOTICE_KEYS[status];
+  return key ? i18n.t(`account:profile.statusNotice.${key}`) : null;
+}
 
 function customerProfile(account: Account) {
   const profile = account.profile;
@@ -81,31 +88,33 @@ function initialsOf(name: string) {
 }
 
 export default function ProfilePage() {
+  const { t } = useTranslation('account');
   const me = useMe();
   const account = me.data;
 
   return (
-    <div className={cn(accountContainer.narrow, 'space-y-6')}>
+    <div className={cn(accountContainer.wide, 'space-y-6')}>
       <AccountPageHeader
-        title="Hồ sơ cá nhân"
-        description="Thông tin liên lạc để khách sạn nhận diện và liên hệ khi bạn lưu trú."
+        title={t('profile.title')}
+        description={t('profile.description')}
       />
 
       {me.isLoading ? (
-        <LoadingState rows={2} label="Đang tải hồ sơ…" />
+        <LoadingState rows={2} label={t('profile.loading')} />
       ) : !account ? (
-        <ErrorState title="Không tải được hồ sơ" error={me.error} onRetry={() => void me.refetch()} />
+        <ErrorState title={t('profile.loadError')} error={me.error} onRetry={() => void me.refetch()} />
       ) : (
         <ProfileEditor key={account.id} account={account} />
       )}
 
       <AccountSummary />
-      <SupportCard note="Cần đổi email đăng nhập hoặc gặp sự cố với tài khoản? Liên hệ chúng tôi." />
+      <SupportCard note={t('profile.supportNote')} />
     </div>
   );
 }
 
 function ProfileEditor({ account }: { account: Account }) {
+  const { t } = useTranslation('account');
   const [formData, setFormData] = useState<ProfileForm>(() => toForm(account));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -120,7 +129,7 @@ function ProfileEditor({ account }: { account: Account }) {
   const dirty = Object.keys(changes).length > 0;
   const avatarBusy = uploadAvatar.isPending || removeAvatar.isPending;
   const isCustomer = account.role === 'CUSTOMER';
-  const statusNotice = account.status === 'ACTIVE' ? null : (ACCOUNT_STATUS_NOTICE[account.status] ?? null);
+  const statusNotice = account.status === 'ACTIVE' ? null : accountStatusNotice(account.status);
 
   const setField = <K extends keyof ProfileForm>(key: K, value: ProfileForm[K]) => {
     setFormData((prev) => ({ ...prev, [key]: value }));
@@ -145,7 +154,7 @@ function ProfileEditor({ account }: { account: Account }) {
       onSuccess: (updated) => {
         setFormData(toForm(updated));
         setFieldErrors({});
-        notify.success('Đã lưu hồ sơ');
+        notify.success(t('profile.toast.saved'));
       },
       onError: (err) => {
         setFieldErrors(getApiFieldErrors(err));
@@ -166,15 +175,15 @@ function ProfileEditor({ account }: { account: Account }) {
     if (!file) return;
     setAvatarError(null);
     if (!(UPLOAD_RULES.image.mimeTypes as readonly string[]).includes(file.type)) {
-      setAvatarError('Ảnh đại diện phải là JPG, PNG hoặc WebP.');
+      setAvatarError(t('profile.avatar.invalidType'));
       return;
     }
     if (file.size > UPLOAD_RULES.image.maxBytes) {
-      setAvatarError(`Ảnh đại diện tối đa ${UPLOAD_RULES.image.maxBytes / 1024 / 1024} MB.`);
+      setAvatarError(t('profile.avatar.tooLarge', { size: UPLOAD_RULES.image.maxBytes / 1024 / 1024 }));
       return;
     }
     uploadAvatar.mutate(file, {
-      onSuccess: () => notify.success('Đã cập nhật ảnh đại diện'),
+      onSuccess: () => notify.success(t('profile.toast.avatarUpdated')),
       onError: (err) => setAvatarError(getApiErrorMessage(err)),
     });
   };
@@ -182,7 +191,7 @@ function ProfileEditor({ account }: { account: Account }) {
   const handleRemoveAvatar = () => {
     setAvatarError(null);
     removeAvatar.mutate(undefined, {
-      onSuccess: () => notify.success('Đã gỡ ảnh đại diện'),
+      onSuccess: () => notify.success(t('profile.toast.avatarRemoved')),
       onError: (err) => setAvatarError(getApiErrorMessage(err)),
     });
   };
@@ -201,7 +210,7 @@ function ProfileEditor({ account }: { account: Account }) {
           {account.avatarUrl ? (
             <Image
               src={account.avatarUrl}
-              alt={`Ảnh đại diện của ${account.fullName}`}
+              alt={t('profile.avatar.alt', { name: account.fullName })}
               width={80}
               height={80}
               className="size-20 rounded-full object-cover shadow-xs"
@@ -213,7 +222,7 @@ function ProfileEditor({ account }: { account: Account }) {
           )}
           {avatarBusy && (
             <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
-              <Loader2 className="size-5 animate-spin text-primary" aria-label="Đang xử lý ảnh" />
+              <Loader2 className="size-5 animate-spin text-primary" aria-label={t('profile.avatar.processing')} />
             </span>
           )}
         </div>
@@ -221,7 +230,7 @@ function ProfileEditor({ account }: { account: Account }) {
         <div className="min-w-0 flex-1 space-y-2">
           <h2 className="text-base font-bold text-foreground">{account.fullName}</h2>
           <p className="text-xs text-muted-foreground">
-            JPG, PNG hoặc WebP, tối đa {UPLOAD_RULES.image.maxBytes / 1024 / 1024} MB.
+            {t('profile.avatar.rules', { size: UPLOAD_RULES.image.maxBytes / 1024 / 1024 })}
           </p>
           <input
             ref={fileInput}
@@ -229,7 +238,7 @@ function ProfileEditor({ account }: { account: Account }) {
             accept={UPLOAD_RULES.image.mimeTypes.join(',')}
             className="hidden"
             onChange={handleAvatarSelected}
-            aria-label="Chọn ảnh đại diện"
+            aria-label={t('profile.avatar.choose')}
           />
           <div className="flex items-center gap-2">
             <Button
@@ -239,7 +248,7 @@ function ProfileEditor({ account }: { account: Account }) {
               onClick={() => fileInput.current?.click()}
               className="h-10 gap-1.5 whitespace-nowrap"
             >
-              <Camera className="size-4" /> {account.avatarUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+              <Camera className="size-4" /> {account.avatarUrl ? t('profile.avatar.change') : t('profile.avatar.upload')}
             </Button>
             {account.avatarUrl && (
               <Button
@@ -249,7 +258,7 @@ function ProfileEditor({ account }: { account: Account }) {
                 onClick={handleRemoveAvatar}
                 className="h-10 whitespace-nowrap text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
-                Gỡ ảnh
+                {t('profile.avatar.remove')}
               </Button>
             )}
           </div>
@@ -263,7 +272,7 @@ function ProfileEditor({ account }: { account: Account }) {
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <Field id="fullName" label="Họ và tên" required error={fieldErrors.fullName} hint="Như trên CCCD hoặc hộ chiếu.">
+          <Field id="fullName" label={t('profile.fields.fullName')} required error={fieldErrors.fullName} hint={t('profile.fields.fullNameHint')}>
             <Input
               id="fullName"
               value={formData.fullName}
@@ -278,16 +287,16 @@ function ProfileEditor({ account }: { account: Account }) {
 
           <Field
             id="email"
-            label="Email đăng nhập"
-            hint="Nhận voucher và hoá đơn. Không đổi được."
+            label={t('profile.fields.email')}
+            hint={t('profile.fields.emailHint')}
             adornment={
               account.emailVerified ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="size-3.5" aria-hidden /> Đã xác thực
+                  <CheckCircle2 className="size-3.5" aria-hidden /> {t('profile.fields.verified')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                  <AlertTriangle className="size-3.5" aria-hidden /> Chưa xác thực
+                  <AlertTriangle className="size-3.5" aria-hidden /> {t('profile.fields.unverified')}
                 </span>
               )
             }
@@ -302,7 +311,7 @@ function ProfileEditor({ account }: { account: Account }) {
             />
           </Field>
 
-          <Field id="phone" label="Số điện thoại" error={fieldErrors.phone} hint="Khách sạn gọi khi cần hỗ trợ nhận phòng.">
+          <Field id="phone" label={t('profile.fields.phone')} error={fieldErrors.phone} hint={t('profile.fields.phoneHint')}>
             <div className="relative">
               <Input
                 id="phone"
@@ -322,7 +331,7 @@ function ProfileEditor({ account }: { account: Account }) {
 
           {isCustomer && (
             <>
-              <Field id="dateOfBirth" label="Ngày sinh" error={fieldErrors.dateOfBirth}>
+              <Field id="dateOfBirth" label={t('profile.fields.dateOfBirth')} error={fieldErrors.dateOfBirth}>
                 <div className="relative">
                   <Input
                     id="dateOfBirth"
@@ -339,14 +348,14 @@ function ProfileEditor({ account }: { account: Account }) {
                 </div>
               </Field>
 
-              <Field id="gender" label="Giới tính" error={fieldErrors.gender}>
+              <Field id="gender" label={t('profile.fields.gender')} error={fieldErrors.gender}>
                 <div
                   role="radiogroup"
-                  aria-label="Giới tính"
+                  aria-label={t('profile.fields.gender')}
                   aria-describedby="gender-hint"
                   className="flex h-11 items-center justify-around rounded-lg border border-border bg-muted/50 px-1 text-sm font-semibold text-foreground"
                 >
-                  {genderOptions.map((option) => (
+                  {genderOptions().map((option) => (
                     <label key={option.value} className="flex h-10 cursor-pointer items-center gap-1.5 px-3">
                       <input
                         type="radio"
@@ -362,13 +371,13 @@ function ProfileEditor({ account }: { account: Account }) {
                 </div>
               </Field>
 
-              <Field id="nationality" label="Quốc tịch" error={fieldErrors.nationality} hint="Dùng khi khai báo lưu trú.">
+              <Field id="nationality" label={t('profile.fields.nationality')} error={fieldErrors.nationality} hint={t('profile.fields.nationalityHint')}>
                 <div className="relative">
                   <Input
                     id="nationality"
                     value={formData.nationality}
                     onChange={(e) => setField('nationality', e.target.value)}
-                    placeholder="Việt Nam"
+                    placeholder={t('profile.fields.nationalityPlaceholder')}
                     autoComplete="country-name"
                     aria-invalid={!!fieldErrors.nationality}
                     aria-describedby="nationality-hint"
@@ -394,7 +403,7 @@ function ProfileEditor({ account }: { account: Account }) {
             className="h-11 gap-2 px-6 font-bold whitespace-nowrap"
           >
             {updateProfile.isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-            {updateProfile.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}
+            {updateProfile.isPending ? t('profile.actions.saving') : t('profile.actions.save')}
           </Button>
           {dirty && (
             <Button
@@ -404,7 +413,7 @@ function ProfileEditor({ account }: { account: Account }) {
               disabled={updateProfile.isPending}
               className="h-11 px-4 whitespace-nowrap"
             >
-              Huỷ thay đổi
+              {t('profile.actions.discard')}
             </Button>
           )}
           {formError && (
@@ -420,6 +429,7 @@ function ProfileEditor({ account }: { account: Account }) {
 
 /** StayMiles, trips and vouchers at a glance, each a way into its own page. */
 function AccountSummary() {
+  const { t } = useTranslation('account');
   const loyalty = useMyLoyalty().data;
   // Counts only: one row per list is enough to read `meta.total`.
   const endedTrips = useMyBookings({ tab: 'completed', page: 1, pageSize: 1 }).data?.meta.total;
@@ -429,26 +439,26 @@ function AccountSummary() {
     {
       href: '/account/rewards',
       icon: Sparkles,
-      label: loyalty ? `${loyalty.programName} · Hạng ${TIER_LABELS[loyalty.tier]}` : 'Điểm StayMiles',
+      label: loyalty ? t('profile.summary.tier', { program: loyalty.programName, tier: TIER_LABELS[loyalty.tier] }) : t('profile.summary.points'),
       value: loyalty ? formatPoints(loyalty.pointsBalance) : '—',
     },
     {
       href: '/account/bookings',
       icon: Luggage,
       // The "completed" tab also holds no-shows, so the label says ended rather than successful.
-      label: 'Chuyến đi đã kết thúc',
-      value: endedTrips === undefined ? '—' : `${endedTrips} chuyến`,
+      label: t('profile.summary.endedTrips'),
+      value: endedTrips === undefined ? '—' : t('profile.summary.tripCount', { count: endedTrips }),
     },
     {
       href: '/account/rewards',
       icon: Gift,
-      label: 'Voucher còn dùng được',
-      value: usableVouchers === undefined ? '—' : `${usableVouchers} voucher`,
+      label: t('profile.summary.usableVouchers'),
+      value: usableVouchers === undefined ? '—' : t('profile.summary.voucherCount', { count: usableVouchers }),
     },
   ];
 
   return (
-    <section aria-label="Tóm tắt tài khoản" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section aria-label={t('profile.summary.ariaLabel')} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {tiles.map((tile) => {
         const Icon = tile.icon;
         return (

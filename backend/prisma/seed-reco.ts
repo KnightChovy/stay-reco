@@ -23,6 +23,7 @@ import { weightedAverage } from '../src/modules/reviews/rating';
 import { basePriceRow } from '../src/modules/rooms/room.mapper';
 import { seedShowcase } from './reco-showcase';
 import { applyPhotos, hotelPhotos } from './reco-photos';
+import { demoPrice } from './demo-price';
 
 /**
  * Training data for the recommender (`recommender/`), generated rather than collected: the platform has no guests yet.
@@ -35,6 +36,9 @@ import { applyPhotos, hotelPhotos } from './reco-photos';
  *
  * About a fifth of the hotels are listed recently and have no stays at all, and a fifth of the guests have never
  * stayed: the two cold starts the two-sided rule of the paper (stayreco-experiment/) is built for.
+ *
+ * Prices and budgets are generated in real-world dong, so the taste and budget pattern is the one described above;
+ * the room prices and the saved budgets are written as demo prices (100,000–500,000 d, see `demoPrice`).
  *
  * Accounts are `reco.*@stayreco.local` with the demo password. Bookings are COMPLETED stays with an invoice and a
  * review, plus a few without a review that never happened: about 4% no-shows and 4% cancelled before the free period
@@ -805,9 +809,19 @@ function staysOf() {
   return Math.min(30, 1 + Math.floor(-Math.log(1 - random()) * 6));
 }
 
-/** One of the budget buckets of the preferences screen. */
+/**
+ * The budget buckets of the preferences screen, as [real budget, value saved]. Guests are generated with real-world
+ * budgets, like the hotels' prices; what is saved is the demo price of 1, 2, 4 and 8 million, rounded to 50,000 d
+ * (`demoPrice`), so the budget compares with the demo prices the hotels are written with.
+ */
+const BUDGET_BUCKETS = [
+  [1_000_000, 150_000],
+  [2_000_000, 200_000],
+  [4_000_000, 250_000],
+  [8_000_000, 350_000],
+] as const;
 const budgetBucket = (budget: number) =>
-  [1_000_000, 2_000_000, 4_000_000, 8_000_000].find((b) => budget <= b) ?? null;
+  BUDGET_BUCKETS.find(([real]) => budget <= real)?.[1] ?? null;
 
 // ── Writing ─────────────────────────────────────────────────
 
@@ -903,7 +917,7 @@ async function main() {
             create: p.amenities.map((a) => ({ amenityId: amenityId(a) })),
           },
           hotelRoomConfig: {
-            create: { totalRooms: 10, basePrice: spec.basePrice },
+            create: { totalRooms: 10, basePrice: demoPrice(spec.basePrice) },
           },
           hotelImages: {
             create: hotelPhotos(spec.style, spec.city.name, slug),
@@ -927,7 +941,10 @@ async function main() {
 
       const rooms: GenHotel['rooms'] = [];
       for (const [t, rt] of p.rooms.entries()) {
-        const price = roundTo(spec.basePrice * rt.priceFactor, 50_000);
+        // Generated and rated in real-world prices, written as demo prices (`demoPrice`).
+        const price = demoPrice(
+          roundTo(spec.basePrice * rt.priceFactor, 50_000),
+        );
         const created = await prisma.roomType.create({
           data: {
             hotelId: hotel.hotelId,

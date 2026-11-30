@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import { ChevronRight, Loader2, ScanLine, Search, type LucideIcon } from "lucide-react";
 import type { BookingSummary } from "@stayreco/shared";
@@ -65,6 +66,7 @@ export function LookupBar({
   loading: boolean;
   placeholder: string;
 }) {
+  const { t } = useTranslation("staffOps");
   const [scannerOpen, setScannerOpen] = useState(false);
   return (
     <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
@@ -81,7 +83,7 @@ export function LookupBar({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
-            aria-label="Mã đơn hoặc token QR"
+            aria-label={t("desk.codeLabel")}
             autoComplete="off"
             className="h-11 pl-9 text-sm"
           />
@@ -91,14 +93,14 @@ export function LookupBar({
           variant="outline"
           size="icon"
           className="size-11 shrink-0"
-          aria-label="Quét mã QR"
+          aria-label={t("desk.scan")}
           onClick={() => setScannerOpen(true)}
         >
           <ScanLine className="size-5" />
         </Button>
         <Button type="submit" disabled={!value.trim() || loading} className="h-11 shrink-0 gap-1.5 px-5">
           {loading && <Loader2 className="size-4 animate-spin" />}
-          Tìm đơn
+          {t("desk.find")}
         </Button>
       </form>
       <QrScannerDialog
@@ -179,12 +181,13 @@ export function DeskListShell({
   onPick: (booking: BookingSummary) => void;
   footer?: ReactNode;
 }) {
+  const { t } = useTranslation("staffOps");
   const nonEmpty = groups.filter((group) => group.rows.length > 0);
   return (
     <section className="space-y-3" aria-label={title}>
       <h2 className="text-sm font-bold text-foreground">{title}</h2>
       {error ? (
-        <ErrorState title="Không tải được danh sách" error={error} onRetry={onRetry} />
+        <ErrorState title={t("desk.loadFailed")} error={error} onRetry={onRetry} />
       ) : loading ? (
         <LoadingState rows={3} />
       ) : nonEmpty.length === 0 ? (

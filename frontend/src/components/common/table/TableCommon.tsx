@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import i18n from '@/i18n';
 
 export type CommonTableColumn<TData> = {
   /** Identifier unique within this table. */
@@ -55,7 +56,7 @@ export default function TableCommon<TData>({
   rowClassName,
   isLoading = false,
   loadingRowCount = 5,
-  emptyMessage = 'Không có dữ liệu để hiển thị.',
+  emptyMessage = i18n.t('common:table.empty'),
   empty,
   className,
   tableClassName,

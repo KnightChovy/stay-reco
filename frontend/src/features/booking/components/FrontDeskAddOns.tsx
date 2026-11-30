@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ADD_ON_LIMITS, type Booking } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ export function canAddFrontDeskAddOn(booking: Booking) {
  * not) and remove the lines the desk added. Prepaid lines were paid with the rooms and stay as they are.
  */
 export function FrontDeskAddOns({ booking }: { booking: Booking }) {
+  const { t } = useTranslation("booking");
   const editable = canAddFrontDeskAddOn(booking);
   const catalogue = useHotelAddOns(editable ? booking.hotel.id : undefined);
   const add = useAddBookingAddOn();
@@ -48,7 +50,7 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
   return (
     <div className="space-y-3 text-xs">
       {booking.addOns.length === 0 ? (
-        <p className="text-muted-foreground">Chưa có dịch vụ nào trên đơn này.</p>
+        <p className="text-muted-foreground">{t("frontDesk.empty")}</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {booking.addOns.map((line) => (
@@ -69,10 +71,10 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
                     variant="ghost"
                     size="icon"
                     className="size-7 text-red-600 hover:bg-red-50"
-                    aria-label={`Bỏ dịch vụ ${line.name}`}
+                    aria-label={t("frontDesk.removeAria", { name: line.name })}
                     disabled={remove.isPending}
                     onClick={() => {
-                      if (window.confirm(`Bỏ "${line.name}" khỏi đơn ${booking.code}?`)) {
+                      if (window.confirm(t("frontDesk.removeConfirm", { name: line.name, code: booking.code }))) {
                         remove.mutate({ bookingId: booking.id, lineId: line.id });
                       }
                     }}
@@ -88,20 +90,20 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
 
       {editable && (
         <div className="space-y-2 rounded-lg border border-dashed border-border p-3">
-          <p className="font-semibold text-foreground">Thêm dịch vụ khách dùng tại khách sạn</p>
+          <p className="font-semibold text-foreground">{t("frontDesk.addTitle")}</p>
           {catalogue.isLoading ? (
             <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" /> Đang tải danh mục dịch vụ…
+              <Loader2 className="size-3.5 animate-spin" /> {t("frontDesk.loading")}
             </p>
           ) : catalogue.error ? (
-            <p className="text-red-600">{getApiErrorMessage(catalogue.error, "Không tải được danh mục dịch vụ.")}</p>
+            <p className="text-red-600">{getApiErrorMessage(catalogue.error, t("frontDesk.loadFailed"))}</p>
           ) : active.length === 0 ? (
-            <p className="text-muted-foreground">Khách sạn chưa có dịch vụ nào đang bán.</p>
+            <p className="text-muted-foreground">{t("frontDesk.noneForSale")}</p>
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
                 <label className="sr-only" htmlFor={`add-on-${booking.id}`}>
-                  Dịch vụ
+                  {t("frontDesk.service")}
                 </label>
                 <NativeSelect
                   id={`add-on-${booking.id}`}
@@ -109,7 +111,7 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
                   onChange={(event) => setAddOnId(event.target.value)}
                   className="min-w-0 flex-1"
                 >
-                  <NativeSelectOption value="">Chọn dịch vụ…</NativeSelectOption>
+                  <NativeSelectOption value="">{t("frontDesk.choose")}</NativeSelectOption>
                   {active.map((addOn) => (
                     <NativeSelectOption key={addOn.id} value={addOn.id}>
                       {addOn.name} · {formatMoney(addOn.price)}
@@ -117,7 +119,7 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
                   ))}
                 </NativeSelect>
                 <label className="sr-only" htmlFor={`add-on-qty-${booking.id}`}>
-                  Số lượng
+                  {t("frontDesk.quantity")}
                 </label>
                 <Input
                   id={`add-on-qty-${booking.id}`}
@@ -132,13 +134,12 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
                 />
                 <Button type="button" onClick={submit} disabled={!chosen || add.isPending} className="h-9 gap-1.5">
                   {add.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-                  Thêm
+                  {t("frontDesk.add")}
                 </Button>
               </div>
               {chosen && (
                 <p className="text-[11px] text-muted-foreground">
-                  {formatMoney(chosen.price)} × {quantity}, thu tại quầy khi khách trả phòng; không tính vào tiền khách
-                  đã thanh toán.
+                  {t("frontDesk.chosenNote", { price: formatMoney(chosen.price), quantity })}
                 </p>
               )}
             </>
@@ -146,7 +147,7 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
         </div>
       )}
 
-      {error && <p className="text-red-600">{getApiErrorMessage(error, "Không cập nhật được dịch vụ.")}</p>}
+      {error && <p className="text-red-600">{getApiErrorMessage(error, t("frontDesk.updateFailed"))}</p>}
     </div>
   );
 }

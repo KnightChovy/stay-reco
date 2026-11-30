@@ -2,11 +2,10 @@
 
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Eye, EyeOff, Lock, UserCheck } from 'lucide-react';
 import { passwordSchema } from '@stayreco/shared';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,6 +14,7 @@ import { roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
 
 /** The invitation email (staff of a hotel, or a platform manager) links here with `?token=…`, valid 72 hours. */
 function AcceptInvitationContent() {
+  const { t } = useTranslation('auth');
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
@@ -33,14 +33,14 @@ function AcceptInvitationContent() {
         <div className="size-14 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="size-8" />
         </div>
-        <h1 className="text-xl font-bold text-foreground">Liên kết không hợp lệ</h1>
+        <h1 className="text-xl font-bold text-foreground">{t('invalidLink')}</h1>
         <p className="text-muted-foreground text-xs sm:text-sm mt-2 leading-relaxed">
-          Không tìm thấy mã lời mời trong liên kết. Vui lòng mở lại liên kết trong email mời hoặc liên hệ người đã mời bạn.
+          {t('invite.noToken')}
         </p>
         <div className="mt-6">
           <Link href="/login">
             <Button variant="outline" className="w-full h-10 font-semibold text-sm">
-              Quay lại trang Đăng nhập
+              {t('backToLogin')}
             </Button>
           </Link>
         </div>
@@ -55,11 +55,11 @@ function AcceptInvitationContent() {
 
     const parsed = validateWith(passwordSchema, password);
     if (parsed.errors) {
-      setError(Object.values(parsed.errors)[0] ?? 'Mật khẩu không hợp lệ.');
+      setError(Object.values(parsed.errors)[0] ?? t('password.invalid'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Mật khẩu xác nhận chưa khớp.');
+      setError(t('password.mismatch'));
       return;
     }
 
@@ -81,16 +81,16 @@ function AcceptInvitationContent() {
         <div className="size-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto mb-4">
           <UserCheck className="size-6" />
         </div>
-        <h1 className="text-2xl font-bold text-foreground">Chấp nhận lời mời</h1>
+        <h1 className="text-2xl font-bold text-foreground">{t('invite.title')}</h1>
         <p className="text-muted-foreground text-xs sm:text-sm mt-1.5">
-          Tạo mật khẩu cho tài khoản của bạn (ít nhất 8 ký tự, có chữ và số) để bắt đầu làm việc trên StayReco.
+          {t('invite.subtitle')}
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="password" className="text-xs sm:text-sm font-semibold">
-            Mật khẩu
+            {t('login.password')}
           </Label>
           <div className="relative">
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -98,7 +98,7 @@ function AcceptInvitationContent() {
               id="password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              placeholder="Ít nhất 8 ký tự, có chữ và số"
+              placeholder={t('password.placeholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pl-10 pr-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
@@ -108,7 +108,7 @@ function AcceptInvitationContent() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={showPassword ? t('hidePassword') : t('showPassword')}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
@@ -117,7 +117,7 @@ function AcceptInvitationContent() {
 
         <div className="space-y-1.5">
           <Label htmlFor="confirmPassword" className="text-xs sm:text-sm font-semibold">
-            Xác nhận mật khẩu
+            {t('register.confirmPlaceholder')}
           </Label>
           <div className="relative">
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -125,7 +125,7 @@ function AcceptInvitationContent() {
               id="confirmPassword"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              placeholder="Nhập lại mật khẩu"
+              placeholder={t('invite.confirmPlaceholder')}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
@@ -139,7 +139,7 @@ function AcceptInvitationContent() {
             {error}
             {alreadyAccepted && (
               <Link href="/login" className="ml-1 font-semibold underline">
-                Đăng nhập
+                {t('login.submit')}
               </Link>
             )}
           </div>
@@ -150,7 +150,7 @@ function AcceptInvitationContent() {
           disabled={isLoading}
           className="w-full h-10 sm:h-11 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm transition-all shadow-sm disabled:opacity-70"
         >
-          {isLoading ? 'Đang kích hoạt tài khoản...' : 'Kích hoạt tài khoản'}
+          {isLoading ? t('invite.activating') : t('invite.activate')}
         </Button>
       </form>
 
@@ -159,7 +159,7 @@ function AcceptInvitationContent() {
           href="/login"
           className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
         >
-          Đã có tài khoản? Đăng nhập
+          {t('invite.haveAccount')}
         </Link>
       </div>
     </div>
@@ -169,8 +169,6 @@ function AcceptInvitationContent() {
 export default function AcceptInvitationPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <Header />
-
       <main className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
         <div className="w-full max-w-md bg-white rounded-2xl border border-border shadow-sm p-6 sm:p-8">
           <Suspense fallback={null}>
@@ -179,7 +177,6 @@ export default function AcceptInvitationPage() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

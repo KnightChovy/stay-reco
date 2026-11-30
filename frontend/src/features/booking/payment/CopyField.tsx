@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 /**
@@ -21,6 +22,7 @@ export function CopyField({
   emphasis?: boolean;
   mono?: boolean;
 }) {
+  const { t } = useTranslation('booking');
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function CopyField({
         </span>
         {state === 'failed' && (
           <span role="status" className="block text-xs font-semibold text-amber-800">
-            Không chép được, hãy chép thủ công.
+            {t('copy.failed')}
           </span>
         )}
       </div>
@@ -70,15 +72,15 @@ export function CopyField({
         type="button"
         onClick={copy}
         className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-muted"
-        aria-label={state === 'copied' ? `Đã chép ${label}` : `Chép ${label}`}
+        aria-label={state === 'copied' ? t('copy.copiedAria', { label }) : t('copy.copyAria', { label })}
       >
         {state === 'copied' ? (
           <>
-            <Check className="size-4 text-emerald-600" aria-hidden /> Đã chép
+            <Check className="size-4 text-emerald-600" aria-hidden /> {t('copy.copied')}
           </>
         ) : (
           <>
-            <Copy className="size-4" aria-hidden /> Chép
+            <Copy className="size-4" aria-hidden /> {t('copy.copy')}
           </>
         )}
       </button>

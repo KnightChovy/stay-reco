@@ -1,0 +1,33 @@
+@startuml
+' State machine of booking_dispute.status. States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Open (OPEN)" as OPEN {
+  state "Waiting for the hotel's answer\n(48 hours)" as HOTEL
+  state "Waiting for the manager" as MANAGER
+  state "More evidence requested\nfrom one side (48 hours)" as EVIDENCE
+  HOTEL --> MANAGER : [Hotel answers with files,\nor 48 hours pass]
+  MANAGER --> EVIDENCE : [Manager asks a side\nfor more evidence]
+  EVIDENCE --> MANAGER : [Side sends more files,\nor 48 hours pass]
+}
+state "Resolved for the customer\n(RESOLVED_FOR_CUSTOMER)" as RFC
+state "Resolved for the hotel\n(RESOLVED_FOR_HOTEL)" as RFH
+state decide <<choice>>
+[*] --> HOTEL : Customer reports the hotel's fault\n(no room, wrong no-show, refund refused, other)\nup to 7 days after check-out / hotel notified
+MANAGER --> decide : [Manager decides\nwithin 5 working days]
+decide --> RFC : [For the customer] /\nrefund from the hotel wallet to the customer wallet;\nno-show reversed (stayed / turned away)
+decide --> RFH : [For the hotel] /\nnothing moves
+RFC --> [*]
+RFH --> [*]
+legend bottom
+One dispute per booking. A side that stays silent past the 48 hours lets the other side's account stand.
+endlegend
+@enduml

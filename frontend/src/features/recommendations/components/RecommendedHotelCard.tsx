@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { Lightbulb, MapPin, Sparkles, Star } from "lucide-react";
 import type { RecommendedHotel } from "@stayreco/shared";
 import { formatMoney } from "@/features/stays/lib/format";
@@ -26,6 +27,7 @@ export function RecommendedHotelCard({
   /** The customer's travel styles: badges of the same style are marked. */
   chosenStyles?: string[];
 }) {
+  const { t } = useTranslation("recommendations");
   return (
     <div className={cn("relative flex", className)}>
       <Link
@@ -44,7 +46,7 @@ export function RecommendedHotelCard({
           />
           {hotel.isNew && (
             <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950 shadow-xs">
-              <Sparkles className="size-3" aria-hidden /> Mới
+              <Sparkles className="size-3" aria-hidden /> {t("card.new")}
             </span>
           )}
         </div>
@@ -71,10 +73,10 @@ export function RecommendedHotelCard({
                   <span className="font-semibold text-foreground">
                     {hotel.rating.toFixed(1)}
                   </span>
-                  <span>({hotel.reviewCount} đánh giá)</span>
+                  <span>{t("card.reviewCount", { count: hotel.reviewCount })}</span>
                 </>
               ) : (
-                <span>Chưa có đánh giá</span>
+                <span>{t("card.noReviews")}</span>
               )}
             </p>
             {/* The model's own list (a row it wrote for this customer): its score is the rating it expects them to
@@ -104,25 +106,27 @@ export function RecommendedHotelCard({
             {hotel.pricePerNightFrom !== null ? (
               <p>
                 <span className="block text-xs text-muted-foreground">
-                  Giá từ
+                  {t("card.priceFrom")}
                 </span>
-                <span className="text-lg font-bold text-primary">
-                  {formatMoney(hotel.pricePerNightFrom)}
+                <span className="whitespace-nowrap">
+                  <span className="text-lg font-bold text-primary">
+                    {formatMoney(hotel.pricePerNightFrom)}
+                  </span>
+                  <span className="ml-1 text-xs text-muted-foreground">{t("card.perNight")}</span>
                 </span>
-                <span className="text-xs text-muted-foreground"> / đêm</span>
                 {hotel.explanation?.overBudget && (
                   <span className="block text-xs font-semibold text-amber-700">
-                    Trên ngân sách bạn đặt
+                    {t("card.overBudget")}
                   </span>
                 )}
               </p>
             ) : (
               <span className="text-xs text-muted-foreground">
-                Xem giá theo ngày đi
+                {t("card.seePriceByDate")}
               </span>
             )}
             <span className="shrink-0 text-sm font-semibold text-primary group-hover:underline">
-              Xem phòng
+              {t("card.viewRooms")}
             </span>
           </div>
         </div>

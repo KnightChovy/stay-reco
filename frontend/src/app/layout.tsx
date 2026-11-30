@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import AuthRouteGuard from '@/features/auth/AuthRouteGuard';
 import { Providers } from '../provider/query-provider';
+import { I18nProvider } from '../provider/i18n-provider';
 import './globals.css';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -25,7 +26,9 @@ export default function RootLayout({
     <html lang="vi" className={`${beVietnamPro.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <Providers>
-          <AuthRouteGuard>{children}</AuthRouteGuard>
+          <I18nProvider>
+            <AuthRouteGuard>{children}</AuthRouteGuard>
+          </I18nProvider>
         </Providers>
       </body>
     </html>

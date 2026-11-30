@@ -6,6 +6,7 @@ import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
 import { XIcon } from 'lucide-react';
+import i18n from '@/i18n';
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -71,7 +72,7 @@ function SheetContent({
             }
           >
             <XIcon />
-            <span className="sr-only">Đóng</span>
+            <span className="sr-only">{i18n.t('common:ui.close')}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>

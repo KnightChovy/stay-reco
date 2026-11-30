@@ -1,0 +1,27 @@
+@startuml
+' State machine of a partner withdrawal (PAYOUT row of the hotel wallet; status from its audit events). States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Waiting for transfer\n(PENDING)" as PENDING
+state "Paid\n(PAID)" as PAID
+state "Rejected\n(REJECTED)" as REJECTED
+state "Cancelled by the partner\n(CANCELLED)" as CANCELLED
+[*] --> PENDING : Partner requests X\n(at most the available balance) /\navailable -X, reserved +X
+PENDING --> PAID : [Manager transfers and enters\nthe bank reference] / reserved -X
+PENDING --> REJECTED : [Manager rejects with a reason] /\nreserved -X, available +X (ADJUSTMENT)
+PENDING --> CANCELLED : [Partner cancels] /\nreserved -X, available +X (ADJUSTMENT)
+PAID --> [*]
+REJECTED --> [*]
+CANCELLED --> [*]
+legend bottom
+One waiting withdrawal per hotel; a suspended partner cannot request one but can cancel. Paid within 2 working days.
+endlegend
+@enduml

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Clock, Loader2, Percent, Sparkles, TicketX } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatDateTime, formatMoney } from "@/features/stays/lib/format";
@@ -23,10 +24,11 @@ type Props = {
  * the backend), the best one is marked and pre-selected by the page, and "Không dùng voucher" is always available.
  */
 export function VoucherPicker({ options, isLoading, selectedCode, bestCode, onSelect, disabled }: Props) {
+  const { t } = useTranslation("booking");
   if (isLoading && options.length === 0) {
     return (
       <div className="flex items-center gap-2 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Đang tìm voucher của bạn…
+        <Loader2 className="size-4 animate-spin" /> {t("voucherPicker.loading")}
       </div>
     );
   }
@@ -34,7 +36,7 @@ export function VoucherPicker({ options, isLoading, selectedCode, bestCode, onSe
   if (options.length === 0) {
     return (
       <p className="rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-        Bạn chưa có voucher nào dùng được cho khách sạn này.
+        {t("voucherPicker.empty")}
       </p>
     );
   }
@@ -43,7 +45,7 @@ export function VoucherPicker({ options, isLoading, selectedCode, bestCode, onSe
   const sorted = isLoading ? options : [...options].sort((a, b) => voucherSaving(b) - voucherSaving(a));
 
   return (
-    <div className="space-y-2" role="radiogroup" aria-label="Chọn voucher">
+    <div className="space-y-2" role="radiogroup" aria-label={t("voucherPicker.aria")}>
       {sorted.map((option) => {
         const { voucher } = option;
         const saving = voucherSaving(option);
@@ -77,35 +79,35 @@ export function VoucherPicker({ options, isLoading, selectedCode, bestCode, onSe
                 <span className="truncate text-sm font-bold text-foreground">{voucher.promotionName}</span>
                 {best && (
                   <span className="inline-flex items-center gap-0.5 rounded bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-white">
-                    <Sparkles className="size-3" /> Tốt nhất
+                    <Sparkles className="size-3" /> {t("voucherPicker.best")}
                   </span>
                 )}
               </span>
               <span className="block text-xs text-muted-foreground">
                 {describeVoucherDiscount(voucher)}
-                {voucher.minBookingAmount != null && ` · Đơn từ ${formatMoney(voucher.minBookingAmount)}`}
+                {voucher.minBookingAmount != null && t("voucherPicker.minAmount", { amount: formatMoney(voucher.minBookingAmount) })}
               </span>
               <span className="flex flex-wrap items-center gap-x-2 text-xs">
                 <span className="font-mono text-muted-foreground">{voucher.code}</span>
                 {voucher.expiresAt && (
                   <span className="flex items-center gap-0.5 text-muted-foreground">
-                    <Clock className="size-3" /> HSD {formatDateTime(voucher.expiresAt)}
+                    <Clock className="size-3" /> {t("voucherPicker.expires", { date: formatDateTime(voucher.expiresAt) })}
                   </span>
                 )}
               </span>
               {option.isLoading ? (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" /> Đang tính mức giảm…
+                  <Loader2 className="size-3 animate-spin" /> {t("voucherPicker.pricing")}
                 </span>
               ) : refused ? (
                 <span className="block text-xs font-semibold text-red-600">
-                  {getApiErrorMessage(option.error, "Không dùng được cho đơn này.")}
+                  {getApiErrorMessage(option.error, t("voucherPicker.refused"))}
                 </span>
               ) : saving > 0 ? (
-                <span className="block text-xs font-semibold text-emerald-700">Giảm {formatMoney(saving)} cho đơn này</span>
+                <span className="block text-xs font-semibold text-emerald-700">{t("voucherPicker.saving", { amount: formatMoney(saving) })}</span>
               ) : (
                 <span className="block text-xs text-muted-foreground">
-                  Khuyến mãi của khách sạn đang có lợi hơn, mã này sẽ không bị dùng.
+                  {t("voucherPicker.hotelBetter")}
                 </span>
               )}
             </span>
@@ -137,8 +139,8 @@ export function VoucherPicker({ options, isLoading, selectedCode, bestCode, onSe
           <TicketX className="size-5" />
         </span>
         <span className="flex-1">
-          <span className="block text-sm font-semibold text-foreground">Không dùng voucher</span>
-          <span className="block text-xs text-muted-foreground">Giữ voucher cho lần sau; khuyến mãi chung của khách sạn vẫn tự áp dụng.</span>
+          <span className="block text-sm font-semibold text-foreground">{t("voucherPicker.none")}</span>
+          <span className="block text-xs text-muted-foreground">{t("voucherPicker.noneHint")}</span>
         </span>
         <span
           className={cn(

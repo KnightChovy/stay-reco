@@ -1,5 +1,5 @@
 @startuml
-' State machine of invoice.payment_status (Report 4, Figure 24). States show the label of the figure and the value stored in the code.
+' State machine of invoice.payment_status. States show the label of the figure and the value stored in the code.
 skinparam dpi 180
 skinparam shadowing false
 skinparam defaultFontName Helvetica
@@ -19,15 +19,22 @@ state "Partially refunded\n(PARTIALLY_REFUNDED)" as PARTIALLY_REFUNDED
 state paid <<choice>>
 state refund <<choice>>
 [*] --> UNPAID : Booking created
+UNPAID --> UNPAID : [Transfer below the total] /\ncredited to the customer wallet (TOPUP)
 UNPAID --> paid
 paid --> FAILED : [Hold expired]
-paid --> PAID : [SePay webhook confirms\nthe transfer]
+paid --> PAID : [SePay transfer of the exact total]\n(method SEPAY) or [paid from the wallet,\nalso after a top-up] (method WALLET)
 PAID --> REFUND_PENDING : [Customer cancels\nwith a refund]
 REFUND_PENDING --> refund
 refund --> PAID : [Partner rejects\nthe refund]
 refund --> REFUNDED : [Approved,\nfull refund]
 refund --> PARTIALLY_REFUNDED : [Approved, refund\nafter the fee]
+PAID --> REFUNDED : [Dispute won by the customer,\nall of it refunded]
+PAID --> PARTIALLY_REFUNDED : [Dispute won by the customer,\npart of it refunded]
+PARTIALLY_REFUNDED --> REFUNDED : [Dispute refunds the rest]
 FAILED --> [*]
 REFUNDED --> [*]
 PARTIALLY_REFUNDED --> [*]
+legend bottom
+Refunds always go to the customer's StayReco wallet. A dispute refund is taken from the hotel wallet.
+endlegend
 @enduml

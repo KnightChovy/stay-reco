@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import { RoomTypeDetail } from '@/features/stays/components/RoomTypeDetail';
@@ -20,13 +21,14 @@ function RoomDetailContent() {
 }
 
 export default function RoomDetailPage() {
+  const { t } = useTranslation('stays');
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen flex-col bg-background">
           <Header />
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Đang tải hạng phòng…
+            {t('loading.room')}
           </div>
         </div>
       }

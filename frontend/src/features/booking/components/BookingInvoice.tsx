@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ReceiptText } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Booking, BookingAddOn } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDateTime, formatMoney } from "@/features/stays/lib/format";
@@ -42,13 +43,14 @@ function Row({
 }
 
 function AddOnLines({ lines }: { lines: BookingAddOn[] }) {
+  const { t } = useTranslation("booking");
   return (
     <>
       {lines.map((line) => (
         <Row
           key={line.id}
           label={`${line.name} × ${line.quantity}`}
-          hint={`${addOnTimingLabels[line.timing].label} · ${formatMoney(line.unitPrice)}/lần`}
+          hint={t("invoice.addOnHint", { timing: addOnTimingLabels[line.timing].label, price: formatMoney(line.unitPrice) })}
           value={formatMoney(line.amount)}
         />
       ))}
@@ -61,6 +63,7 @@ function AddOnLines({ lines }: { lines: BookingAddOn[] }) {
  * the total charged, then what the front desk still collects. Every figure comes from the backend.
  */
 export function BookingInvoice({ booking, className }: { booking: Booking; className?: string }) {
+  const { t } = useTranslation("booking");
   const [showNights, setShowNights] = useState(false);
   const { invoice } = booking;
   const prepaid = booking.addOns.filter((line) => line.payment === "PREPAID");
@@ -72,16 +75,16 @@ export function BookingInvoice({ booking, className }: { booking: Booking; class
   return (
     <div className={cn("space-y-4 text-xs", className)}>
       <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
-        <Row label="Số hoá đơn" value={invoice.number} strong />
-        <Row label="Phương thức" value={paymentMethodLabels[invoice.paymentMethod]} />
-        <Row label="Thanh toán lúc" value={paid ? formatDateTime(booking.paidAt) : "Chưa thanh toán"} />
-        <Row label="Đặt lúc" value={formatDateTime(booking.createdAt)} />
+        <Row label={t("invoice.number")} value={invoice.number} strong />
+        <Row label={t("invoice.method")} value={paymentMethodLabels[invoice.paymentMethod]} />
+        <Row label={t("invoice.paidAt")} value={paid ? formatDateTime(booking.paidAt) : t("invoice.unpaid")} />
+        <Row label={t("invoice.bookedAt")} value={formatDateTime(booking.createdAt)} />
       </div>
 
       <div className="space-y-2">
         <div>
           <Row
-            label={`Tiền phòng (${booking.rooms} phòng × ${booking.nights} đêm)`}
+            label={t("invoice.rooms", { rooms: booking.rooms, nights: booking.nights })}
             value={formatMoney(roomsAmount)}
           />
           {booking.nightlyPrices.length > 0 && (
@@ -91,14 +94,14 @@ export function BookingInvoice({ booking, className }: { booking: Booking; class
               className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary"
               aria-expanded={showNights}
             >
-              {showNights ? "Ẩn giá từng đêm" : "Xem giá từng đêm"}
+              {showNights ? t("invoice.hideNights") : t("invoice.showNights")}
               <ChevronDown className={cn("size-3 transition-transform", showNights && "rotate-180")} />
             </button>
           )}
           {showNights && (
             <div className="mt-2 space-y-1 border-l-2 border-border pl-3">
               {booking.nightlyPrices.map((night) => (
-                <Row key={night.date} label={`Đêm ${formatDate(night.date)} (1 phòng)`} value={formatMoney(night.price)} tone="muted" />
+                <Row key={night.date} label={t("invoice.night", { date: formatDate(night.date) })} value={formatMoney(night.price)} tone="muted" />
               ))}
             </div>
           )}
@@ -106,69 +109,69 @@ export function BookingInvoice({ booking, className }: { booking: Booking; class
 
         {prepaid.length > 0 && (
           <div className="space-y-2 border-t border-dashed border-border pt-2">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Dịch vụ đặt kèm</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{t("invoice.prepaidAddOns")}</p>
             <AddOnLines lines={prepaid} />
           </div>
         )}
 
         <div className="space-y-2 border-t border-border pt-2">
-          <Row label="Tạm tính" value={formatMoney(invoice.subtotal)} />
+          <Row label={t("invoice.subtotal")} value={formatMoney(invoice.subtotal)} />
           {invoice.discount && (
             <Row
-              label={invoice.discount.kind === "VOUCHER" ? "Voucher" : "Khuyến mãi"}
-              hint={invoice.discount.code ? `${invoice.discount.name} · mã ${invoice.discount.code}` : invoice.discount.name}
+              label={invoice.discount.kind === "VOUCHER" ? t("invoice.voucher") : t("invoice.promotion")}
+              hint={invoice.discount.code ? t("invoice.discountCode", { name: invoice.discount.name, code: invoice.discount.code }) : invoice.discount.name}
               value={`−${formatMoney(invoice.discount.amount)}`}
               tone="minus"
             />
           )}
           {invoice.points && (
             <Row
-              label="Điểm StayMiles"
-              hint={`${invoice.points.used.toLocaleString("vi-VN")} điểm`}
+              label={t("invoice.points")}
+              hint={t("invoice.pointsUsed", { points: invoice.points.used.toLocaleString("vi-VN") })}
               value={`−${formatMoney(invoice.points.amount)}`}
               tone="minus"
             />
           )}
           <Row
-            label="Thuế"
-            hint={invoice.tax === 0 ? "Giá đã bao gồm thuế" : undefined}
+            label={t("invoice.tax")}
+            hint={invoice.tax === 0 ? t("invoice.taxIncluded") : undefined}
             value={formatMoney(invoice.tax)}
             tone="muted"
           />
         </div>
 
         <div className="flex items-center justify-between rounded-lg bg-primary/5 px-3 py-2.5">
-          <span className="text-sm font-bold text-foreground">{paid ? "Đã thanh toán" : "Tổng cần thanh toán"}</span>
+          <span className="text-sm font-bold text-foreground">{paid ? t("invoice.paid") : t("invoice.totalDue")}</span>
           <span className="font-mono text-base font-bold text-primary">{formatMoney(invoice.total)}</span>
         </div>
         {(invoice.discount || invoice.points) && invoice.addOnsTotal > 0 && (
-          <p className="text-[11px] text-muted-foreground">Giảm giá và điểm chỉ trừ vào tiền phòng, không trừ vào dịch vụ.</p>
+          <p className="text-[11px] text-muted-foreground">{t("invoice.discountNote")}</p>
         )}
       </div>
 
       {(atDesk.length > 0 || lateFee > 0) && (
         <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3">
           <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-900">
-            <ReceiptText className="size-3.5" /> Thu tại quầy khi trả phòng
+            <ReceiptText className="size-3.5" /> {t("invoice.atDesk")}
           </p>
           <AddOnLines lines={atDesk} />
           {lateFee > 0 && (
             <Row
-              label="Phí trả phòng muộn"
-              hint={booking.lateCheckout ? `Trễ ${booking.lateCheckout.minutesLate} phút` : undefined}
+              label={t("invoice.lateFee")}
+              hint={booking.lateCheckout ? t("invoice.minutesLate", { count: booking.lateCheckout.minutesLate }) : undefined}
               value={formatMoney(lateFee)}
             />
           )}
           <div className="border-t border-amber-200 pt-2">
-            <Row label="Tổng thu tại quầy" value={formatMoney(invoice.frontDeskDue + lateFee)} strong />
+            <Row label={t("invoice.atDeskTotal")} value={formatMoney(invoice.frontDeskDue + lateFee)} strong />
           </div>
         </div>
       )}
 
       {booking.refund && (
         <Row
-          label="Hoàn tiền về ví StayReco"
-          hint={booking.refund.status === "REFUND_PENDING" ? "Đang chờ khách sạn duyệt" : undefined}
+          label={t("invoice.refund")}
+          hint={booking.refund.status === "REFUND_PENDING" ? t("invoice.refundPending") : undefined}
           value={formatMoney(booking.refund.amount)}
           strong
         />

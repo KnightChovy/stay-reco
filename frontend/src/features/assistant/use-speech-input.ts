@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import i18n from '@/i18n';
 
 // lib.dom của TypeScript chưa khai báo SpeechRecognition: chỉ mô tả phần đang dùng.
 type Recognition = {
@@ -16,9 +17,8 @@ type Recognition = {
 };
 type RecognitionCtor = new () => Recognition;
 
-const NO_SERVICE =
-  'Không nhận được giọng nói. Chỉ Chrome và Edge có dịch vụ nhận dạng giọng nói; Opera, Brave, Cốc Cốc hay Firefox thì chưa, bạn hãy mở trang bằng Chrome hoặc Edge.';
-const NO_SPEECH = 'Không nghe thấy tiếng nói, bạn kiểm tra micro rồi thử lại nhé.';
+const noService = () => i18n.t('assistant:speech.noService');
+const noSpeech = () => i18n.t('assistant:speech.noSpeech');
 
 function recognitionCtor(): RecognitionCtor | undefined {
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
@@ -58,9 +58,9 @@ export function useSpeechInput(text: string, setText: (value: string) => void) {
       return rec.current.stop();
     }
     const Ctor = recognitionCtor();
-    if (!Ctor) return setError(NO_SERVICE);
+    if (!Ctor) return setError(noService());
     const r = new Ctor();
-    r.lang = 'vi-VN';
+    r.lang = i18n.language === 'en' ? 'en-US' : 'vi-VN';
     r.interimResults = true;
     r.continuous = true;
 
@@ -84,10 +84,10 @@ export function useSpeechInput(text: string, setText: (value: string) => void) {
       else
         problem =
           e.error === 'not-allowed'
-            ? 'Micro đang bị chặn: bấm biểu tượng ổ khoá trên thanh địa chỉ và cho phép micro.'
+            ? i18n.t('assistant:speech.blocked')
             : e.error === 'audio-capture'
-              ? NO_SPEECH
-              : NO_SERVICE;
+              ? noSpeech()
+              : noService();
     };
     r.onend = () => {
       // Trình duyệt tự kết thúc phiên (im lặng, hết thời lượng): mở phiên mới cho tới khi người dùng bấm dừng.
@@ -101,7 +101,7 @@ export function useSpeechInput(text: string, setText: (value: string) => void) {
       rec.current = null;
       setListening(false);
       if (ended.current === 'cancel') return;
-      if (problem || !heardAny) setError(problem ?? (ended.current === 'stop' ? NO_SPEECH : NO_SERVICE));
+      if (problem || !heardAny) setError(problem ?? (ended.current === 'stop' ? noSpeech() : noService()));
     };
 
     ended.current = null;

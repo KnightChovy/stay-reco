@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import type { BookingStatus, PaymentStatus } from "@stayreco/shared";
 import { CalendarDays, Download, Loader2, ReceiptText, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,29 +30,29 @@ import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 type StatusTab = "all" | "arrivals" | "pending" | "confirmed" | "staying" | "completed" | "cancelled";
 
 const STATUS_TABS: { id: StatusTab; label: string; statuses?: BookingStatus[]; today?: boolean }[] = [
-  { id: "all", label: "Tất cả" },
-  { id: "arrivals", label: "Đến hôm nay", statuses: ["CONFIRMED"], today: true },
-  { id: "staying", label: "Đang lưu trú", statuses: ["CHECKED_IN"] },
-  { id: "pending", label: "Chờ thanh toán", statuses: ["PENDING"] },
-  { id: "confirmed", label: "Đã xác nhận", statuses: ["CONFIRMED"] },
-  { id: "completed", label: "Đã hoàn tất", statuses: ["COMPLETED", "NO_SHOW"] },
-  { id: "cancelled", label: "Đã huỷ", statuses: ["CANCELLED", "EXPIRED"] },
+  { id: "all", label: "bookings.tabs.all" },
+  { id: "arrivals", label: "bookings.tabs.arrivals", statuses: ["CONFIRMED"], today: true },
+  { id: "staying", label: "bookings.tabs.staying", statuses: ["CHECKED_IN"] },
+  { id: "pending", label: "bookings.tabs.pending", statuses: ["PENDING"] },
+  { id: "confirmed", label: "bookings.tabs.confirmed", statuses: ["CONFIRMED"] },
+  { id: "completed", label: "bookings.tabs.completed", statuses: ["COMPLETED", "NO_SHOW"] },
+  { id: "cancelled", label: "bookings.tabs.cancelled", statuses: ["CANCELLED", "EXPIRED"] },
 ];
 
 const PAYMENT_OPTIONS: { value: "all" | PaymentStatus; label: string }[] = [
-  { value: "all", label: "Tất cả thanh toán" },
-  { value: "UNPAID", label: "Chưa thanh toán" },
-  { value: "PAID", label: "Đã thanh toán" },
-  { value: "REFUND_PENDING", label: "Chờ hoàn tiền" },
-  { value: "PARTIALLY_REFUNDED", label: "Đã hoàn một phần" },
-  { value: "REFUNDED", label: "Đã hoàn tiền" },
-  { value: "FAILED", label: "Thanh toán thất bại" },
+  { value: "all", label: "bookings.payment.all" },
+  { value: "UNPAID", label: "bookings.payment.unpaid" },
+  { value: "PAID", label: "bookings.payment.paid" },
+  { value: "REFUND_PENDING", label: "bookings.payment.refundPending" },
+  { value: "PARTIALLY_REFUNDED", label: "bookings.payment.partiallyRefunded" },
+  { value: "REFUNDED", label: "bookings.payment.refunded" },
+  { value: "FAILED", label: "bookings.payment.failed" },
 ];
 
 const SORT_OPTIONS = [
-  { value: "check-in-asc", label: "Check-in sớm nhất" },
-  { value: "check-in-desc", label: "Check-in muộn nhất" },
-  { value: "created-desc", label: "Mới đặt gần đây" },
+  { value: "check-in-asc", label: "bookings.sort.checkInAsc" },
+  { value: "check-in-desc", label: "bookings.sort.checkInDesc" },
+  { value: "created-desc", label: "bookings.sort.createdDesc" },
 ] as const;
 type Sort = (typeof SORT_OPTIONS)[number]["value"];
 
@@ -67,6 +68,7 @@ export default function StaffBookingsPage() {
 
 /** Filters live in the URL (`tab`, `search`, `payment`, `sort`, `from`, `to`, `page`) so a reload or a shared link keeps them. */
 function StaffBookingsContent() {
+  const { t } = useTranslation("staff");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const router = useRouter();
@@ -138,8 +140,8 @@ function StaffBookingsContent() {
 
   const exportCsv = () => {
     const header = [
-      "Mã đơn", "Khách lưu trú", "Số điện thoại", "Người đặt", "Hạng phòng", "Check-in", "Check-out",
-      "Số đêm", "Phòng", "Khách", "Tổng tiền", "Thanh toán", "Trạng thái",
+      t("bookings.csv.code"), t("bookings.csv.guest"), t("bookings.csv.phone"), t("bookings.csv.bookedBy"), t("bookings.csv.roomType"), t("bookings.csv.checkIn"), t("bookings.csv.checkOut"),
+      t("bookings.csv.nights"), t("bookings.csv.rooms"), t("bookings.csv.guests"), t("bookings.csv.total"), t("bookings.csv.payment"), t("bookings.csv.status"),
     ];
     const lines = bookings.map((booking) => [
       booking.code, booking.guestName, booking.contactPhone, booking.bookedBy.name, bookingRoomsLabel(booking.items),
@@ -169,9 +171,9 @@ function StaffBookingsContent() {
     <div className="space-y-5 pb-16">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Danh sách đặt phòng</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("bookings.title")}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {hotel?.summary.name ?? "Khách sạn của bạn"} · {meta ? `${meta.total} đơn khớp bộ lọc` : "Đang tải…"}
+            {hotel?.summary.name ?? t("bookings.yourHotel")} · {meta ? t("bookings.matching", { count: meta.total }) : t("bookings.loadingShort")}
           </p>
         </div>
         <Button
@@ -180,7 +182,7 @@ function StaffBookingsContent() {
           disabled={bookings.length === 0}
           className="h-10 gap-2 self-start text-sm font-semibold md:self-auto"
         >
-          <Download className="size-4" /> Xuất CSV (trang này)
+          <Download className="size-4" /> {t("bookings.exportCsv")}
         </Button>
       </div>
 
@@ -190,13 +192,13 @@ function StaffBookingsContent() {
           <Input
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Tìm theo mã đơn hoặc tên khách…"
-            aria-label="Tìm theo mã đơn hoặc tên khách"
+            placeholder={t("bookings.searchPlaceholder")}
+            aria-label={t("bookings.searchLabel")}
             className="h-11 bg-card pl-10 text-sm"
           />
         </div>
 
-        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Trạng thái">
+        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("bookings.statusLabel")}>
           {STATUS_TABS.map((item) => (
             <button
               key={item.id}
@@ -211,7 +213,7 @@ function StaffBookingsContent() {
                   : "bg-muted text-muted-foreground hover:text-foreground",
               )}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -219,7 +221,7 @@ function StaffBookingsContent() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             type="date"
-            aria-label="Check-in từ ngày"
+            aria-label={t("bookings.checkInFrom")}
             value={tab.today ? today : checkInFrom}
             disabled={tab.today}
             onChange={(event) => update({ from: event.target.value || null })}
@@ -227,7 +229,7 @@ function StaffBookingsContent() {
           />
           <Input
             type="date"
-            aria-label="Check-in đến ngày"
+            aria-label={t("bookings.checkInTo")}
             min={checkInFrom || undefined}
             value={tab.today ? today : checkInTo}
             disabled={tab.today}
@@ -238,15 +240,15 @@ function StaffBookingsContent() {
             value={payment}
             onValueChange={(value) => typeof value === "string" && update({ payment: value === "all" ? null : value })}
           >
-            <SelectTrigger className={fieldClass} aria-label="Lọc theo thanh toán">
+            <SelectTrigger className={fieldClass} aria-label={t("bookings.filterPayment")}>
               <SelectValue>
-                {(value) => PAYMENT_OPTIONS.find((item) => item.value === value)?.label ?? PAYMENT_OPTIONS[0].label}
+                {(value) => t(PAYMENT_OPTIONS.find((item) => item.value === value)?.label ?? PAYMENT_OPTIONS[0].label)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {PAYMENT_OPTIONS.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.label}
+                  {t(item.label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -255,15 +257,15 @@ function StaffBookingsContent() {
             value={sort}
             onValueChange={(value) => typeof value === "string" && update({ sort: value === "check-in-asc" ? null : value })}
           >
-            <SelectTrigger className={fieldClass} aria-label="Sắp xếp">
+            <SelectTrigger className={fieldClass} aria-label={t("bookings.sortLabel")}>
               <SelectValue>
-                {(value) => SORT_OPTIONS.find((item) => item.value === value)?.label ?? SORT_OPTIONS[0].label}
+                {(value) => t(SORT_OPTIONS.find((item) => item.value === value)?.label ?? SORT_OPTIONS[0].label)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {SORT_OPTIONS.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.label}
+                  {t(item.label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -273,25 +275,25 @@ function StaffBookingsContent() {
         {hasFilters && (
           <div className="flex justify-end">
             <Button variant="ghost" onClick={clearFilters} className="h-10 gap-1.5 text-sm font-semibold text-primary">
-              <X className="size-4" /> Xoá bộ lọc
+              <X className="size-4" /> {t("bookings.clearFilters")}
             </Button>
           </div>
         )}
       </Card>
 
       {error ? (
-        <ErrorState title="Không tải được danh sách đặt phòng" error={error} onRetry={() => void refetch()} />
+        <ErrorState title={t("bookings.loadError")} error={error} onRetry={() => void refetch()} />
       ) : loading ? (
-        <LoadingState rows={5} label="Đang tải danh sách đặt phòng…" />
+        <LoadingState rows={5} label={t("bookings.loading")} />
       ) : bookings.length === 0 ? (
         <EmptyState
           icon={ReceiptText}
-          title={tab.today ? "Hôm nay chưa có khách đến" : "Không có đơn đặt phòng phù hợp"}
-          description="Thử đổi trạng thái, ngày hoặc từ khoá tìm kiếm."
+          title={tab.today ? t("bookings.emptyToday") : t("bookings.empty")}
+          description={t("bookings.emptyDescription")}
           action={
             hasFilters ? (
               <Button variant="outline" onClick={clearFilters} className="h-10">
-                Xoá bộ lọc
+                {t("bookings.clearFilters")}
               </Button>
             ) : undefined
           }
@@ -303,12 +305,12 @@ function StaffBookingsContent() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="h-11 border-b border-border bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <th className="pl-4 pr-3">Khách</th>
-                  <th className="px-3">Lưu trú</th>
-                  <th className="px-3">Phòng</th>
-                  <th className="px-3 text-right">Tổng tiền</th>
-                  <th className="px-3">Trạng thái</th>
-                  <th className="pl-3 pr-4 text-right">Thao tác</th>
+                  <th className="pl-4 pr-3">{t("bookings.columns.guest")}</th>
+                  <th className="px-3">{t("bookings.columns.stay")}</th>
+                  <th className="px-3">{t("bookings.columns.rooms")}</th>
+                  <th className="px-3 text-right">{t("bookings.columns.total")}</th>
+                  <th className="px-3">{t("bookings.columns.status")}</th>
+                  <th className="pl-3 pr-4 text-right">{t("bookings.columns.actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -325,19 +327,19 @@ function StaffBookingsContent() {
                         {booking.code} · {booking.contactPhone}
                       </span>
                       {booking.bookedBy.name !== booking.guestName && (
-                        <span className="block text-xs text-muted-foreground">Đặt bởi {booking.bookedBy.name}</span>
+                        <span className="block text-xs text-muted-foreground">{t("bookings.bookedBy", { name: booking.bookedBy.name })}</span>
                       )}
                     </td>
                     <td className="px-3 py-3">
                       <span className="block whitespace-nowrap font-medium text-foreground">
                         {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)}
                       </span>
-                      <span className="text-xs text-muted-foreground">{booking.nights} đêm</span>
+                      <span className="text-xs text-muted-foreground">{t("bookings.nights", { count: booking.nights })}</span>
                     </td>
                     <td className="px-3 py-3">
                       <span className="block font-medium text-foreground">{bookingRoomsLabel(booking.items)}</span>
                       <span className="text-xs text-muted-foreground">
-                        {booking.rooms} phòng · {booking.guests} khách
+                        {t("bookings.rooms", { count: booking.rooms })} · {t("bookings.guests", { count: booking.guests })}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-foreground">
@@ -372,10 +374,10 @@ function StaffBookingsContent() {
                 </div>
                 <p className="flex items-center gap-1.5 text-sm text-foreground">
                   <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)} · {booking.nights} đêm
+                  {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)} · {t("bookings.nights", { count: booking.nights })}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {bookingRoomsLabel(booking.items)} · {booking.guests} khách
+                  {bookingRoomsLabel(booking.items)} · {t("bookings.guests", { count: booking.guests })}
                 </p>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <StatusPill booking={booking} />
@@ -387,20 +389,20 @@ function StaffBookingsContent() {
 
           {copied && (
             <p role="status" className="border-t border-border py-2 text-center text-xs text-muted-foreground">
-              Đã sao chép mã {copied}
+              {t("bookings.copied", { code: copied })}
             </p>
           )}
           {isFetching && (
             <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" /> Đang cập nhật…
+              <Loader2 className="size-3.5 animate-spin" /> {t("bookings.updating")}
             </div>
           )}
 
           <div className="flex flex-col items-center justify-between gap-3 border-t border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground sm:flex-row">
             <span>
               {meta && meta.total > 0
-                ? `Hiển thị ${(meta.page - 1) * meta.pageSize + 1} - ${Math.min(meta.page * meta.pageSize, meta.total)} trên ${meta.total} đơn`
-                : "Không có đơn nào"}
+                ? t("bookings.range", { from: (meta.page - 1) * meta.pageSize + 1, to: Math.min(meta.page * meta.pageSize, meta.total), count: meta.total })
+                : t("bookings.none")}
             </span>
             {meta && meta.totalPages > 1 && (
               <Pagination

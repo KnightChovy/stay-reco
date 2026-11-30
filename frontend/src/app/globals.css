@@ -521,27 +521,37 @@ body:has(.partner-role)
     font-size: 0.8125rem;
   }
 
+  /* Columns size to their content: text columns wrap at spaces, numbers and codes are never cut in two. The table fits
+     the card whenever its content can (its own `min-w-[…]` is ignored) and the container scrolls sideways only when it
+     cannot, on a narrow screen. */
   .sr-dense-ui table {
     width: 100% !important;
     min-width: 0 !important;
-    table-layout: fixed;
+    table-layout: auto;
   }
 
+  /* Table text is read row after row, so it stays at body size (14px); headers and badges never go below 12px. */
   .sr-dense-ui table th,
   .sr-dense-ui table td {
     min-width: 0 !important;
-    padding: 0.625rem 0.5rem !important;
-    font-size: 0.75rem !important;
-    line-height: 1.0625rem !important;
+    padding: 0.75rem 0.625rem !important;
+    font-size: 0.875rem !important;
+    line-height: 1.25rem !important;
     vertical-align: top;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
   }
 
   .sr-dense-ui table th {
-    font-size: 0.6875rem !important;
-    line-height: 0.9375rem !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
+  }
+
+  /* Second lines of a cell (booking time, guest count) stay a step smaller than the value above them. */
+  .sr-dense-ui table td .text-xs {
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
   }
 
   .sr-dense-ui table th:first-child {
@@ -553,10 +563,23 @@ body:has(.partner-role)
     width: 28% !important;
   }
 
-  .sr-dense-ui table button,
+  .sr-dense-ui table button {
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
+    white-space: nowrap;
+  }
+
+  /* Status pills read as one label ("Chờ xác minh"), never split over two lines. */
   .sr-dense-ui table [class*='rounded-full'] {
-    font-size: 0.6875rem !important;
-    line-height: 0.9375rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1rem !important;
+    white-space: nowrap;
+  }
+
+  /* Amounts and counts (right-aligned, tabular figures) stay on one line. */
+  .sr-dense-ui table td.text-right,
+  .sr-dense-ui table td .tabular-nums {
+    white-space: nowrap;
   }
 
   .sr-dense-ui [data-slot='card'].flex-wrap {
@@ -581,3 +604,58 @@ html:has(.manager-role),
 html:has(.partner-role) {
   scrollbar-gutter: stable;
 }
+
+/* Map pins (components/common/map/HotelMap.tsx) */
+.sr-map-pin {
+  display: block;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 9999px;
+  background: #1b4360;
+  color: #fff;
+  font: 700 12px/1 var(--font-sans, system-ui);
+  padding: 6px 10px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+.sr-map-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #e11d48;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.sr-map-hotel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px; /* room for the tail */
+  border-radius: 9999px;
+  background: #1b4360;
+  color: #fff;
+  border: 3px solid #fff;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+.sr-map-hotel::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 12px;
+  height: 12px;
+  background: #1b4360;
+  border-right: 3px solid #fff;
+  border-bottom: 3px solid #fff;
+  transform: translateX(-50%) rotate(45deg);
+  z-index: -1;
+}
+.sr-map-link { font-weight: 600; color: #1b4360; }
+.sr-map-popup { max-width: 240px !important; }
+.sr-map-popup .maplibregl-popup-content { padding: 8px 12px; font-size: 12px; line-height: 1.4; pointer-events: none; }
+.sr-map-popup strong { display: block; color: #1b4360; font-size: 13px; }
+.sr-map-hotel:hover { background: #e11d48; }
+.sr-map-hotel:hover::after { background: #e11d48; }

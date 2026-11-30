@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { Loader2, Wallet } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import type { BookingPayment } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { getApiErrorCode, getApiErrorMessage } from '@/lib/api-error';
 import { useMyWallet, usePayWithWallet } from '@/features/account/api/rewards-queries';
 import { formatMoney } from '@/features/stays/lib/format';
 import { CopyField } from './CopyField';
-import { BankAccountFields, VietQr } from './TransferParts';
+import { BankAccountFields, formatVnd, VietQr } from './TransferParts';
 
 /**
  * `details` of 409 WALLET_INSUFFICIENT is `[{ field: "balance", message }, { field: "total", message }]`, the amounts
@@ -41,6 +42,7 @@ export function WalletPayPanel({
   bookingCode: string;
   payment: BookingPayment;
 }) {
+  const { t } = useTranslation('booking');
   const walletQuery = useMyWallet();
   const payWithWallet = usePayWithWallet();
   const [confirming, setConfirming] = useState(false);
@@ -63,8 +65,8 @@ export function WalletPayPanel({
         const insufficient = getApiErrorCode(mutationError) === 'WALLET_INSUFFICIENT';
         setError({
           message: insufficient
-            ? 'Số dư ví không đủ trả toàn bộ đơn.'
-            : getApiErrorMessage(mutationError, 'Không thanh toán được bằng ví. Vui lòng chuyển khoản.'),
+            ? t('wallet.insufficient')
+            : getApiErrorMessage(mutationError, t('wallet.payFailed')),
           shortfall: insufficient ? shortfallOf(mutationError) : null,
         });
         void walletQuery.refetch();
@@ -77,14 +79,14 @@ export function WalletPayPanel({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="wallet-title" className="flex items-center gap-2 text-base font-bold text-foreground">
-            <Wallet className="size-5 text-primary" aria-hidden /> Hoặc trả bằng ví StayReco
+            <Wallet className="size-5 text-primary" aria-hidden /> {t('wallet.title')}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Trừ trọn đơn từ ví, xác nhận ngay, không cần chuyển khoản.
+            {t('wallet.intro')}
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <span className="block text-xs text-muted-foreground">Số dư ví</span>
+          <span className="block text-xs text-muted-foreground">{t('wallet.balance')}</span>
           <span className="text-base font-bold text-foreground">{formatMoney(balance)}</span>
         </div>
       </div>
@@ -92,12 +94,17 @@ export function WalletPayPanel({
       {confirming ? (
         <div className="space-y-3 rounded-lg border border-border bg-muted/60 p-4">
           <p className="text-sm text-foreground">
-            Trừ <strong>{formatMoney(total)}</strong> từ ví? Số dư còn lại <strong>{formatMoney(balance - total)}</strong>.
+            <Trans
+              t={t}
+              i18nKey="wallet.confirm"
+              values={{ total: formatMoney(total), rest: formatMoney(balance - total) }}
+              components={{ strong: <strong /> }}
+            />
           </p>
           <div className="flex items-center gap-2">
             <Button onClick={pay} disabled={payWithWallet.isPending} className="h-10 gap-1.5 px-5 whitespace-nowrap">
               {payWithWallet.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-              Xác nhận trừ ví
+              {t('wallet.confirmButton')}
             </Button>
             <Button
               variant="ghost"
@@ -105,13 +112,13 @@ export function WalletPayPanel({
               disabled={payWithWallet.isPending}
               className="h-10 px-4"
             >
-              Quay lại
+              {t('wallet.back')}
             </Button>
           </div>
         </div>
       ) : (
         <Button variant="outline" onClick={() => setConfirming(true)} className="h-10 w-full gap-2 sm:w-auto sm:px-5">
-          <Wallet className="size-4" aria-hidden /> Trả {formatMoney(total)} bằng ví
+          <Wallet className="size-4" aria-hidden /> {t('wallet.payButton', { amount: formatMoney(total) })}
         </Button>
       )}
 
@@ -119,7 +126,7 @@ export function WalletPayPanel({
         <p role="alert" className="text-sm font-semibold text-red-700">
           {error.message}
           {error.shortfall !== null &&
-            ` Còn thiếu ${formatMoney(error.shortfall)}: chuyển khoản số còn thiếu với nội dung ${payment.transferContent}, ví sẽ tự trả trọn đơn.`}
+            t('wallet.shortfall', { amount: formatVnd(error.shortfall), content: payment.transferContent })}
         </p>
       )}
     </section>
@@ -139,45 +146,46 @@ function TopUpPanel({
   topUp: NonNullable<BookingPayment['walletTopUp']>;
   bookingCode: string;
 }) {
+  const { t } = useTranslation('booking');
   const steps = [
     {
-      title: `Chuyển ${formatMoney(topUp.amount)} với nội dung ${payment.transferContent}`,
-      detail: 'Quét mã hoặc chép từng dòng bên dưới. Cùng tài khoản với cách 1.',
+      title: t('topUp.step1Title', { amount: formatVnd(topUp.amount), content: payment.transferContent }),
+      detail: t('topUp.step1Detail'),
     },
     {
-      title: `StayReco cộng ${formatMoney(topUp.amount)} vào ví của bạn`,
-      detail: `Ví lên đủ ${formatMoney(payment.amount)}.`,
+      title: t('topUp.step2Title', { amount: formatMoney(topUp.amount) }),
+      detail: t('topUp.step2Detail', { amount: formatMoney(payment.amount) }),
     },
     {
-      title: `Ví tự trả trọn đơn ${formatMoney(payment.amount)}`,
-      detail: 'Đơn được xác nhận, trang này tự chuyển sang voucher.',
+      title: t('topUp.step3Title', { amount: formatMoney(payment.amount) }),
+      detail: t('topUp.step3Detail'),
     },
   ];
 
   return (
     <section aria-labelledby="topup-title" className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
       <div>
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Cách 2 · Dùng ví StayReco</p>
+        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('topUp.way2')}</p>
         <h2 id="topup-title" className="text-lg font-bold text-foreground">
-          Dùng {formatMoney(topUp.walletBalance)} trong ví, nạp thêm {formatMoney(topUp.amount)}
+          {t('topUp.title', { balance: formatMoney(topUp.walletBalance), amount: formatVnd(topUp.amount) })}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ví chỉ trả trọn đơn một lần, nên phần còn thiếu được nạp vào ví trước rồi ví tự trả toàn bộ.
+          {t('topUp.intro')}
         </p>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
         <div className="rounded-lg bg-muted/60 px-3 py-2">
-          <span className="block text-xs text-muted-foreground">Tổng đơn</span>
+          <span className="block text-xs text-muted-foreground">{t('topUp.total')}</span>
           <span className="block text-sm font-bold text-foreground">{formatMoney(payment.amount)}</span>
         </div>
         <div className="rounded-lg bg-muted/60 px-3 py-2">
-          <span className="block text-xs text-muted-foreground">Ví đang có</span>
+          <span className="block text-xs text-muted-foreground">{t('topUp.walletHas')}</span>
           <span className="block text-sm font-bold text-foreground">{formatMoney(topUp.walletBalance)}</span>
         </div>
         <div className="rounded-lg bg-amber-50 px-3 py-2 ring-1 ring-amber-200 ring-inset">
-          <span className="block text-xs text-muted-foreground">Cần nạp thêm</span>
-          <span className="block text-sm font-bold text-foreground">{formatMoney(topUp.amount)}</span>
+          <span className="block text-xs text-muted-foreground">{t('topUp.needed')}</span>
+          <span className="block text-sm font-bold text-foreground">{formatVnd(topUp.amount)}</span>
         </div>
       </div>
 
@@ -199,16 +207,16 @@ function TopUpPanel({
                     qrImageUrl={topUp.qrImageUrl}
                     amount={topUp.amount}
                     transferContent={payment.transferContent}
-                    title={`Mã VietQR nạp ví · ${bookingCode}`}
+                    title={t('topUp.qrTitle', { code: bookingCode })}
                   />
                   <div className="w-full min-w-0 space-y-2">
                     <CopyField
-                      label="Số tiền nạp"
-                      value={formatMoney(topUp.amount)}
+                      label={t('topUp.amount')}
+                      value={formatVnd(topUp.amount)}
                       copyValue={String(topUp.amount)}
                       emphasis
                     />
-                    <CopyField label="Nội dung chuyển khoản" value={payment.transferContent} mono emphasis />
+                    <CopyField label={t('transfer.content')} value={payment.transferContent} mono emphasis />
                     <BankAccountFields payment={payment} />
                   </div>
                 </div>
@@ -219,8 +227,7 @@ function TopUpPanel({
       </ol>
 
       <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-        Chuyển ít hơn số cần nạp thì tiền vẫn vào ví, bạn chuyển tiếp phần còn lại. Nếu hết thời gian giữ phòng trước khi
-        đủ, số đã nạp vẫn nằm trong ví để trả đơn khác.
+        {t('topUp.note')}
       </p>
     </section>
   );

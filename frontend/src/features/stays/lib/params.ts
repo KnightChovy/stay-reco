@@ -93,6 +93,7 @@ export function parseHotelSearchParams(params: URLSearchParams): HotelSearchQuer
     ...(starRatings.length > 0 ? { starRating: starRatings } : {}),
     ...(amenityIds.length > 0 ? { amenityIds } : {}),
     ...(params.get("freeCancellation") === "true" ? { freeCancellation: true } : {}),
+    ...(params.get("hasPromotion") === "true" ? { hasPromotion: true } : {}),
     ...(TRAVEL_STYLES.includes(style as TravelStyle) ? { style: style as TravelStyle } : {}),
   };
 }

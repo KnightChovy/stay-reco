@@ -59,6 +59,21 @@ entity "ai_config" as ai_config {
   * created_at : datetime
   * updated_at : datetime
 }
+entity "ai_usage" as ai_usage {
+  * ai_usage_id : uuid <<PK>>
+  --
+  hotel_id : uuid <<FK>>
+  customer_id : uuid <<FK>>
+  hotel_staff_id : uuid <<FK>>
+  * purpose : string
+  * model : string
+  * input_tokens : int
+  * output_tokens : int
+  * cache_read_tokens : int
+  * cost_usd : decimal
+  latency_ms : int
+  * created_at : datetime
+}
 entity "knowledge_category" as knowledge_category {
   * knowledge_category_id : uuid <<PK>>
   --
@@ -80,41 +95,54 @@ entity "knowledge_article" as knowledge_article {
 entity "content_embedding" as content_embedding {
   * content_embedding_id : uuid <<PK>>
   --
+  * source_type : string
   knowledge_article_id : uuid <<FK>>
+  hotel_id : uuid <<FK>>
+  room_type_id : uuid <<FK>>
+  source_updated_at : datetime
+  title : string
   chunk_index : int
   * chunk_text : string
-  embedding : vector
+  * embedding : vector
   * created_at : datetime
-}
-entity "admin" as admin #EEEEEE {
-  * admin_id : uuid <<PK, FK>>
-}
-entity "booking" as booking #EEEEEE {
-  * booking_id : uuid <<PK>>
 }
 entity "customer" as customer #EEEEEE {
   * customer_id : uuid <<PK, FK>>
 }
+entity "hotel_staff" as hotel_staff #EEEEEE {
+  * hotel_staff_id : uuid <<PK, FK>>
+}
+entity "booking" as booking #EEEEEE {
+  * booking_id : uuid <<PK>>
+}
 entity "hotel" as hotel #EEEEEE {
   * hotel_id : uuid <<PK>>
+}
+entity "admin" as admin #EEEEEE {
+  * admin_id : uuid <<PK, FK>>
 }
 entity "hotel_partner" as hotel_partner #EEEEEE {
   * hotel_partner_id : uuid <<PK, FK>>
 }
-entity "hotel_staff" as hotel_staff #EEEEEE {
-  * hotel_staff_id : uuid <<PK, FK>>
+entity "room_type" as room_type #EEEEEE {
+  * room_type_id : uuid <<PK>>
 }
 
 admin |o--o{ ai_config
 booking |o--o{ ai_function_call
 booking |o--o{ conversation
 conversation ||--o{ message
+customer |o--o{ ai_usage
 customer |o--o{ conversation
+hotel |o--o{ ai_usage
+hotel |o--o{ content_embedding
 hotel |o--o{ conversation
 hotel |o--o{ knowledge_article
 hotel_partner |o--o{ ai_config
+hotel_staff |o--o{ ai_usage
 hotel_staff |o--o{ conversation
 knowledge_article |o--o{ content_embedding
 knowledge_category ||--o{ knowledge_article
 message ||--o{ ai_function_call
+room_type |o--o{ content_embedding
 @enduml

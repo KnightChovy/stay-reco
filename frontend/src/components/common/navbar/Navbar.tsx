@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -119,9 +121,9 @@ function getInitials(name: string) {
 }
 
 export default function Navbar({
-  user = { name: 'Người dùng StayReco', role: 'Tài khoản' },
+  user = { name: i18n.t('common:navbar.defaultUser'), role: i18n.t('common:navbar.defaultRole') },
   notificationCount = 0,
-  searchPlaceholder = 'Tìm booking, khách hàng hoặc phòng...',
+  searchPlaceholder = i18n.t('common:navbar.searchPlaceholder'),
   profileHref = '/profile',
   homeHref = '/',
   onSearch,
@@ -132,6 +134,7 @@ export default function Navbar({
   className,
   context,
 }: NavbarProps) {
+  const { t } = useTranslation('common');
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
   const [query, setQuery] = useState('');
@@ -163,14 +166,14 @@ export default function Navbar({
       {showSidebarTrigger && (
         <SidebarTrigger
           className="size-10 shrink-0 md:hidden"
-          aria-label="Mở thanh điều hướng"
+          aria-label={t('navbar.openNav')}
         />
       )}
       {context && context.options && context.options.length > 1 ? (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             className="flex min-w-0 max-w-[55vw] cursor-pointer items-center gap-3 rounded-xl bg-muted px-3 py-2 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-80 sm:min-w-64 sm:shrink-0"
-            aria-label={`Đang quản lý ${context.name}. Đổi sang cơ sở khác`}
+            aria-label={t('navbar.switchContext', { name: context.name })}
           >
             <ContextSummary context={context} compact />
           </DropdownMenuTrigger>
@@ -180,7 +183,7 @@ export default function Navbar({
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2">
-                Chọn cơ sở quản lý
+                {t('navbar.chooseContext')}
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={context.selectedId}
@@ -231,7 +234,7 @@ export default function Navbar({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={searchPlaceholder}
           className="h-11 border-input bg-white pl-10 text-sm placeholder:text-muted-foreground"
-          aria-label="Tìm kiếm"
+          aria-label={t('navbar.search')}
         />
       </form>
 
@@ -245,8 +248,8 @@ export default function Navbar({
             className="relative size-11 rounded-lg text-muted-foreground hover:text-primary"
             aria-label={
               notificationCount > 0
-                ? `Thông báo, có ${notificationCount} thông báo chưa đọc`
-                : 'Thông báo'
+                ? t('navbar.notificationsUnread', { count: notificationCount })
+                : t('header.menu.notifications')
             }
           >
             <Bell className="size-5" strokeWidth={1.75} aria-hidden="true" />
@@ -261,7 +264,7 @@ export default function Navbar({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             className="inline-flex h-12 items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none sm:pr-2.5"
-            aria-label={`Mở menu tài khoản của ${user.name}`}
+            aria-label={t('header.accountMenuAria', { name: user.name })}
           >
             <Avatar size="lg" className="size-10">
               {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
@@ -302,14 +305,14 @@ export default function Navbar({
               className="min-h-10 px-3 text-sm"
             >
               <UserRound className="size-4" aria-hidden="true" />
-              Hồ sơ cá nhân
+              {t('header.menu.profile')}
             </DropdownMenuItem>
             <DropdownMenuItem
               render={<Link href={homeHref} />}
               className="min-h-10 px-3 text-sm"
             >
               <House className="size-4" aria-hidden="true" />
-              Trang chủ
+              {t('navbar.home')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -317,7 +320,7 @@ export default function Navbar({
               className="min-h-10 px-3 text-sm text-destructive focus:text-destructive"
             >
               <LogOut className="size-4" aria-hidden="true" />
-              Đăng xuất
+              {t('header.logout')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

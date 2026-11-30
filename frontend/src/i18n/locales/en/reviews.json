@@ -1,0 +1,196 @@
+{
+  "starRating": {
+    "score1": "Poor",
+    "score2": "Fair",
+    "score3": "Good",
+    "score4": "Very good",
+    "score5": "Exceptional",
+    "outOfFive": "{{value}} out of 5 stars",
+    "starOption": "{{star}} stars: {{label}}",
+    "notRated": "Not rated"
+  },
+  "photos": {
+    "listLabel": "Photos by {{name}}",
+    "viewPhoto": "View photo {{index}} of {{total}} by {{name}}",
+    "viewerTitle": "Photos by {{name}} · {{index}}/{{total}}",
+    "arrowHint": "Use the arrow keys to switch photos.",
+    "photoAlt": "Photo {{index}} by {{name}}",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "reportPhoto": "Report this photo"
+  },
+  "photoPicker": {
+    "errors": {
+      "type": "\"{{name}}\" is not a JPEG, PNG or WebP image.",
+      "size": "\"{{name}}\" is larger than {{max}} MB.",
+      "tooSmall": "\"{{name}}\" is too small (the short side must be at least {{min}}px).",
+      "aspect": "\"{{name}}\" is too long or too narrow: the ratio must be between 1:1 and 4:3 (landscape or portrait).",
+      "unreadable": "Could not read \"{{name}}\"."
+    },
+    "title": "Stay photos",
+    "optional": "(optional)",
+    "rules": "Up to {{max}} JPEG, PNG or WebP photos, each up to {{maxMb}} MB, with a ratio between 1:1 and 4:3 (landscape or portrait). Do not show other people's faces or personal documents clearly.",
+    "savedAlt": "Posted photo",
+    "removeSaved": "Remove this photo",
+    "pendingAlt": "Photo to upload: {{name}}",
+    "notUploaded": "Not uploaded",
+    "removePending": "Remove photo {{name}}",
+    "add": "Add photos"
+  },
+  "reportDialog": {
+    "reasons": {
+      "offensive": {
+        "label": "Offensive or vulgar",
+        "hint": "Abusive or offensive language"
+      },
+      "notAStay": {
+        "label": "Not a real guest",
+        "hint": "The author seems never to have stayed"
+      },
+      "personalData": {
+        "label": "Exposes personal information",
+        "hint": "Faces, names, phone numbers, documents"
+      },
+      "spamOrAdvert": {
+        "label": "Spam or advertising",
+        "hint": "Junk content, inserted links, ads"
+      },
+      "wrongHotel": {
+        "label": "Wrong hotel",
+        "hint": "A review of a different place"
+      },
+      "aiGenerated": {
+        "label": "AI-generated photo or content",
+        "hint": "Looks generated, not a real photo"
+      },
+      "other": {
+        "label": "Other reason",
+        "hint": "Describe it in the note"
+      }
+    },
+    "errors": {
+      "chooseReason": "Choose a reason for the report.",
+      "describeOther": "Briefly describe the reason in the note.",
+      "invalid": "The information is not valid.",
+      "sendFailed": "Could not send the report. Please try again."
+    },
+    "doneTitle": "Report received",
+    "doneBodyPhoto": "A StayReco manager will review this photo. It stays visible until a decision is made; you do not need to report it again.",
+    "doneBodyReview": "A StayReco manager will review this review. It stays visible until a decision is made; you do not need to report it again.",
+    "close": "Close",
+    "titlePhoto": "Report photo",
+    "titleReview": "Report review",
+    "descriptionPhoto": "Photo by {{name}}. A StayReco manager reviews it before hiding anything; a report does not remove content by itself.",
+    "descriptionReview": "Review by {{name}}. A StayReco manager reviews it before hiding anything; a report does not remove content by itself.",
+    "reason": "Reason",
+    "note": "Note",
+    "required": "(required)",
+    "optional": "(optional)",
+    "notePlaceholder": "What makes you think this content breaks the rules?",
+    "cancel": "Cancel",
+    "submit": "Send report"
+  },
+  "hotelReviews": {
+    "ratingWord": {
+      "exceptional": "Exceptional",
+      "veryGood": "Very good",
+      "good": "Good",
+      "average": "Average",
+      "poor": "Poor"
+    },
+    "sort": {
+      "newest": "Newest",
+      "ratingDesc": "Highest rated",
+      "ratingAsc": "Lowest rated"
+    },
+    "title": "Reviews from verified guests",
+    "loading": "Loading reviews…",
+    "loadFailed": "Could not load reviews.",
+    "retry": "Try again",
+    "emptyTitle": "No reviews yet",
+    "emptyBody": "Only guests who completed a stay here can leave a review.",
+    "countFromGuests_one": "{{count}} review from verified guests",
+    "countFromGuests_other": "{{count}} reviews from verified guests",
+    "filterStars_one": "Show reviews of {{star}} stars and up ({{count}} review)",
+    "filterStars_other": "Show reviews of {{star}} stars and up ({{count}} reviews)",
+    "sortLabel": "Sort reviews",
+    "clearFilter": "Filtering {{star}} stars and up · Clear filter",
+    "noMatch": "No reviews match this filter.",
+    "stayedUntil": "Stayed until {{date}}",
+    "actionsFor": "Actions for the review by {{name}}",
+    "report": "Report review",
+    "reportHint": "Send to a StayReco manager for review",
+    "reportNeedsLogin": "Sign in to report"
+  },
+  "reviewPage": {
+    "reasons": {
+      "REVIEW_NOT_ALLOWED": "You can only review after checking out and once the trip is recorded as completed.",
+      "REVIEW_WINDOW_CLOSED": "The review period for this trip has ended.",
+      "REVIEW_ALREADY_EXISTS": "You have already reviewed this trip.",
+      "default": "This trip cannot be reviewed yet."
+    },
+    "form": {
+      "confirmRemovePhoto": "Remove this photo from the review? This cannot be undone.",
+      "photoRemoved": "Photo removed",
+      "photoReported": "This photo has been reported and cannot be removed yet; you can remove it once a StayReco manager has handled the report.",
+      "removePhotoFailed": "Could not remove the photo.",
+      "missingCriteria_one": "{{count}} criterion is not rated yet.",
+      "missingCriteria_other": "{{count}} criteria are not rated yet.",
+      "sendFailed": "Could not send the review. Please try again.",
+      "uploadFailedOne": "could not be uploaded",
+      "uploadFailed_one": "{{count}} photo could not be uploaded",
+      "uploadFailed_other": "{{count}} photos could not be uploaded",
+      "criteriaTitle": "Rate each criterion",
+      "overall": "Overall",
+      "overallHint": "The overall score is calculated automatically from the weight of each criterion; you need to rate every criterion.",
+      "notRated": "Not rated",
+      "shareTitle": "Share your experience",
+      "titleLabel": "Title",
+      "optional": "(optional)",
+      "titlePlaceholder": "E.g. Clean room, lovely staff",
+      "contentLabel": "Your review",
+      "contentPlaceholder": "Rooms, location, service, breakfast… what did you enjoy or what could be improved?",
+      "contentMin": "At least {{min}} characters.",
+      "publicNotice": "Your review is published right away on the hotel page with your shortened name (e.g. “Nguyen Van A.”). The hotel cannot hide reviews; only a StayReco manager hides a review that breaks the rules after it is reported.",
+      "editUntil": " You can edit it until {{date}}.",
+      "errorTitle": "Review not sent",
+      "uploading": "Uploading photo {{current}}/{{total}}…",
+      "saveEdit": "Save changes",
+      "submit": "Submit review"
+    },
+    "summary": {
+      "hidden": "Hidden after being reported",
+      "photoAlt": "Photo in your review",
+      "writtenAt": "Written {{date}}"
+    },
+    "breadcrumb": {
+      "account": "Account",
+      "myTrips": "My trips",
+      "detailCode": "Details #{{code}}",
+      "detail": "Details",
+      "yourReview": "Your review",
+      "write": "Write a review"
+    },
+    "loading": "Loading the review page…",
+    "error": {
+      "title": "Could not open the review page",
+      "fallback": "Could not load the trip details or the rating criteria."
+    },
+    "heading": {
+      "edit": "Edit review",
+      "yours": "Your review",
+      "new": "Review your stay"
+    },
+    "intro": "Share your real experience at {{hotel}} to help other travellers choose the right place to stay.",
+    "editClosed": "The editing period has ended. Your review is kept as shown below.",
+    "backToBooking": "Back to booking details",
+    "aside": {
+      "verified": "Verified stay",
+      "nights_one": "{{count}} night",
+      "nights_other": "{{count}} nights",
+      "bookingCode": "Booking code:",
+      "deadline": "Review deadline:",
+      "policy": "Only guests who completed their stay can review, one review per trip."
+    }
+  }
+}

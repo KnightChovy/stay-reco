@@ -1,0 +1,174 @@
+{
+  "errors": {
+    "aiUnavailable": "Trợ lý AI đang tạm nghỉ. Bạn vẫn có thể tìm và đặt phòng như bình thường.",
+    "budgetExceeded": "Bạn đã dùng hết lượt trò chuyện với trợ lý trong tháng này. Lượt mới có vào đầu tháng sau.",
+    "refused": "Trợ lý không trả lời được câu này. Bạn thử hỏi theo cách khác nhé.",
+    "conversationNotFound": "Không tìm thấy cuộc trò chuyện này. Hãy bắt đầu cuộc trò chuyện mới.",
+    "proposalInvalid": "Đề xuất này đã được đặt hoặc đã hết hạn (30 phút). Nhắn trợ lý báo giá lại nhé.",
+    "proposalNotFound": "Không tìm thấy đề xuất đặt phòng này.",
+    "priceChanged": "Giá phòng vừa thay đổi. Nhắn trợ lý báo giá lại để xem giá mới.",
+    "statusConflict": "Cuộc trò chuyện này đã được chuyển cho nhân viên hoặc đã kết thúc. Bạn có thể bắt đầu cuộc trò chuyện mới.",
+    "needHotel": "Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi bấm “Gặp nhân viên”.",
+    "invalid": "Thông tin gửi đi chưa hợp lệ.",
+    "soldOut": "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.",
+    "timeout": "Trợ lý trả lời quá lâu. Tin nhắn chưa được lưu, bạn gửi lại nhé.",
+    "sendFailed": "Không gửi được tin nhắn. Tin nhắn chưa được lưu, bạn gửi lại nhé."
+  },
+  "speech": {
+    "noService": "Không nhận được giọng nói. Chỉ Chrome và Edge có dịch vụ nhận dạng giọng nói; Opera, Brave, Cốc Cốc hay Firefox thì chưa, bạn hãy mở trang bằng Chrome hoặc Edge.",
+    "noSpeech": "Không nghe thấy tiếng nói, bạn kiểm tra micro rồi thử lại nhé.",
+    "blocked": "Micro đang bị chặn: bấm biểu tượng ổ khoá trên thanh địa chỉ và cho phép micro."
+  },
+  "suggestions": {
+    "title": "Gợi ý câu hỏi nhanh:",
+    "vegBuffet": "Có buffet chay không?",
+    "airportShuttle": "Khách sạn có xe đưa đón sân bay?",
+    "dragonBridge": "Cách Cầu Rồng bao xa?"
+  },
+  "voice": {
+    "stop": "Dừng nghe",
+    "speak": "Nói câu hỏi"
+  },
+  "page": {
+    "opening": "Đang mở trợ lý…"
+  },
+  "hotels": {
+    "listLabel": "Khách sạn trợ lý gợi ý",
+    "view": "Xem {{name}}",
+    "stars": "{{count}} sao",
+    "nights": "{{count}} đêm",
+    "from": "Từ {{price}}",
+    "perNight": "mỗi đêm",
+    "priceByDate": "Xem giá theo ngày",
+    "book": "Đặt phòng này",
+    "showMore": "Xem thêm {{count}} khách sạn"
+  },
+  "proposal": {
+    "title": "Đề xuất đặt phòng",
+    "booked": "Đã đặt",
+    "expired": "Đã hết hạn",
+    "holdUntil": "Giữ giá đến",
+    "guests": "{{count}} khách",
+    "freeCancelUntil": "Huỷ miễn phí đến {{date}}",
+    "noFreeCancel": "Không huỷ miễn phí",
+    "points": "{{points}} điểm StayMiles",
+    "total": "Tổng tiền",
+    "expiredHint": "Đề xuất chỉ giữ giá 30 phút. Nhắn trợ lý “báo giá lại” để có đề xuất mới.",
+    "confirm": "Xác nhận đặt phòng",
+    "afterConfirm": "Sau khi xác nhận, mã QR chuyển khoản hiện ngay tại đây; phòng được giữ 15 phút."
+  },
+  "viewBooking": "Xem đơn đặt phòng",
+  "payment": {
+    "loading": "Đang tải thông tin thanh toán…",
+    "paid": "Đã thanh toán. Mã đặt phòng {{code}}.",
+    "transferBefore": "Chuyển khoản trước {{time}} để giữ phòng",
+    "qrAlt": "Mã QR chuyển khoản {{amount}}",
+    "bank": "Ngân hàng",
+    "accountNumber": "Số tài khoản",
+    "accountName": "Chủ tài khoản",
+    "amount": "Số tiền",
+    "content": "Nội dung",
+    "walletHint": "Ví của bạn có <b>{{balance}}</b>. Muốn dùng ví: chỉ chuyển <b>{{amount}}</b> với cùng nội dung, số này được nạp vào ví rồi ví tự trả trọn đơn. Mã QR nạp ví ở trang thanh toán đầy đủ.",
+    "payWithWallet": "Trả bằng ví ({{balance}})",
+    "walletFailed": "Không trả được bằng ví. Vui lòng chuyển khoản.",
+    "openFull": "Mở trang thanh toán đầy đủ"
+  },
+  "cancel": {
+    "title": "Đề xuất huỷ phòng",
+    "refundPending": "Chờ khách sạn duyệt hoàn tiền",
+    "cancelled": "Đã huỷ",
+    "paid": "Đã thanh toán",
+    "fee": "Phí huỷ",
+    "free": "Miễn phí",
+    "refund": "Được hoàn về ví",
+    "refundAfterApproval": "Tiền hoàn về ví StayReco sau khi khách sạn duyệt yêu cầu. Phòng vẫn giữ cho bạn tới lúc đó.",
+    "refundNow": "Tiền hoàn về ví StayReco ngay khi huỷ.",
+    "noRefund": "Theo chính sách huỷ, đơn này không được hoàn tiền.",
+    "freeUntil": "Huỷ miễn phí đến {{date}}.",
+    "expiredHint": "Đề xuất chỉ có hiệu lực 30 phút. Nhắn trợ lý “huỷ lại đơn {{code}}” để tính lại.",
+    "confirm": "Xác nhận huỷ"
+  },
+  "staff": "Nhân viên khách sạn",
+  "sources": "Theo:",
+  "replySuggestions": "Gợi ý trả lời",
+  "send": {
+    "bookHotel": "Mình muốn đặt phòng ở {{name}}",
+    "trip": "Mình muốn ở {{destination}} từ {{checkIn}} đến {{checkOut}}, {{guests}} khách, {{rooms}} phòng."
+  },
+  "feedback": {
+    "up": "Câu trả lời hữu ích",
+    "down": "Câu trả lời chưa tốt",
+    "thanks": "Cảm ơn bạn đã góp ý"
+  },
+  "trip": {
+    "submit": "Gửi cho trợ lý"
+  },
+  "thinking": "Trợ lý đang suy nghĩ…",
+  "welcome": {
+    "starters": {
+      "daNangWeekend": "Tìm khách sạn ở Đà Nẵng cho 2 người cuối tuần này",
+      "matchTaste": "Gợi ý chỗ nghỉ hợp với sở thích của tôi",
+      "beachPool": "Khách sạn gần biển, có hồ bơi, dưới 2 triệu / đêm",
+      "haNoiBooking": "Đặt giúp tôi 1 phòng ở Hà Nội từ thứ Sáu đến Chủ nhật"
+    },
+    "hello": "Xin chào!",
+    "helloName": "Xin chào {{name}}!",
+    "intro": "Mình là trợ lý đặt phòng của StayReco: tìm phòng còn trống, so sánh giá và chuẩn bị đơn đặt cho bạn.",
+    "note": "Trợ lý không tự đặt phòng: bạn luôn là người bấm xác nhận."
+  },
+  "composer": {
+    "label": "Tin nhắn cho trợ lý",
+    "listening": "Đang nghe, bạn nói đi…",
+    "toStaff": "Nhắn cho nhân viên khách sạn…",
+    "toAssistant": "Nhắn cho trợ lý…",
+    "send": "Gửi tin nhắn",
+    "staffHint": "Nhân viên khách sạn sẽ trả lời tại đây; tin mới tự hiện.",
+    "aiHint": "Trợ lý AI có thể nhầm. Hãy kiểm tra giá và ngày trước khi xác nhận."
+  },
+  "list": {
+    "new": "Cuộc trò chuyện mới",
+    "loading": "Đang tải lịch sử…",
+    "empty": "Chưa có cuộc trò chuyện nào.",
+    "label": "Các cuộc trò chuyện",
+    "assistantName": "Trợ lý AI StayReco",
+    "escalated": "Đang gặp nhân viên",
+    "closed": "Đã kết thúc"
+  },
+  "chat": {
+    "loginTitle": "Đăng nhập để trò chuyện với trợ lý",
+    "loginBody": "Trợ lý tìm phòng còn trống, so giá và chuẩn bị đơn đặt theo sở thích của bạn, rồi lưu lại lịch sử trò chuyện.",
+    "login": "Đăng nhập",
+    "customersOnly": "Trợ lý đặt phòng dành cho tài khoản khách hàng.",
+    "sending": "Đang gửi…",
+    "handledBy": "{{name}} đang hỗ trợ bạn",
+    "waitingStaff": "Đang chờ nhân viên {{hotel}}",
+    "hotelFallback": "khách sạn",
+    "ended": "Cuộc trò chuyện đã kết thúc",
+    "opening": "Đang mở cuộc trò chuyện…",
+    "openFailed": "Không mở được cuộc trò chuyện này.",
+    "retry": "Thử lại",
+    "hideNoticeLabel": "Ẩn thông báo",
+    "hideNotice": "Ẩn",
+    "withStaffNamed": "Bạn đang trò chuyện với {{name}} ({{hotel}}). Trợ lý AI tạm dừng.",
+    "handedOver": "Đã chuyển cho nhân viên {{hotel}}. Tin nhắn của bạn sẽ được trả lời sớm.",
+    "staffEnded": "Nhân viên đã kết thúc cuộc trò chuyện này.",
+    "off": "Trợ lý đang tạm nghỉ.",
+    "manualSearch": "Tìm phòng thủ công",
+    "subtitlePanel": "Tìm phòng · so giá · đặt phòng",
+    "subtitlePage": "Tìm phòng · so giá · chuẩn bị đơn đặt",
+    "backToChat": "Quay lại cuộc trò chuyện",
+    "history": "Lịch sử trò chuyện",
+    "fullScreen": "Mở toàn màn hình",
+    "chats": "Trò chuyện",
+    "close": "Đóng",
+    "panelLabel": "Chat với Trợ lý AI StayReco",
+    "closePanel": "Đóng khung chat"
+  },
+  "staffButton": {
+    "label": "Gặp nhân viên",
+    "forHotel": "Gặp nhân viên {{hotel}}",
+    "title": "Gặp nhân viên khách sạn",
+    "empty": "Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi chọn khách sạn để gặp nhân viên.",
+    "pick": "Gặp nhân viên của khách sạn"
+  }
+}

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useDebounce } from '@/hooks/use-debounce';
 import { cn } from '@/lib/utils';
+import i18n from '@/i18n';
 
 import { DateRangeFilter } from './date-range-filter';
 import {
@@ -48,7 +49,7 @@ export default function AppFilter({
   filters = [],
   initialValues = {},
   initialSearch = '',
-  searchPlaceholder = 'Tìm kiếm...',
+  searchPlaceholder = i18n.t('common:filter.searchPlaceholder'),
   showSearch = true,
   variant = 'toolbar',
   debounceMs = 400,
@@ -92,7 +93,7 @@ export default function AppFilter({
           : 'rounded-none border-0 bg-transparent p-0 shadow-none',
         className,
       )}
-      aria-label="Bộ lọc dữ liệu"
+      aria-label={i18n.t('common:filter.label')}
     >
       {showSearch && (
         <SearchFilter
@@ -156,7 +157,7 @@ export default function AppFilter({
             className="h-9 rounded-lg px-2.5 text-xs text-muted-foreground"
           >
             <X className="size-4" aria-hidden="true" />
-            Xóa bộ lọc
+            {i18n.t('common:filter.clear')}
             {activeFilterCount > 0 && (
               <Badge variant="secondary">{activeFilterCount}</Badge>
             )}
@@ -167,7 +168,7 @@ export default function AppFilter({
       {filters.length > 0 && (
         <p className="sr-only" aria-live="polite">
           <SlidersHorizontal aria-hidden="true" />
-          {activeFilterCount} bộ lọc đang được áp dụng
+          {i18n.t('common:filter.activeCount', { count: activeFilterCount })}
         </p>
       )}
     </section>
