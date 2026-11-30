@@ -185,6 +185,11 @@ export const platformOverviewResponseSchema = z
           oldestRequestedAt: isoDateTime().nullable(),
         }),
         contentReports: z.object({ open: z.number().int(), oldestCreatedAt: isoDateTime().nullable() }),
+        disputes: z.object({
+          open: z.number().int(),
+          overdue: z.number().int().describe('Still open 5 working days after the report.'),
+          oldestCreatedAt: isoDateTime().nullable(),
+        }),
         complianceCases: z.object({ open: z.number().int(), critical: z.number().int() }),
         suspensionRequests: z.object({ pending: z.number().int() }),
       })

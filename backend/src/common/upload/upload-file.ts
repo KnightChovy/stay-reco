@@ -31,7 +31,7 @@ const invalidFile = (message: string) =>
  * The client's Content-Type and file name can be anything, so the type is read from the file's first bytes.
  * Only the formats in UPLOAD_RULES are recognized.
  */
-function sniffMimeType(file: Buffer): string | null {
+export function sniffMimeType(file: Buffer): string | null {
   const ascii = (start: number, end: number) =>
     file.subarray(start, end).toString('ascii');
   if (file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff) {

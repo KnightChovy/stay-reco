@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
 import { useActionItems } from '@/features/staff/api/staff-queries';
+import { AlertsQueue } from '@/features/staff/alerts/AlertsQueue';
 import { formatCalendarDate, formatDateTime } from '@/features/staff/lib/labels';
 import {
   useMarkAllNotificationsRead,
@@ -203,8 +204,11 @@ export default function StaffAlertsPage() {
     <div className="mx-auto w-full max-w-4xl space-y-6 font-sans antialiased text-foreground">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-primary">Thông báo & cảnh báo</h1>
-        <p className="text-sm text-muted-foreground">Việc đang chờ lễ tân và thông báo gửi cho tài khoản của bạn.</p>
+        <p className="text-sm text-muted-foreground">
+          Cảnh báo bất thường do hệ thống phát hiện, việc đang chờ lễ tân và thông báo gửi cho tài khoản của bạn.
+        </p>
       </header>
+      {hotel && <AlertsQueue hotelId={hotel.summary.id} />}
       {hotel && <ActionItemsSection hotelId={hotel.summary.id} />}
       <NotificationsSection />
     </div>

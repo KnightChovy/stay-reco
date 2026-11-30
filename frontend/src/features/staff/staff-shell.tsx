@@ -24,6 +24,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useActionItems } from './api/staff-queries';
+import { useAlertSettings } from './api/care-queries';
 import { useWaitingCount } from './api/inbox-queries';
 import { useStaffHotel } from './components/StaffHotelProvider';
 import { hotelStatusLabels } from './lib/labels';
@@ -52,6 +53,8 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
   const { hotel } = useStaffHotel();
   const actionItems = useActionItems(hotel?.summary.id);
   const unread = useUnreadNotificationCount();
+  // Alerts the detection job raised and nobody closed yet (3.8.4); staff without the permission get 403 and no badge.
+  const alertCounts = useAlertSettings(hotel?.summary.id);
   // Conversations waiting for someone to take them; nothing for staff without CUSTOMER_CARE (403).
   const waitingChats = useWaitingCount(hotel?.summary.id);
   const countOf = (type: string) => actionItems.data?.items.find((item) => item.type === type)?.count;
@@ -60,7 +63,8 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
     '/staff/refunds': countOf('REFUND_REQUESTS_PENDING'),
     '/staff/check-out': countOf('OVERDUE_CHECKOUTS'),
     '/staff/bookings': countOf('CHANGE_REQUESTS_PENDING'),
-    '/staff/alerts': unread.data || undefined,
+    '/staff/alerts':
+      (alertCounts.data ? alertCounts.data.open + alertCounts.data.inProgress : 0) + (unread.data ?? 0) || undefined,
     '/staff/inbox': waitingChats.data || undefined,
   };
   const items = navigation.map((item) => ({

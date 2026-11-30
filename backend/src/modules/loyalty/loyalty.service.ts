@@ -39,6 +39,7 @@ export const LOYALTY_ACTIONS = {
   EARNED: 'LOYALTY_POINTS_EARNED',
   SPENT: 'LOYALTY_POINTS_SPENT',
   REFUNDED: 'LOYALTY_POINTS_REFUNDED',
+  REVOKED: 'LOYALTY_POINTS_REVOKED',
 } as const;
 
 type MovementKind = keyof typeof LOYALTY_ACTIONS;
@@ -343,6 +344,68 @@ export class LoyaltyService {
       bookingId,
     );
     return points;
+  }
+
+  /**
+   * Takes back the points a stay earned on money StayReco later refunded (a dispute decided for the customer): the
+   * same share of the points as of the money paid. Lifetime points and the tier follow; the balance never goes below
+   * zero, so points already spent stay spent. Once per booking (a booking has one dispute). Resolves to the points
+   * taken from the balance.
+   */
+  async revokeEarned(
+    tx: Prisma.TransactionClient,
+    bookingId: string,
+    share: Prisma.Decimal,
+  ): Promise<number> {
+    const inBooking = { contains: `"bookingId":"${bookingId}"` };
+    const earned = await tx.auditLog.findFirst({
+      where: {
+        action: LOYALTY_ACTIONS.EARNED,
+        entityType: ENTITY,
+        newValue: inBooking,
+      },
+    });
+    if (!earned?.customerId || !earned.entityId) return 0;
+    const already = await tx.auditLog.count({
+      where: {
+        action: LOYALTY_ACTIONS.REVOKED,
+        entityType: ENTITY,
+        newValue: inBooking,
+      },
+    });
+    if (already) return 0;
+
+    const points = (JSON.parse(earned.newValue ?? '{}') as { points?: number })
+      .points;
+    const due = Math.round(
+      Prisma.Decimal.min(share, 1)
+        .times(points ?? 0)
+        .toNumber(),
+    );
+    if (due <= 0) return 0;
+    const account = await tx.loyaltyAccount.findUniqueOrThrow({
+      where: { loyaltyAccountId: earned.entityId },
+      select: { pointsBalance: true, lifetimePoints: true },
+    });
+    const taken = Math.min(due, account.pointsBalance);
+    const lifetime = Math.max(account.lifetimePoints - due, 0);
+    await tx.loyaltyAccount.update({
+      where: { loyaltyAccountId: earned.entityId },
+      data: {
+        pointsBalance: { decrement: taken },
+        lifetimePoints: lifetime,
+        tier: tierFor(lifetime),
+      },
+    });
+    await this.record(
+      tx,
+      earned.entityId,
+      earned.customerId,
+      'REVOKED',
+      -taken,
+      bookingId,
+    );
+    return taken;
   }
 
   /** The customer's points movements, newest first, read back from the audit log. */

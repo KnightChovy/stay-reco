@@ -1,4 +1,5 @@
 import { AddOnsModule } from '../add-ons/add-ons.module';
+import { AlertsModule } from '../alerts/alerts.module';
 import { Module, forwardRef } from '@nestjs/common';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { PromotionsModule } from '../promotions/promotions.module';
@@ -12,6 +13,8 @@ import { BookingMailer } from './booking-mailer';
 import { BookingsService } from './bookings.service';
 import { ChangeRequestsController } from './change-requests.controller';
 import { ChangeRequestsService } from './change-requests.service';
+import { DisputesController } from './disputes.controller';
+import { DisputesService } from './disputes.service';
 import { FrontDeskController } from './front-desk.controller';
 import { FrontDeskService } from './front-desk.service';
 import { HoldExpiryService } from './hold-expiry.service';
@@ -31,18 +34,21 @@ import { SettlementService } from './settlement.service';
     PromotionsModule,
     LoyaltyModule,
     AddOnsModule,
+    AlertsModule,
   ],
   controllers: [
     BookingsController,
     HotelBookingsController,
     FrontDeskController,
     ChangeRequestsController,
+    DisputesController,
   ],
   providers: [
     BookingsService,
     BookingCancellationService,
     BookingMailer,
     ChangeRequestsService,
+    DisputesService,
     FrontDeskService,
     HotelBookingsService,
     RefundDecisionsService,

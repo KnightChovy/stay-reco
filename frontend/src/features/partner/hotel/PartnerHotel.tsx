@@ -18,6 +18,7 @@ import {
 import { formatDateTime, hotelStatusLabels } from "../lib/labels";
 import { HotelAddOnsManager } from "./HotelAddOnsManager";
 import { HotelAmenitiesForm } from "./HotelAmenitiesForm";
+import { AlertSettingsForm } from "./AlertSettingsForm";
 import { CancellationPolicyForm } from "./CancellationPolicyForm";
 import { HotelImagesManager } from "./HotelImagesManager";
 import { HotelInfoForm } from "./HotelInfoForm";
@@ -33,6 +34,7 @@ const tabs = [
   { value: "cancellation", label: "Huỷ phòng" },
   { value: "late-checkout", label: "Trả phòng muộn" },
   { value: "add-ons", label: "Dịch vụ thêm" },
+  { value: "alerts", label: "Cảnh báo" },
   { value: "room-config", label: "Cấu hình phòng" },
   { value: "images", label: "Hình ảnh" },
 ] as const;
@@ -140,6 +142,9 @@ function HotelDetail({ hotel }: { hotel: Hotel }) {
           </TabsContent>
           <TabsContent value="add-ons" className="pt-4">
             <HotelAddOnsManager hotelId={hotel.id} />
+          </TabsContent>
+          <TabsContent value="alerts" className="pt-4">
+            <AlertSettingsForm hotelId={hotel.id} />
           </TabsContent>
           <TabsContent value="room-config" className="pt-4">
             <RoomConfigForm hotel={hotel} />

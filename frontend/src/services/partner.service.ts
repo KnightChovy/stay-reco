@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type {
+  RejectRefundInput,
   ActionItemList,
   Amenity,
   AvailabilityDay,
@@ -613,10 +614,10 @@ export async function approveRefund(bookingId: string) {
 }
 
 /** Only for the BR-20 reasons; the reason is emailed to the customer. */
-export async function rejectRefund(bookingId: string, reason: string) {
+export async function rejectRefund(bookingId: string, input: RejectRefundInput) {
   const { data } = await api.post<APIResponse<Booking>>(
     `/bookings/${bookingId}/reject-refund`,
-    { reason },
+    input,
   );
   return data.data;
 }

@@ -8,7 +8,13 @@ import {
   PriceRuleType,
   RoomStatus,
 } from "../enums";
-import { CHANGE_REQUEST_STATUSES } from "../schemas/booking";
+import {
+  CHANGE_REQUEST_STATUSES,
+  DISPUTE_OUTCOMES,
+  DISPUTE_REASONS,
+  DISPUTE_SIDES,
+  DISPUTE_STATUSES,
+} from "../schemas/booking";
 import { bookingAddOnResponseSchema, hotelAddOnResponseSchema } from "./add-on";
 import {
   amenityResponseSchema,
@@ -132,6 +138,93 @@ export const filterSuggestionResponseSchema = z
   })
   .register(responseSchemas, { id: "FilterSuggestion" });
 export type FilterSuggestion = z.infer<typeof filterSuggestionResponseSchema>;
+
+/** One fact the platform holds about a disputed booking, and which side it points to (null: neither). */
+const disputeFactSchema = z.object({
+  text: z.string().describe("In Vietnamese, ready to show."),
+  favours: z.enum(["CUSTOMER", "HOTEL"]).nullable(),
+});
+
+/**
+ * What the platform's own records say about a disputed booking (money-rules §7.4): occupancy that night, the front
+ * desk's lookups, check-in and no-show, the cancellation against the policy, how long the hotel has been silent, and
+ * both sides' past disputes. `suggestion` is the side most facts point to; the manager decides.
+ */
+export const disputeFactsResponseSchema = z
+  .object({
+    lines: z.array(disputeFactSchema),
+    suggestion: z.enum(["CUSTOMER", "HOTEL"]).nullable(),
+  })
+  .register(responseSchemas, { id: "DisputeFacts" });
+export type DisputeFacts = z.infer<typeof disputeFactsResponseSchema>;
+
+/** One proof file of a dispute; open it with `GET /bookings/:id/dispute/evidence/:evidenceId`. */
+export const disputeEvidenceResponseSchema = z
+  .object({
+    id: z.uuid(),
+    side: z.enum(DISPUTE_SIDES).nullable().describe("Null until it is attached to a dispute."),
+    contentType: z.string().describe("image/jpeg, image/png or application/pdf."),
+    sizeBytes: z.number().int(),
+    sha256: z.string().describe("Fingerprint taken at upload: the file the manager opens is the one that was sent."),
+    uploadedAt: isoDateTime(),
+    attachedAt: isoDateTime().nullable().describe("When it was sent with the report, the answer or a supplement."),
+    supplement: z.boolean().describe("Sent when StayReco asked for more, not with the report or the answer."),
+  })
+  .register(responseSchemas, { id: "DisputeEvidence" });
+export type DisputeEvidence = z.infer<typeof disputeEvidenceResponseSchema>;
+
+/** A customer's complaint about a booking and how the platform decided it (money-rules §7.4). */
+export const bookingDisputeResponseSchema = z
+  .object({
+    id: z.uuid(),
+    bookingId: z.uuid(),
+    bookingCode: z.string(),
+    hotelId: z.uuid(),
+    hotelName: z.string(),
+    customerName: z.string(),
+    bookingStatus: z.enum(BookingStatus),
+    checkInDate: z.string(),
+    checkOutDate: z.string(),
+    paid: z.number().describe("What the booking was paid."),
+    refundable: z.number().describe("Paid minus what was already refunded: the most a decision can give back."),
+    reason: z.enum(DISPUTE_REASONS),
+    description: z.string(),
+    hotelResponse: z.string().nullable(),
+    hotelRespondedAt: isoDateTime().nullable(),
+    status: z.enum(DISPUTE_STATUSES),
+    refundAmount: z.number().nullable(),
+    outcome: z
+      .enum(DISPUTE_OUTCOMES)
+      .nullable()
+      .describe("A no-show decided for the customer: the guest stayed, or was turned away."),
+    resolutionNote: z.string().nullable(),
+    createdAt: isoDateTime(),
+    resolvedAt: isoDateTime().nullable(),
+    decideBy: isoDateTime().describe("StayReco decides by then: 5 working days after the report."),
+    overdueDays: z
+      .number()
+      .int()
+      .describe("Days past `decideBy` while still open, read when the response was made; 0 otherwise."),
+    evidence: z
+      .array(disputeEvidenceResponseSchema)
+      .describe("Every file for a platform manager; each side sees only its own."),
+    evidenceRequest: z
+      .object({
+        from: z.enum(DISPUTE_SIDES),
+        note: z.string(),
+        requestedAt: isoDateTime(),
+        dueAt: isoDateTime().describe("48 hours later: past it, the silence counts against that side."),
+      })
+      .nullable()
+      .describe("More evidence a platform manager asked for and has not received yet."),
+    customerAddendum: z.string().nullable().describe("What the customer added when asked, each entry with its time."),
+    hotelAddendum: z.string().nullable().describe("What the hotel added when asked, each entry with its time."),
+    facts: disputeFactsResponseSchema
+      .nullable()
+      .describe("For platform managers only (null for the customer and the hotel): what the records say."),
+  })
+  .register(responseSchemas, { id: "BookingDispute" });
+export type BookingDispute = z.infer<typeof bookingDisputeResponseSchema>;
 
 const nightlyPriceResponseSchema = z.object({
   date: calendarDate(),

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  DISPUTE_LIMITS,
   placeKey,
   type PlatformHotelListQuery,
   type PlatformHotelRow,
@@ -57,7 +58,7 @@ export class PlatformOpsService {
     const previous = previousPeriod(period);
     const [cs, ce] = bounds(period);
     const [ps, pe] = bounds(previous);
-    const [revenue, [counts], payouts, [queue]] = await Promise.all([
+    const [revenue, [counts], payouts, [queue], disputes] = await Promise.all([
       this.money.revenue(
         { from: period.from, to: period.to, granularity: 'month' },
         now,
@@ -117,6 +118,11 @@ export class PlatformOpsService {
           (SELECT count(*) FROM policy_violation
             WHERE status IN ('OPEN', 'INVESTIGATING') AND severity = 'CRITICAL')::int AS critical,
           (SELECT count(*) FROM policy_violation p WHERE ${latestSuspensionSql} = 'SUSPENSION_REQUESTED')::int AS suspensions`,
+      this.prisma.bookingDispute.findMany({
+        where: { status: 'OPEN' },
+        select: { createdAt: true },
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
 
     return {
@@ -152,6 +158,15 @@ export class PlatformOpsService {
         contentReports: {
           open: queue.reports,
           oldestCreatedAt: iso(queue.oldestReport),
+        },
+        disputes: {
+          open: disputes.length,
+          overdue: disputes.filter(
+            (d) =>
+              now >
+              payoutDueBy(d.createdAt, DISPUTE_LIMITS.decisionWorkingDays),
+          ).length,
+          oldestCreatedAt: iso(disputes[0]?.createdAt ?? null),
         },
         complianceCases: { open: queue.cases, critical: queue.critical },
         suspensionRequests: { pending: queue.suspensions },

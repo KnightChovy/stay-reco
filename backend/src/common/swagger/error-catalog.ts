@@ -230,6 +230,24 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: 'The refund is not pending',
   },
+  DISPUTE_NOT_ALLOWED: {
+    status: 409,
+    description:
+      'The booking cannot be disputed now: wrong status, not paid, a refund still waiting, before the check-in date without a refused refund, or more than 7 days after the check-out date',
+  },
+  DISPUTE_EXISTS: {
+    status: 409,
+    description: 'The booking already has a dispute (one per booking)',
+  },
+  DISPUTE_NOT_FOUND: {
+    status: 404,
+    description: 'No such dispute, or the booking has none',
+  },
+  DISPUTE_STATUS_CONFLICT: {
+    status: 409,
+    description:
+      'The dispute is already decided, or the hotel has already answered it',
+  },
   VOUCHER_INVALID: {
     status: 400,
     description: 'The voucher QR token was edited or is not a StayReco voucher',
@@ -363,6 +381,27 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
   AI_REFUSED: {
     status: 403,
     description: 'The model declined to write what was asked for',
+  },
+  AI_LIMIT_REACHED: {
+    status: 429,
+    description:
+      "The admin's limit on assistant messages per day was reached; it resets at midnight (Vietnam)",
+  },
+  AI_BLOCKED_CONTENT: {
+    status: 400,
+    description: 'The message holds a word the admin blocked for the assistant',
+  },
+  KNOWLEDGE_ARTICLE_NOT_FOUND: {
+    status: 404,
+    description: 'No knowledge article (or category) with this id',
+  },
+  ALERT_NOT_FOUND: {
+    status: 404,
+    description: 'No alert with this id at a hotel you can see',
+  },
+  ALERT_STATUS_CONFLICT: {
+    status: 409,
+    description: 'The alert was taken by someone else, or is already closed',
   },
   CONVERSATION_NOT_FOUND: {
     status: 404,

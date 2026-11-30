@@ -17,6 +17,8 @@ export interface MessageMeta {
   suggestions?: string[];
   askTrip?: AssistantMessage['askTrip'];
   feedback?: AssistantMessage['feedback'];
+  /** Knowledge the answer was written from (search_knowledge). */
+  sources?: AssistantMessage['sources'];
   /** On a `STAFF` message: who wrote it. No column, since the conversation keeps only who holds it now. */
   staff?: { id: string; name: string };
   /** On the `SYSTEM` note of a hand-over: to which hotel, why, and who asked (the customer or the assistant). */
@@ -59,6 +61,7 @@ export function toMessage(m: {
     askTrip: meta.askTrip ?? null,
     feedback: meta.feedback ?? null,
     author: m.role === 'STAFF' ? (meta.staff?.name ?? null) : null,
+    sources: meta.sources ?? [],
     createdAt: m.createdAt.toISOString(),
   };
 }

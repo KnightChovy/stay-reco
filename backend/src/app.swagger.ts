@@ -27,6 +27,10 @@ const TAGS: [name: string, description: string][] = [
     'Bookings with a 15-minute hold, payment details and the booking page. Guide: docs/api/customer.md#bookings',
   ],
   [
+    'disputes',
+    'Booking disputes: the customer reports a hotel fault, the hotel answers, a platform manager decides and may refund from the hotel wallet. Guide: docs/api/manager.md#disputes, rules: docs/money-rules.md (7.4)',
+  ],
+  [
     'front-desk',
     'Booking lookup, room assignment and check-in by the front desk. Guide: docs/api/staff.md#front-desk-phase-3',
   ],
@@ -85,6 +89,10 @@ const TAGS: [name: string, description: string][] = [
   [
     'assistant',
     'The customer chat assistant: searches, recommends and proposes bookings the customer confirms with one click. Guide: docs/api/assistant.md',
+  ],
+  [
+    'alerts',
+    'Unusual bookings, repeated unpaid holds, low reviews and negative wallets raised by the detection job (SRS 3.8.4-3.8.5), taken and closed with a note by staff. Guide: docs/api/partner.md#alerts',
   ],
   [
     'onboarding',

@@ -20,6 +20,7 @@ export const LOYALTY_ENTRY_LABELS: Record<LoyaltyEntry["kind"], string> = {
   EARNED: "Tích điểm sau kỳ nghỉ",
   SPENT: "Dùng điểm khi đặt phòng",
   REFUNDED: "Hoàn điểm do đơn không diễn ra",
+  REVOKED: "Thu lại điểm do đơn được hoàn tiền",
 };
 
 export const WALLET_TXN_LABELS: Record<WalletTxnType, string> = {

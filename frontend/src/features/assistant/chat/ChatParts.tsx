@@ -8,6 +8,7 @@ import { vi } from "date-fns/locale";
 import {
   ArrowUpRight,
   BedDouble,
+  BookOpen,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -537,6 +538,12 @@ export function MessageRow({
           <div className="w-fit max-w-[92%] rounded-2xl rounded-bl-md bg-card px-3.5 py-2.5 text-sm leading-relaxed text-foreground shadow-xs ring-1 ring-border">
             <ChatMarkdown content={message.content} />
           </div>
+        )}
+        {message.sources.length > 0 && (
+          <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <BookOpen className="size-3.5 shrink-0" aria-hidden />
+            Theo: {message.sources.map((s) => s.title).join(" · ")}
+          </p>
         )}
         <HotelCards
           hotels={message.hotels}

@@ -104,7 +104,9 @@ The assistant chat has no spend cap unless `AI_ASSISTANT_MONTHLY_BUDGET_USD` is 
 | `MESSAGE_NOT_FOUND` (404) | Feedback on a message that is not an answer of the assistant in this conversation |
 | `BOOKING_PROPOSAL_NOT_FOUND` (404) | No booking or cancellation proposal with this id in the conversation |
 | `BOOKING_PROPOSAL_INVALID` (409) | Already confirmed, or expired (both kinds of proposal) |
-| `AI_UNAVAILABLE` (503), `AI_BUDGET_EXCEEDED` (403), `AI_REFUSED` (403) | The model is off, the budget is used up, or the model declined |
+| `AI_UNAVAILABLE` (503), `AI_BUDGET_EXCEEDED` (403), `AI_REFUSED` (403) | The model is off (no key, or the admin switched the assistant off), the budget is used up, or the model declined |
+| `AI_LIMIT_REACHED` (429) | The customer sent the admin's daily number of messages; it resets at midnight, Vietnam time |
+| `AI_BLOCKED_CONTENT` (400) | The message holds a word the admin blocked (case and accents ignored); the model is not called |
 | `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `BOOKING_PRICE_CHANGED`, `VOUCHER_*` | From the booking, on confirm |
 | `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED` | From the cancellation, on confirm |
 | `CONVERSATION_STATUS_CONFLICT` (409) | Writing to a `CLOSED` conversation, or handing over one that is not `OPEN` |
@@ -154,6 +156,7 @@ The model is given ten tools, all read-only but the hand-over, each going throug
 | `my_bookings` | The customer's bookings by tab or all: code, hotel, dates, status, payment status, total | `GET /me/bookings` |
 | `propose_cancellation` | Prices cancelling one of the customer's bookings, found by its code among their own; makes the cancellation proposal | `GET /bookings/:id/cancellation-quote` |
 | `escalate_to_staff` | Hands the conversation to one hotel's staff (a hotel of the conversation or of the customer's bookings) with a one-line reason; done when the turn is stored, so a failed turn hands nothing over | `POST /conversations/:id/escalate` |
+| `search_knowledge` | Passages of the knowledge base (SRS 3.4.5): the platform's articles (policies, payment, wallet, StayMiles, disputes) and, with `hotelId`, that hotel's description and room types; by meaning (pgvector) when the model is reachable, else by words. The answer's `sources` list what was used. While the admin keeps `groundedAnswers` on, the instructions require it for any policy question | `GET /admin/knowledge/search` |
 
 Every call is logged in `ai_function_call` (arguments, result, duration) against the reply it led to, and every model call in `ai_usage` against the customer.
 

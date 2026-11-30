@@ -17,6 +17,7 @@ import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '../../generated/prisma/client';
 import { todayInVietnam } from '../../common/http/calendar-date';
 import { PrismaService } from '../../prisma/prisma.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
 import { BookingCancellationService } from '../bookings/booking-cancellation.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -54,6 +55,11 @@ export interface TurnState {
   askTrip: AssistantMessage['askTrip'];
   /** The conversation of this turn; null on its first message. */
   conversationId: string | null;
+  /** Knowledge the answer was written from (search_knowledge), shown as its sources. */
+  sources: Map<
+    string,
+    { title: string; sourceType: 'ARTICLE' | 'HOTEL' | 'ROOM_TYPE' }
+  >;
   /** Hand the conversation to this hotel's staff once the turn is stored (`escalate_to_staff`). */
   escalate: {
     hotelId: string;
@@ -285,6 +291,31 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
 ];
 
+/**
+ * The knowledge tool (SRS 3.4.5): passages of the platform's articles (policies, payment, wallet, StayMiles,
+ * disputes) and, with a hotel, that hotel's own description and room types, found by meaning in pgvector.
+ */
+export const KNOWLEDGE_TOOL: FunctionDeclaration = {
+  name: 'search_knowledge',
+  description:
+    'Tìm trong kho tri thức của StayReco: chính sách đặt, huỷ, hoàn tiền, thanh toán, ví, StayMiles, voucher, nhận/trả phòng, khiếu nại; và mô tả, tiện nghi, giờ nhận/trả phòng của một khách sạn khi truyền hotelId. Trả về các đoạn văn kèm tiêu đề nguồn.',
+  parametersJsonSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Câu hỏi của khách, viết lại ngắn gọn bằng tiếng Việt.',
+      },
+      hotelId: {
+        type: 'string',
+        description:
+          'Khách sạn đang nói tới (nếu có), để tìm cả mô tả và phòng của khách sạn đó.',
+      },
+    },
+    required: ['query'],
+  },
+};
+
 type Args = Record<string, unknown>;
 
 @Injectable()
@@ -300,6 +331,7 @@ export class AssistantTools {
     private readonly bookings: BookingsService,
     private readonly cancellations: BookingCancellationService,
     private readonly handoff: HandoffService,
+    private readonly knowledge: KnowledgeService,
   ) {}
 
   /** Runs one call. Errors become a result the model can read and explain, never an exception for the customer. */
@@ -329,6 +361,8 @@ export class AssistantTools {
           return await this.myBookings(args, customer);
         case 'propose_cancellation':
           return await this.proposeCancellation(args, customer, state);
+        case 'search_knowledge':
+          return await this.searchKnowledge(args, state);
         case 'escalate_to_staff':
           return await this.escalateToStaff(args, customer, state);
         default:
@@ -350,6 +384,30 @@ export class AssistantTools {
       }
       throw err;
     }
+  }
+
+  /** Passages of the knowledge base (3.4.5); what was used is kept to show as the answer's sources. */
+  private async searchKnowledge(args: Args, state: TurnState) {
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (!query) return { error: 'Cần query' };
+    const hits = await this.knowledge.search(query, {
+      hotelId: typeof args.hotelId === 'string' ? args.hotelId : null,
+    });
+    for (const h of hits) {
+      state.sources.set(`${h.sourceType}:${h.sourceId}`, {
+        title: h.title,
+        sourceType: h.sourceType,
+      });
+    }
+    return hits.length
+      ? {
+          passages: hits.map((h) => ({ source: h.title, text: h.text })),
+          note: 'Chỉ trả lời theo các đoạn này. Không có ý nào khớp câu hỏi thì nói là chưa chắc.',
+        }
+      : {
+          passages: [],
+          note: 'Không tìm thấy. Nói thật là chưa có thông tin.',
+        };
   }
 
   private async searchHotels(

@@ -26,6 +26,7 @@ import { toNumber } from '../../common/http/decimal';
 import { pageArgs } from '../../common/http/pagination';
 import type { Env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
+import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { round1, starBucket, weightedAverage } from './rating';
@@ -67,6 +68,7 @@ export class ReviewsService {
     private readonly config: ConfigService<Env, true>,
     private readonly access: HotelAccessService,
     private readonly audit: AuditService,
+    private readonly alerts: AlertDetectionService,
   ) {}
 
   /** The criteria a guest scores, heaviest first so the review screen can show them in that order. */
@@ -231,6 +233,8 @@ export class ReviewsService {
       hotelId,
       overallRating: toNumber(review.overallRating),
     });
+    // A review below the hotel's threshold raises an alert (3.8.5).
+    await this.alerts.afterReview(review.reviewId);
     return toReview(review);
   }
 

@@ -384,6 +384,9 @@ export const assistantMessageResponseSchema = z
       .string()
       .nullable()
       .describe("The name of the hotel staff member who wrote a `STAFF` message; null on every other message."),
+    sources: z
+      .array(z.object({ title: z.string(), sourceType: z.enum(["ARTICLE", "HOTEL", "ROOM_TYPE"]) }))
+      .describe("Knowledge the answer was written from (search_knowledge, SRS 3.4.5); empty when none."),
     createdAt: isoDateTime(),
   })
   .register(responseSchemas, { id: "AssistantMessage" });

@@ -13,7 +13,7 @@ const DAY = 86_400_000;
  * Settlement (BR-22, decisions O7–O8, money-rules §5.4): `WALLET_HOLD_DAYS` after the commission of a check-out or
  * no-show, or after a cancellation that left the hotel money as the fee, the hotel's net amount of the booking
  * (payment − commission − refund) moves from pending to available as a pair of SETTLEMENT rows. Runs every hour; the
- * idempotency keys write it once even when two runs overlap.
+ * idempotency keys write it once even when two runs overlap. A booking with an open dispute waits until it is decided.
  */
 @Injectable()
 export class SettlementService extends PeriodicJob {
@@ -40,6 +40,8 @@ export class SettlementService extends PeriodicJob {
         AND: [
           { walletTransactions: { some: { type: 'BOOKING_PAYMENT' } } },
           { walletTransactions: { none: { type: 'SETTLEMENT' } } },
+          // A customer's dispute holds the money where the platform can still give it back (money-rules §7.4).
+          { NOT: { dispute: { is: { status: 'OPEN' } } } },
         ],
         OR: [
           // Completed stays and no-shows, counted from their commission.
@@ -92,6 +94,8 @@ export class SettlementService extends PeriodicJob {
           _sum: { amount: true },
         });
         const net = _sum.amount ?? new Prisma.Decimal(0);
+        // A dispute decided for the customer may have taken all of it back: nothing left to settle.
+        if (net.isZero()) return false;
         if (!net.gt(0)) {
           // No flow leaves a due booking without money; such a ledger needs a look, not a silent retry.
           this.logger.warn(

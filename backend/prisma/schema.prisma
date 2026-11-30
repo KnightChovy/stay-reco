@@ -333,6 +333,75 @@ enum ViolationSeverity {
   @@map("violation_severity")
 }
 
+/// What the customer reports about a booking (money-rules §7.4).
+enum DisputeReason {
+  /// Arrived and the hotel had no room for the booking.
+  NO_ROOM
+  /// Marked as a no-show although the guest came.
+  WRONG_NO_SHOW
+  /// A refund the policy allowed was refused by the hotel.
+  REFUND_REFUSED
+  OTHER
+
+  @@map("dispute_reason")
+}
+
+/// What the alert detection job looked for (3.8.5).
+enum AlertType {
+  /// Many bookings from one account at the hotel in a short time.
+  BOOKING_BURST
+  /// Holds from one account that expired unpaid, again and again.
+  PAYMENT_FAILURES
+  /// A review below the rating the hotel set as its threshold.
+  LOW_RATING
+  /// The hotel wallet went below zero (a refund decided after settlement).
+  NEGATIVE_BALANCE
+
+  @@map("alert_type")
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+
+  @@map("alert_severity")
+}
+
+enum AlertStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+
+  @@map("alert_status")
+}
+
+enum DisputeSide {
+  CUSTOMER
+  HOTEL
+
+  @@map("dispute_side")
+}
+
+/// How a "marked no-show though I came" dispute ended for the customer: the guest stayed (the record was wrong), or
+/// came and was turned away (the hotel's fault, like no room).
+enum DisputeOutcome {
+  STAYED
+  TURNED_AWAY
+
+  @@map("dispute_outcome")
+}
+
+enum DisputeStatus {
+  OPEN
+  /// The platform found for the customer and refunded from the hotel wallet.
+  RESOLVED_FOR_CUSTOMER
+  /// The platform found for the hotel; nothing moved.
+  RESOLVED_FOR_HOTEL
+
+  @@map("dispute_status")
+}
+
 enum ViolationStatus {
   OPEN
   INVESTIGATING
@@ -477,6 +546,7 @@ model Booking {
   roomCalendars      RoomCalendars[]
   invoice            Invoice?
   walletTransactions WalletTransaction[]
+  dispute            BookingDispute?
   review             Review?
   conversations      Conversation[]
   aiFunctionCalls    AiFunctionCall[]
@@ -509,15 +579,30 @@ model BookingItem {
   @@map("booking_item")
 }
 
+/// One chunk of indexed content (3.4.5): a knowledge article, a hotel or a room type, with its vector. A changed
+/// source has its chunks replaced; a deleted one takes them with it. `embedding` is null while the model is off: the
+/// chunk is still found by words.
 model ContentEmbedding {
   contentEmbeddingId String                      @id @default(dbgenerated("gen_random_uuid()")) @map("content_embedding_id") @db.Uuid
+  /// ARTICLE, HOTEL or ROOM_TYPE.
+  sourceType         String                      @default("ARTICLE") @map("source_type") @db.VarChar(20)
   knowledgeArticleId String?                     @map("knowledge_article_id") @db.Uuid
+  hotelId            String?                     @map("hotel_id") @db.Uuid
+  roomTypeId         String?                     @map("room_type_id") @db.Uuid
+  /// The source's own `updated_at` when it was indexed: newer means stale.
+  sourceUpdatedAt    DateTime?                   @map("source_updated_at") @db.Timestamptz(6)
+  title              String?                     @db.VarChar(255)
   chunkIndex         Int?                        @map("chunk_index")
   chunkText          String                      @map("chunk_text")
   embedding          Unsupported("vector(768)")?
   createdAt          DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
-  knowledgeArticle   KnowledgeArticle?           @relation(fields: [knowledgeArticleId], references: [knowledgeArticleId])
+  knowledgeArticle   KnowledgeArticle?           @relation(fields: [knowledgeArticleId], references: [knowledgeArticleId], onDelete: Cascade)
+  hotel              Hotel?                      @relation(fields: [hotelId], references: [hotelId], onDelete: Cascade)
+  roomType           RoomType?                   @relation(fields: [roomTypeId], references: [roomTypeId], onDelete: Cascade)
 
+  @@index([sourceType, knowledgeArticleId])
+  @@index([hotelId])
+  @@index([roomTypeId])
   @@map("content_embedding")
 }
 
@@ -558,21 +643,22 @@ model ContentSchedule {
 }
 
 model Conversation {
-  conversationId String              @id @default(dbgenerated("gen_random_uuid()")) @map("conversation_id") @db.Uuid
-  customerId     String?             @map("customer_id") @db.Uuid
-  hotelStaffId   String?             @map("hotel_staff_id") @db.Uuid
-  bookingId      String?             @map("booking_id") @db.Uuid
-  hotelId        String?             @map("hotel_id") @db.Uuid
-  channel        ConversationChannel
-  status         ConversationStatus  @default(OPEN)
-  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  customer       Customer?           @relation(fields: [customerId], references: [customerId])
-  hotelStaff     HotelStaff?         @relation(fields: [hotelStaffId], references: [hotelStaffId])
-  booking        Booking?            @relation(fields: [bookingId], references: [bookingId])
-  hotel          Hotel?              @relation(fields: [hotelId], references: [hotelId])
-  messages       Message[]
+  conversationId     String              @id @default(dbgenerated("gen_random_uuid()")) @map("conversation_id") @db.Uuid
+  customerId         String?             @map("customer_id") @db.Uuid
+  hotelStaffId       String?             @map("hotel_staff_id") @db.Uuid
+  bookingId          String?             @map("booking_id") @db.Uuid
+  hotelId            String?             @map("hotel_id") @db.Uuid
+  channel            ConversationChannel
+  status             ConversationStatus  @default(OPEN)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer           Customer?           @relation(fields: [customerId], references: [customerId])
+  hotelStaff         HotelStaff?         @relation(fields: [hotelStaffId], references: [hotelStaffId])
+  booking            Booking?            @relation(fields: [bookingId], references: [bookingId])
+  hotel              Hotel?              @relation(fields: [hotelId], references: [hotelId])
+  messages           Message[]
 
+  @@index([hotelId, updatedAt])
   @@map("conversation")
 }
 
@@ -627,6 +713,8 @@ model Hotel {
   checkInTime          DateTime?                  @map("check_in_time") @db.Time(6)
   checkOutTime         DateTime?                  @map("check_out_time") @db.Time(6)
   status               HotelStatus                @default(DRAFT)
+  /// A review rated below this raises a LOW_RATING alert (3.8.5); the owner sets it.
+  alertRatingThreshold Decimal                    @default(3.0) @map("alert_rating_threshold") @db.Decimal(2, 1)
   createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
   hotelPartner         HotelPartner               @relation(fields: [hotelPartnerId], references: [hotelPartnerId])
@@ -652,7 +740,9 @@ model Hotel {
   hotelImages          HotelImage[]
   addOns               HotelAddOn[]
 
-  aiUsages AiUsage[]
+  aiUsages          AiUsage[]
+  alerts            HotelAlert[]
+  contentEmbeddings ContentEmbedding[]
 
   @@map("hotel")
 }
@@ -956,7 +1046,8 @@ model PlatformManager {
   policyViolations          PolicyViolation[]
   walletTransactions        WalletTransaction[]
 
-  contentReports ContentReport[]
+  bookingDisputes BookingDispute[]
+  contentReports  ContentReport[]
 
   @@map("platform_manager")
 }
@@ -1119,6 +1210,8 @@ model AiUsage {
   cacheReadTokens Int         @default(0) @map("cache_read_tokens")
   /// US dollars, at the model's published rate when the call was made.
   costUsd         Decimal     @map("cost_usd") @db.Decimal(12, 6)
+  /// How long the model took to answer; null on rows written before it was kept.
+  latencyMs       Int?        @map("latency_ms")
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   hotel           Hotel?      @relation(fields: [hotelId], references: [hotelId], onDelete: Cascade)
   customer        Customer?   @relation(fields: [customerId], references: [customerId], onDelete: Cascade)
@@ -1244,15 +1337,15 @@ model RoomImage {
 }
 
 model RoomType {
-  roomTypeId        String            @id @default(dbgenerated("gen_random_uuid()")) @map("room_type_id") @db.Uuid
-  hotelId           String            @map("hotel_id") @db.Uuid
-  name              String            @db.VarChar(100)
+  roomTypeId        String             @id @default(dbgenerated("gen_random_uuid()")) @map("room_type_id") @db.Uuid
+  hotelId           String             @map("hotel_id") @db.Uuid
+  name              String             @db.VarChar(100)
   description       String?
-  maxOccupancy      Int               @map("max_occupancy")
-  baseAreaSqm       Decimal           @map("base_area_sqm") @db.Decimal(6, 2)
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  hotel             Hotel             @relation(fields: [hotelId], references: [hotelId])
+  maxOccupancy      Int                @map("max_occupancy")
+  baseAreaSqm       Decimal            @map("base_area_sqm") @db.Decimal(6, 2)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  hotel             Hotel              @relation(fields: [hotelId], references: [hotelId])
   rooms             Room[]
   prices            Price[]
   roomTypeBeds      RoomTypeBed[]
@@ -1260,6 +1353,7 @@ model RoomType {
   recommendations   Recommendation[]
   bookingItems      BookingItem[]
   roomTypeImages    RoomTypeImage[]
+  contentEmbeddings ContentEmbedding[]
 
   @@map("room_type")
 }
@@ -1347,7 +1441,9 @@ model UserAccount {
   authSessions       AuthSession[]
   verificationTokens VerificationToken[]
 
-  contentReports ContentReport[]
+  contentReports       ContentReport[]
+  takenAlerts          HotelAlert[]    @relation("AlertTaker")
+  resolvedAlerts       HotelAlert[]    @relation("AlertResolver")
 
   @@map("user_account")
 }
@@ -1524,4 +1620,87 @@ model BookingAddOn {
 
   @@index([bookingId])
   @@map("booking_add_on")
+}
+
+/// A customer's complaint about a booking, decided by a platform manager (money-rules §7.4). One per booking. While
+/// it is OPEN the booking is not settled, so the money stays where the platform can still give it back.
+model BookingDispute {
+  disputeId             String            @id @default(dbgenerated("gen_random_uuid()")) @map("dispute_id") @db.Uuid
+  bookingId             String            @unique @map("booking_id") @db.Uuid
+  reason                DisputeReason
+  description           String            @db.VarChar(1000)
+  /// The hotel's side, written once by the owner or staff with REFUND.
+  hotelResponse         String?           @map("hotel_response") @db.VarChar(1000)
+  hotelRespondedAt      DateTime?         @map("hotel_responded_at") @db.Timestamptz(6)
+  status                DisputeStatus     @default(OPEN)
+  /// What the platform gave back to the customer when it found for them.
+  refundAmount          Decimal?          @map("refund_amount") @db.Decimal(14, 2)
+  resolutionNote        String?           @map("resolution_note") @db.VarChar(1000)
+  /// Set when a wrongly marked no-show is decided for the customer.
+  outcome               DisputeOutcome?
+  resolvedById          String?           @map("resolved_by_id") @db.Uuid
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt            DateTime?         @map("resolved_at") @db.Timestamptz(6)
+  booking               Booking           @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+  resolvedBy            PlatformManager?  @relation(fields: [resolvedById], references: [platformManagerId])
+  /// A platform manager asked one side for more evidence; cleared when that side sends it.
+  evidenceRequestedFrom DisputeSide?      @map("evidence_requested_from")
+  evidenceRequestNote   String?           @map("evidence_request_note") @db.VarChar(1000)
+  evidenceRequestedAt   DateTime?         @map("evidence_requested_at") @db.Timestamptz(6)
+  /// What each side added when asked for more, each entry stamped with its time.
+  customerAddendum      String?           @map("customer_addendum") @db.VarChar(4000)
+  hotelAddendum         String?           @map("hotel_addendum") @db.VarChar(4000)
+  evidence              DisputeEvidence[]
+
+  @@index([status, createdAt])
+  @@map("booking_dispute")
+}
+
+/// Something unusual at a hotel, raised by the detection job (3.8.5) for its staff to take and close with a note
+/// (3.8.4, UC42). `dedupeKey` keeps one alert per thing found (the same burst is not raised twice).
+model HotelAlert {
+  alertId        String        @id @default(dbgenerated("gen_random_uuid()")) @map("alert_id") @db.Uuid
+  hotelId        String        @map("hotel_id") @db.Uuid
+  type           AlertType
+  severity       AlertSeverity
+  title          String        @db.VarChar(255)
+  /// What was found, for the screen: ids, counts, the review text...
+  evidence       Json          @db.JsonB
+  dedupeKey      String        @unique @map("dedupe_key") @db.VarChar(200)
+  status         AlertStatus   @default(OPEN)
+  takenById      String?       @map("taken_by_id") @db.Uuid
+  takenAt        DateTime?     @map("taken_at") @db.Timestamptz(6)
+  resolvedById   String?       @map("resolved_by_id") @db.Uuid
+  resolvedAt     DateTime?     @map("resolved_at") @db.Timestamptz(6)
+  resolutionNote String?       @map("resolution_note") @db.VarChar(1000)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  hotel          Hotel         @relation(fields: [hotelId], references: [hotelId], onDelete: Cascade)
+  takenBy        UserAccount?  @relation("AlertTaker", fields: [takenById], references: [userAccountId], onDelete: SetNull)
+  resolvedBy     UserAccount?  @relation("AlertResolver", fields: [resolvedById], references: [userAccountId], onDelete: SetNull)
+
+  @@index([hotelId, status, createdAt])
+  @@map("hotel_alert")
+}
+
+/// A file one side of a dispute sends as proof (photo or PDF), stored privately. Uploaded first (no dispute yet), then
+/// attached when the dispute is opened, answered or supplemented. The SHA-256 taken at upload shows it was not changed.
+model DisputeEvidence {
+  evidenceId  String          @id @default(dbgenerated("gen_random_uuid()")) @map("evidence_id") @db.Uuid
+  disputeId   String?         @map("dispute_id") @db.Uuid
+  side        DisputeSide?
+  /// The account that uploaded it: only that account can attach it.
+  uploadedBy  String          @map("uploaded_by") @db.Uuid
+  fileId      String          @map("file_id") @db.VarChar(300)
+  contentType String          @map("content_type") @db.VarChar(50)
+  sizeBytes   Int             @map("size_bytes")
+  sha256      String          @db.Char(64)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  attachedAt  DateTime?       @map("attached_at") @db.Timestamptz(6)
+  /// Sent when StayReco asked for more, not with the report or the answer.
+  supplement  Boolean         @default(false)
+  dispute     BookingDispute? @relation(fields: [disputeId], references: [disputeId], onDelete: Cascade)
+
+  @@index([disputeId])
+  @@index([uploadedBy, createdAt])
+  @@map("dispute_evidence")
 }

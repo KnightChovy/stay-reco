@@ -246,13 +246,24 @@ Slide "08. Cancellation And Refund": when a customer cancels a paid booking with
 | GET | `/hotels/:hotelId/bookings?paymentStatus=REFUND_PENDING` | owner; staff with `REFUND` | | the refund queue |
 | POST | `/bookings/:id/forward-refund` | staff with `REFUND` | `{ note }` | `Booking` |
 | POST | `/bookings/:id/approve-refund` | owner | | `Booking` |
-| POST | `/bookings/:id/reject-refund` | owner | `{ reason }` | `Booking` |
+| POST | `/bookings/:id/reject-refund` | owner | `{ code, note }` (`rejectRefundSchema`) | `Booking` |
+| GET | `/bookings/:id/dispute` | owner; any staff of the hotel | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none) |
+| POST | `/disputes/evidence` | owner; staff | multipart `file` (JPG, PNG, PDF, 10 MB) | `DisputeEvidence` (201): send its `id` within a day, from the same account |
+| POST | `/bookings/:id/dispute/respond` | owner; staff with `REFUND` | `{ response, evidence? }` (10–1000; up to 5 ids) | `BookingDispute` |
+| GET | `/bookings/:id/dispute/evidence/:evidenceId` | owner; any staff of the hotel | | `EvidenceLink` (5 minutes), the hotel's own files only |
+| POST | `/bookings/:id/dispute/evidence` | owner; staff with `REFUND`, when `evidenceRequest.from` is `HOTEL` | `{ note, evidence? }` | `BookingDispute`; `409 DISPUTE_STATUS_CONFLICT` when nothing was asked |
 
 - **Staff** with `REFUND` check the request against the fixed policy and forward it with a note (written to the booking history, shown as `REFUND_FORWARDED` in the timeline). Forwarding is optional: the owner can decide at any time; the owner and staff without `REFUND` get `403 FORBIDDEN` on this route.
 - **Approve**: the booking becomes `CANCELLED`, its nights are released, the refund fixed when the customer cancelled (amount paid − cancellation fee) moves from the hotel wallet's pending balance to the customer wallet's available balance (two `REFUND` wallet transactions, keys `refund:<bookingId>:hotel` and `refund:<bookingId>:customer`), the invoice becomes `REFUNDED` or `PARTIALLY_REFUNDED`, and the customer is emailed.
-- **Reject**: only for the reasons in BR-20 (already refunded or duplicate, booking status no longer allows it, suspected fraud with evidence); `reason` required. The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
+- **Reject**: only for a BR-20 reason, sent as `code`: `DUPLICATE` (already refunded, or a repeated request) or `FRAUD_SUSPECTED` (with the evidence), plus `note` (10–500 characters) with the details. "The booking no longer allows a refund" cannot occur, since a request only waits on a `CONFIRMED` booking. The customer reads the reason and the note (`Booking.refundRejection.reason`), and may take a rejection to StayReco with a dispute (below). The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
 - A request made **before** the hotel's check-in time on the check-in date and still undecided at that time is approved automatically; a request made after it waits for the partner.
 - Deciding a booking that is not `REFUND_PENDING` returns `409 REFUND_STATUS_CONFLICT`. A suspended partner can still approve (money goes back to the customer) but not reject.
+
+### Disputes (money-rules §7.4)
+
+A customer who says the hotel did wrong (no room on arrival, a no-show marked on a guest who came, a refund refused) opens a dispute; StayReco decides it. While it is open **the booking is not settled**, so its money stays in the hotel's pending balance. The partner is notified in the app and answers once (`dispute/respond`); a platform manager reads both sides and decides. If StayReco finds for the customer, the refund leaves the hotel wallet (what the booking still holds in pending first, then the available balance, which may go below zero and then holds back withdrawals until later stays cover it), and a compliance case `BOOKING_DISPUTE` is opened on the partner.
+
+The hotel holds the desk and the rooms, so it is the side that proves: attach files to the answer (registration or check-in record, the shift log, a lobby camera still for the time the guest says they came). An answer without a file counts as words only. Each side sees only its own files. When StayReco asks the hotel for more (`evidenceRequest`, notified in the app), the hotel has 48 hours to send a note and files; past that the silence counts for the customer.
 
 ## Wallet
 
@@ -288,6 +299,29 @@ The "Rút tiền" pop-up of the revenue page (UC59, SRS 3.13.5). Status: `BE Don
 - **Cancel**: only a `PENDING` request (`409 PAYOUT_STATUS_CONFLICT` otherwise, for example when the manager has just paid it). A suspended partner can cancel but not request (`403 PARTNER_SUSPENDED`).
 - **List**: newest first; `status` may be repeated (`PENDING`, `PAID`, `REJECTED`, `CANCELLED`). `PAYOUT_NOT_FOUND` for a withdrawal of another hotel.
 - Staff get `403 FORBIDDEN`; another partner gets `404 HOTEL_NOT_FOUND`.
+
+## Alerts
+
+SRS 3.8.4-3.8.5, UC42. The detection job runs after each new booking, each hold that expired unpaid, each new review and each dispute refund taken from the hotel wallet, and raises one alert per thing found (`dedupe_key`; a growing burst updates its alert):
+
+| Type | When | Severity |
+|---|---|---|
+| `BOOKING_BURST` | 3 bookings by one account at the hotel within an hour (`ALERT_RULES`) | MEDIUM, HIGH from 5 |
+| `PAYMENT_FAILURES` | 3 holds by one account at the hotel expired unpaid within 24 hours | MEDIUM |
+| `LOW_RATING` | A review rated strictly below the hotel's threshold (3.0 until the owner changes it) | MEDIUM, HIGH at 2 or less |
+| `NEGATIVE_BALANCE` | The wallet's available balance below zero | HIGH |
+
+The owner and staff with `BOOKING` or `CUSTOMER_CARE` are notified (type `ALERT`) and handle them; others get 403.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/hotels/:hotelId/alerts?status=ACTIVE\|OPEN\|IN_PROGRESS\|RESOLVED` | - | `HotelAlert[]` paginated; `ACTIVE` (default) puts the severe first |
+| GET | `/hotels/:hotelId/alert-settings` | - | `{ ratingThreshold, open, inProgress }` |
+| PUT | `/hotels/:hotelId/alert-settings` | `{ ratingThreshold }` (1-5, halves), owner only | The same |
+| POST | `/alerts/:id/take` | - | OPEN → IN_PROGRESS; else `409 ALERT_STATUS_CONFLICT` |
+| POST | `/alerts/:id/resolve` | `{ note }` | Closed with the note; an open one is taken and closed at once, one someone else took is theirs (409) |
+
+Audited: `ALERT_RAISED`, `ALERT_TAKEN`, `ALERT_RESOLVED`, `ALERT_SETTINGS_UPDATED`.
 
 ## Types
 

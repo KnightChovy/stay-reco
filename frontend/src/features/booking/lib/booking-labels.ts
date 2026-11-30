@@ -13,6 +13,8 @@ export const bookingEventLabels: Record<string, string> = {
   CHECKED_IN: "Nhận phòng",
   COMPLETED: "Trả phòng",
   NO_SHOW: "Khách không đến",
+  STAY_RESTORED: "StayReco xác nhận khách đã ở",
+  TURNED_AWAY: "StayReco xác nhận khách bị từ chối nhận phòng",
   CHANGE_REQUESTED: "Khách yêu cầu đổi thông tin",
   CHANGE_ACCEPTED: "Chấp nhận đổi thông tin",
   CHANGE_REJECTED: "Từ chối đổi thông tin",

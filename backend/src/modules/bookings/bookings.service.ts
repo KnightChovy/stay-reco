@@ -30,6 +30,7 @@ import {
 } from '../../common/hotel-access/hotel-access.service';
 import type { Env } from '../../config/env';
 import { type BookingStatus, Prisma } from '../../generated/prisma/client';
+import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AvailabilityService } from '../availability/availability.service';
 import {
@@ -117,6 +118,7 @@ export class BookingsService {
     private readonly addOns: AddOnsService,
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
+    private readonly alerts: AlertDetectionService,
   ) {}
 
   async create(user: AuthUser, input: CreateBookingInput): Promise<Booking> {
@@ -396,6 +398,8 @@ export class BookingsService {
         },
       );
     }
+    // Many bookings by one account at the hotel in a short time (3.8.5).
+    await this.alerts.afterBooking(bookingId);
     return this.load(bookingId);
   }
 

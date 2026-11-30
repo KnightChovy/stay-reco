@@ -48,6 +48,10 @@ export enum AuditAction {
   BOOKING_CHECKED_OUT = 'BOOKING_CHECKED_OUT',
   /** The guest never arrived, marked by staff or by the system at the check-out time (decisions O4, O5). */
   BOOKING_NO_SHOW = 'BOOKING_NO_SHOW',
+  /** A dispute found the no-show wrong and the guest stayed: the booking became COMPLETED (money-rules §7.4). */
+  BOOKING_STAY_RESTORED = 'BOOKING_STAY_RESTORED',
+  /** A dispute found the guest came and was turned away: refunded, the booking became CANCELLED (money-rules §7.4). */
+  BOOKING_TURNED_AWAY = 'BOOKING_TURNED_AWAY',
   /** The customer asked to change guest details; `new_value` holds the changed fields (UC25, decision O11). */
   BOOKING_CHANGE_REQUESTED = 'BOOKING_CHANGE_REQUESTED',
   /** The hotel applied the requested changes to the booking (UC43). */
@@ -126,6 +130,35 @@ export enum AuditAction {
    * Compliance cases (BR-15, M8): events of a `policy_violation`. OPENED holds the hotel concerned and the evidence
    * file ids; UPDATED the status or severity set and the manager's note.
    */
+  /**
+   * Booking disputes (money-rules §7.4) on `booking_dispute`: opened by the customer, answered by the hotel, decided
+   * by a platform manager (`new_value` holds the decision and any refund).
+   */
+  DISPUTE_OPENED = 'DISPUTE_OPENED',
+  /**
+   * The front desk found a booking by its code or its voucher QR (UC37): kept as evidence that the guest came, read
+   * by the facts of a dispute. Not part of the booking timeline.
+   */
+  BOOKING_LOOKED_UP = 'BOOKING_LOOKED_UP',
+  DISPUTE_RESPONDED = 'DISPUTE_RESPONDED',
+  DISPUTE_RESOLVED = 'DISPUTE_RESOLVED',
+  /** A platform manager asked one side of a dispute for more evidence; that side sent it. */
+  DISPUTE_EVIDENCE_REQUESTED = 'DISPUTE_EVIDENCE_REQUESTED',
+  DISPUTE_EVIDENCE_ADDED = 'DISPUTE_EVIDENCE_ADDED',
+  /** The admin changed the system AI settings (UC81); `new_value` holds before and after. */
+  AI_SETTINGS_UPDATED = 'AI_SETTINGS_UPDATED',
+  /** The admin set or cleared the Gemini key; only its last 4 characters are kept. */
+  AI_API_KEY_CHANGED = 'AI_API_KEY_CHANGED',
+  /** A knowledge article was written, changed or removed (3.4.5). */
+  KNOWLEDGE_ARTICLE_CHANGED = 'KNOWLEDGE_ARTICLE_CHANGED',
+  /** The detection job raised an alert at a hotel (3.8.5). */
+  ALERT_RAISED = 'ALERT_RAISED',
+  /** A staff member took an alert (3.8.4). */
+  ALERT_TAKEN = 'ALERT_TAKEN',
+  /** A staff member closed an alert with a note. */
+  ALERT_RESOLVED = 'ALERT_RESOLVED',
+  /** The owner changed the rating below which a review raises an alert. */
+  ALERT_SETTINGS_UPDATED = 'ALERT_SETTINGS_UPDATED',
   VIOLATION_OPENED = 'VIOLATION_OPENED',
   VIOLATION_UPDATED = 'VIOLATION_UPDATED',
   /** A platform manager asks the admin to suspend the partner of a case; `new_value` holds the reason. */

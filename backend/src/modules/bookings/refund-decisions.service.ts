@@ -41,6 +41,12 @@ import { BookingsService } from './bookings.service';
 
 const EVERY_MINUTE = 60_000;
 
+/** The BR-20 reasons as the customer reads them (money-rules §7.3). */
+const REJECT_REASON_TEXT = {
+  DUPLICATE: 'Đơn đã được hoàn hoặc yêu cầu bị trùng',
+  FRAUD_SUSPECTED: 'Nghi ngờ gian lận',
+} as const;
+
 const notPending = () =>
   new ConflictException({
     code: ErrorCode.REFUND_STATUS_CONFLICT,
@@ -117,13 +123,15 @@ export class RefundDecisionsService extends PeriodicJob {
     return this.bookings.findOne(user, bookingId);
   }
 
-  /** The owner, not while suspended (P15); the reason must be one of BR-20's and is sent to the customer. */
+  /** The owner, not while suspended (P15); a BR-20 reason with its details, sent to the customer. */
   async reject(
     user: AuthUser,
     bookingId: string,
     input: RejectRefundInput,
   ): Promise<Booking> {
     await this.findForHotel(user, bookingId, 'owner');
+    // What the customer reads: the BR-20 reason, then the hotel's details.
+    const reason = `${REJECT_REASON_TEXT[input.code]}: ${input.note}`;
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.invoice.updateMany({
         where: {
@@ -139,10 +147,10 @@ export class RefundDecisionsService extends PeriodicJob {
         bookingId,
         actor: { role: 'HOTEL_PARTNER', accountId: user.accountId },
         at: new Date(),
-        value: { reason: input.reason },
+        value: { reason, code: input.code },
       });
     });
-    this.mailer.refundRejected(bookingId, input.reason);
+    this.mailer.refundRejected(bookingId, reason);
     return this.bookings.findOne(user, bookingId);
   }
 

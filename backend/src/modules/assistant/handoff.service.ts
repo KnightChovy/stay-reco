@@ -21,6 +21,7 @@ import { Paginated } from '../../common/http/api-response';
 import { pageArgs } from '../../common/http/pagination';
 import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AiSettingsService } from '../ai-settings/ai-settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { type MessageMeta, toMessage } from './assistant-message';
 
@@ -80,6 +81,7 @@ export class HandoffService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly settings: AiSettingsService,
   ) {}
 
   // ── The customer's side ───────────────────────────────────
@@ -96,6 +98,11 @@ export class HandoffService {
       select: { status: true, hotelId: true },
     });
     if (!c) throw notFound();
+    if (!(await this.settings.settings()).handoffEnabled) {
+      throw conflict(
+        'Handing chats to the hotel staff is switched off by the admin',
+      );
+    }
     if (c.status !== 'OPEN') {
       throw conflict(
         c.status === 'ESCALATED'

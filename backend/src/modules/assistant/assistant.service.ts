@@ -1,9 +1,13 @@
 import type { Content, Part } from '@google/genai';
 import {
+  BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   AssistantMessage,
@@ -22,6 +26,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BookingCancellationService } from '../bookings/booking-cancellation.service';
 import { BookingsService } from '../bookings/bookings.service';
+import { AiSettingsService } from '../ai-settings/ai-settings.service';
 import { AiService } from '../marketing/ai.service';
 import {
   maskCardNumbers,
@@ -33,6 +38,7 @@ import { systemPrompt } from './assistant.prompt';
 import { HandoffService } from './handoff.service';
 import {
   AssistantTools,
+  KNOWLEDGE_TOOL,
   TOOL_DECLARATIONS,
   type ToolCustomer,
   type TurnState,
@@ -96,7 +102,49 @@ export class AssistantService {
     private readonly bookings: BookingsService,
     private readonly cancellations: BookingCancellationService,
     private readonly handoff: HandoffService,
+    private readonly settings: AiSettingsService,
   ) {}
+
+  /**
+   * The admin's checks before the model is called (UC81): the assistant switched off, a banned word, or the
+   * customer's messages for today used up.
+   */
+  private async assertAllowed(customerId: string, content: string) {
+    const settings = await this.settings.settings();
+    if (!settings.assistantEnabled) {
+      throw new ServiceUnavailableException({
+        code: ErrorCode.AI_UNAVAILABLE,
+        message: 'The assistant is switched off by the admin',
+      });
+    }
+    if (await this.settings.blockedTerm(content)) {
+      throw new BadRequestException({
+        code: ErrorCode.AI_BLOCKED_CONTENT,
+        message: 'The message holds a word the assistant does not take',
+      });
+    }
+    const limit = settings.limits.assistantMessagesPerDay;
+    if (limit !== null) {
+      const today = new Date(`${todayInVietnam()}T00:00:00+07:00`);
+      const sent = await this.prisma.message.count({
+        where: {
+          role: 'USER',
+          createdAt: { gte: today },
+          conversation: { customerId },
+        },
+      });
+      if (sent >= limit) {
+        throw new HttpException(
+          {
+            code: ErrorCode.AI_LIMIT_REACHED,
+            message: `You have sent the assistant ${limit} messages today; it answers again tomorrow`,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+    return settings;
+  }
 
   async listMine(customerId: string): Promise<ConversationSummary[]> {
     const rows = await this.prisma.conversation.findMany({
@@ -389,6 +437,7 @@ export class AssistantService {
   ): Promise<AssistantReply> {
     // A card typed into the chat is hidden before it is stored or reaches the model (the chat never takes payment).
     input = { ...input, content: maskCardNumbers(input.content) };
+    const settings = await this.assertAllowed(user.accountId, input.content);
     const customer = await this.customer(user.accountId);
     const priorRecommendations = new Map<string, string>();
     const { contents: history, lookup } = conversationId
@@ -407,7 +456,15 @@ export class AssistantService {
       askTrip: null,
       conversationId,
       escalate: null,
+      sources: new Map(),
     };
+    // The knowledge tool always; handing the chat to a hotel's staff only while the admin allows it (UC81).
+    const tools = [
+      ...TOOL_DECLARATIONS.filter(
+        (t) => settings.handoffEnabled || t.name !== 'escalate_to_staff',
+      ),
+      KNOWLEDGE_TOOL,
+    ];
     const calls: Prisma.AiFunctionCallCreateManyInput[] = [];
     const context = {
       customerId: customer.id,
@@ -419,6 +476,7 @@ export class AssistantService {
       hasPhone: customer.phone !== null,
       preferences: customer.preferences,
       lookup,
+      grounded: settings.groundedAnswers,
     });
 
     let text = '';
@@ -429,7 +487,7 @@ export class AssistantService {
         {
           system,
           contents,
-          tools: round < MAX_TOOL_ROUNDS ? TOOL_DECLARATIONS : [],
+          tools: round < MAX_TOOL_ROUNDS ? tools : [],
         },
         events?.onText,
       );
@@ -500,6 +558,7 @@ export class AssistantService {
       }),
       ...(suggestions.length && { suggestions }),
       ...(state.askTrip && { askTrip: state.askTrip }),
+      ...(state.sources.size && { sources: [...state.sources.values()] }),
     };
 
     const { conversation, question, reply } = await this.prisma.$transaction(

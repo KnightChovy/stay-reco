@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { usePathname, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Bed,
   Calendar,
   CheckCircle2,
@@ -50,6 +51,7 @@ import {
   linkButton,
 } from '@/features/account/booking-detail/BookingPageParts';
 import { formatDate, formatDateTime, formatMoney } from '@/features/stays/lib/format';
+import { DisputeSummary, canDispute, useBookingDispute } from '@/features/disputes';
 
 /** The voucher QR the front desk scans at check-in and check-out (`GET /bookings/:id/voucher`). */
 function CheckInQrCard({ bookingId, checkedIn }: { bookingId: string; checkedIn: boolean }) {
@@ -159,6 +161,7 @@ export default function BookingDetailPage() {
   const params = useParams<{ id: string }>();
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
+  const dispute = useBookingDispute(params.id).data;
   // Read once when the page opens: deadlines on this page do not need to tick.
   const [openedAt] = useState(() => Date.now());
 
@@ -207,6 +210,17 @@ export default function BookingDetailPage() {
           },
         ]
       : []),
+    // The hotel did wrong (no room, a wrong no-show, a refused refund): StayReco decides (money-rules §7.4).
+    ...(dispute === null && canDispute(booking, openedAt)
+      ? [
+          {
+            label: 'Báo sự cố',
+            description: 'Không có phòng, bị ghi không đến, bị từ chối hoàn tiền',
+            icon: AlertTriangle,
+            href: `/account/bookings/${booking.id}/dispute`,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -243,6 +257,7 @@ export default function BookingDetailPage() {
       <div className="mx-auto w-full max-w-marketplace px-4 py-6 sm:px-6 sm:py-8">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="space-y-6 lg:col-span-8">
+            {dispute && <DisputeSummary dispute={dispute} viewer="customer" />}
             <Card className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:flex-row sm:p-6">
               <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden rounded-lg bg-muted sm:w-5/12">
                 <Image

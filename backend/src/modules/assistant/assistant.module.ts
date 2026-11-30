@@ -3,6 +3,7 @@ import { BookingsModule } from '../bookings/bookings.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { PromotionsModule } from '../promotions/promotions.module';
 import { WalletsModule } from '../wallets/wallets.module';
+import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MarketingModule } from '../marketing/marketing.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RecommendationsModule } from '../recommendations/recommendations.module';
@@ -23,6 +24,7 @@ import { HotelConversationsController } from './hotel-conversations.controller';
     PromotionsModule,
     LoyaltyModule,
     WalletsModule,
+    KnowledgeModule,
   ],
   controllers: [AssistantController, HotelConversationsController],
   providers: [AssistantService, AssistantTools, HandoffService],

@@ -108,6 +108,14 @@ export const ErrorCode = {
   ADD_ON_NOT_FOUND: 'ADD_ON_NOT_FOUND',
   /** Deciding a refund that is not pending. */
   REFUND_STATUS_CONFLICT: 'REFUND_STATUS_CONFLICT',
+  /** The booking cannot be disputed now: wrong status, nothing paid, a refund still waiting, or the window closed. */
+  DISPUTE_NOT_ALLOWED: 'DISPUTE_NOT_ALLOWED',
+  /** The booking already has a dispute (one per booking). */
+  DISPUTE_EXISTS: 'DISPUTE_EXISTS',
+  /** No dispute with that id, or none on that booking. */
+  DISPUTE_NOT_FOUND: 'DISPUTE_NOT_FOUND',
+  /** The dispute was decided already, or the hotel has answered it already. */
+  DISPUTE_STATUS_CONFLICT: 'DISPUTE_STATUS_CONFLICT',
 
   // Front desk and change requests
   /** The voucher QR token was edited or is not a StayReco voucher (MSG20). */
@@ -224,6 +232,12 @@ export const ErrorCode = {
   AI_BUDGET_EXCEEDED: 'AI_BUDGET_EXCEEDED',
   /** The model declined to write what was asked for. */
   AI_REFUSED: 'AI_REFUSED',
+  /** The admin's limit on AI use was reached (messages per day); it resets with the next period (MSG24). */
+  AI_LIMIT_REACHED: 'AI_LIMIT_REACHED',
+  /** The message holds a word the admin blocked for the assistant. */
+  AI_BLOCKED_CONTENT: 'AI_BLOCKED_CONTENT',
+  /** No knowledge article with this id. */
+  KNOWLEDGE_ARTICLE_NOT_FOUND: 'KNOWLEDGE_ARTICLE_NOT_FOUND',
 
   // Assistant (phase 5)
   /** The conversation doesn't exist, or belongs to another customer. */
@@ -235,6 +249,10 @@ export const ErrorCode = {
   CONVERSATION_STATUS_CONFLICT: 'CONVERSATION_STATUS_CONFLICT',
   /** No answer of the assistant with this id in the conversation. */
   MESSAGE_NOT_FOUND: 'MESSAGE_NOT_FOUND',
+  /** No alert with this id at a hotel the caller can see. */
+  ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',
+  /** Taking an alert someone took, or closing one already closed. */
+  ALERT_STATUS_CONFLICT: 'ALERT_STATUS_CONFLICT',
   /** No booking proposal with this id in the conversation. */
   BOOKING_PROPOSAL_NOT_FOUND: 'BOOKING_PROPOSAL_NOT_FOUND',
   /** The proposal was already confirmed, or has expired; ask the assistant for a new one. */
