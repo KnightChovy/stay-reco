@@ -1,0 +1,30 @@
+@startuml
+' State machine of policy_violation.status. States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "Open\n(OPEN)" as OPEN
+state "Investigating\n(INVESTIGATING)" as INVESTIGATING
+state "Resolved\n(RESOLVED)" as RESOLVED
+state "Dismissed\n(DISMISSED)" as DISMISSED
+[*] --> OPEN : Manager opens a case on a partner\n(type, severity, up to 5 evidence files)
+OPEN --> INVESTIGATING : [Manager starts the investigation]
+OPEN --> RESOLVED : [Violation confirmed]
+OPEN --> DISMISSED : [No violation]
+INVESTIGATING --> RESOLVED : [Violation confirmed]
+INVESTIGATING --> DISMISSED : [No violation]
+OPEN --> OPEN : [Severity changed, note added,\nsuspension requested]
+INVESTIGATING --> INVESTIGATING : [Severity changed, note added,\nsuspension requested]
+RESOLVED --> [*]
+DISMISSED --> [*]
+legend bottom
+A suspension request can be sent only while the case is OPEN or INVESTIGATING (see the suspension request).
+endlegend
+@enduml

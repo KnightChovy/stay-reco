@@ -1,0 +1,31 @@
+@startuml
+' State machine of conversation.status (AI assistant chat). States show the label of the figure and the value stored in the code.
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #333333
+}
+skinparam ArrowColor #333333
+hide empty description
+state "AI answering\n(OPEN)" as OPEN
+state "Handed to hotel staff (ESCALATED)" as ESCALATED {
+  state "Waiting for staff\n(no holder)" as WAITING
+  state "Taken over by a staff member\n(hotel_staff_id = holder)" as TAKEN
+  WAITING --> TAKEN : [Staff with CUSTOMER_CARE\ntakes it over]
+  TAKEN --> TAKEN : [Holder replies] / STAFF message
+}
+state "Closed\n(CLOSED)" as CLOSED
+[*] --> OPEN : Customer starts a chat
+OPEN --> OPEN : [Customer writes] / AI answers
+OPEN --> WAITING : [Customer asks for a person,\nor the AI calls escalate_to_staff]\nhand-over switched on by the admin /\nstaff notified, AI goes quiet
+TAKEN --> OPEN : [Holder gives it back\nto the assistant]
+WAITING --> CLOSED : [Staff closes it]
+TAKEN --> CLOSED : [Holder closes it]
+CLOSED --> [*]
+legend bottom
+The hotel owner reads the inbox but does not answer. A closed chat is not reopened: the customer starts a new one.
+endlegend
+@enduml
