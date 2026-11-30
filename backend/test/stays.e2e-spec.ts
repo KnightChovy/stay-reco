@@ -147,6 +147,9 @@ describe('Search and listings (e2e)', () => {
           reviewCount: 0,
           nights: 2,
           fromTotal: 3000000,
+          // No campaign runs at this hotel.
+          fromTotalBeforeDiscount: null,
+          bestPromotion: null,
           // Default policy: free until the check-in time the day before.
           freeCancellation: true,
           // "Riverside" says nothing of a style.

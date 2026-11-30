@@ -45,6 +45,7 @@ import {
   useAiBudgetState,
 } from "@/features/staff/marketing/MarketingParts";
 import { SchedulePanel } from "@/features/staff/marketing/SchedulePanel";
+import { BlogPublishPanel } from "@/features/staff/marketing/BlogPublishPanel";
 import { AiImagePanel } from "@/features/staff/marketing/AiImagePanel";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -401,6 +402,7 @@ function ContentWorkspace({
         </section>
 
         <aside className="space-y-4">
+          <BlogPublishPanel content={content} />
           {hotelId && <SchedulePanel hotelId={hotelId} content={content} />}
           <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground shadow-2xs">
             <p className="mb-1 font-semibold text-foreground">Quy trình</p>

@@ -106,6 +106,8 @@ export enum AuditAction {
   SCHEDULE_CANCELLED = 'SCHEDULE_CANCELLED',
   /** A post went out; `new_value` holds the platform's own id for it. */
   CONTENT_PUBLISHED = 'CONTENT_PUBLISHED',
+  /** An approved BLOG piece was put on the StayReco blog; `new_value` holds its slug. */
+  CONTENT_BLOG_PUBLISHED = 'CONTENT_BLOG_PUBLISHED',
   /** The platform refused a post; `new_value` holds what it said. */
   CONTENT_PUBLISH_FAILED = 'CONTENT_PUBLISH_FAILED',
   /** A SePay transfer that confirmed nothing (no or unknown code, wrong amount, other account): for manual handling. */

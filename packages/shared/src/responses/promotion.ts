@@ -28,6 +28,37 @@ export const promotionResponseSchema = z
   .register(responseSchemas, { id: 'Promotion' });
 export type Promotion = z.infer<typeof promotionResponseSchema>;
 
+/** A campaign anyone can see (`GET /promotions`): what a stay gets by itself, without the hotel's own counters. */
+export const publicPromotionResponseSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string().nullable(),
+    discountType: z.enum(DiscountType),
+    discountValue: z.number(),
+    maxDiscountPercent: z
+      .number()
+      .nullable()
+      .describe('Set on a platform campaign: it never takes more than this percent of the rooms (the lowest commission rate).'),
+    minBookingAmount: z.number().nullable(),
+    validFrom: z.string().nullable().describe('"YYYY-MM-DD"; null means no start date.'),
+    validTo: z.string().nullable().describe('"YYYY-MM-DD"; null means no end date.'),
+    usesLeft: z.number().int().nullable().describe('null when unlimited.'),
+    hotel: z
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        city: z.string(),
+        starRating: z.number().int().nullable(),
+        coverImageUrl: z.string().nullable(),
+        rating: z.number().nullable(),
+      })
+      .nullable()
+      .describe('null for a campaign the platform runs across every hotel.'),
+  })
+  .register(responseSchemas, { id: 'PublicPromotion' });
+export type PublicPromotion = z.infer<typeof publicPromotionResponseSchema>;
+
 export const voucherResponseSchema = z
   .object({
     id: z.uuid(),

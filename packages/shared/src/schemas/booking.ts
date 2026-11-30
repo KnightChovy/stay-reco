@@ -82,6 +82,8 @@ export const hotelSearchQuerySchema = listQuerySchema
     freeCancellation: z.stringbool().optional(),
     /** Only hotels of this travel style, read from their own text by the rule the recommender ranks by. */
     style: z.enum(TRAVEL_STYLES).optional(),
+    /** Only hotels where a campaign takes something off this stay by itself. */
+    hasPromotion: z.stringbool().optional(),
     sort: z.enum(HOTEL_SORTS).default('recommended'),
   })
   .superRefine((v, ctx) => {

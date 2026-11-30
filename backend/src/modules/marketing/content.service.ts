@@ -152,8 +152,28 @@ const toContent = (
   mediaUrl: c.mediaUrl,
   authorName: c.hotelStaff?.userAccount.fullName ?? null,
   rejectedReason,
+  blogPublishedAt: c.blogPublishedAt?.toISOString() ?? null,
+  slug: c.slug,
   createdAt: c.createdAt.toISOString(),
 });
+
+/**
+ * The blog address of a piece: its title (or text) without Vietnamese accents, lowercase, words joined by "-", and
+ * the end of its id so two articles of the same title never clash. "48 giờ ở Hội An" becomes "48-gio-o-hoi-an-1a2b3c".
+ */
+export function blogSlug(title: string, id: string): string {
+  const words = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 140)
+    .replace(/-+$/, '');
+  const tail = id.replace(/-/g, '').slice(-6);
+  return words ? `${words}-${tail}` : tail;
+}
 
 /**
  * Marketing drafts and the approval they go through (M7).
@@ -510,6 +530,49 @@ export class ContentService {
       AuditAction.CONTENT_APPROVED,
       meta,
     );
+  }
+
+  /**
+   * Puts an approved `BLOG` piece on the StayReco blog, without going through a social page: the blog is StayReco's
+   * own channel, and the owner's approval is what lets anything out under the hotel's name. `APPROVED` becomes
+   * `PUBLISHED`; a piece already posted on a page may go on the blog too. Staff with MARKETING or the owner.
+   */
+  async publishToBlog(
+    user: AuthUser,
+    contentId: string,
+    meta: RequestMeta = {},
+  ) {
+    const content = await this.owned(user, contentId, 'member');
+    if (content.contentType !== 'BLOG') {
+      throw wrongStatus('Only a blog article can go on the blog');
+    }
+    if (content.blogPublishedAt) {
+      throw wrongStatus('It is already on the blog');
+    }
+    if (content.status !== 'APPROVED' && content.status !== 'PUBLISHED') {
+      throw wrongStatus('Only content the owner approved can go on the blog');
+    }
+    const slug = blogSlug(
+      content.title?.trim() || content.body.slice(0, 120),
+      contentId,
+    );
+    // Conditional on the status read: an edit or a second click meanwhile changes nothing twice.
+    const { count } = await this.prisma.marketingContent.updateMany({
+      where: {
+        marketingContentId: contentId,
+        status: content.status,
+        blogPublishedAt: null,
+      },
+      data: { status: 'PUBLISHED', blogPublishedAt: new Date(), slug },
+    });
+    if (!count) throw wrongStatus('It changed meanwhile; reload and try again');
+    await this.audit.log(
+      AuditAction.CONTENT_BLOG_PUBLISHED,
+      user.accountId,
+      meta,
+      { contentId, slug },
+    );
+    return this.findOne(user, contentId);
   }
 
   /** The owner sends it back, with a reason the writer can act on. */

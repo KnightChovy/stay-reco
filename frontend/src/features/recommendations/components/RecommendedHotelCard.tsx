@@ -77,6 +77,15 @@ export function RecommendedHotelCard({
                 <span>Chưa có đánh giá</span>
               )}
             </p>
+            {/* The model's own list (a row it wrote for this customer): its score is the rating it expects them to
+                give, set beside everyone's. Not on the signed-out list or a list ranked from the answers just given,
+                nor where they already stayed: their own rating is in the reason, and a guess beside it would argue. */}
+            {hotel.recommendationId && hotel.explanation?.own == null && hotel.score >= 1 && hotel.score <= 5 && (
+              <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <Sparkles className="size-3.5" aria-hidden />
+                Dự đoán bạn sẽ chấm {hotel.score.toFixed(1)}★
+              </p>
+            )}
           </div>
 
           <StyleBadges styles={hotel.styles} chosen={chosenStyles} />

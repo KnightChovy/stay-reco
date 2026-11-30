@@ -208,6 +208,24 @@ export class ContentController {
   }
 
   @ApiOperation({
+    summary: 'Put an approved article on the StayReco blog',
+    description:
+      'A `BLOG` piece the owner approved (`APPROVED`, or already `PUBLISHED` on a page) goes on the public blog (`GET /blog/posts`) without a social page: it becomes `PUBLISHED`, with `blogPublishedAt` and its `slug`. Staff with MARKETING or the owner. `CONTENT_STATUS_CONFLICT` for another type, a piece not approved, or one already there.',
+  })
+  @ApiHotelAccess('member', ErrorCode.CONTENT_NOT_FOUND)
+  @ApiData(marketingContentResponseSchema)
+  @ApiErrors(ErrorCode.CONTENT_STATUS_CONFLICT)
+  @Post('marketing-content/:id/publish-blog')
+  @HttpCode(HttpStatus.OK)
+  publishToBlog(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return this.content.publishToBlog(user, id, meta);
+  }
+
+  @ApiOperation({
     summary: 'Send content back with a reason',
     description:
       'The owner only. The reason comes back on the piece as `rejectedReason`, so the writer can fix it rather than guess.',

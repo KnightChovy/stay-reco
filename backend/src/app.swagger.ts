@@ -118,6 +118,10 @@ const TAGS: [name: string, description: string][] = [
     'marketing',
     'AI marketing: the brand voice, drafts the owner approves, the picture, connecting a page, the posting calendar and how a post did. Guide: docs/api/marketing.md, Facebook setup: docs/social-setup.md',
   ],
+  [
+    'blog',
+    'The public StayReco blog: BLOG articles hotels wrote, their owner approved and they put on the blog (`POST /marketing-content/:id/publish-blog`).',
+  ],
 ];
 
 /** The OpenAPI document served by Swagger UI; also built by the Swagger e2e test. */

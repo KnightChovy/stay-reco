@@ -768,6 +768,13 @@ const affinity = (g: Omit<GenGuest, 'id'>, h: GenHotel) =>
   STYLES.reduce((n, s) => n + g.taste[s] * h.styleMix[s], 0);
 
 /** The rating the guest gives after a stay, before it is split into the five criteria. */
+/**
+ * Guests on a booking site rate generously: each criterion is drawn on the plain scale, then pulled a third of the way
+ * up to 5 (3 becomes 3.7, 4 becomes 4.4), so hotels average about 3.6-4.7 as on the large platforms, in the same order.
+ */
+const lift = (score: number) =>
+  Math.round((score + 0.35 * (5 - score)) * 10) / 10;
+
 function overallFor(g: Omit<GenGuest, 'id'>, h: GenHotel) {
   const pricePenalty =
     h.basePrice > g.budget * 1.3
@@ -1136,15 +1143,17 @@ async function main() {
       const base = overallFor(g, h);
       const sub = criteria.map((c) => ({
         c,
-        score: clamp(
-          Math.round(
-            base +
-              (h.criterionQuality[c.name] ?? 0) -
-              (CRITERIA_EFFECT[c.name]?.[g.style] ?? 0) +
-              normal(0.35),
+        score: lift(
+          clamp(
+            Math.round(
+              base +
+                (h.criterionQuality[c.name] ?? 0) -
+                (CRITERIA_EFFECT[c.name]?.[g.style] ?? 0) +
+                normal(0.35),
+            ),
+            1,
+            5,
           ),
-          1,
-          5,
         ),
       }));
       const overall = weightedAverage(

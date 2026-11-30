@@ -14,6 +14,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   discountQuoteResponseSchema,
   promotionResponseSchema,
+  publicPromotionResponseSchema,
   voucherResponseSchema,
   z,
 } from '@stayreco/shared';
@@ -25,6 +26,7 @@ import {
   ReqMeta,
   type RequestMeta,
 } from '../../common/decorators/request-meta.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ErrorCode } from '../../common/errors/error-code';
 import { HotelAccessRequired } from '../../common/hotel-access/hotel-access.guard';
@@ -40,6 +42,7 @@ import {
   DiscountQuoteDto,
   IssueVouchersDto,
   PromotionListQueryDto,
+  PublicPromotionListQueryDto,
   UpdatePromotionDto,
 } from './dto/promotion.dto';
 import { PromotionsService } from './promotions.service';
@@ -53,6 +56,18 @@ export class PromotionsController {
     private readonly promotions: PromotionsService,
     private readonly stayDiscount: StayDiscountService,
   ) {}
+
+  @ApiOperation({
+    summary: 'Campaigns running today (public)',
+    description:
+      'Public. The campaigns a stay gets by itself today: switched on, inside their dates, with uses left, not code-only, at a hotel on sale. Platform campaigns (`hotel` null) apply at every hotel, so they are kept with `city` and `hotelId` too; they never take more than `maxDiscountPercent` of the rooms. `sort`: `ending_soon` (default; open-ended last), `biggest` (percentages first, then fixed amounts, the largest first), `newest`. The amount a stay gets is still decided by `POST /bookings/discount-quote`.',
+  })
+  @Public()
+  @ApiPage(publicPromotionResponseSchema)
+  @Get('promotions')
+  listPublic(@Query() query: PublicPromotionListQueryDto) {
+    return this.promotions.listPublic(query);
+  }
 
   @ApiOperation({
     summary: "A hotel's discount campaigns",
@@ -122,7 +137,7 @@ export class PromotionsController {
   @ApiOperation({
     summary: 'Hand personal codes to customers',
     description:
-      'One code per customer, under the campaign terms. `maxDiscount` caps a percentage in dong; `expiresAt` ends the code earlier than the campaign.',
+      'One code per customer, under the campaign terms. Send either `customerIds` or `audience: "PAST_GUESTS"`: everyone who completed a stay at the hotel (since `stayedSince` when given) and holds no code of this campaign yet, picked by the server so the owner never needs the guest list; an empty list back means they all have one. `maxDiscount` caps a percentage in dong; `expiresAt` ends the code earlier than the campaign.',
   })
   @ApiHotelAccess('owner', ErrorCode.PROMOTION_NOT_FOUND)
   @ApiData(z.array(voucherResponseSchema), 201)

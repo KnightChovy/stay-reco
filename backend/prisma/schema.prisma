@@ -977,10 +977,15 @@ model MarketingContent {
   contentType        ContentType       @map("content_type")
   status             ContentStatus     @default(DRAFT)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Its address on the StayReco blog (`/blog/<slug>`), set when it is put there.
+  slug               String?           @unique @db.VarChar(160)
+  /// When a `BLOG` piece the owner approved was put on the StayReco blog; null while it is not there.
+  blogPublishedAt    DateTime?         @map("blog_published_at") @db.Timestamptz(6)
   hotel              Hotel             @relation(fields: [hotelId], references: [hotelId])
   hotelStaff         HotelStaff?       @relation(fields: [hotelStaffId], references: [hotelStaffId])
   contentSchedules   ContentSchedule[]
 
+  @@index([blogPublishedAt])
   @@map("marketing_content")
 }
 

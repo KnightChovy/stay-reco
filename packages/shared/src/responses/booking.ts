@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   BookingStatus,
+  DiscountType,
   DayOfWeek,
   PaymentMethod,
   PaymentStatus,
@@ -115,7 +116,23 @@ export const hotelSearchResultResponseSchema = z
     nights: z.number().int(),
     fromTotal: z
       .number()
-      .describe("Cheapest total for the whole stay and the requested rooms."),
+      .describe(
+        "Cheapest total for the whole stay and the requested rooms, after the campaign that applies by itself (what the booking will cost without a code).",
+      ),
+    fromTotalBeforeDiscount: z
+      .number()
+      .nullable()
+      .describe("The same stay before that campaign; null when no campaign applies."),
+    bestPromotion: z
+      .object({
+        id: z.uuid(),
+        name: z.string(),
+        discountType: z.enum(DiscountType),
+        discountValue: z.number(),
+        amount: z.number().describe("What it takes off this stay, in whole dong (a platform campaign is capped at 8%)."),
+      })
+      .nullable()
+      .describe("The campaign that applies by itself to this stay and saves the most; null when none does."),
     freeCancellation: z.boolean(),
     styles: z
       .array(z.string())

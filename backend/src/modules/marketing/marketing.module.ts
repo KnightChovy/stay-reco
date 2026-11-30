@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { BlogController } from './blog.controller';
+import { BlogService } from './blog.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AiService } from './ai.service';
 import { BrandVoiceService } from './brand-voice.service';
@@ -20,8 +22,14 @@ import { SocialController } from './social.controller';
 
 @Module({
   imports: [NotificationsModule],
-  controllers: [MarketingController, ContentController, SocialController],
+  controllers: [
+    MarketingController,
+    ContentController,
+    SocialController,
+    BlogController,
+  ],
   providers: [
+    BlogService,
     AiService,
     BrandVoiceService,
     ContentService,

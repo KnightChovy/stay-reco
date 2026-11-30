@@ -186,3 +186,13 @@ export const scheduleListQuerySchema = listQuerySchema
     until: z.iso.datetime().optional(),
   });
 export type ScheduleListQuery = z.infer<typeof scheduleListQuerySchema>;
+
+/** `GET /blog/posts` (public): the StayReco blog, newest first. */
+export const blogListQuerySchema = listQuerySchema.omit({ sort: true }).extend({
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
+  /** Searches the title, the text and the hotel's name. */
+  search: z.string().trim().min(1).max(100).optional(),
+  city: z.string().trim().min(1).max(100).optional(),
+  hotelId: z.uuid().optional(),
+});
+export type BlogListQuery = z.infer<typeof blogListQuerySchema>;

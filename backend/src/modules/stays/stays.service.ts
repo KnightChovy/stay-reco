@@ -15,7 +15,9 @@ import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
 import { toNumber } from '../../common/http/decimal';
 import { isUuid } from '../../common/hotel-access/hotel-access.service';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { DiscountService } from '../promotions/discount.service';
 import { AvailabilityService } from '../availability/availability.service';
 import {
   cancellationPolicyOf,
@@ -62,6 +64,7 @@ export class StaysService {
     private readonly engine: PriceEngine,
     private readonly recommendations: RecommendationsService,
     private readonly styles: HotelStyles,
+    private readonly discounts: DiscountService,
   ) {}
 
   /**
@@ -160,9 +163,30 @@ export class StaysService {
         reviewCount: ratings.get(h.hotelId)?.reviewCount ?? 0,
         nights: daysBetween(query.checkIn, query.checkOut),
         fromTotal: cheapest.total,
+        fromTotalBeforeDiscount: null,
+        bestPromotion: null,
         freeCancellation: cheapest.freeCancellationUntil !== null,
         styles: [],
       });
+    }
+
+    // The campaign each stay gets by itself, by the booking's own rule (DiscountService.forStay without a code): the
+    // card shows what the booking will cost, and the price filters and sort work on that.
+    const discounts = await this.discounts.automaticForHotels(
+      new Map(results.map((r) => [r.id, new Prisma.Decimal(r.fromTotal)])),
+    );
+    for (const r of results) {
+      const d = discounts.get(r.id);
+      if (!d) continue;
+      r.fromTotalBeforeDiscount = r.fromTotal;
+      r.fromTotal = r.fromTotal - d.amount;
+      r.bestPromotion = {
+        id: d.promotionId,
+        name: d.name,
+        discountType: d.discountType,
+        discountValue: d.discountValue,
+        amount: d.amount,
+      };
     }
 
     let matching = results
@@ -172,7 +196,8 @@ export class StaysService {
       .filter(
         (r) => query.priceMax === undefined || r.fromTotal <= query.priceMax,
       )
-      .filter((r) => !query.freeCancellation || r.freeCancellation);
+      .filter((r) => !query.freeCancellation || r.freeCancellation)
+      .filter((r) => !query.hasPromotion || r.bestPromotion !== null);
     if (query.style) {
       const styles = await this.styles.of(matching.map((r) => r.id));
       matching = matching.filter((r) =>

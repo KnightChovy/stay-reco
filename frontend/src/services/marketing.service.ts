@@ -212,6 +212,12 @@ export async function learnBrandVoice(hotelId: string, input: LearnBrandVoiceInp
   return data.data;
 }
 
+/** Puts an approved BLOG article on the StayReco blog. */
+export async function publishToBlog(contentId: string) {
+  const { data } = await api.post<APIResponse<MarketingContent>>(`/marketing-content/${contentId}/publish-blog`);
+  return clean(data.data);
+}
+
 export async function approveContent(contentId: string) {
   const { data } = await api.post<APIResponse<MarketingContent>>(`/marketing-content/${contentId}/approve`);
   return clean(data.data);
