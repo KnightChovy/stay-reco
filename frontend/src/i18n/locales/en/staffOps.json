@@ -90,8 +90,10 @@
       "marketingAnalytics": "Marketing performance"
     },
     "section": {
-      "operations": "OPERATIONS",
-      "marketing": "CONTENT & MARKETING"
+      "frontDesk": "Front desk & bookings",
+      "inventory": "Rooms & rates",
+      "care": "Guest care",
+      "marketing": "Content & marketing"
     },
     "noHotel": "No hotel yet",
     "stars_one": "{{count}} star",

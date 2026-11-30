@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { Trans, useTranslation } from 'react-i18next';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
 import { OtpVerification } from '@/features/auth/OtpVerification';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -88,8 +86,6 @@ function RegisterPageContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <Header />
-
       <main className="flex-1 flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
           
@@ -315,7 +311,6 @@ function RegisterPageContent() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

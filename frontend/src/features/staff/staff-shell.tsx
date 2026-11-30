@@ -9,17 +9,21 @@ import {
   BedDouble,
   CalendarDays,
   CalendarRange,
+  ConciergeBell,
+  Headset,
   Inbox,
   KeyRound,
   LayoutDashboard,
   LineChart,
   LogOut,
+  Megaphone,
   ReceiptText,
   Sparkles,
   Tag,
 } from 'lucide-react';
 import Navbar from '@/components/common/navbar/Navbar';
 import Sidebar, { SidebarProvider, type SidebarItem } from '@/components/common/sidebar/Sidebar';
+import type { LucideIcon } from 'lucide-react';
 import { SidebarInset } from '@/components/ui/sidebar';
 import { useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
@@ -30,18 +34,26 @@ import { useWaitingCount } from './api/inbox-queries';
 import { useStaffHotel } from './components/StaffHotelProvider';
 import { hotelStatusLabels } from './lib/labels';
 
-const navigation: (Omit<SidebarItem, 'isActive' | 'label' | 'section'> & { labelKey: string; sectionKey: string })[] = [
-  { href: '/staff/dashboard', labelKey: 'shell.nav.dashboard', icon: LayoutDashboard, sectionKey: 'shell.section.operations' },
-  { href: '/staff/bookings', labelKey: 'shell.nav.bookings', icon: ReceiptText, sectionKey: 'shell.section.operations' },
-  { href: '/staff/check-in', labelKey: 'shell.nav.checkIn', icon: KeyRound, sectionKey: 'shell.section.operations' },
-  { href: '/staff/check-out', labelKey: 'shell.nav.checkOut', icon: LogOut, sectionKey: 'shell.section.operations' },
-  { href: '/staff/rooms', labelKey: 'shell.nav.rooms', icon: BedDouble, sectionKey: 'shell.section.operations' },
-  { href: '/staff/availability', labelKey: 'shell.nav.availability', icon: CalendarRange, sectionKey: 'shell.section.operations' },
-  { href: '/staff/promotions', labelKey: 'shell.nav.promotions', icon: Tag, sectionKey: 'shell.section.operations' },
-  { href: '/staff/refunds', labelKey: 'shell.nav.refunds', icon: BadgePercent, sectionKey: 'shell.section.operations' },
+/** Sidebar dropdowns, in display order (translation key and icon); "Tổng quan" has no section, so it stays on top. */
+const sections: { key: string; icon: LucideIcon }[] = [
+  { key: 'shell.section.frontDesk', icon: ConciergeBell },
+  { key: 'shell.section.inventory', icon: BedDouble },
+  { key: 'shell.section.care', icon: Headset },
+  { key: 'shell.section.marketing', icon: Megaphone },
+];
+
+const navigation: (Omit<SidebarItem, 'isActive' | 'label' | 'section'> & { labelKey: string; sectionKey?: string })[] = [
+  { href: '/staff/dashboard', labelKey: 'shell.nav.dashboard', icon: LayoutDashboard },
+  { href: '/staff/bookings', labelKey: 'shell.nav.bookings', icon: ReceiptText, sectionKey: 'shell.section.frontDesk' },
+  { href: '/staff/check-in', labelKey: 'shell.nav.checkIn', icon: KeyRound, sectionKey: 'shell.section.frontDesk' },
+  { href: '/staff/check-out', labelKey: 'shell.nav.checkOut', icon: LogOut, sectionKey: 'shell.section.frontDesk' },
+  { href: '/staff/refunds', labelKey: 'shell.nav.refunds', icon: BadgePercent, sectionKey: 'shell.section.frontDesk' },
+  { href: '/staff/rooms', labelKey: 'shell.nav.rooms', icon: BedDouble, sectionKey: 'shell.section.inventory' },
+  { href: '/staff/availability', labelKey: 'shell.nav.availability', icon: CalendarRange, sectionKey: 'shell.section.inventory' },
+  { href: '/staff/promotions', labelKey: 'shell.nav.promotions', icon: Tag, sectionKey: 'shell.section.inventory' },
   // Alerts are real (action items + notifications); the inbox lists the conversations handed to the hotel.
-  { href: '/staff/alerts', labelKey: 'shell.nav.alerts', icon: AlertTriangle, sectionKey: 'shell.section.operations' },
-  { href: '/staff/inbox', labelKey: 'shell.nav.inbox', icon: Inbox, sectionKey: 'shell.section.operations' },
+  { href: '/staff/alerts', labelKey: 'shell.nav.alerts', icon: AlertTriangle, sectionKey: 'shell.section.care' },
+  { href: '/staff/inbox', labelKey: 'shell.nav.inbox', icon: Inbox, sectionKey: 'shell.section.care' },
   { href: '/staff/marketing/content', labelKey: 'shell.nav.marketingContent', icon: Sparkles, sectionKey: 'shell.section.marketing' },
   { href: '/staff/marketing/calendar', labelKey: 'shell.nav.marketingCalendar', icon: CalendarDays, sectionKey: 'shell.section.marketing' },
   { href: '/staff/marketing/analytics', labelKey: 'shell.nav.marketingAnalytics', icon: LineChart, sectionKey: 'shell.section.marketing' },
@@ -72,7 +84,7 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
   const items = navigation.map(({ labelKey, sectionKey, ...item }) => ({
     ...item,
     label: t(labelKey),
-    section: t(sectionKey),
+    section: sectionKey ? t(sectionKey) : undefined,
     badge: badges[item.href] || item.badge,
     isActive: pathname === item.href || pathname.startsWith(`${item.href}/`),
   }));
@@ -85,9 +97,17 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     <SidebarProvider>
-      <Sidebar items={items} roleLabel="Staff Operations" contextName={hotelName} />
+      {/* The hotel is shown in the header, so the sidebar has no context block. Logout is in the account menu. */}
+      <Sidebar
+        items={items}
+        collapsibleSections={Object.fromEntries(sections.map(({ key, icon }) => [t(key), icon]))}
+        collapsibleToIcon
+        showLogout={false}
+      />
       <SidebarInset className="min-w-0 bg-background">
         <Navbar
+          // Stays on top while the page scrolls, as in the partner portal.
+          className="sticky top-0 z-30"
           context={
             hotel
               ? {
