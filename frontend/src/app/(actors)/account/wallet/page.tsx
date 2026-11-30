@@ -20,11 +20,12 @@ import { useMyBookings } from '@/features/booking/api/booking-queries';
 
 const PAGE_SIZE = 10;
 
-type FilterId = 'all' | 'refund' | 'payment';
+type FilterId = 'all' | 'refund' | 'topup' | 'payment';
 
 const FILTERS: Array<{ id: FilterId; label: string; types?: WalletTxnType[] }> = [
   { id: 'all', label: 'Tất cả' },
   { id: 'refund', label: 'Tiền hoàn', types: ['REFUND'] },
+  { id: 'topup', label: 'Nạp ví', types: ['TOPUP'] },
   { id: 'payment', label: 'Thanh toán', types: ['BOOKING_PAYMENT'] },
 ];
 
@@ -64,7 +65,7 @@ function TransactionsCard() {
         <EmptyState
           icon={ReceiptText}
           title={filter === 'all' ? 'Chưa có giao dịch nào' : 'Không có giao dịch loại này'}
-          description="Tiền hoàn từ các đơn huỷ và các lần thanh toán bằng ví sẽ xuất hiện tại đây."
+          description="Tiền hoàn từ các đơn huỷ, tiền nạp thêm cho một đơn và các lần thanh toán bằng ví sẽ xuất hiện tại đây."
         />
       ) : (
         <ul className="space-y-3">
@@ -131,7 +132,8 @@ export default function WalletPage() {
   const waitingRefunds = upcomingBookings.filter((booking) => booking.paymentStatus === 'REFUND_PENDING');
   const balance = wallet.data?.balanceAvailable ?? 0;
   const payable = upcomingBookings.find(
-    (booking) => booking.status === 'PENDING' && balance > 0 && booking.totalAmount <= balance,
+    // A PENDING booking: paid from the wallet at once, or after topping up the shortfall (W4).
+    (booking) => booking.status === 'PENDING' && balance > 0,
   );
 
   return (
@@ -145,7 +147,7 @@ export default function WalletPage() {
 
       <AccountPageHeader
         title="Ví & Hoàn tiền"
-        description="Tiền hoàn từ các đơn huỷ được cộng vào ví và dùng để trả đơn đặt phòng tiếp theo."
+        description="Tiền hoàn từ các đơn huỷ và tiền bạn nạp thêm cho một đơn được cộng vào ví, dùng để trả trọn đơn đặt phòng."
       />
 
       {wallet.isLoading ? (
@@ -163,7 +165,7 @@ export default function WalletPage() {
             </span>
             <p className="text-3xl font-bold tracking-tight sm:text-4xl">{formatMoney(wallet.data.balanceAvailable)}</p>
             <p className="text-sm text-white/85">
-              Từ tiền hoàn của các đơn đã huỷ
+              Từ tiền hoàn và tiền nạp thêm cho đơn đặt phòng
               {wallet.data.updatedAt && ` · cập nhật ${formatDateTime(wallet.data.updatedAt)}`}.
             </p>
           </div>
@@ -181,7 +183,7 @@ export default function WalletPage() {
         </section>
       )}
 
-      {payable && <PayWithWalletHint booking={payable} />}
+      {payable && <PayWithWalletHint booking={payable} balance={balance} />}
       <PendingRefundsCard bookings={waitingRefunds} />
 
       <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
@@ -190,7 +192,7 @@ export default function WalletPage() {
           <p>
             <strong className="text-foreground">Thanh toán bằng ví:</strong> số dư phải đủ trả{' '}
             <strong className="text-foreground">toàn bộ</strong> đơn; chọn &ldquo;Thanh toán bằng ví&rdquo; ở trang thanh
-            toán. Nếu không đủ, bạn chuyển khoản như thường lệ.
+            toán. Nếu không đủ, bạn chỉ cần chuyển <strong className="text-foreground">phần còn thiếu</strong> với mã đơn làm nội dung: số tiền đó được nạp vào ví, rồi ví tự trả trọn đơn.
           </p>
           <p>Hiện chưa hỗ trợ rút số dư về tài khoản ngân hàng.</p>
         </div>

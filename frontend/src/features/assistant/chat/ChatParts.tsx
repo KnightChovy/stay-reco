@@ -352,6 +352,13 @@ function ChatPayment({ bookingId }: { bookingId: string }) {
           <dd className="font-mono font-bold select-all">{payment.transferContent}</dd>
         </div>
       </dl>
+      {payment.walletTopUp && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Ví của bạn có <strong className="text-foreground">{formatMoney(payment.walletTopUp.walletBalance)}</strong>. Muốn
+          dùng ví: chỉ chuyển <strong className="text-foreground">{formatMoney(payment.walletTopUp.amount)}</strong> với
+          cùng nội dung, số này được nạp vào ví rồi ví tự trả trọn đơn. Mã QR nạp ví ở trang thanh toán đầy đủ.
+        </p>
+      )}
       {canWallet && (
         <Button
           type="button"
