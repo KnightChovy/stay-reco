@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.stayreco.app",
+      "usesAppleSignIn": true,
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -66,7 +67,8 @@
           "microphonePermission": "StayReco cần micro để bạn nói câu hỏi với Trợ lý AI thay vì gõ.",
           "speechRecognitionPermission": "StayReco chuyển lời bạn nói thành chữ để gửi cho Trợ lý AI."
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

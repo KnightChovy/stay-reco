@@ -32,7 +32,12 @@ export default function LoginScreen() {
     setLoading(true);
     const result = await login(email.trim(), password, remember);
     setLoading(false);
+    await afterSignIn(result);
+  };
+
+  const afterSignIn = async (result: { success: true } | { success: false; message: string }) => {
     if (!result.success) return setError(result.message);
+    setError('');
     const role = useAuthStore.getState().account?.role;
     // The app only serves customers and hotel staff; partners, managers and admins work on the web.
     if (role !== Role.CUSTOMER && role !== Role.HOTEL_STAFF) {
@@ -122,7 +127,7 @@ export default function LoginScreen() {
           onPress={submit}
           disabled={loading}
         />
-        <AuthSocialActions />
+        <AuthSocialActions onResult={afterSignIn} />
 
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4">
           <Pressable onPress={() => router.push('/register')} className="flex-row items-center justify-between gap-2">
