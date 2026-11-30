@@ -1361,6 +1361,8 @@ model AuthSession {
   revokedAt     DateTime?      @map("revoked_at") @db.Timestamptz(6)
   lastUsedAt    DateTime       @default(now()) @map("last_used_at") @db.Timestamptz(6)
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Expo push token of the phone this session signed in on (`PUT /me/push-token`); one session per token.
+  pushToken     String?        @unique @map("push_token") @db.VarChar(255)
   userAccount   UserAccount    @relation(fields: [userAccountId], references: [userAccountId], onDelete: Cascade)
   refreshTokens RefreshToken[]
 

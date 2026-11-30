@@ -11,3 +11,15 @@ export const notificationListQuerySchema = listQuerySchema.omit({ sort: true, se
   type: repeatedQuery(z.enum(NotificationType)).optional(),
 });
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+
+/** Expo push tokens look like `ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]` (older SDKs: `ExpoPushToken[...]`). */
+export const EXPO_PUSH_TOKEN_PATTERN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/;
+
+/**
+ * `PUT /me/push-token`: the Expo push token of the phone, from `Notifications.getExpoPushTokenAsync()`. It is kept on
+ * the signed-in session, so signing out (or the session being revoked) stops the pushes to that phone.
+ */
+export const pushTokenSchema = z.strictObject({
+  token: z.string().trim().max(255).regex(EXPO_PUSH_TOKEN_PATTERN, 'not an Expo push token'),
+});
+export type PushTokenInput = z.infer<typeof pushTokenSchema>;
