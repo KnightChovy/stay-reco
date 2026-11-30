@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import i18n from '@/i18n';
 
 export type ActionMenuItem = {
   label: string;
@@ -30,7 +31,7 @@ export type ActionMenuItem = {
  */
 export function ActionMenu({
   items,
-  label = "Thao tác khác",
+  label = i18n.t('common:actions.more'),
   variant = "button",
   className,
 }: {

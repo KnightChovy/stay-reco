@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useParams } from 'next/navigation';
@@ -29,26 +30,27 @@ const SPECIAL_REQUESTS_MAX = 500;
 
 /** The fields of a change request, as the hotel will read them. */
 function ChangeSummary({ changes }: { changes: ChangeRequestInput }) {
+  const { t } = useTranslation('account');
   return (
     <dl className="space-y-1 rounded-lg bg-card p-3 text-sm">
       {changes.guestName && (
         <div className="flex gap-1">
-          <dt className="text-muted-foreground">Họ tên:</dt> <dd className="font-semibold">{changes.guestName}</dd>
+          <dt className="text-muted-foreground">{t('change.summary.name')}</dt> <dd className="font-semibold">{changes.guestName}</dd>
         </div>
       )}
       {changes.contactPhone && (
         <div className="flex gap-1">
-          <dt className="text-muted-foreground">Số điện thoại:</dt> <dd className="font-semibold">{changes.contactPhone}</dd>
+          <dt className="text-muted-foreground">{t('change.summary.phone')}</dt> <dd className="font-semibold">{changes.contactPhone}</dd>
         </div>
       )}
       {changes.arrivalTime !== undefined && (
         <div className="flex gap-1">
-          <dt className="text-muted-foreground">Giờ đến:</dt> <dd className="font-semibold">{changes.arrivalTime ?? 'Xoá'}</dd>
+          <dt className="text-muted-foreground">{t('change.summary.arrival')}</dt> <dd className="font-semibold">{changes.arrivalTime ?? t('change.summary.cleared')}</dd>
         </div>
       )}
       {changes.specialRequests !== undefined && (
         <div className="flex gap-1">
-          <dt className="text-muted-foreground">Yêu cầu:</dt> <dd className="font-semibold">{changes.specialRequests ?? 'Xoá'}</dd>
+          <dt className="text-muted-foreground">{t('change.summary.requests')}</dt> <dd className="font-semibold">{changes.specialRequests ?? t('change.summary.cleared')}</dd>
         </div>
       )}
     </dl>
@@ -56,6 +58,7 @@ function ChangeSummary({ changes }: { changes: ChangeRequestInput }) {
 }
 
 export default function ChangeBookingPage() {
+  const { t } = useTranslation('account');
   const params = useParams<{ id: string }>();
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
@@ -63,7 +66,7 @@ export default function ChangeBookingPage() {
   // replaced, so the confirmation must outlive the form.
   const [justSent, setJustSent] = useState<ChangeRequestInput | null>(null);
 
-  if (bookingQuery.isLoading) return <BookingPageLoading label="Đang tải đơn đặt phòng…" />;
+  if (bookingQuery.isLoading) return <BookingPageLoading label={t('change.loading')} />;
   if (bookingQuery.error || !booking) {
     return <BookingPageError error={bookingQuery.error} onRetry={() => void bookingQuery.refetch()} />;
   }
@@ -76,18 +79,18 @@ export default function ChangeBookingPage() {
     <>
       <BookingBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Chuyến đi của tôi', href: '/account/bookings' },
-          { label: `Chi tiết #${booking.code}`, href: detailHref },
-          { label: 'Đổi thông tin khách', active: true },
+          { label: t('bookingDetail.breadcrumb.account'), href: '/account/profile' },
+          { label: t('bookingDetail.breadcrumb.trips'), href: '/account/bookings' },
+          { label: t('bookingDetail.breadcrumb.detail', { code: booking.code }), href: detailHref },
+          { label: t('change.title'), active: true },
         ]}
       />
 
       <div className="mx-auto w-full max-w-marketplace px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Đổi thông tin khách</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{t('change.title')}</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-            Đổi họ tên, số điện thoại, giờ đến và yêu cầu đặc biệt. Khách sạn duyệt trước khi thông tin được cập nhật.
+            {t('change.subtitle')}
           </p>
         </div>
 
@@ -99,14 +102,14 @@ export default function ChangeBookingPage() {
                   <CheckCircle2 className="mt-0.5 size-7 shrink-0 text-emerald-600" aria-hidden />
                   <div className="min-w-0 space-y-3">
                     <div>
-                      <h2 className="text-lg font-bold text-emerald-900">Đã gửi yêu cầu đổi thông tin</h2>
+                      <h2 className="text-lg font-bold text-emerald-900">{t('change.sent.title')}</h2>
                       <p className="mt-1 text-sm text-emerald-800">
-                        Khách sạn sẽ xem và phản hồi. Bạn nhận email và thông báo khi yêu cầu được duyệt hoặc bị từ chối.
+                        {t('change.sent.body')}
                       </p>
                     </div>
                     <ChangeSummary changes={justSent} />
                     <Link href={detailHref} className={linkButton('default')}>
-                      Về chi tiết đơn
+                      {t('change.backToDetail')}
                     </Link>
                   </div>
                 </div>
@@ -114,11 +117,10 @@ export default function ChangeBookingPage() {
             ) : pendingRequest && booking.changeRequest ? (
               <Card className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-5 shadow-none">
                 <h2 className="flex items-center gap-2 text-base font-bold text-amber-900">
-                  <Clock className="size-4" aria-hidden /> Đang chờ khách sạn duyệt
+                  <Clock className="size-4" aria-hidden /> {t('change.pending.title')}
                 </h2>
                 <p className="text-sm text-amber-900/80">
-                  Yêu cầu gửi lúc {formatDateTime(booking.changeRequest.requestedAt)}. Bạn chưa thể gửi yêu cầu mới cho
-                  đến khi khách sạn phản hồi.
+                  {t('change.pending.body', { time: formatDateTime(booking.changeRequest.requestedAt) })}
                 </p>
                 <ChangeSummary changes={booking.changeRequest.changes} />
               </Card>
@@ -127,13 +129,13 @@ export default function ChangeBookingPage() {
             ) : (
               <EmptyState
                 icon={Info}
-                title="Không thể đổi thông tin"
+                title={t('change.unavailable.title')}
                 description={
                   booking.paymentStatus === 'REFUND_PENDING'
-                    ? 'Đơn đang chờ khách sạn xử lý yêu cầu huỷ và hoàn tiền.'
+                    ? t('change.unavailable.refundPending')
                     : booking.status === 'CHECKED_IN'
-                      ? 'Bạn đang lưu trú: hãy báo trực tiếp cho lễ tân.'
-                      : 'Chỉ đơn đã xác nhận và đã thanh toán, chưa nhận phòng, mới đổi được thông tin khách.'
+                      ? t('change.unavailable.checkedIn')
+                      : t('change.unavailable.other')
                 }
               />
             )}
@@ -146,11 +148,14 @@ export default function ChangeBookingPage() {
                   ) : (
                     <AlertTriangle className="size-4 text-red-600" aria-hidden />
                   )}
-                  Yêu cầu gần nhất: {booking.changeRequest.status === 'ACCEPTED' ? 'Đã được duyệt' : 'Bị từ chối'}
+                  {t('change.last.label', {
+                    status:
+                      booking.changeRequest.status === 'ACCEPTED' ? t('change.last.accepted') : t('change.last.rejected'),
+                  })}
                 </h2>
                 {booking.changeRequest.reason && (
                   <p className="mt-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-                    Lý do: {booking.changeRequest.reason}
+                    {t('change.last.reason', { reason: booking.changeRequest.reason })}
                   </p>
                 )}
               </Card>
@@ -160,7 +165,7 @@ export default function ChangeBookingPage() {
           <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
             <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
               <div className="border-b border-border bg-muted p-5">
-                <h2 className="text-base font-bold tracking-tight text-foreground">Đơn đặt phòng</h2>
+                <h2 className="text-base font-bold tracking-tight text-foreground">{t('change.aside.title')}</h2>
                 <p className="font-mono text-sm font-bold text-primary">{booking.code}</p>
               </div>
               <div className="space-y-3 p-5 text-sm">
@@ -191,7 +196,8 @@ export default function ChangeBookingPage() {
                     {formatDate(booking.checkOut)}
                   </p>
                   <p className="text-muted-foreground">
-                    {booking.nights} đêm · {booking.rooms} phòng · {booking.guests} khách
+                    {t('bookingDetail.nights', { count: booking.nights })} · {t('bookingDetail.rooms', { count: booking.rooms })} ·{' '}
+                    {t('bookingDetail.guests', { count: booking.guests })}
                   </p>
                   <p className="font-semibold text-primary">{formatMoney(booking.totalAmount)}</p>
                 </div>
@@ -205,7 +211,7 @@ export default function ChangeBookingPage() {
                 </div>
                 <p className="flex items-start gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">
                   <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  Khách sạn nhận email và duyệt yêu cầu. Thông tin chỉ đổi sau khi được duyệt.
+                  {t('change.aside.note')}
                 </p>
               </div>
             </Card>
@@ -218,6 +224,7 @@ export default function ChangeBookingPage() {
 }
 
 function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: ChangeRequestInput) => void }) {
+  const { t } = useTranslation('account');
   const [guestName, setGuestName] = useState(booking.guestName);
   const [contactPhone, setContactPhone] = useState(booking.contactPhone);
   const [arrivalTime, setArrivalTime] = useState(booking.arrivalTime ?? '');
@@ -244,15 +251,15 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
     if (requests !== booking.specialRequests) input.specialRequests = requests;
 
     const fieldErrors: FieldErrors = {};
-    if (!guestName.trim()) fieldErrors.guestName = 'Vui lòng nhập họ tên khách.';
+    if (!guestName.trim()) fieldErrors.guestName = t('change.errors.nameRequired');
     if (Object.keys(input).length === 0 && !fieldErrors.guestName) {
       setErrors({});
-      setFormError('Bạn chưa thay đổi thông tin nào.');
+      setFormError(t('change.errors.noChange'));
       return;
     }
     const checked = validateWith(changeRequestSchema, input);
     Object.assign(fieldErrors, checked.errors ?? {}, fieldErrors);
-    if (fieldErrors.contactPhone) fieldErrors.contactPhone = 'Số điện thoại không hợp lệ (8–20 chữ số).';
+    if (fieldErrors.contactPhone) fieldErrors.contactPhone = t('change.errors.phoneInvalid');
     if (Object.keys(fieldErrors).length > 0 || !checked.data) {
       setErrors(fieldErrors);
       focusFirst(fieldErrors);
@@ -267,21 +274,21 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
         onError: (err) => {
           const code = getApiErrorCode(err);
           if (code === 'CHANGE_REQUEST_PENDING') {
-            setFormError('Đơn đã có một yêu cầu đang chờ khách sạn duyệt.');
+            setFormError(t('change.errors.pending'));
             return;
           }
           if (code === 'REFUND_DECISION_PENDING') {
-            setFormError('Đơn đang chờ xử lý hoàn tiền, chưa thể đổi thông tin.');
+            setFormError(t('change.errors.refundPending'));
             return;
           }
           if (code === 'BOOKING_STATUS_CONFLICT') {
-            setFormError('Trạng thái đơn đã thay đổi. Vui lòng tải lại trang.');
+            setFormError(t('change.errors.conflict'));
             return;
           }
           const serverErrors = getApiFieldErrors(err);
           setErrors(serverErrors);
           focusFirst(serverErrors);
-          setFormError(getApiErrorMessage(err, 'Không gửi được yêu cầu. Vui lòng thử lại.'));
+          setFormError(getApiErrorMessage(err, t('change.errors.generic')));
         },
       },
     );
@@ -301,8 +308,8 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
           <UserCog className="size-4" aria-hidden />
         </span>
         <div>
-          <h2 className="text-base font-bold text-foreground">Thông tin mới</h2>
-          <p className="text-sm text-muted-foreground">Sửa trường cần đổi, giữ nguyên phần còn lại.</p>
+          <h2 className="text-base font-bold text-foreground">{t('change.form.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('change.form.subtitle')}</p>
         </div>
       </div>
 
@@ -317,7 +324,7 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="guestName" className="text-sm font-semibold">
-              Họ và tên khách nhận phòng
+              {t('change.form.guestName')}
             </Label>
             <Input
               id="guestName"
@@ -332,7 +339,7 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
           </div>
           <div className="space-y-1">
             <Label htmlFor="contactPhone" className="text-sm font-semibold">
-              Số điện thoại
+              {t('change.form.phone')}
             </Label>
             <Input
               id="contactPhone"
@@ -349,7 +356,7 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
           </div>
           <div className="space-y-1">
             <Label htmlFor="arrivalTime" className="text-sm font-semibold">
-              Giờ đến dự kiến
+              {t('change.form.arrival')}
             </Label>
             <Input
               id="arrivalTime"
@@ -365,7 +372,7 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
           <div className="space-y-1 sm:col-span-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="specialRequests" className="text-sm font-semibold">
-                Yêu cầu đặc biệt
+                {t('change.form.requests')}
               </Label>
               <span id="specialRequests-count" className="text-xs text-muted-foreground">
                 {specialRequests.length}/{SPECIAL_REQUESTS_MAX}
@@ -380,7 +387,7 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
               aria-describedby={cn('specialRequests-count', errors.specialRequests && 'specialRequests-error')}
               onChange={(event) => setSpecialRequests(event.target.value)}
               className="w-full resize-none rounded-lg border border-input bg-background p-3 text-base focus:ring-2 focus:ring-ring focus:outline-none sm:text-sm"
-              placeholder="Để trống nếu muốn xoá yêu cầu cũ…"
+              placeholder={t('change.form.requestsPlaceholder')}
             />
             {fieldError('specialRequests')}
           </div>
@@ -388,12 +395,12 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
 
         <p className="flex items-start gap-1.5 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-          Ngày nhận/trả phòng, hạng phòng và số khách không đổi được ở đây. Nếu cần, hãy huỷ và đặt lại.
+          {t('change.form.note')}
         </p>
 
         {formError && (
           <Alert variant="destructive" className="bg-red-50 p-3">
-            <AlertTitle className="text-sm">Không gửi được yêu cầu</AlertTitle>
+            <AlertTitle className="text-sm">{t('change.form.errorTitle')}</AlertTitle>
             <AlertDescription className="mt-1 text-sm">{formError}</AlertDescription>
           </Alert>
         )}
@@ -401,10 +408,10 @@ function ChangeForm({ booking, onSent }: { booking: Booking; onSent: (changes: C
         <div className="flex items-center gap-2 border-t border-border pt-4">
           <Button type="submit" disabled={request.isPending} className="h-10 gap-2 px-5">
             {request.isPending ? <Loader2 className="size-4 animate-spin" /> : <UserCog className="size-4" />}
-            Gửi yêu cầu
+            {t('change.form.submit')}
           </Button>
           <Link href={`/account/bookings/${booking.id}`} className={linkButton('ghost')}>
-            Quay lại
+            {t('change.form.back')}
           </Link>
         </div>
       </form>

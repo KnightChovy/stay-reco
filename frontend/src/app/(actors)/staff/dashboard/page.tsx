@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import { format } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { enUS, vi } from 'date-fns/locale';
 import {
   AlertTriangle,
   BedDouble,
@@ -37,12 +39,13 @@ import {
 
 const FORECAST_DAYS = 14;
 
-const headerMenu: ActionMenuItem[] = [
-  { label: 'Check-out', description: 'Trả phòng và thu khoản còn lại', icon: LogOut, href: '/staff/check-out' },
-  { label: 'Danh sách đặt phòng', description: 'Tìm theo mã hoặc tên khách', icon: Search, href: '/staff/bookings' },
+const headerMenu = (): ActionMenuItem[] => [
+  { label: 'Check-out', description: i18n.t('staff:dashboard.menu.checkOutDescription'), icon: LogOut, href: '/staff/check-out' },
+  { label: i18n.t('staff:dashboard.menu.bookings'), description: i18n.t('staff:dashboard.menu.bookingsDescription'), icon: Search, href: '/staff/bookings' },
 ];
 
 export default function StaffDashboardPage() {
+  const { t } = useTranslation('staff');
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const today = useTodayStats(hotelId);
@@ -57,20 +60,19 @@ export default function StaffDashboardPage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 tracking-wide">
                   <span className="size-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                  {today.data ? `Hôm nay • ${formatCalendarDate(today.data.date)}` : 'Hôm nay'}
+                  {today.data ? t('dashboard.todayWithDate', { date: formatCalendarDate(today.data.date) }) : t('dashboard.today')}
                 </span>
                 {today.data && (
                   <span className="text-muted-foreground text-xs font-mono">
-                    Cập nhật {formatDateTime(today.data.generatedAt)}
+                    {t('dashboard.updated', { time: formatDateTime(today.data.generatedAt) })}
                   </span>
                 )}
               </div>
               <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-primary">
-                Tổng quan ca làm việc — Lễ tân & Vận hành
+                {t('dashboard.title')}
               </h1>
               <p className="text-xs lg:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-                Theo dõi tình hình nhận/trả phòng hôm nay và các việc cần xử lý
-                {hotel ? ` tại ${hotel.summary.name}` : ''}.
+                {hotel ? t('dashboard.subtitleAt', { hotel: hotel.summary.name }) : t('dashboard.subtitle')}
               </p>
             </div>
 
@@ -79,24 +81,24 @@ export default function StaffDashboardPage() {
                 <Link href="/staff/check-in">
                   <Button className="h-11 w-full px-4 text-xs font-bold gap-2 shadow-xs">
                     <QrCode className="size-4" aria-hidden />
-                    <span>Check-in / Quét QR</span>
+                    <span>{t('dashboard.checkInScan')}</span>
                   </Button>
                 </Link>
               }
-              menu={headerMenu}
-              menuLabel="Việc khác"
+              menu={headerMenu()}
+              menuLabel={t('dashboard.moreActions')}
             />
           </div>
 
           {hotelId && <ActionItemsCard hotelId={hotelId} />}
 
           {hotelLoading || today.isLoading ? (
-            <LoadingState rows={2} label="Đang tải số liệu hôm nay…" />
+            <LoadingState rows={2} label={t('dashboard.statsLoading')} />
           ) : !hotelId ? (
-            <EmptyState title="Chưa có khách sạn" description="Tài khoản chưa được gán khách sạn nào. Liên hệ chủ khách sạn để được thêm vào." />
+            <EmptyState title={t('dashboard.noHotel')} description={t('dashboard.noHotelDescription')} />
           ) : today.isError || !today.data ? (
             <ErrorState
-              title="Không tải được số liệu hôm nay"
+              title={t('dashboard.statsError')}
               error={today.error}
               onRetry={() => void today.refetch()}
             />
@@ -124,50 +126,51 @@ function percentOf(part: number, total: number) {
 }
 
 function TodayKpis({ stats }: { stats: HotelTodayStats }) {
+  const { t } = useTranslation('staff');
   const occupancy = stats.tonight.occupancyRate;
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       <KpiCard
-        title="Khách nhận phòng"
+        title={t('dashboard.kpi.arrivals')}
         icon={LogIn}
         iconClass="bg-primary/10 text-primary"
         value={stats.arrivals.expected}
-        unit="lượt dự kiến"
+        unit={t('dashboard.kpi.expected')}
         progress={percentOf(stats.arrivals.checkedIn, stats.arrivals.expected)}
         barClass="bg-primary"
-        left={['Đã nhận', stats.arrivals.checkedIn]}
-        right={['Chờ nhận', Math.max(0, stats.arrivals.expected - stats.arrivals.checkedIn)]}
+        left={[t('dashboard.kpi.checkedIn'), stats.arrivals.checkedIn]}
+        right={[t('dashboard.kpi.waitingIn'), Math.max(0, stats.arrivals.expected - stats.arrivals.checkedIn)]}
       />
       <KpiCard
-        title="Khách trả phòng"
+        title={t('dashboard.kpi.departures')}
         icon={LogOut}
         iconClass="bg-orange-100 text-amber-700"
         value={stats.departures.expected}
-        unit="lượt trong ngày"
+        unit={t('dashboard.kpi.today')}
         progress={percentOf(stats.departures.checkedOut, stats.departures.expected)}
         barClass="bg-emerald-600"
-        left={['Đã trả', stats.departures.checkedOut]}
-        right={['Chờ trả', Math.max(0, stats.departures.expected - stats.departures.checkedOut)]}
+        left={[t('dashboard.kpi.checkedOut'), stats.departures.checkedOut]}
+        right={[t('dashboard.kpi.waitingOut'), Math.max(0, stats.departures.expected - stats.departures.checkedOut)]}
       />
       <KpiCard
-        title="Đang lưu trú"
+        title={t('dashboard.kpi.inHouse')}
         icon={UsersRound}
         iconClass="bg-sky-50 text-sky-700"
         value={stats.inHouse.bookings}
         unit="booking"
-        left={['Số khách', stats.inHouse.guests]}
-        right={['Giữ phòng', stats.holds.active]}
+        left={[t('dashboard.kpi.guests'), stats.inHouse.guests]}
+        right={[t('dashboard.kpi.holds'), stats.holds.active]}
       />
       <KpiCard
-        title="Công suất đêm nay"
+        title={t('dashboard.kpi.occupancy')}
         icon={BedDouble}
         iconClass="bg-emerald-50 text-emerald-700"
         value={occupancy == null ? '—' : `${occupancy}%`}
         unit=""
         progress={occupancy ?? 0}
         barClass="bg-emerald-600"
-        left={['Đã bán', stats.tonight.roomsSold]}
-        right={['Còn trống', stats.tonight.roomsAvailable]}
+        left={[t('dashboard.kpi.sold'), stats.tonight.roomsSold]}
+        right={[t('dashboard.kpi.available'), stats.tonight.roomsAvailable]}
       />
     </div>
   );
@@ -224,19 +227,20 @@ function KpiCard({
 }
 
 function UpcomingArrivals({ arrivals }: { arrivals: TodayArrival[] }) {
+  const { t } = useTranslation('staff');
   return (
     <Card className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
       <div className="flex items-center justify-between px-5 py-4 border-b border-border">
         <div>
-          <h2 className="text-sm font-bold text-foreground">Khách đến hôm nay chưa check-in</h2>
-          <p className="text-xs text-muted-foreground">Sắp xếp theo giờ đến dự kiến</p>
+          <h2 className="text-sm font-bold text-foreground">{t('dashboard.arrivals.title')}</h2>
+          <p className="text-xs text-muted-foreground">{t('dashboard.arrivals.sorted')}</p>
         </div>
         <Link href="/staff/check-in" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 min-h-10 px-1">
-          Mở quầy check-in <ChevronRight className="size-3.5" />
+          {t('dashboard.arrivals.open')} <ChevronRight className="size-3.5" />
         </Link>
       </div>
       {arrivals.length === 0 ? (
-        <p className="px-5 py-8 text-center text-xs text-muted-foreground">Không còn khách nào chờ check-in hôm nay.</p>
+        <p className="px-5 py-8 text-center text-xs text-muted-foreground">{t('dashboard.arrivals.empty')}</p>
       ) : (
         <ul className="divide-y divide-border">
           {arrivals.map((arrival) => {
@@ -254,12 +258,12 @@ function UpcomingArrivals({ arrivals }: { arrivals: TodayArrival[] }) {
                       <span className="text-xs font-mono text-muted-foreground">{arrival.code}</span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">
-                      {arrival.roomTypeName} • {arrival.rooms} phòng • {arrival.nights} đêm
-                      {arrival.numGuests ? ` • ${arrival.numGuests} khách` : ''}
-                      {arrival.roomNumbers.length > 0 ? ` • P.${arrival.roomNumbers.join(', ')}` : ''}
+                      {arrival.roomTypeName} • {t('dashboard.arrivals.rooms', { count: arrival.rooms })} • {t('dashboard.arrivals.nights', { count: arrival.nights })}
+                      {arrival.numGuests ? ` • ${t('dashboard.arrivals.guests', { count: arrival.numGuests })}` : ''}
+                      {arrival.roomNumbers.length > 0 ? ` • ${t('dashboard.arrivals.roomNumbers', { rooms: arrival.roomNumbers.join(', ') })}` : ''}
                     </p>
                     {arrival.specialRequests && (
-                      <p className="text-xs text-amber-700 truncate">Yêu cầu: {arrival.specialRequests}</p>
+                      <p className="text-xs text-amber-700 truncate">{t('dashboard.arrivals.requests', { text: arrival.specialRequests })}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -279,12 +283,13 @@ function UpcomingArrivals({ arrivals }: { arrivals: TodayArrival[] }) {
 }
 
 function RoomStatusCard({ stats }: { stats: HotelTodayStats }) {
+  const { t } = useTranslation('staff');
   const statuses = ['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE'] as const;
   return (
     <Card className="p-5 bg-card border border-border rounded-xl shadow-2xs space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold text-foreground">Tình trạng phòng</h2>
-        <span className="text-xs text-muted-foreground">{stats.rooms.total} phòng</span>
+        <h2 className="text-sm font-bold text-foreground">{t('dashboard.roomStatus')}</h2>
+        <span className="text-xs text-muted-foreground">{t('dashboard.arrivals.rooms', { count: stats.rooms.total })}</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
         {statuses.map((status) => {
@@ -312,26 +317,26 @@ function present(item: ActionItem): { title: string; detail?: string; href: stri
   switch (item.type) {
     case 'OVERDUE_CHECKOUTS':
       return {
-        title: `${item.count} booking quá giờ trả phòng`,
-        detail: 'Khách vẫn đang lưu trú sau giờ trả phòng.',
+        title: i18n.t('staff:alerts.items.overdue', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.overdueDetail'),
         href: '/staff/check-out',
       };
     case 'REFUND_REQUESTS_PENDING':
       return {
-        title: `${item.count} yêu cầu hoàn tiền chờ xử lý`,
-        detail: `Yêu cầu cũ nhất lúc ${formatDateTime(item.params.oldestAt)}`,
+        title: i18n.t('staff:alerts.items.refunds', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.oldest', { time: formatDateTime(item.params.oldestAt) }),
         href: '/staff/refunds',
       };
     case 'CHANGE_REQUESTS_PENDING':
       return {
-        title: `${item.count} yêu cầu đổi booking chờ xử lý`,
-        detail: `Yêu cầu cũ nhất lúc ${formatDateTime(item.params.oldestAt)}`,
+        title: i18n.t('staff:alerts.items.changes', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.oldest', { time: formatDateTime(item.params.oldestAt) }),
         href: '/staff/bookings',
       };
     case 'HIGH_DEMAND_DATES':
       return {
-        title: `${item.count} ngày tới công suất từ ${item.params.threshold}%`,
-        detail: `Sớm nhất ${formatCalendarDate(item.params.firstDate)}.`,
+        title: i18n.t('staff:alerts.items.highDemand', { count: item.count, threshold: item.params.threshold }),
+        detail: i18n.t('staff:alerts.items.highDemandDetail', { date: formatCalendarDate(item.params.firstDate) }),
         href: '/staff/availability',
       };
     default:
@@ -340,6 +345,7 @@ function present(item: ActionItem): { title: string; detail?: string; href: stri
 }
 
 function ActionItemsCard({ hotelId }: { hotelId: string }) {
+  const { t } = useTranslation('staff');
   const query = useActionItems(hotelId);
   const items = (query.data?.items ?? [])
     .map((item) => ({ item, view: present(item) }))
@@ -348,21 +354,21 @@ function ActionItemsCard({ hotelId }: { hotelId: string }) {
   return (
     <Card className="bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
       <div className="px-5 py-4 border-b border-border">
-        <h2 className="text-sm font-bold text-foreground">Cần xử lý ngay</h2>
-        <p className="text-xs text-muted-foreground">Tự động cập nhật mỗi phút</p>
+        <h2 className="text-sm font-bold text-foreground">{t('dashboard.actions.title')}</h2>
+        <p className="text-xs text-muted-foreground">{t('dashboard.actions.autoRefresh')}</p>
       </div>
       {query.isLoading ? (
-        <LoadingState rows={1} className="p-4" label="Đang tải việc cần xử lý…" />
+        <LoadingState rows={1} className="p-4" label={t('alerts.actions.loading')} />
       ) : query.isError ? (
         <ErrorState
           className="m-4"
-          title="Không tải được việc cần xử lý"
+          title={t('alerts.actions.loadError')}
           error={query.error}
           onRetry={() => void query.refetch()}
         />
       ) : items.length === 0 ? (
         <div className="px-5 py-6 flex items-center gap-2 text-xs text-emerald-700">
-          <CircleCheck className="size-4" /> Không có việc nào cần xử lý.
+          <CircleCheck className="size-4" /> {t('dashboard.actions.empty')}
         </div>
       ) : (
         <ul className="divide-y divide-border">
@@ -399,29 +405,30 @@ function occupancyClass(rate: number | null) {
 }
 
 function OccupancyStrip({ hotelId }: { hotelId: string }) {
+  const { t, i18n: i18nInstance } = useTranslation('staff');
   const query = useOccupancyForecast(hotelId, FORECAST_DAYS);
   return (
     <Card className="p-5 bg-card border border-border rounded-xl shadow-2xs space-y-4">
       <div>
-        <h2 className="text-sm font-bold text-foreground">Công suất {FORECAST_DAYS} ngày tới</h2>
-        <p className="text-xs text-muted-foreground">Số phòng đã đặt / phòng còn trống mỗi đêm</p>
+        <h2 className="text-sm font-bold text-foreground">{t('dashboard.forecast.title', { count: FORECAST_DAYS })}</h2>
+        <p className="text-xs text-muted-foreground">{t('dashboard.forecast.subtitle')}</p>
       </div>
       {query.isLoading ? (
-        <LoadingState rows={1} label="Đang tải dự báo công suất…" />
+        <LoadingState rows={1} label={t('dashboard.forecast.loading')} />
       ) : query.isError || !query.data ? (
-        <ErrorState title="Không tải được dự báo công suất" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t('dashboard.forecast.error')} error={query.error} onRetry={() => void query.refetch()} />
       ) : (
         <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
           {query.data.days.map((day) => (
             <div
               key={day.date}
               className={cn('rounded-lg px-2 py-2 text-center', occupancyClass(day.occupancyRate))}
-              title={`${formatCalendarDate(day.date)}: ${day.booked} đã đặt, ${day.held} đang giữ, ${day.free} trống`}
+              title={t('dashboard.forecast.cellTitle', { date: formatCalendarDate(day.date), booked: day.booked, held: day.held, free: day.free })}
             >
-              <span className="text-xs font-semibold block">{format(new Date(`${day.date}T00:00:00`), 'EEEEEE', { locale: vi })}</span>
+              <span className="text-xs font-semibold block">{format(new Date(`${day.date}T00:00:00`), 'EEEEEE', { locale: i18nInstance.language.startsWith('en') ? enUS : vi })}</span>
               <span className="text-xs block">{formatCalendarDate(day.date).slice(0, 5)}</span>
               <span className="text-sm font-bold block">{day.occupancyRate == null ? '—' : `${day.occupancyRate}%`}</span>
-              <span className="text-xs block">{day.free} trống</span>
+              <span className="text-xs block">{t('dashboard.forecast.free', { count: day.free })}</span>
             </div>
           ))}
         </div>

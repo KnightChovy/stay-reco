@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import i18n from '@/i18n';
 import { useAuthStore } from '@/lib/auth-store';
 import {
   Collapsible,
@@ -88,13 +89,13 @@ export type SidebarProps = {
 export const defaultSidebarItems: SidebarItem[] = [
   {
     href: '/dashboard',
-    label: 'Tổng quan',
+    get label() { return i18n.t('common:sidebar.overview'); },
     icon: LayoutDashboard,
     isActive: true,
   },
-  { href: '/bookings', label: 'Đặt phòng', icon: CalendarDays },
-  { href: '/inbox', label: 'Hộp thư', icon: MessageSquare },
-  { href: '/settings', label: 'Cài đặt', icon: Settings },
+  { href: '/bookings', get label() { return i18n.t('common:sidebar.bookings'); }, icon: CalendarDays },
+  { href: '/inbox', get label() { return i18n.t('common:sidebar.inbox'); }, icon: MessageSquare },
+  { href: '/settings', get label() { return i18n.t('common:sidebar.settings'); }, icon: Settings },
 ];
 
 /** In icon mode the labels stay for screen readers but take no room, so the icon sits centred in its button. */
@@ -112,7 +113,7 @@ function NavItem({ item }: { item: SidebarItem }) {
         <SidebarMenuButton
           size="lg"
           disabled
-          tooltip={`${item.label} (sắp có)`}
+          tooltip={i18n.t('common:sidebar.comingSoonTooltip', { label: item.label })}
           className={cn(
             navItemClassName,
             'text-muted-foreground disabled:opacity-100!',
@@ -126,7 +127,7 @@ function NavItem({ item }: { item: SidebarItem }) {
               iconLabelClassName,
             )}
           >
-            Sắp có
+            {i18n.t('common:header.nav.comingSoon')}
           </span>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -197,7 +198,7 @@ function CollapsibleSection({
                 isActive={hasActive}
                 aria-label={
                   hiddenBadges > 0
-                    ? `${label}, ${hiddenBadges} việc chờ xử lý`
+                    ? i18n.t('common:sidebar.pendingAria', { label, count: hiddenBadges })
                     : label
                 }
                 className={cn(navItemClassName, 'cursor-pointer')}
@@ -233,7 +234,7 @@ function CollapsibleSection({
                       <ItemIcon strokeWidth={1.75} aria-hidden="true" />
                       <span className="flex-1 truncate">{item.label}</span>
                       <span className="rounded-full bg-muted px-1.5 text-[10px] font-semibold">
-                        Sắp có
+                        {i18n.t('common:header.nav.comingSoon')}
                       </span>
                     </DropdownMenuItem>
                   );
@@ -323,7 +324,7 @@ export default function Sidebar({
   collapsibleToIcon = false,
   showLogout = true,
   onLogout,
-  logoutLabel = 'Đăng xuất',
+  logoutLabel = i18n.t('common:header.logout'),
   footerContent,
   className,
 }: SidebarProps) {
@@ -349,7 +350,7 @@ export default function Sidebar({
     Array<{ label: string; items: SidebarItem[] }>
   >((groups, item) => {
     if (collapsibleSections && !item.section) return groups;
-    const label = item.section ?? 'Điều hướng';
+    const label = item.section ?? i18n.t('common:sidebar.navigation');
     const currentGroup = groups.find((group) => group.label === label);
     if (currentGroup) currentGroup.items.push(item);
     else groups.push({ label, items: [item] });
@@ -387,7 +388,7 @@ export default function Sidebar({
                 iconOnly &&
                 'transition-opacity group-hover/brand:opacity-0 group-has-focus-visible/brand:opacity-0',
             )}
-            aria-label="StayReco - Trang chủ"
+            aria-label={i18n.t('common:header.homeAria')}
           >
             {iconOnly ? (
               <Image
@@ -417,7 +418,7 @@ export default function Sidebar({
                     type="button"
                     onClick={toggleSidebar}
                     aria-label={
-                      iconOnly ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'
+                      iconOnly ? i18n.t('common:sidebar.expand') : i18n.t('common:sidebar.collapse')
                     }
                     aria-expanded={!iconOnly}
                     className={cn(
@@ -443,7 +444,7 @@ export default function Sidebar({
                 )}
               </TooltipTrigger>
               <TooltipContent side="right">
-                {iconOnly ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} (Ctrl+B)
+                {iconOnly ? i18n.t('common:sidebar.expand') : i18n.t('common:sidebar.collapse')} (Ctrl+B)
               </TooltipContent>
             </Tooltip>
           )}
@@ -470,7 +471,7 @@ export default function Sidebar({
       </SidebarHeader>
 
       <SidebarContent className="py-2">
-        <nav aria-label="Điều hướng chính" className="contents">
+        <nav aria-label={i18n.t('common:header.mainNavAria')} className="contents">
           {collapsibleSections ? (
             <SidebarGroup className="px-3 py-2 group-data-[collapsible=icon]:px-2">
               <SidebarGroupContent>

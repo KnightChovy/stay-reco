@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Trans, useTranslation } from "react-i18next";
 import { EyeOff, History, Sparkles, TriangleAlert } from "lucide-react";
 import type { RecommendationProfile, RecommendationQuery, Recommendations } from "@stayreco/shared";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -11,9 +12,9 @@ import { cn } from "@/lib/utils";
 const styleLabel = (id: string) => STYLES.find((s) => s.id === id)?.title ?? id;
 const amenityLabel = (id: string) => AMENITIES.find((a) => a.id === id)?.label ?? id;
 const PARTY = {
-  SOLO: "Đi một mình",
-  COUPLE: "Đi hai người",
-  GROUP: "Đi cùng gia đình, nhóm",
+  SOLO: "profile.partySolo",
+  COUPLE: "profile.partyCouple",
+  GROUP: "profile.partyGroup",
 } as const;
 
 /**
@@ -32,29 +33,30 @@ export function RecommendationProfileCard({
   /** Shows only hotels of this style (the "Xem khách sạn đúng gu" button). */
   onShowStyle?: (style: NonNullable<RecommendationQuery["style"]>) => void;
 }) {
+  const { t } = useTranslation("recommendations");
   const { stays, weights, preferences, excluded, budgetConflict, learned } = profile;
   const liked = [
     ...preferences.travelStyles.map(styleLabel),
     ...preferences.cities,
     ...preferences.roomAmenities.map(amenityLabel),
-    ...(preferences.budgetPerNight ? [`dưới ${formatMoney(preferences.budgetPerNight)}/đêm`] : []),
+    ...(preferences.budgetPerNight ? [t("profile.under", { price: formatMoney(preferences.budgetPerNight) })] : []),
   ];
   const left = [
-    excluded.disliked > 0 && `${excluded.disliked} nơi bạn không hài lòng`,
-    excluded.upcoming > 0 && `${excluded.upcoming} nơi bạn sắp đến ở`,
+    excluded.disliked > 0 && t("profile.disliked", { count: excluded.disliked }),
+    excluded.upcoming > 0 && t("profile.upcoming", { count: excluded.upcoming }),
   ].filter(Boolean) as string[];
   // In words, not shares: what the list leans on. A new customer has only their answers; a regular mostly their trips;
   // a customer who chose nothing only their trips and guests like them.
   const basis =
     stays === 0
       ? liked.length
-        ? "Bạn chưa có chuyến đi nào trên StayReco, nên gợi ý dựa trên những gì bạn chọn khi đăng ký."
-        : "Bạn chưa có chuyến đi nào và chưa chọn sở thích, nên gợi ý dựa trên những nơi khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
+        ? t("profile.basisNewWithPrefs")
+        : t("profile.basisNewNoPrefs")
       : weights.history >= 0.5
-        ? `Gợi ý chủ yếu dựa trên ${stays} chuyến đi bạn đã đánh giá, và những khách có cùng sở thích với bạn.`
+        ? t("profile.basisHistory", { count: stays })
         : liked.length
-          ? `Gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những gì bạn chọn khi đăng ký.`
-          : `Bạn chưa chọn sở thích nào, nên gợi ý dựa trên ${stays} chuyến đi bạn đã đánh giá và những khách có gu giống bạn.`;
+          ? t("profile.basisMixed", { count: stays })
+          : t("profile.basisNoPrefs", { count: stays });
 
   return (
     <section
@@ -67,11 +69,11 @@ export function RecommendationProfileCard({
         </span>
         <div className="min-w-0">
           <h2 id="reco-profile" className="text-base font-bold text-foreground">
-            Vì sao bạn thấy những gợi ý này
+            {t("profile.title")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {basis}
-            {source === "PREFERENCES" && " Danh sách sẽ được cập nhật thêm sau vài giây."}
+            {source === "PREFERENCES" && ` ${t("profile.updatingSoon")}`}
           </p>
         </div>
       </div>
@@ -85,19 +87,33 @@ export function RecommendationProfileCard({
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
             <span>
               {budgetConflict.cheapest === null ? (
-                <>
-                  Chưa có khách sạn <strong>{budgetConflict.styles.map(styleLabel).join(", ")}</strong>
-                  {budgetConflict.cities.length ? ` ở ${budgetConflict.cities.join(", ")}` : ""}.
-                </>
+                <Trans
+                  ns="recommendations"
+                  i18nKey="profile.conflictNone"
+                  values={{
+                    styles: budgetConflict.styles.map(styleLabel).join(", "),
+                    where: budgetConflict.cities.length
+                      ? t("profile.inCities", { cities: budgetConflict.cities.join(", ") })
+                      : "",
+                  }}
+                  components={{ b: <strong /> }}
+                />
               ) : (
-                <>
-                  Không có khách sạn <strong>{budgetConflict.styles.map(styleLabel).join(", ")}</strong> nào dưới{" "}
-                  <strong>{formatMoney(budgetConflict.budgetPerNight)}/đêm</strong>
-                  {budgetConflict.cities.length ? ` ở ${budgetConflict.cities.join(", ")}` : ""}. Rẻ nhất từ{" "}
-                  <strong>{formatMoney(budgetConflict.cheapest)}</strong>.
-                </>
+                <Trans
+                  ns="recommendations"
+                  i18nKey="profile.conflictBudget"
+                  values={{
+                    styles: budgetConflict.styles.map(styleLabel).join(", "),
+                    budget: formatMoney(budgetConflict.budgetPerNight),
+                    where: budgetConflict.cities.length
+                      ? t("profile.inCities", { cities: budgetConflict.cities.join(", ") })
+                      : "",
+                    cheapest: formatMoney(budgetConflict.cheapest),
+                  }}
+                  components={{ b: <strong /> }}
+                />
               )}{" "}
-              Vì vậy chúng tôi đang ưu tiên những nơi vừa túi tiền của bạn.
+              {t("profile.conflictNote")}
             </span>
           </p>
           <div className="flex flex-wrap gap-2 pl-6">
@@ -106,11 +122,11 @@ export function RecommendationProfileCard({
                 className="h-10"
                 onClick={() => onShowStyle(budgetConflict.styles[0] as NonNullable<RecommendationQuery["style"]>)}
               >
-                Xem khách sạn đúng gu
+                {t("profile.showStyle")}
               </Button>
             )}
             <Link href="/account/preferences" className={cn(buttonVariants({ variant: "outline" }), "h-10 bg-card")}>
-              Sửa ngân sách
+              {t("profile.editBudget")}
             </Link>
           </div>
         </div>
@@ -121,18 +137,18 @@ export function RecommendationProfileCard({
           <div>
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase text-muted-foreground">
               <History className="size-3.5 text-primary" aria-hidden />
-              Từ {stays} chuyến đi, bạn có xu hướng thích
+              {t("profile.learnedTitle", { count: stays })}
             </p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
               {[
                 ...learned.styles.map(styleLabel),
                 ...learned.cities,
-                ...(learned.party ? [PARTY[learned.party]] : []),
+                ...(learned.party ? [t(PARTY[learned.party])] : []),
                 ...(learned.priceRange
                   ? [
                       learned.priceRange.from === learned.priceRange.to
-                        ? `Khoảng ${formatMoney(learned.priceRange.from)}/đêm`
-                        : `${formatMoney(learned.priceRange.from)} – ${formatMoney(learned.priceRange.to)}/đêm`,
+                        ? t("profile.priceAbout", { price: formatMoney(learned.priceRange.from) })
+                        : t("profile.priceRange", { from: formatMoney(learned.priceRange.from), to: formatMoney(learned.priceRange.to) }),
                     ]
                   : []),
               ].map((item) => (
@@ -142,15 +158,15 @@ export function RecommendationProfileCard({
               ))}
             </ul>
             <p className="mt-1.5 text-xs text-muted-foreground">
-              Dựa trên {learned.liked} nơi bạn chấm từ 4★.{" "}
+              {t("profile.learnedBasis", { count: learned.liked })}{" "}
               <Link href="/account/preferences" className="font-semibold text-primary hover:underline">
-                Sửa sở thích
+                {t("profile.editPreferences")}
               </Link>
             </p>
           </div>
         ) : (
           <div>
-            <p className="text-xs font-semibold uppercase text-muted-foreground">Bạn đã chọn</p>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">{t("profile.chosenTitle")}</p>
             {liked.length ? (
               <ul className="mt-1.5 flex flex-wrap gap-1.5">
                 {liked.map((item) => (
@@ -160,15 +176,15 @@ export function RecommendationProfileCard({
                 ))}
                 {preferences.pickedHotels > 0 && (
                   <li className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-                    {preferences.pickedHotels} khách sạn bạn đã chọn
+                    {t("profile.pickedHotels", { count: preferences.pickedHotels })}
                   </li>
                 )}
               </ul>
             ) : (
               <p className="mt-1 text-xs text-muted-foreground">
-                Bạn chưa chọn gì.{" "}
+                {t("profile.nothingChosen")}{" "}
                 <Link href="/account/preferences" className="font-semibold text-primary hover:underline">
-                  Chọn ngay
+                  {t("profile.chooseNow")}
                 </Link>
               </p>
             )}
@@ -176,9 +192,9 @@ export function RecommendationProfileCard({
         )}
         <div>
           <p className="flex items-center gap-1 text-xs font-semibold uppercase text-muted-foreground">
-            <EyeOff className="size-3.5" aria-hidden /> Không gợi ý lại
+            <EyeOff className="size-3.5" aria-hidden /> {t("profile.excludedTitle")}
           </p>
-          <p className="mt-1.5 text-xs text-foreground">{left.length ? left.join(" · ") : "Không có."}</p>
+          <p className="mt-1.5 text-xs text-foreground">{left.length ? left.join(" · ") : t("profile.none")}</p>
         </div>
       </div>
     </section>

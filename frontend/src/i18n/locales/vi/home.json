@@ -1,0 +1,133 @@
+{
+  "hero": {
+    "badge": "Boutique & Khách sạn địa phương được xác thực",
+    "titleLine1": "Tìm chốn nghỉ hợp gu,",
+    "titleLine2": " cho chuyến đi của bạn",
+    "intro": "Nền tảng kết nối du khách với những không gian lưu trú giàu bản sắc, ấm cúng và minh bạch chi phí tại khắp các miền Việt Nam.",
+    "weeklyPick": "Gợi ý tuần này",
+    "from": "Từ",
+    "perNight": "/ đêm"
+  },
+  "featured": {
+    "eyebrow": "Lựa chọn nổi bật",
+    "title": "Khám phá cho chuyến đi của bạn",
+    "subtitle": "Những điểm dừng chân được khách hàng đánh giá cao về độ ấm cúng và chuẩn mực phục vụ.",
+    "viewAll": "Xem tất cả chỗ nghỉ",
+    "loadError": "Không tải được chỗ nghỉ nổi bật.",
+    "retry": "Thử lại",
+    "stars": "{{count}} sao",
+    "stay": "Chỗ nghỉ",
+    "freeCancel": "Miễn phí huỷ",
+    "nonRefundable": "Không hoàn huỷ",
+    "freeCancelPolicy": "Miễn phí huỷ phòng",
+    "empty": "Chưa có chỗ nghỉ nào cho {{destination}} trong khoảng ngày này."
+  },
+  "destinations": {
+    "eyebrow": "Địa danh tiêu biểu",
+    "title": "Khám phá theo điểm đến",
+    "subtitle": "Những vùng đất có mạng lưới chỗ nghỉ boutique và dịch vụ giàu bản sắc văn hóa.",
+    "count": "{{count}}+ chỗ nghỉ boutique",
+    "explore": "Xem khách sạn →"
+  },
+  "trust": {
+    "eyebrow": "Cam kết dịch vụ",
+    "title": "Trải nghiệm đặt phòng chân thực, an tâm tuyệt đối",
+    "subtitle": "Chúng tôi loại bỏ các chiêu trò áp lực, đồng hồ đếm ngược ảo và phí ẩn để bạn thảnh thơi lên kế hoạch.",
+    "verifiedTitle": "100% Xác minh thực địa",
+    "verifiedText": "Mỗi khách sạn đối tác đều được đội ngũ StayReco khảo sát tiêu chuẩn dịch vụ, vệ sinh và chất lượng ảnh chụp thực tế trước khi lên sàn.",
+    "priceTitle": "Giá minh bạch, không phí ẩn",
+    "priceText": "Báo giá rõ ràng từng đêm và tổng thanh toán; toàn bộ thuế VAT và phí phục vụ được công khai ngay từ bước tìm kiếm ban đầu.",
+    "assistantTitle": "Trợ lý gợi ý đúng gu",
+    "assistantText": "Khám phá nơi lưu trú theo sở thích thực tế của bạn bằng ngôn ngữ tự nhiên mà không cần chia sẻ dữ liệu riêng tư hoặc theo dõi quảng cáo."
+  },
+  "blog": {
+    "eyebrow": "Cẩm nang & Cảm hứng",
+    "title": "Bài viết chia sẻ gần đây",
+    "subtitle": "Gợi ý trải nghiệm, kiến trúc bản địa và câu chuyện của những người làm du lịch tử tế.",
+    "viewAll": "Xem chuyên mục Blog",
+    "readTime": "{{count}} phút đọc",
+    "a1": {
+      "category": "Cẩm nang lưu trú",
+      "title": "Cẩm nang chọn khách sạn boutique Hội An mang phong cách Indochine",
+      "excerpt": "Cách nhận biết các khách sạn bảo tồn đúng tinh thần kiến trúc phố Hội và trải nghiệm không gian sống động đậm nét di sản.",
+      "date": "12 Tháng 10, 2025"
+    },
+    "a2": {
+      "category": "Mùa du lịch",
+      "title": "Mùa hồng chín Đà Lạt: Những chốn nghỉ ngắm đồi thông tĩnh lặng",
+      "excerpt": "Tìm về những căn nhà gỗ nép mình bên thung lũng, nơi bạn có thể thức dậy cùng làn sương sớm và tách trà ấm nồng.",
+      "date": "08 Tháng 10, 2025"
+    },
+    "a3": {
+      "category": "Ẩm thực & Bản sắc",
+      "title": "Trải nghiệm ẩm thực Phú Quốc qua góc nhìn của các đầu bếp boutique",
+      "excerpt": "Khám phá câu chuyện đằng sau hạt tiêu thơm, nước mắm truyền thống và phong vị biển đảo tinh tế trong từng bữa ăn.",
+      "date": "01 Tháng 10, 2025"
+    }
+  },
+  "promotions": {
+    "home": "Trang chủ",
+    "breadcrumb": "Ưu đãi",
+    "badge": "Ưu đãi StayReco",
+    "title": "Ưu đãi dành cho bạn",
+    "intro": "Mã giảm giá của bạn, điểm StayMiles và những chỗ nghỉ đáng tiền. Khuyến mãi của khách sạn được tự động trừ vào giá khi bạn tìm phòng.",
+    "search": "Tìm khách sạn",
+    "signIn": "Đăng nhập",
+    "retry": "Thử lại",
+    "codes": {
+      "title": "Mã giảm giá của bạn",
+      "all": "Xem tất cả",
+      "signIn": "Đăng nhập để xem các mã giảm giá khách sạn đã tặng bạn.",
+      "error": "Không tải được mã giảm giá.",
+      "empty": "Bạn chưa có mã giảm giá nào còn dùng được. Khách sạn tặng mã sau mỗi kỳ nghỉ hoặc trong các đợt khuyến mãi — mã mới sẽ hiện ở đây.",
+      "minimum": "Đơn từ {{amount}}",
+      "noMinimum": "Không yêu cầu giá trị tối thiểu",
+      "oneHotel": "Dùng tại một khách sạn",
+      "anyHotel": "Dùng tại mọi khách sạn",
+      "expires": "Hết hạn {{date}}"
+    },
+    "points": {
+      "title": "Điểm StayMiles",
+      "signIn": "Đăng nhập để xem điểm StayMiles và hạng thành viên của bạn.",
+      "none": "Bạn chưa tham gia chương trình điểm.",
+      "worth": "Trị giá {{amount}} khi đặt phòng",
+      "nextTier": "Còn {{points}} nữa để lên hạng {{tier}}.",
+      "more": "Cách tích và dùng điểm"
+    },
+    "how": {
+      "title": "Dùng ưu đãi thế nào?",
+      "collect": {
+        "title": "Nhận mã và tích điểm",
+        "text": "Mỗi kỳ nghỉ hoàn tất cộng điểm StayMiles; khách sạn có thể tặng mã giảm giá riêng cho bạn."
+      },
+      "pick": {
+        "title": "Chọn phòng",
+        "text": "Giá khi tìm phòng đã gồm khuyến mãi tự động của khách sạn (đặt sớm, phút chót, theo mùa)."
+      },
+      "apply": {
+        "title": "Áp dụng khi đặt",
+        "text": "Ở bước đặt phòng, chọn mã hoặc dùng điểm — hệ thống luôn chọn mức giảm có lợi nhất cho bạn."
+      }
+    },
+    "deals": {
+      "title": "Chỗ nghỉ giá tốt ở {{destination}}",
+      "subtitle": "Giá thấp nhất trước, cho 2 khách trong 2 đêm.",
+      "all": "Xem thêm"
+    },
+    "active": {
+      "title": "Khuyến mãi đang diễn ra",
+      "all": "Tất cả",
+      "error": "Không tải được khuyến mãi.",
+      "empty": "Hiện chưa có khuyến mãi nào.",
+      "offAmount": "Giảm {{amount}}",
+      "offPct": "Giảm {{pct}}%",
+      "upTo": "Giảm đến {{pct}}%",
+      "platform": "Áp dụng mọi khách sạn",
+      "min": "Đơn từ {{amount}}",
+      "until": "Đến hết {{date}}",
+      "noEnd": "Không giới hạn thời gian",
+      "hotelTitle": "Ưu đãi đang áp dụng",
+      "autoApplied": "Tự động trừ vào giá khi đặt, không cần nhập mã."
+    }
+  }
+}

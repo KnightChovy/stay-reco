@@ -5,12 +5,15 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import HotelCard from '@/components/common/card/HotelCard';
 import DestinationCard from '@/components/common/card/DestinationCard';
+import { useBlogPosts } from '@/features/blog/blog-queries';
+import { toArticleCard } from '@/features/blog/to-article-card';
 import ArticleCard from '@/components/common/card/ArticleCard';
 import { StaySearchBar } from '@/features/stays/components/StaySearchBar';
 import { useHotelSearch } from '@/features/stays/api/stays-queries';
-import { formatDate, formatMoney } from '@/features/stays/lib/format';
+import { discountLabel, formatDate, formatMoney } from '@/features/stays/lib/format';
 import { defaultStay, nightsBetween } from '@/features/stays/lib/params';
 import { HomeRecommendations } from '@/features/recommendations/components/HomeRecommendations';
+import { useTranslation } from 'react-i18next';
 
 const FEATURED_STAYS = {
   destination: 'Đà Nẵng',
@@ -23,6 +26,7 @@ const FEATURED_STAYS = {
 };
 
 export default function HomePage() {
+  const { t } = useTranslation('home');
   const { data: featuredData, isLoading: featuredLoading, error: featuredError, refetch: refetchFeatured } =
     useHotelSearch(FEATURED_STAYS);
   const featuredStays = featuredData?.hotels ?? [];
@@ -32,63 +36,36 @@ export default function HomePage() {
     `/hotels/${hotelId}?checkIn=${FEATURED_STAYS.checkIn}&checkOut=${FEATURED_STAYS.checkOut}&guests=2&rooms=1`;
 
 
-  // Hardcoded until the backend serves `GET /destinations` (be-request-destinations.md); names as the search expects.
+  // Fixed list until the backend serves `GET /destinations`; no hotel counts, since they would be made up.
   const destinations = [
     {
       name: 'Hội An',
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAsiNPMoR80a471Yprz9VZm8dWikwo5riP15btQ6MV0P-HYp9ZIqLT5SuGAzJPDQ_c-DBH1zJ9mRckeYXHHsXpQfrd8EyhqzD2-J1kc9xqODOMJs9XHhwnqZk7phj0SObVWzHXhV81SHb5IqHiqjxbEdsqA3GRKzT5of_JsHY0n19frLX5HIo7GIJvjTBsKha1EEgXNMT2HTIXVJ8aiB75ppqFkrUNHCgqCuDxbHqSe3pznv7LEWJTK',
-      countText: '240+ chỗ nghỉ boutique',
+      countText: t('destinations.explore'),
       href: `/search?destination=${encodeURIComponent('Hội An')}`,
     },
     {
       name: 'Đà Lạt',
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDQJJI3prPOAY-_on21KHQ8vwpEZEq529kN0Q4BMs9C3_Y8nqlgs2REq8l8_Dszj-oK8RxqWDtmUd7oF5C2zWkayEpQm3Wm71mekprEsxJAnTWQicloD1nyzuFQ1rWXVc1PA60tYY8JpiDrHEUFjmBvd5dXJz9LhFPBpJVyEs6IStqidRaOwjetbRRMz6DfSFfybAASCWBAcKodqOJjvlIZB5DFDes1d6MVW-FYU2B113Hmx71eH_U6',
-      countText: '310+ chỗ nghỉ boutique',
+      countText: t('destinations.explore'),
       href: `/search?destination=${encodeURIComponent('Đà Lạt')}`,
     },
     {
       name: 'Phú Quốc',
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA4XhdLh0CuG_TSo4zX2jjwnskgidplTzgcvX4_z38uO04Ev9LyHQUOklP_--sH_pjyjnODhlBAGQtvgW8Ro8jQQHqFz3_FJUjigdM0_0WD6YzLixfwS0zZAB7uJwT72mYpbgPbB7x1Y-LLblOktBu-5SAg3TCIPKdMi3zleWmgZ3da_q4s1LZhVEg7-8A_0zLFn44y-XBRY_tTKX-L-hDwEwHcX1DND-U-6hc6ojzeD01xKYoXhtmZ',
-      countText: '180+ chỗ nghỉ boutique',
+      countText: t('destinations.explore'),
       href: `/search?destination=${encodeURIComponent('Phú Quốc')}`,
     },
     {
       name: 'Ninh Bình',
       image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBq_dh6uInEnJdBqblYzP09L3o0LSR_Ys-nNYyOL5TvkKC-xzzMjumnkifQuOmxTipnmtabnuSi8axc-7tytfAgej_ZhDUx0OrzwmX90VLcaoQV9WQj2ET9mpNWApHGNbSLU_t4XNzvKJSOYl1_J-rmS5BgSo3TGzJJFcsULm7eUHiuHH6WDSeJpC1Ux7ynZqpWSXGM4KrQ2b9rTE0KhyTlit7ZEAn31j_QdpPobwbhyGyKnHTfJFsk',
-      countText: '95+ chỗ nghỉ boutique',
+      countText: t('destinations.explore'),
       href: `/search?destination=${encodeURIComponent('Ninh Bình')}`,
     },
   ];
 
-  const blogArticles = [
-    {
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC2dKNhaI2RdzWIDw82Eknynx_Ue4_cKR_WnWwst9iCYdWEm56ae23eGpLZ6oJrGTUTma_9DCGTf-DSnIXe_FWjMR_K__dBNnCus2wTbKIUTgWO16TX8VsHxW9NzdkCG22FHyFoGJazUqq7HINCVmIk2dt7DP1EfyZLzTYeOLhpgG7qhNW-7hwE81kKskpOM71aPHhrb3Mb4olgekWo_7SQ0qTwPtMtVV1gDKCCaKsGnHP9wGz9xgcx',
-      category: 'Cẩm nang lưu trú',
-      title: 'Cẩm nang chọn khách sạn boutique Hội An mang phong cách Indochine',
-      excerpt: 'Cách nhận biết các khách sạn bảo tồn đúng tinh thần kiến trúc phố Hội và trải nghiệm không gian sống động đậm nét di sản.',
-      date: '12 Tháng 10, 2025',
-      readTime: '5 phút đọc',
-      href: '/blog/cam-nang-chon-khach-san-hoi-an',
-    },
-    {
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAtctY_xduF9lcOrv8ZQ5sYMVArtk8gOTwQaMff1JnxMS_HR3GP7b1J61OliW5pEt9MnS5UYnpeKegwUTMUEdFob9DAfzD2Q-XCyz1f8462o_076VKNzHitwo0bmReVYsBaxoZmk39LLzQi7u6Y0pC4WM_OCEMLg8qn0G5GFGFo68AWhb2NghEyw1XgJMmbxpXNvJEZtTVmHDEn2gikJ74wlYvnksT5g84aXG-fqN0248eqe7tMSsWT',
-      category: 'Mùa du lịch',
-      title: 'Mùa hồng chín Đà Lạt: Những chốn nghỉ ngắm đồi thông tĩnh lặng',
-      excerpt: 'Tìm về những căn nhà gỗ nép mình bên thung lũng, nơi bạn có thể thức dậy cùng làn sương sớm và tách trà ấm nồng.',
-      date: '08 Tháng 10, 2025',
-      readTime: '4 phút đọc',
-      href: '/blog/mua-hong-chin-da-lat',
-    },
-    {
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAZqGXypWUPjU_JJfsAj1ajYd95RaOQLpxjLOzWrIEcgep9FEYmUTStyKUdL7zKysIsUwszYJ6RHt5nDL2LA_GFP3rvKZ0z-SksZcy7olj71ZsN5TXp2pSwfQKEBmmCF35xaya1SULTJFr12W1Mw9KPczYP-_08S5L1AyiaU4sXi70VY30WT3ulB-ArXLwnfuejolX9D8jiDvSzowi2Pa4yAyz0sBjTvXzvkl3Un1I7Z3sE_JsyymQz',
-      category: 'Ẩm thực & Bản sắc',
-      title: 'Trải nghiệm ẩm thực Phú Quốc qua góc nhìn của các đầu bếp boutique',
-      excerpt: 'Khám phá câu chuyện đằng sau hạt tiêu thơm, nước mắm truyền thống và phong vị biển đảo tinh tế trong từng bữa ăn.',
-      date: '01 Tháng 10, 2025',
-      readTime: '6 phút đọc',
-      href: '/blog/am-thuc-phu-quoc',
-    },
-  ];
+  const { data: latestBlog } = useBlogPosts({ pageSize: 3 });
+  const blogArticles = (latestBlog?.posts ?? []).map((post) => toArticleCard(post));
 
   return (
     <div className="min-h-screen flex flex-col bg-[#fbfbfa] text-[#1b2a32]">
@@ -107,15 +84,15 @@ export default function HomePage() {
                   <svg className="w-3.5 h-3.5 text-[#1b4360]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                   </svg>
-                  <span>Boutique &amp; Khách sạn địa phương được xác thực</span>
+                  <span>{t('hero.badge')}</span>
                 </div>
 
                 {/* Main Heading */}
                 <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#142d42] leading-[1.2] mb-4">
-                  Tìm chốn nghỉ hợp gu,<br className="hidden sm:inline" /> cho chuyến đi của bạn
+                  {t('hero.titleLine1')}<br className="hidden sm:inline" />{t('hero.titleLine2')}
                 </h1>
                 <p className="text-gray-600 text-sm md:text-base leading-relaxed max-w-xl mb-7">
-                  Nền tảng kết nối du khách với những không gian lưu trú giàu bản sắc, ấm cúng và minh bạch chi phí tại khắp các miền Việt Nam.
+                  {t('hero.intro')}
                 </p>
 
                 {/* Search Panel Component */}
@@ -136,16 +113,18 @@ export default function HomePage() {
                     />
                     <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <span className="text-[10px] font-bold tracking-wider text-amber-700 uppercase block mb-0.5">Gợi ý tuần này</span>
+                        <span className="text-[10px] font-bold tracking-wider text-amber-700 uppercase block mb-0.5">{t('hero.weeklyPick')}</span>
                         <h3 className="truncate text-base font-bold leading-snug text-gray-900">{featuredHotel.name}</h3>
                         <p className="truncate text-xs text-gray-500">{featuredHotel.city} · {formatDate(FEATURED_STAYS.checkIn)} → {formatDate(FEATURED_STAYS.checkOut)}</p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="text-[10px] text-gray-500 block">Từ</span>
-                        <span className="whitespace-nowrap text-base font-bold text-[#1b4360]">
-                          {formatMoney(featuredHotel.fromTotal / Math.max(featuredNights, 1))}
+                        <span className="text-[10px] text-gray-500 block">{t('hero.from')}</span>
+                        <span className="whitespace-nowrap">
+                          <span className="text-base font-bold text-[#1b4360]">
+                            {formatMoney(featuredHotel.fromTotal / Math.max(featuredNights, 1))}
+                          </span>
+                          <span className="ml-1 text-[10px] text-gray-400">{t('hero.perNight')}</span>
                         </span>
-                        <span className="block text-[10px] text-gray-400">/ đêm</span>
                       </div>
                     </div>
                   </Link>
@@ -165,15 +144,15 @@ export default function HomePage() {
           <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
               <div>
-                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Lựa chọn nổi bật</span>
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">Khám phá cho chuyến đi của bạn</h2>
-                <p className="text-sm text-gray-500 mt-1">Những điểm dừng chân được khách hàng đánh giá cao về độ ấm cúng và chuẩn mực phục vụ.</p>
+                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">{t('featured.eyebrow')}</span>
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">{t('featured.title')}</h2>
+                <p className="text-sm text-gray-500 mt-1">{t('featured.subtitle')}</p>
               </div>
               <Link
                 href="/search"
                 className="mt-3 sm:mt-0 inline-flex items-center text-sm font-semibold text-[#1b4360] hover:text-[#122e42] transition-colors"
               >
-                <span>Xem tất cả chỗ nghỉ</span>
+                <span>{t('featured.viewAll')}</span>
                 <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                 </svg>
@@ -182,12 +161,12 @@ export default function HomePage() {
 
             {featuredError ? (
               <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
-                <p className="text-sm font-semibold text-red-700">Không tải được chỗ nghỉ nổi bật.</p>
+                <p className="text-sm font-semibold text-red-700">{t('featured.loadError')}</p>
                 <button
                   onClick={() => void refetchFeatured()}
                   className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
                 >
-                  Thử lại
+                  {t('featured.retry')}
                 </button>
               </div>
             ) : (
@@ -202,14 +181,16 @@ export default function HomePage() {
                         id={stay.id}
                         name={stay.name}
                         image={stay.coverImageUrl ?? 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}
-                        starBadge={stay.starRating ? `${stay.starRating} sao` : 'Chỗ nghỉ'}
+                        starBadge={stay.starRating ? t('featured.stars', { count: stay.starRating }) : t('featured.stay')}
                         location={`${stay.city}`}
                         rating={stay.rating ?? 0}
                         reviewCount={stay.reviewCount}
-                        tags={[stay.freeCancellation ? 'Miễn phí huỷ' : 'Không hoàn huỷ']}
-                        cancellationPolicy={stay.freeCancellation ? 'Miễn phí huỷ phòng' : 'Không hoàn huỷ'}
+                        tags={[stay.freeCancellation ? t('featured.freeCancel') : t('featured.nonRefundable')]}
+                        cancellationPolicy={stay.freeCancellation ? t('featured.freeCancelPolicy') : t('featured.nonRefundable')}
                         price={formatMoney(stay.fromTotal / Math.max(featuredNights, 1))}
-                        pricePeriod="/ đêm"
+                        originalPrice={stay.fromTotalBeforeDiscount != null ? formatMoney(stay.fromTotalBeforeDiscount / Math.max(featuredNights, 1)) : undefined}
+                        discountLabel={discountLabel(stay.bestPromotion?.amount, stay.fromTotalBeforeDiscount)}
+                        pricePeriod={t('hero.perNight')}
                         detailsHref={featuredHref(stay.id)}
                         layout="grid"
                       />
@@ -219,7 +200,7 @@ export default function HomePage() {
 
             {!featuredLoading && !featuredError && featuredStays.length === 0 && (
               <p className="mt-6 text-center text-sm text-gray-500">
-                Chưa có chỗ nghỉ nào cho {FEATURED_STAYS.destination} trong khoảng ngày này.
+                {t('featured.empty', { destination: FEATURED_STAYS.destination })}
               </p>
             )}
           </div>
@@ -229,9 +210,9 @@ export default function HomePage() {
         <section className="py-12 bg-[#fcfbfa]">
           <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="mb-8">
-              <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Địa danh tiêu biểu</span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">Khám phá theo điểm đến</h2>
-              <p className="text-sm text-gray-500 mt-1">Những vùng đất có mạng lưới chỗ nghỉ boutique và dịch vụ giàu bản sắc văn hóa.</p>
+              <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">{t('destinations.eyebrow')}</span>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">{t('destinations.title')}</h2>
+              <p className="text-sm text-gray-500 mt-1">{t('destinations.subtitle')}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -247,9 +228,9 @@ export default function HomePage() {
           <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="border border-gray-200 rounded-3xl p-6 sm:p-10 bg-white">
               <div className="text-center max-w-2xl mx-auto mb-10">
-                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Cam kết dịch vụ</span>
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">Trải nghiệm đặt phòng chân thực, an tâm tuyệt đối</h2>
-                <p className="text-sm text-gray-500 mt-2">Chúng tôi loại bỏ các chiêu trò áp lực, đồng hồ đếm ngược ảo và phí ẩn để bạn thảnh thơi lên kế hoạch.</p>
+                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">{t('trust.eyebrow')}</span>
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">{t('trust.title')}</h2>
+                <p className="text-sm text-gray-500 mt-2">{t('trust.subtitle')}</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -259,8 +240,8 @@ export default function HomePage() {
                       <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                     </svg>
                   </div>
-                  <h3 className="text-base font-bold text-gray-900 mb-2">100% Xác minh thực địa</h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">Mỗi khách sạn đối tác đều được đội ngũ StayReco khảo sát tiêu chuẩn dịch vụ, vệ sinh và chất lượng ảnh chụp thực tế trước khi lên sàn.</p>
+                  <h3 className="text-base font-bold text-gray-900 mb-2">{t('trust.verifiedTitle')}</h3>
+                  <p className="text-xs text-gray-600 leading-relaxed">{t('trust.verifiedText')}</p>
                 </div>
 
                 <div className="p-6 rounded-2xl bg-[#f8fafc] border border-gray-100 flex flex-col items-start">
@@ -269,8 +250,8 @@ export default function HomePage() {
                       <path d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                     </svg>
                   </div>
-                  <h3 className="text-base font-bold text-gray-900 mb-2">Giá minh bạch, không phí ẩn</h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">Báo giá rõ ràng từng đêm và tổng thanh toán; toàn bộ thuế VAT và phí phục vụ được công khai ngay từ bước tìm kiếm ban đầu.</p>
+                  <h3 className="text-base font-bold text-gray-900 mb-2">{t('trust.priceTitle')}</h3>
+                  <p className="text-xs text-gray-600 leading-relaxed">{t('trust.priceText')}</p>
                 </div>
 
                 <div className="p-6 rounded-2xl bg-[#f8fafc] border border-gray-100 flex flex-col items-start">
@@ -279,8 +260,8 @@ export default function HomePage() {
                       <path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                     </svg>
                   </div>
-                  <h3 className="text-base font-bold text-gray-900 mb-2">Trợ lý gợi ý đúng gu</h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">Khám phá nơi lưu trú theo sở thích thực tế của bạn bằng ngôn ngữ tự nhiên mà không cần chia sẻ dữ liệu riêng tư hoặc theo dõi quảng cáo.</p>
+                  <h3 className="text-base font-bold text-gray-900 mb-2">{t('trust.assistantTitle')}</h3>
+                  <p className="text-xs text-gray-600 leading-relaxed">{t('trust.assistantText')}</p>
                 </div>
               </div>
             </div>
@@ -292,15 +273,15 @@ export default function HomePage() {
           <div className="max-w-[100rem] mx-auto px-4 sm:px-6 lg:px-7">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
               <div>
-                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">Cẩm nang &amp; Cảm hứng</span>
-                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">Bài viết chia sẻ gần đây</h2>
-                <p className="text-sm text-gray-500 mt-1">Gợi ý trải nghiệm, kiến trúc bản địa và câu chuyện của những người làm du lịch tử tế.</p>
+                <span className="text-xs font-bold text-[#d96a43] uppercase tracking-wider block mb-1">{t('blog.eyebrow')}</span>
+                <h2 className="text-2xl sm:text-3xl font-bold text-[#16364f]">{t('blog.title')}</h2>
+                <p className="text-sm text-gray-500 mt-1">{t('blog.subtitle')}</p>
               </div>
               <Link
                 href="/blog"
                 className="mt-3 sm:mt-0 inline-flex items-center text-sm font-semibold text-[#1b4360] hover:text-[#122e42] transition-colors"
               >
-                <span>Xem chuyên mục Blog</span>
+                <span>{t('blog.viewAll')}</span>
                 <svg className="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                 </svg>
@@ -308,8 +289,8 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {blogArticles.map((article, idx) => (
-                <ArticleCard key={idx} {...article} />
+              {blogArticles.map((article) => (
+                <ArticleCard key={article.href} {...article} />
               ))}
             </div>
           </div>

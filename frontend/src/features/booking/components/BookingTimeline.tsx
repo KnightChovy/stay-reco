@@ -1,4 +1,7 @@
+"use client";
+
 import type { Booking } from "@stayreco/shared";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/stays/lib/format";
 import { bookingEventLabel } from "../lib/booking-labels";
@@ -8,8 +11,9 @@ const DONE = new Set(["PAID", "CHECKED_IN", "COMPLETED", "REFUND_APPROVED", "CHA
 
 /** The milestones of a booking, oldest first, with their date and time (`Booking.timeline`). */
 export function BookingTimeline({ timeline, className }: { timeline: Booking["timeline"]; className?: string }) {
+  const { t } = useTranslation("booking");
   if (timeline.length === 0) {
-    return <p className={cn("text-xs text-muted-foreground", className)}>Chưa có cập nhật.</p>;
+    return <p className={cn("text-xs text-muted-foreground", className)}>{t("timeline.empty")}</p>;
   }
   return (
     <ol className={cn("relative space-y-4 border-l border-border pl-5 text-xs", className)}>

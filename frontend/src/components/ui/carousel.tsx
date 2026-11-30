@@ -8,6 +8,7 @@ import useEmblaCarousel, {
 
 import { Button } from '@/components/ui/button';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import i18n from '@/i18n';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -202,7 +203,7 @@ function CarouselPrevious({
       {...props}
     >
       <ChevronLeftIcon />
-      <span className="sr-only">Ảnh trước</span>
+      <span className="sr-only">{i18n.t('common:ui.previousSlide')}</span>
     </Button>
   );
 }

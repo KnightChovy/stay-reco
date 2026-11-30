@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { BadgePercent, Globe2, Ticket } from "lucide-react";
 import type { Promotion } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
@@ -13,31 +15,31 @@ import { formatCalendarDate, formatMoney } from "@/features/staff/lib/labels";
 const PAGE_SIZE = 50;
 
 const TABS = [
-  { id: "active", label: "Đang áp dụng", active: true },
-  { id: "all", label: "Tất cả", active: undefined },
+  { id: "active", labelKey: "promotions.tabs.active", active: true },
+  { id: "all", labelKey: "promotions.tabs.all", active: undefined },
 ] as const;
 
 function discountLabel(promotion: Promotion) {
   return promotion.discountType === "PERCENTAGE"
-    ? `Giảm ${promotion.discountValue}%`
-    : `Giảm ${formatMoney(promotion.discountValue)}`;
+    ? i18n.t("staff:promotions.discount", { value: `${promotion.discountValue}%` })
+    : i18n.t("staff:promotions.discount", { value: formatMoney(promotion.discountValue) });
 }
 
 function periodLabel(promotion: Promotion) {
   const { validFrom, validTo } = promotion;
   if (validFrom && validTo) return `${formatCalendarDate(validFrom)} – ${formatCalendarDate(validTo)}`;
-  if (validFrom) return `Từ ${formatCalendarDate(validFrom)}`;
-  if (validTo) return `Đến hết ${formatCalendarDate(validTo)}`;
-  return "Không giới hạn ngày";
+  if (validFrom) return i18n.t("staff:promotions.period.from", { date: formatCalendarDate(validFrom) });
+  if (validTo) return i18n.t("staff:promotions.period.until", { date: formatCalendarDate(validTo) });
+  return i18n.t("staff:promotions.period.unlimited");
 }
 
 /** Why a campaign that is not usable today is not: what the front desk tells a guest who asks about it. */
 function statusOf(promotion: Promotion) {
-  if (promotion.usable) return { label: "Đang áp dụng", tone: "bg-emerald-50 text-emerald-800 ring-emerald-200" };
-  if (!promotion.isActive) return { label: "Đã tắt", tone: "bg-muted text-muted-foreground ring-border" };
+  if (promotion.usable) return { label: i18n.t("staff:promotions.status.active"), tone: "bg-emerald-50 text-emerald-800 ring-emerald-200" };
+  if (!promotion.isActive) return { label: i18n.t("staff:promotions.status.off"), tone: "bg-muted text-muted-foreground ring-border" };
   if (promotion.maxUses !== null && promotion.currentUses >= promotion.maxUses)
-    return { label: "Hết lượt", tone: "bg-amber-50 text-amber-800 ring-amber-200" };
-  return { label: "Ngoài thời gian", tone: "bg-muted text-muted-foreground ring-border" };
+    return { label: i18n.t("staff:promotions.status.exhausted"), tone: "bg-amber-50 text-amber-800 ring-amber-200" };
+  return { label: i18n.t("staff:promotions.status.outOfPeriod"), tone: "bg-muted text-muted-foreground ring-border" };
 }
 
 /**
@@ -46,6 +48,7 @@ function statusOf(promotion: Promotion) {
  * discount itself is applied by the booking, never by staff.
  */
 export default function StaffPromotionsPage() {
+  const { t } = useTranslation("staff");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("active");
@@ -58,15 +61,14 @@ export default function StaffPromotionsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <BadgePercent className="size-6 text-primary" aria-hidden /> Ưu đãi của khách sạn
+          <BadgePercent className="size-6 text-primary" aria-hidden /> {t("promotions.title")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Các chương trình giảm giá khách có thể dùng khi đặt phòng. Chỉ xem; ưu đãi do chủ khách sạn tạo và giảm giá được
-          tính tự động lúc khách đặt.
+          {t("promotions.subtitle")}
         </p>
       </div>
 
-      <div className="flex gap-2" role="tablist" aria-label="Lọc ưu đãi">
+      <div className="flex gap-2" role="tablist" aria-label={t("promotions.filter")}>
         {TABS.map((item) => (
           <Button
             key={item.id}
@@ -77,20 +79,20 @@ export default function StaffPromotionsPage() {
             className="h-10 px-4"
             onClick={() => setTab(item.id)}
           >
-            {item.label}
+            {t(item.labelKey)}
           </Button>
         ))}
       </div>
 
       {query.error ? (
-        <ErrorState title="Không tải được ưu đãi" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t("promotions.loadError")} error={query.error} onRetry={() => void query.refetch()} />
       ) : hotelLoading || query.isLoading ? (
-        <LoadingState rows={3} label="Đang tải ưu đãi…" />
+        <LoadingState rows={3} label={t("promotions.loading")} />
       ) : promotions.length === 0 ? (
         <EmptyState
           icon={BadgePercent}
-          title={tab === "active" ? "Không có ưu đãi nào đang áp dụng" : "Khách sạn chưa có ưu đãi nào"}
-          description="Khách đặt phòng với giá thường. Chủ khách sạn tạo ưu đãi trong cổng đối tác."
+          title={tab === "active" ? t("promotions.emptyActive") : t("promotions.emptyAll")}
+          description={t("promotions.emptyDescription")}
         />
       ) : (
         <>
@@ -113,38 +115,38 @@ export default function StaffPromotionsPage() {
                   )}
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                     <div>
-                      <dt className="text-muted-foreground">Thời gian</dt>
+                      <dt className="text-muted-foreground">{t("promotions.fields.period")}</dt>
                       <dd className="font-medium text-foreground">{periodLabel(promotion)}</dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Đơn tối thiểu</dt>
+                      <dt className="text-muted-foreground">{t("promotions.fields.minAmount")}</dt>
                       <dd className="font-medium text-foreground">
-                        {promotion.minBookingAmount ? formatMoney(promotion.minBookingAmount) : "Không yêu cầu"}
+                        {promotion.minBookingAmount ? formatMoney(promotion.minBookingAmount) : t("promotions.fields.noMinimum")}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Đã dùng</dt>
+                      <dt className="text-muted-foreground">{t("promotions.fields.used")}</dt>
                       <dd className="font-medium text-foreground">
                         {promotion.currentUses}
-                        {promotion.maxUses !== null ? ` / ${promotion.maxUses} lượt` : " lượt"}
+                        {promotion.maxUses !== null ? ` / ${t("promotions.uses", { count: promotion.maxUses })}` : ` ${t("promotions.usesUnit", { count: promotion.currentUses })}`}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-muted-foreground">Cách dùng</dt>
+                      <dt className="text-muted-foreground">{t("promotions.fields.howToUse")}</dt>
                       <dd className="flex items-center gap-1 font-medium text-foreground">
                         {promotion.requiresCode ? (
                           <>
-                            <Ticket className="size-3.5" aria-hidden /> Khách nhập mã riêng
+                            <Ticket className="size-3.5" aria-hidden /> {t("promotions.requiresCode")}
                           </>
                         ) : (
-                          "Tự động khi đặt"
+                          t("promotions.automatic")
                         )}
                       </dd>
                     </div>
                   </dl>
                   {promotion.hotelId === null && (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Globe2 className="size-3.5" aria-hidden /> Chương trình của StayReco cho mọi khách sạn
+                      <Globe2 className="size-3.5" aria-hidden /> {t("promotions.platformWide")}
                     </p>
                   )}
                 </li>
@@ -153,7 +155,7 @@ export default function StaffPromotionsPage() {
           </ul>
           {total > promotions.length && (
             <p className="text-center text-xs text-muted-foreground">
-              Đang hiện {promotions.length} / {total} ưu đãi gần nhất.
+              {t("promotions.showing", { shown: promotions.length, total })}
             </p>
           )}
         </>

@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 import { Award, CalendarDays, ChevronRight, Luggage, QrCode, Search, SearchX, X } from 'lucide-react';
 import type { BookingSummary, MyBookingsQuery } from '@stayreco/shared';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
@@ -22,32 +23,8 @@ import { formatDate } from '@/features/stays/lib/format';
 
 type BookingTab = NonNullable<MyBookingsQuery['tab']>;
 
-const STATUS_TABS: { id: BookingTab; label: string; empty: string; hint: string }[] = [
-  {
-    id: 'upcoming',
-    label: 'Sắp tới',
-    empty: 'Bạn chưa có chuyến đi sắp tới',
-    hint: 'Tìm chỗ nghỉ và đặt phòng, chuyến đi sẽ hiện ở đây cùng voucher check-in.',
-  },
-  {
-    id: 'staying',
-    label: 'Đang lưu trú',
-    empty: 'Không có chuyến nào đang lưu trú',
-    hint: 'Đơn chuyển sang đây khi lễ tân check-in cho bạn.',
-  },
-  {
-    id: 'completed',
-    label: 'Đã hoàn tất',
-    empty: 'Chưa có chuyến đi đã hoàn tất',
-    hint: 'Sau khi trả phòng, bạn có thể đánh giá kỳ nghỉ từ đây.',
-  },
-  {
-    id: 'cancelled',
-    label: 'Đã huỷ / hết hạn',
-    empty: 'Không có đơn đã huỷ hay hết hạn',
-    hint: 'Đơn bạn huỷ và đơn hết hạn giữ chỗ sẽ hiện ở đây.',
-  },
-];
+/** Labels live under `bookings.tabs.<id>.{label,empty,hint}`. */
+const STATUS_TABS: { id: BookingTab }[] = [{ id: 'upcoming' }, { id: 'staying' }, { id: 'completed' }, { id: 'cancelled' }];
 
 const PAGE_SIZE = 6;
 
@@ -57,6 +34,7 @@ function isTab(value: string | null): value is BookingTab {
 
 /** The points balance in the page header; hidden while it loads or when the programme is unavailable. */
 function LoyaltyBadge() {
+  const { t } = useTranslation('account');
   const loyalty = useMyLoyalty().data;
   if (!loyalty) return null;
   return (
@@ -68,9 +46,9 @@ function LoyaltyBadge() {
         <Award className="size-5" aria-hidden />
       </span>
       <span className="text-sm">
-        <span className="block text-xs text-muted-foreground">Điểm {loyalty.programName}</span>
+        <span className="block text-xs text-muted-foreground">{t('bookings.loyalty.points', { program: loyalty.programName })}</span>
         <span className="font-bold text-foreground">
-          {formatPoints(loyalty.pointsBalance)} · Hạng {TIER_LABELS[loyalty.tier]}
+          {formatPoints(loyalty.pointsBalance)} · {t('bookings.loyalty.tier', { tier: TIER_LABELS[loyalty.tier] })}
         </span>
       </span>
       <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
@@ -80,6 +58,7 @@ function LoyaltyBadge() {
 
 /** The soonest confirmed trip, from the customer's upcoming bookings; nothing is invented when there is none. */
 function NextTripCard() {
+  const { t } = useTranslation('account');
   const { data, isLoading } = useMyBookings({ tab: 'upcoming', page: 1, pageSize: 20 });
   const next = useMemo(() => {
     const confirmed = (data?.bookings ?? []).filter((booking) => booking.status === 'CONFIRMED');
@@ -91,7 +70,7 @@ function NextTripCard() {
   return (
     <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
       <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-        <CalendarDays className="size-4 text-primary" aria-hidden /> Chuyến đi gần nhất
+        <CalendarDays className="size-4 text-primary" aria-hidden /> {t('bookings.nextTrip.title')}
       </h2>
       {next ? (
         <div className="mt-3 space-y-3">
@@ -100,7 +79,7 @@ function NextTripCard() {
               {next.hotel.name}
             </Link>
             <p className="text-sm text-muted-foreground">
-              {formatDate(next.checkIn)} → {formatDate(next.checkOut)} · {next.nights} đêm
+              {formatDate(next.checkIn)} → {formatDate(next.checkOut)} · {t('bookings.nights', { count: next.nights })}
             </p>
             {stayRelativeLabel(next) && (
               <span className="mt-2 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
@@ -112,14 +91,14 @@ function NextTripCard() {
             href={`/booking/confirmation?id=${next.id}`}
             className={cn(buttonVariants({ variant: 'default' }), 'h-10 w-full gap-1.5')}
           >
-            <QrCode className="size-4" aria-hidden /> Mở voucher check-in
+            <QrCode className="size-4" aria-hidden /> {t('bookings.nextTrip.openVoucher')}
           </Link>
         </div>
       ) : (
         <div className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">Bạn chưa có chuyến đi nào đã xác nhận.</p>
+          <p className="text-sm text-muted-foreground">{t('bookings.nextTrip.none')}</p>
           <Link href="/search" className={cn(buttonVariants({ variant: 'outline' }), 'h-10 w-full')}>
-            Tìm chỗ nghỉ
+            {t('bookings.findStay')}
           </Link>
         </div>
       )}
@@ -128,6 +107,7 @@ function NextTripCard() {
 }
 
 function MyBookingsContent() {
+  const { t } = useTranslation('account');
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -184,15 +164,15 @@ function MyBookingsContent() {
     <div className={accountContainer.wide}>
       <AppBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Chuyến đi của tôi', active: true },
+          { label: t('bookings.breadcrumbAccount'), href: '/account/profile' },
+          { label: t('bookings.title'), active: true },
         ]}
       />
 
       <div className="mt-4 mb-6">
         <AccountPageHeader
-          title="Chuyến đi của tôi"
-          description="Theo dõi đặt phòng, mở voucher check-in và quản lý đơn ở một nơi."
+          title={t('bookings.title')}
+          description={t('bookings.description')}
           actions={<LoyaltyBadge />}
         />
       </div>
@@ -206,15 +186,15 @@ function MyBookingsContent() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                aria-label="Tìm đặt phòng theo mã đơn"
-                placeholder="Tìm theo mã đơn, ví dụ SR-261020-0842"
+                aria-label={t('bookings.search.ariaLabel')}
+                placeholder={t('bookings.search.placeholder')}
                 className="h-11 w-full rounded-lg border border-transparent bg-muted pr-11 pl-10 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:ring-2 focus:ring-primary/20 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={clearSearch}
-                  aria-label="Xoá tìm kiếm"
+                  aria-label={t('bookings.search.clear')}
                   className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
                 >
                   <X className="size-4" />
@@ -222,7 +202,7 @@ function MyBookingsContent() {
               )}
             </div>
 
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto" role="group" aria-label="Lọc theo trạng thái">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto" role="group" aria-label={t('bookings.filterByStatus')}>
               {STATUS_TABS.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
@@ -236,7 +216,7 @@ function MyBookingsContent() {
                       active ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {tab.label}
+                    {t(`bookings.tabs.${tab.id}.label`)}
                     {active && meta && !isLoading && <span className="ml-1.5 opacity-80">({meta.total})</span>}
                   </button>
                 );
@@ -245,30 +225,30 @@ function MyBookingsContent() {
           </div>
 
           {error ? (
-            <ErrorState title="Không tải được chuyến đi" error={error} onRetry={() => void refetch()} />
+            <ErrorState title={t('bookings.loadError')} error={error} onRetry={() => void refetch()} />
           ) : isLoading ? (
-            <LoadingState rows={3} label="Đang tải chuyến đi…" className="[&>*]:h-52" />
+            <LoadingState rows={3} label={t('bookings.loading')} className="[&>*]:h-52" />
           ) : bookings.length === 0 ? (
             urlQuery ? (
               <EmptyState
                 icon={SearchX}
-                title={`Không tìm thấy đơn khớp “${urlQuery}”`}
-                description={`Trong mục “${tabInfo.label}”. Kiểm tra lại mã đơn hoặc xem các mục khác.`}
+                title={t('bookings.noMatch.title', { query: urlQuery })}
+                description={t('bookings.noMatch.description', { tab: t(`bookings.tabs.${tabInfo.id}.label`) })}
                 action={
                   <button type="button" onClick={clearSearch} className={cn(buttonVariants({ variant: 'outline' }), 'h-10')}>
-                    Xoá tìm kiếm
+                    {t('bookings.search.clear')}
                   </button>
                 }
               />
             ) : (
               <EmptyState
                 icon={Luggage}
-                title={tabInfo.empty}
-                description={tabInfo.hint}
+                title={t(`bookings.tabs.${tabInfo.id}.empty`)}
+                description={t(`bookings.tabs.${tabInfo.id}.hint`)}
                 action={
                   activeTab === 'upcoming' ? (
                     <Link href="/search" className={cn(buttonVariants({ variant: 'default' }), 'h-10 px-5')}>
-                      Tìm chỗ nghỉ
+                      {t('bookings.findStay')}
                     </Link>
                   ) : undefined
                 }
@@ -293,7 +273,7 @@ function MyBookingsContent() {
 
         <aside className="space-y-4 lg:sticky lg:top-40 lg:col-span-4">
           <NextTripCard />
-          <SupportCard note="Cần đổi thông tin khách hoặc hỏi về hoàn tiền? Liên hệ StayReco." />
+          <SupportCard note={t('bookings.supportNote')} />
         </aside>
       </div>
     </div>

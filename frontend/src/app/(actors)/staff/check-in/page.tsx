@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Loader2, Lock, UserCheck } from 'lucide-react';
 import type { RoomOption } from '@stayreco/shared';
 import { ActionBar } from '@/components/common/ActionBar';
@@ -31,6 +32,7 @@ import {
 } from '@/features/staff/front-desk/DeskParts';
 
 function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
+  const { t } = useTranslation('staff');
   const { hotel } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const today = todayDate();
@@ -113,8 +115,8 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
     <div className="space-y-5">
       <DeskHeader
         icon={UserCheck}
-        title="Nhận phòng"
-        description="Quét QR, nhập mã đơn hoặc chọn khách trong danh sách đến hôm nay."
+        title={t('checkIn.title')}
+        description={t('checkIn.description')}
         hotelName={hotel?.summary.name}
       />
 
@@ -123,18 +125,18 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
         onChange={setInput}
         onSubmit={submitLookup}
         loading={lookup.isFetching}
-        placeholder="Mã đơn (SR-261031-1234) hoặc token QR"
+        placeholder={t('checkIn.lookupPlaceholder')}
       />
 
       {lookup.error && (
         <ErrorState
-          title="Không tìm thấy đơn"
+          title={t('checkIn.notFound')}
           error={lookup.error}
-          fallback="Mã đơn hoặc token QR không hợp lệ."
+          fallback={t('checkIn.notFoundFallback')}
           onRetry={() => void lookup.refetch()}
           action={
             <Button variant="ghost" className="h-10" onClick={reset}>
-              Chọn từ danh sách
+              {t('checkIn.pickFromList')}
             </Button>
           }
         />
@@ -142,14 +144,14 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
 
       {!lookupQuery && (
         <DeskListShell
-          title="Khách đến hôm nay"
+          title={t('checkIn.arrivalsTitle')}
           loading={arrivals.isLoading || !hotelId}
           error={arrivals.error}
           onRetry={() => void arrivals.refetch()}
-          empty={{ title: 'Chưa có khách nào chờ nhận phòng', description: 'Đơn đã xác nhận có ngày nhận phòng hôm nay sẽ hiện ở đây.' }}
+          empty={{ title: t('checkIn.arrivalsEmpty'), description: t('checkIn.arrivalsEmptyDescription') }}
           groups={[
-            { title: 'Đến muộn (từ ngày trước)', rows: lateRows, tone: 'warning' },
-            { title: 'Đến hôm nay', rows: todayRows, tone: 'info' },
+            { title: t('checkIn.groupLate'), rows: lateRows, tone: 'warning' },
+            { title: t('checkIn.groupToday'), rows: todayRows, tone: 'info' },
           ]}
           renderPill={(row, group) =>
             row.paymentStatus !== 'PAID' ? (
@@ -158,7 +160,7 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
               </TonePillText>
             ) : (
               <TonePillText tone={group.tone}>
-                {row.checkIn < today ? `Trễ ${daysBetween(row.checkIn, today)} ngày` : 'Đã thanh toán'}
+                {row.checkIn < today ? t('checkIn.lateDays', { count: daysBetween(row.checkIn, today) }) : t('checkIn.paid')}
               </TonePillText>
             )
           }
@@ -171,10 +173,10 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
 
       {booking && (
         <div className="mx-auto max-w-3xl space-y-4">
-          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Thông tin đơn">
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label={t('checkIn.bookingInfo')}>
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div className="min-w-0">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Khách nhận phòng</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('checkIn.guestLabel')}</span>
                 <p className="truncate text-xl font-bold text-foreground">{booking.guestName}</p>
                 <p className="text-sm text-muted-foreground">
                   <span className="font-mono">{booking.code}</span> · {booking.contactPhone}
@@ -191,20 +193,20 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
               )}
             </div>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field label="Phòng" hint={`${booking.guests} khách`}>
+              <Field label={t('checkIn.fields.rooms')} hint={t('checkIn.fields.guests', { count: booking.guests })}>
                 {booking.items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(', ')}
               </Field>
-              <Field label="Lưu trú" hint={`${booking.nights} đêm`}>
+              <Field label={t('checkIn.fields.stay')} hint={t('checkIn.fields.nights', { count: booking.nights })}>
                 {formatCalendarDate(booking.checkIn)} → {formatCalendarDate(booking.checkOut)}
               </Field>
-              <Field label="Thanh toán" hint={booking.paidAt ? `Lúc ${formatDateTime(booking.paidAt)}` : undefined}>
+              <Field label={t('checkIn.fields.payment')} hint={booking.paidAt ? t('checkIn.fields.paidAt', { time: formatDateTime(booking.paidAt) }) : undefined}>
                 {formatMoney(booking.totalAmount)}
               </Field>
             </div>
             {(booking.arrivalTime || booking.specialRequests) && (
               <div className="mt-4 space-y-1 rounded-lg bg-muted p-3 text-sm text-foreground">
-                {booking.arrivalTime && <p>Giờ đến dự kiến: <strong>{booking.arrivalTime}</strong></p>}
-                {booking.specialRequests && <p>Yêu cầu: {booking.specialRequests}</p>}
+                {booking.arrivalTime && <p>{t('checkIn.arrivalTime')} <strong>{booking.arrivalTime}</strong></p>}
+                {booking.specialRequests && <p>{t('checkIn.requests', { text: booking.specialRequests })}</p>}
               </div>
             )}
           </section>
@@ -214,31 +216,31 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-emerald-700" aria-hidden />
                 <div>
-                  <h2 className="text-base font-bold text-emerald-900">Đã nhận phòng</h2>
+                  <h2 className="text-base font-bold text-emerald-900">{t('checkIn.doneTitle')}</h2>
                   <p className="mt-1 text-sm text-emerald-900">
-                    Phòng đã gán:{' '}
+                    {t('checkIn.assigned')}{' '}
                     <strong>
                       {booking.assignedRooms.length > 0 ? booking.assignedRooms.map((room) => room.roomNumber).join(', ') : '—'}
                     </strong>
-                    . Đưa chìa khoá cho khách, rồi bấm “Khách tiếp theo”.
+                    {t('checkIn.doneHint')}
                   </p>
                 </div>
               </div>
             </section>
           ) : canCheckIn ? (
-            <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Gán phòng">
+            <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label={t('checkIn.assignTitle')}>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-bold text-foreground">Gán phòng</h2>
+                <h2 className="text-sm font-bold text-foreground">{t('checkIn.assignTitle')}</h2>
                 <span className="text-sm text-muted-foreground">
-                  Đã chọn <strong className="text-foreground">{selectedRooms.length}</strong>/{booking.rooms}
+                  {t('checkIn.selected')} <strong className="text-foreground">{selectedRooms.length}</strong>/{booking.rooms}
                 </span>
               </div>
               {roomOptions.isLoading ? (
-                <LoadingState rows={2} className="mt-3" label="Đang tải phòng trống…" />
+                <LoadingState rows={2} className="mt-3" label={t('checkIn.loadingRooms')} />
               ) : roomOptions.error ? (
                 <ErrorState
                   className="mt-3"
-                  title="Không tải được danh sách phòng"
+                  title={t('checkIn.roomsError')}
                   error={roomOptions.error}
                   onRetry={() => void roomOptions.refetch()}
                 />
@@ -250,12 +252,12 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
                       <div key={typeId}>
                         {multiType && (
                           <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                            {typeName(typeId)}: chọn {quota} phòng
+                            {t('checkIn.pickQuota', { type: typeName(typeId), count: quota })}
                           </p>
                         )}
                         {options.length === 0 ? (
                           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                            Không còn phòng nào gán được cho hạng này.
+                            {t('checkIn.noRoomsForType')}
                           </p>
                         ) : (
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -280,8 +282,7 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
                   })}
                   {held.some((room) => room.status !== 'AVAILABLE') && (
                     <p className="text-xs text-muted-foreground">
-                      Phòng đang giữ cho đơn nhưng chưa sẵn sàng (đang dọn hoặc có khách) không chọn được; hãy chọn phòng
-                      trống khác cùng hạng.
+                      {t('checkIn.heldNotReady')}
                     </p>
                   )}
                 </div>
@@ -290,36 +291,36 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
           ) : (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
               {booking.status === 'CONFIRMED'
-                ? 'Đơn chưa thanh toán nên chưa thể nhận phòng.'
-                : `Đơn đang ở trạng thái “${bookingStatusLabels[booking.status].label}”, không thể nhận phòng.`}
+                ? t('checkIn.unpaid')
+                : t('checkIn.wrongStatus', { status: bookingStatusLabels[booking.status].label })}
             </p>
           )}
 
           {checkIn.error && (
             <ErrorState
-              title="Nhận phòng thất bại"
+              title={t('checkIn.failed')}
               error={checkIn.error}
-              fallback="Không thể nhận phòng. Vui lòng thử lại."
+              fallback={t('checkIn.failedFallback')}
               className="py-5"
             />
           )}
           {errorCode === 'CHECK_IN_NOT_OPEN' && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
-              Chưa đến ngày nhận phòng: chỉ nhận phòng được từ {formatCalendarDate(booking.checkIn)}.
+              {t('checkIn.notOpen', { date: formatCalendarDate(booking.checkIn) })}
             </p>
           )}
           {errorCode === 'ROOM_NOT_ASSIGNABLE' && (
-            <p className="text-sm text-muted-foreground">Hãy chọn lại phòng rồi bấm “Nhận phòng”.</p>
+            <p className="text-sm text-muted-foreground">{t('checkIn.reselect')}</p>
           )}
 
           <StickyActionBar
             info={
               done
-                ? 'Đã xong'
+                ? t('checkIn.info.done')
                 : canCheckIn
                   ? roomsReady
-                    ? 'Sẵn sàng nhận phòng'
-                    : `Chọn đủ ${booking.rooms} phòng`
+                    ? t('checkIn.info.ready')
+                    : t('checkIn.info.pick', { count: booking.rooms })
                   : undefined
             }
           >
@@ -327,7 +328,7 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
               primary={
                 done ? (
                   <Button onClick={reset} className="h-11 px-6">
-                    Khách tiếp theo
+                    {t('checkIn.next')}
                   </Button>
                 ) : canCheckIn ? (
                   <Button
@@ -336,17 +337,17 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
                     onClick={() => checkIn.mutate({ bookingId: booking.id, roomIds: selectedRooms })}
                   >
                     {checkIn.isPending ? <Loader2 className="size-4 animate-spin" /> : <UserCheck className="size-4" />}
-                    Nhận phòng
+                    {t('checkIn.submit')}
                   </Button>
                 ) : (
                   <Button variant="outline" onClick={reset} className="h-11 px-6">
-                    Tìm đơn khác
+                    {t('checkIn.another')}
                   </Button>
                 )
               }
               menu={[
-                { label: 'Xem chi tiết đơn', href: `/staff/bookings/${booking.id}` },
-                ...(done || !canCheckIn ? [] : [{ label: 'Tìm đơn khác', description: 'Bỏ đơn này, chưa nhận phòng.', onSelect: reset }]),
+                { label: t('checkIn.viewBooking'), href: `/staff/bookings/${booking.id}` },
+                ...(done || !canCheckIn ? [] : [{ label: t('checkIn.another'), description: t('checkIn.anotherDescription'), onSelect: reset }]),
               ]}
             />
           </StickyActionBar>
@@ -369,6 +370,7 @@ function RoomChoice({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation('staff');
   const label = roomStatusLabels[room.status].label;
   return (
     <button
@@ -386,9 +388,9 @@ function RoomChoice({
       )}
     >
       <span className="min-w-0">
-        <span className="block text-sm font-bold text-foreground">Phòng {room.roomNumber}</span>
+        <span className="block text-sm font-bold text-foreground">{t('checkIn.room', { number: room.roomNumber })}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {held ? 'Đang giữ cho đơn · ' : ''}
+          {held ? t('checkIn.heldPrefix') : ''}
           {label}
         </span>
       </span>

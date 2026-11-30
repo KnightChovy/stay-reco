@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Gift } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/lib/auth-store";
 import { useOnboarding } from "../api/recommendation-queries";
@@ -42,6 +43,7 @@ export function OnboardingGate() {
  * still earns the welcome voucher. Nothing is shown once it is completed.
  */
 export function OnboardingOffer() {
+  const { t } = useTranslation("recommendations");
   const query = useOnboarding();
   const [open, setOpen] = useState(false);
   const onboarding = query.data;
@@ -55,14 +57,14 @@ export function OnboardingOffer() {
             <Gift className="size-5" aria-hidden />
           </span>
           <div>
-            <p className="text-sm font-bold text-foreground">Nhận voucher chào mừng</p>
+            <p className="text-sm font-bold text-foreground">{t("offer.title")}</p>
             <p className="text-sm text-muted-foreground">
-              Trả lời vài câu về chuyến đi bạn thích (khoảng 1 phút) để nhận mã giảm giá cho lần đặt phòng tới.
+              {t("offer.description")}
             </p>
           </div>
         </div>
         <Button type="button" className="h-10 shrink-0 px-5" onClick={() => setOpen(true)}>
-          Bắt đầu
+          {t("offer.start")}
         </Button>
       </div>
       {open && <OnboardingDialog onboarding={onboarding} open onClose={() => setOpen(false)} />}

@@ -1,0 +1,113 @@
+{
+  "articles": {
+    "hanhTrinh48GioHoiAn": {
+      "category": "Featured destination • Da Nang – Hoi An",
+      "title": "48 hours between Hoi An Old Town and the rhythm of My Khe beach: where to stay for a truly peaceful trip?",
+      "excerpt": "More than a simple getaway, this journey takes you through little lanes full of bougainvillea, a cup of plain coffee by the Hoai River and peaceful stops along the way...",
+      "date": "14/10/2026",
+      "readTime": "6 min read",
+      "author": "Bao Ngoc (StayReco Travel Editor)"
+    },
+    "khachSanBoutiqueVenSongHan": {
+      "category": "Da Nang & Hoi An",
+      "title": "Boutique hotels by the Han River: 5 peaceful stays for an autumn break",
+      "excerpt": "A round-up of stays with lovely views of the gentle Han River, quiet spaces and attentive service.",
+      "date": "October 12, 2025",
+      "readTime": "5 min read"
+    },
+    "muaHongChinDaLat": {
+      "category": "Da Lat & Central Highlands",
+      "title": "Persimmon season in Da Lat: wooden houses tucked beside misty valleys",
+      "excerpt": "Return to Da Lat in full autumn colour, with clouds hugging the hilltops and the scent of fresh coffee every morning.",
+      "date": "October 8, 2025",
+      "readTime": "4 min read"
+    },
+    "biQuyetNangHang": {
+      "category": "Stay tips",
+      "title": "How to get a free boutique room upgrade without paying extra",
+      "excerpt": "Handy little tips to get the most out of booking and land the room with the best view.",
+      "date": "October 5, 2025",
+      "readTime": "3 min read"
+    },
+    "amThucMiQuang": {
+      "category": "Food & Identity",
+      "title": "Tasting mi Quang and local food culture through a local's eyes",
+      "excerpt": "Discover the rich traditional flavours and the stories behind authentic bowls of Quang noodles.",
+      "date": "October 1, 2025",
+      "readTime": "6 min read"
+    },
+    "phuQuocMuaBienLang": {
+      "category": "Vietnam's islands",
+      "title": "Phu Quoc in the calm-sea season: staying at green, sustainable resorts",
+      "excerpt": "Dive into crystal-clear water and enjoy an eco-friendly holiday on the pearl island.",
+      "date": "September 28, 2025",
+      "readTime": "5 min read"
+    },
+    "tinhThanIndochine": {
+      "category": "Architecture & Inspiration",
+      "title": "The Indochine spirit in modern Vietnamese hospitality architecture",
+      "excerpt": "A refined blend of nostalgic lines and modern comfort gives every retreat its depth.",
+      "date": "September 25, 2025",
+      "readTime": "7 min read"
+    },
+    "camNangHoiAn": {
+      "category": "Stay guide",
+      "title": "A guide to choosing an Indochine-style boutique hotel in Hoi An",
+      "excerpt": "How to spot hotels that truly preserve Hoi An's architectural spirit and enjoy a living space steeped in heritage.",
+      "date": "October 8, 2025",
+      "readTime": "4 min read"
+    }
+  },
+  "breadcrumb": {
+    "home": "Home",
+    "blog": "Travel blog"
+  },
+  "list": {
+    "tabs": {
+      "all": "All articles",
+      "danang": "Da Nang & Hoi An",
+      "dalat": "Misty Da Lat",
+      "boutique": "The art of boutique stays",
+      "food": "Food & Culture",
+      "tips": "Booking tips..."
+    },
+    "title": "Inspiration for your next trip",
+    "subtitle": "Discover local stay stories, real travel tips and holiday culture from StayReco's experts.",
+    "searchPlaceholder": "Search articles, destinations (e.g. Da Nang, Hoi An, Da Lat)...",
+    "search": "Search",
+    "recentTitle": "Latest articles",
+    "recentSubtitle": "Hand-picked unique places, local flavours and perspectives on where to stay",
+    "sortBy": "Sort by:",
+    "newest": "Newest",
+    "error": "Could not load the articles.",
+    "retry": "Try again",
+    "empty": "No articles yet.",
+    "emptySearch": "No articles match \"{{search}}\"."
+  },
+  "detail": {
+    "crumb": "48 hours between Hoi An Old Town and My Khe beach",
+    "lead": "More than a simple getaway, this journey takes you through little lanes full of bougainvillea, a cup of plain coffee by the Hoai River and peaceful stops along the Han River.",
+    "authorName": "Bao Ngoc",
+    "authorRole": "StayReco Travel Editor",
+    "liked": "Liked",
+    "save": "Save article",
+    "share": "Share",
+    "hotelBadge": "A StayReco stay that suits you",
+    "priceFrom": "From {{price}} / night",
+    "viewRooms": "See available rooms",
+    "tags": "Tags:",
+    "authorBio": "Passionate about local culture and heritage architecture, bringing travellers the most authentic holiday experiences across Vietnam.",
+    "related": "Related articles",
+    "notFoundTitle": "Article not found",
+    "notFoundBody": "This article does not exist or was taken down.",
+    "backToBlog": "Back to the blog",
+    "reviews": "{{count}} reviews",
+    "bookNow": "Book a room"
+  },
+  "readMinutes": "{{count}} min read",
+  "hotelTeam": "The {{hotel}} team",
+  "home": {
+    "empty": "No articles yet."
+  },
+  "hotelSection": "Articles about this hotel"
+}

@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, Lightbulb, Mic, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { useSpeechInput } from './use-speech-input';
 
-export const FOLLOW_UPS = ['Có buffet chay không?', 'Khách sạn có xe đưa đón sân bay?', 'Cách Cầu Rồng bao xa?'];
+export const FOLLOW_UP_KEYS = ['vegBuffet', 'airportShuttle', 'dragonBridge'] as const;
 
 // Gợi ý chỉ hiện khi người dùng ngồi yên (không gõ, không nói) chừng này sau tin nhắn cuối.
 const SUGGEST_AFTER_MS = 5000;
@@ -27,12 +28,14 @@ export function useIdleSuggestions(input: string, listening: boolean, messageCou
 
 /** Gợi ý câu hỏi nhanh như app: tiêu đề và các câu xếp dọc, bấm là gửi. */
 export function QuickSuggestions({ onPick, className }: { onPick: (question: string) => void; className?: string }) {
+  const { t } = useTranslation('assistant');
+  const followUps = FOLLOW_UP_KEYS.map((k) => t(`suggestions.${k}`));
   return (
     <div className={cn('space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300', className)}>
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Lightbulb className="size-4" aria-hidden="true" /> Gợi ý câu hỏi nhanh:
+        <Lightbulb className="size-4" aria-hidden="true" /> {t('suggestions.title')}
       </p>
-      {FOLLOW_UPS.map((q) => (
+      {followUps.map((q) => (
         <button
           key={q}
           type="button"
@@ -49,12 +52,13 @@ export function QuickSuggestions({ onPick, className }: { onPick: (question: str
 
 /** Nút mic: bấm để nói, bấm lần nữa mới dừng. */
 export function VoiceButton({ voice, className }: { voice: ReturnType<typeof useSpeechInput>; className?: string }) {
+  const { t } = useTranslation('assistant');
   return (
     <Button
       type="button"
       variant="outline"
       onClick={voice.toggle}
-      aria-label={voice.listening ? 'Dừng nghe' : 'Nói câu hỏi'}
+      aria-label={voice.listening ? t('voice.stop') : t('voice.speak')}
       aria-pressed={voice.listening}
       className={cn('shrink-0 p-0', voice.listening && 'animate-pulse border-destructive bg-destructive/10 text-destructive', className)}
     >

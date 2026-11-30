@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
   Bed,
@@ -55,6 +56,7 @@ import { DisputeSummary, canDispute, useBookingDispute } from '@/features/disput
 
 /** The voucher QR the front desk scans at check-in and check-out (`GET /bookings/:id/voucher`). */
 function CheckInQrCard({ bookingId, checkedIn }: { bookingId: string; checkedIn: boolean }) {
+  const { t } = useTranslation('account');
   const voucherQuery = useBookingVoucher(bookingId);
   const voucher = voucherQuery.data;
 
@@ -62,9 +64,9 @@ function CheckInQrCard({ bookingId, checkedIn }: { bookingId: string; checkedIn:
     <Card className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
       <div className="border-b border-border bg-primary p-4 text-center text-primary-foreground">
         <QrCode className="mx-auto size-6" aria-hidden />
-        <h2 className="mt-1 text-sm font-bold">Mã QR check-in</h2>
+        <h2 className="mt-1 text-sm font-bold">{t('bookingDetail.qr.title')}</h2>
         <p className="text-xs text-primary-foreground/75">
-          {checkedIn ? 'Đưa mã này cho lễ tân khi trả phòng' : 'Bấm vào mã để phóng to khi đưa lễ tân quét'}
+          {checkedIn ? t('bookingDetail.qr.hintCheckedIn') : t('bookingDetail.qr.hint')}
         </p>
       </div>
       <div className="p-5">
@@ -72,11 +74,11 @@ function CheckInQrCard({ bookingId, checkedIn }: { bookingId: string; checkedIn:
           <VoucherQr token={voucher.qrToken} code={voucher.code} voucher={voucher} />
         ) : voucherQuery.isLoading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Đang tạo mã QR…
+            <Loader2 className="size-4 animate-spin" /> {t('bookingDetail.qr.loading')}
           </div>
         ) : (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {getApiErrorMessage(voucherQuery.error, 'Không tải được mã QR. Vui lòng thử lại sau.')}
+            {getApiErrorMessage(voucherQuery.error, t('bookingDetail.qr.error'))}
           </p>
         )}
       </div>
@@ -86,22 +88,28 @@ function CheckInQrCard({ bookingId, checkedIn }: { bookingId: string; checkedIn:
 
 /** Where the QR will be, while the booking still waits for its payment. */
 function PendingPaymentCard({ booking }: { booking: Booking }) {
+  const { t } = useTranslation('account');
   return (
     <Card className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-5 shadow-none">
       <p className="flex items-center gap-2 text-sm font-bold text-amber-900">
-        <Hourglass className="size-4" aria-hidden /> Hoàn tất thanh toán để nhận mã QR
+        <Hourglass className="size-4" aria-hidden /> {t('bookingDetail.pending.title')}
       </p>
       <p className="text-sm text-amber-900/80">
-        Mã QR check-in xuất hiện ngay khi thanh toán được xác nhận.
+        {t('bookingDetail.pending.body')}
         {booking.holdExpiresAt && (
           <>
             {' '}
-            Phòng được giữ đến <strong>{formatDateTime(booking.holdExpiresAt)}</strong>.
+            <Trans
+              t={t}
+              i18nKey="bookingDetail.pending.heldUntil"
+              values={{ time: formatDateTime(booking.holdExpiresAt) }}
+              components={{ strong: <strong /> }}
+            />
           </>
         )}
       </p>
       <Link href={`/booking/payment?id=${booking.id}`} className={linkButton('default', 'w-full')}>
-        <CreditCard className="size-4" /> Thanh toán ngay
+        <CreditCard className="size-4" /> {t('bookingDetail.payNow')}
       </Link>
     </Card>
   );
@@ -109,11 +117,12 @@ function PendingPaymentCard({ booking }: { booking: Booking }) {
 
 /** "Write a review" / "Your review", from `GET /bookings/:id/review-eligibility` rather than re-implementing its rules. */
 function ReviewButton({ bookingId }: { bookingId: string }) {
+  const { t } = useTranslation('account');
   const eligibility = useReviewEligibility(bookingId).data;
   if (!eligibility || (!eligibility.canReview && !eligibility.reviewId)) return null;
   return (
     <Link href={`/account/bookings/${bookingId}/review`} className={linkButton('default', 'flex-1 md:flex-none')}>
-      <Star className="size-4" /> {eligibility.canReview ? 'Viết đánh giá' : 'Xem đánh giá của bạn'}
+      <Star className="size-4" /> {eligibility.canReview ? t('bookingDetail.review.write') : t('bookingDetail.review.view')}
     </Link>
   );
 }
@@ -123,6 +132,7 @@ function ReviewButton({ bookingId }: { bookingId: string }) {
  * reload or a shared link does not thank the customer again.
  */
 function ReviewedNotice() {
+  const { t } = useTranslation('account');
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -139,10 +149,8 @@ function ReviewedNotice() {
         role="status"
         className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"
       >
-        <CheckCircle2 className="size-4 shrink-0" aria-hidden /> Cảm ơn bạn! Đánh giá đã được lưu
-        {reviewed === 'visible'
-          ? ' và hiển thị trên trang khách sạn.'
-          : '. Đánh giá này đang bị ẩn sau khi bị báo cáo, nên chưa hiện trên trang khách sạn.'}
+        <CheckCircle2 className="size-4 shrink-0" aria-hidden />{' '}
+        {reviewed === 'visible' ? t('bookingDetail.reviewed.visible') : t('bookingDetail.reviewed.hidden')}
       </p>
     </div>
   );
@@ -158,6 +166,7 @@ function InfoField({ label, children }: { label: string; children: React.ReactNo
 }
 
 export default function BookingDetailPage() {
+  const { t } = useTranslation('account');
   const params = useParams<{ id: string }>();
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
@@ -180,11 +189,11 @@ export default function BookingDetailPage() {
       <ReviewButton bookingId={booking.id} />
     ) : canPay ? (
       <Link href={`/booking/payment?id=${booking.id}`} className={linkButton('default', 'flex-1 md:flex-none')}>
-        <CreditCard className="size-4" /> Thanh toán ngay
+        <CreditCard className="size-4" /> {t('bookingDetail.payNow')}
       </Link>
     ) : canVoucher ? (
       <Link href={`/booking/confirmation?id=${booking.id}`} className={linkButton('default', 'flex-1 md:flex-none')}>
-        <QrCode className="size-4" /> Xem voucher
+        <QrCode className="size-4" /> {t('bookingDetail.viewVoucher')}
       </Link>
     ) : undefined;
 
@@ -192,8 +201,8 @@ export default function BookingDetailPage() {
     ...(canChange
       ? [
           {
-            label: 'Đổi thông tin khách',
-            description: 'Tên, số điện thoại, giờ đến, yêu cầu',
+            label: t('bookingDetail.menu.change'),
+            description: t('bookingDetail.menu.changeHint'),
             icon: UserPen,
             href: `/account/bookings/${booking.id}/change`,
           },
@@ -202,7 +211,7 @@ export default function BookingDetailPage() {
     ...(canCancel
       ? [
           {
-            label: 'Huỷ đặt phòng',
+            label: t('bookingDetail.menu.cancel'),
             description: freeCancel.label,
             icon: XCircle,
             href: `/account/bookings/${booking.id}/cancel`,
@@ -214,8 +223,8 @@ export default function BookingDetailPage() {
     ...(dispute === null && canDispute(booking, openedAt)
       ? [
           {
-            label: 'Báo sự cố',
-            description: 'Không có phòng, bị ghi không đến, bị từ chối hoàn tiền',
+            label: t('bookingDetail.menu.dispute'),
+            description: t('bookingDetail.menu.disputeHint'),
             icon: AlertTriangle,
             href: `/account/bookings/${booking.id}/dispute`,
           },
@@ -227,26 +236,27 @@ export default function BookingDetailPage() {
     <>
       <BookingBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Chuyến đi của tôi', href: '/account/bookings' },
-          { label: `Chi tiết #${booking.code}`, active: true },
+          { label: t('bookingDetail.breadcrumb.account'), href: '/account/profile' },
+          { label: t('bookingDetail.breadcrumb.trips'), href: '/account/bookings' },
+          { label: t('bookingDetail.breadcrumb.detail', { code: booking.code }), active: true },
         ]}
       />
 
       <section className="w-full border-b border-border bg-card py-5 shadow-xs sm:py-6">
         <div className="mx-auto flex max-w-marketplace flex-col gap-4 px-4 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Chi tiết đặt phòng</p>
+            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('bookingDetail.eyebrow')}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="font-mono text-2xl font-bold tracking-tight text-primary sm:text-3xl">{booking.code}</h1>
               <StatusPill booking={booking} />
             </div>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {relative && <span className="font-semibold text-foreground">{relative} · </span>}
-              {booking.hotel.name} · {booking.nights} đêm · {booking.rooms} phòng · {booking.guests} khách
+              {booking.hotel.name} · {t('bookingDetail.nights', { count: booking.nights })} ·{' '}
+              {t('bookingDetail.rooms', { count: booking.rooms })} · {t('bookingDetail.guests', { count: booking.guests })}
             </p>
           </div>
-          <ActionBar primary={primary} menu={menu} menuLabel="Quản lý đơn" />
+          <ActionBar primary={primary} menu={menu} menuLabel={t('bookingDetail.manage')} />
         </div>
       </section>
 
@@ -281,47 +291,48 @@ export default function BookingDetailPage() {
                     {booking.items.map((item) => `${item.roomType.name} × ${item.rooms}`).join(', ')}
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Users className="size-4 text-primary" aria-hidden /> {booking.rooms} phòng · {booking.guests} khách
+                    <Users className="size-4 text-primary" aria-hidden /> {t('bookingDetail.rooms', { count: booking.rooms })} ·{' '}
+                    {t('bookingDetail.guests', { count: booking.guests })}
                   </p>
                   {booking.assignedRooms.length > 0 && (
                     <p className="flex items-center gap-1.5">
-                      <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> Phòng:{' '}
+                      <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> {t('bookingDetail.assignedRooms')}{' '}
                       {booking.assignedRooms.map((room) => room.roomNumber).join(', ')}
                     </p>
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-3 text-sm">
-                  <InfoField label="Nhận phòng">{formatDate(booking.checkIn)}</InfoField>
-                  <InfoField label="Trả phòng">{formatDate(booking.checkOut)}</InfoField>
+                  <InfoField label={t('bookingDetail.checkIn')}>{formatDate(booking.checkIn)}</InfoField>
+                  <InfoField label={t('bookingDetail.checkOut')}>{formatDate(booking.checkOut)}</InfoField>
                 </div>
               </div>
             </Card>
 
             <Card className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
               <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-foreground">
-                <User className="size-4 text-primary" aria-hidden /> Thông tin khách lưu trú
+                <User className="size-4 text-primary" aria-hidden /> {t('bookingDetail.guest.title')}
               </h2>
               <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                <InfoField label="Khách nhận phòng">{booking.guestName}</InfoField>
-                <InfoField label="Số điện thoại">
+                <InfoField label={t('bookingDetail.guest.name')}>{booking.guestName}</InfoField>
+                <InfoField label={t('bookingDetail.guest.phone')}>
                   <span className="inline-flex items-center gap-1">
                     <Phone className="size-3.5" aria-hidden /> {booking.contactPhone}
                   </span>
                 </InfoField>
-                <InfoField label="Giờ đến dự kiến">
+                <InfoField label={t('bookingDetail.guest.arrival')}>
                   <span className="inline-flex items-center gap-1">
-                    <Clock className="size-3.5" aria-hidden /> {booking.arrivalTime ?? 'Chưa chọn'}
+                    <Clock className="size-3.5" aria-hidden /> {booking.arrivalTime ?? t('bookingDetail.guest.notChosen')}
                   </span>
                 </InfoField>
-                <InfoField label="Yêu cầu đặc biệt">
-                  <span className="font-normal text-muted-foreground">{booking.specialRequests ?? 'Không có'}</span>
+                <InfoField label={t('bookingDetail.guest.requests')}>
+                  <span className="font-normal text-muted-foreground">{booking.specialRequests ?? t('bookingDetail.guest.none')}</span>
                 </InfoField>
               </div>
             </Card>
 
             <Card className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
               <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-foreground">
-                <Calendar className="size-4 text-primary" aria-hidden /> Lịch sử đơn đặt phòng
+                <Calendar className="size-4 text-primary" aria-hidden /> {t('bookingDetail.history')}
               </h2>
               <BookingTimeline timeline={booking.timeline} />
             </Card>
@@ -329,22 +340,28 @@ export default function BookingDetailPage() {
             <Card className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
-                  <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> Chính sách huỷ
+                  <ShieldCheck className="size-4 text-emerald-700" aria-hidden /> {t('bookingDetail.policy.title')}
                 </h2>
                 {canCancel && <TonePill tone={freeCancel.open ? 'success' : 'warning'}>{freeCancel.label}</TonePill>}
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {booking.cancellation.freeUntil
-                  ? `Miễn phí huỷ trước ${formatDateTime(booking.cancellation.freeUntil)}. Sau đó phí huỷ là ${booking.cancellation.feePercent}% tiền phòng.`
-                  : `Đơn không huỷ miễn phí. Phí huỷ là ${booking.cancellation.feePercent}% tiền phòng.`}
-                {booking.invoice.addOnsTotal > 0 && ' Dịch vụ đặt kèm luôn được hoàn đủ.'}
+                  ? t('bookingDetail.policy.freeUntil', {
+                      time: formatDateTime(booking.cancellation.freeUntil),
+                      percent: booking.cancellation.feePercent,
+                    })
+                  : t('bookingDetail.policy.noFree', { percent: booking.cancellation.feePercent })}
+                {booking.invoice.addOnsTotal > 0 && ` ${t('bookingDetail.policy.addOnsRefunded')}`}
               </p>
               {booking.cancelReason && (
-                <p className="mt-2 text-sm text-muted-foreground">Lý do huỷ: {booking.cancelReason}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{t('bookingDetail.cancelReason', { reason: booking.cancelReason })}</p>
               )}
               {booking.refundRejection && (
                 <p className="mt-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-                  Khách sạn từ chối hoàn tiền ({formatDateTime(booking.refundRejection.at)}): {booking.refundRejection.reason}
+                  {t('bookingDetail.refundRejected', {
+                    time: formatDateTime(booking.refundRejection.at),
+                    reason: booking.refundRejection.reason,
+                  })}
                 </p>
               )}
             </Card>
@@ -364,27 +381,27 @@ export default function BookingDetailPage() {
                 )}
               >
                 <p className="flex items-center gap-2 text-sm font-bold text-foreground">
-                  <Wallet className="size-4 text-primary" aria-hidden /> Hoàn tiền {formatMoney(booking.refund.amount)}
+                  <Wallet className="size-4 text-primary" aria-hidden /> {t('bookingDetail.refund.title', { amount: formatMoney(booking.refund.amount) })}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {booking.refund.status === 'REFUND_PENDING'
-                    ? 'Đang chờ khách sạn duyệt. Tiền về Ví StayReco ngay khi được duyệt.'
-                    : `${paymentStatusLabels[booking.refund.status]}, tiền đã vào Ví StayReco của bạn.`}
+                    ? t('bookingDetail.refund.pending')
+                    : t('bookingDetail.refund.done', { status: paymentStatusLabels[booking.refund.status] })}
                 </p>
                 <Link href="/account/wallet" className={linkButton('outline', 'w-full')}>
-                  <Wallet className="size-4" /> Xem ví
+                  <Wallet className="size-4" /> {t('bookingDetail.refund.viewWallet')}
                 </Link>
               </Card>
             )}
 
             <Card className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-md sm:p-6">
               <h2 className="flex items-center gap-2 border-b border-border pb-3 text-base font-bold text-foreground">
-                <ReceiptText className="size-4 text-primary" aria-hidden /> Hoá đơn &amp; thanh toán
+                <ReceiptText className="size-4 text-primary" aria-hidden /> {t('bookingDetail.invoice')}
               </h2>
               <BookingInvoice booking={booking} />
             </Card>
 
-            <SupportCard note="Đổi tên khách hoặc giờ đến ngay trong menu Quản lý đơn." />
+            <SupportCard note={t('bookingDetail.supportNote')} />
           </aside>
         </div>
       </div>

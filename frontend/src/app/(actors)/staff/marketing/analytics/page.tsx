@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
 import { Heart, LineChart, Send, Loader2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
@@ -25,9 +26,9 @@ const PAGE_SIZE = 10;
 // The API still returns them (`views`).
 // Each figure keeps one soft tint, on its icon and its tile only; the numbers stay in the text colour.
 const FIGURES = [
-  { key: "likes", label: "Lượt thích", icon: Heart, chip: "bg-rose-100 text-rose-600", tile: "bg-rose-50/70" },
-  { key: "shares", label: "Chia sẻ", icon: Share2, chip: "bg-sky-100 text-sky-600", tile: "bg-sky-50/70" },
-  { key: "comments", label: "Bình luận", icon: MessageCircle, chip: "bg-violet-100 text-violet-600", tile: "bg-violet-50/70" },
+  { key: "likes", label: "marketingAnalytics.figures.likes", icon: Heart, chip: "bg-rose-100 text-rose-600", tile: "bg-rose-50/70" },
+  { key: "shares", label: "marketingAnalytics.figures.shares", icon: Share2, chip: "bg-sky-100 text-sky-600", tile: "bg-sky-50/70" },
+  { key: "comments", label: "marketingAnalytics.figures.comments", icon: MessageCircle, chip: "bg-violet-100 text-violet-600", tile: "bg-violet-50/70" },
 ] as const;
 
 type FigureKey = (typeof FIGURES)[number]["key"];
@@ -54,6 +55,7 @@ function PostRow({
   loading: boolean;
   highlighted: boolean;
 }) {
+  const { t } = useTranslation("staff");
   const refresh = useRefreshMetrics();
   const ref = useRef<HTMLLIElement>(null);
   const [latest, previous] = readings ?? [];
@@ -75,13 +77,13 @@ function PostRow({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <PlatformPill platform={schedule.platform} />
-            <span className="text-xs text-muted-foreground">Đăng {formatDateTime(schedule.publishedAt)}</span>
+            <span className="text-xs text-muted-foreground">{t("marketingAnalytics.publishedAt", { time: formatDateTime(schedule.publishedAt) })}</span>
           </div>
           <Link
             href={`/staff/marketing/content/${schedule.contentId}`}
             className="block text-base font-bold text-foreground hover:text-primary"
           >
-            {schedule.title || "(Chưa có tiêu đề)"}
+            {schedule.title || t("marketingAnalytics.untitled")}
           </Link>
         </div>
         <Button
@@ -90,7 +92,7 @@ function PostRow({
           disabled={refresh.isPending}
           onClick={() => refresh.mutate(schedule.id)}
         >
-          {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Cập nhật số liệu
+          {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} {t("marketingAnalytics.refresh")}
         </Button>
       </div>
 
@@ -105,7 +107,7 @@ function PostRow({
                   <span className={cn("grid size-5 place-items-center rounded-full", chip)}>
                     <Icon className="size-3" aria-hidden />
                   </span>
-                  {label}
+                  {t(label)}
                 </span>
                 <span className="flex items-baseline gap-1.5">
                   <span className="text-base font-bold text-foreground">{formatCount(latest[key])}</span>
@@ -115,13 +117,13 @@ function PostRow({
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Cập nhật lúc {formatDateTime(latest.recordedAt)} · {readings!.length} lần đo
-            {previous && ` · so với lần đo ${formatDateTime(previous.recordedAt)}`}
+            {t("marketingAnalytics.recorded", { time: formatDateTime(latest.recordedAt), count: readings!.length })}
+            {previous && ` · ${t("marketingAnalytics.comparedTo", { time: formatDateTime(previous.recordedAt) })}`}
           </p>
         </>
       ) : (
         <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          Chưa có số liệu. Bấm “Cập nhật số liệu” để lấy số mới nhất từ Facebook.
+          {t("marketingAnalytics.noData")}
         </p>
       )}
       {refresh.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(refresh.error)}</p>}
@@ -130,6 +132,7 @@ function PostRow({
 }
 
 function AnalyticsContent() {
+  const { t } = useTranslation("staff");
   const highlight = useSearchParams().get("schedule");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
@@ -166,10 +169,10 @@ function AnalyticsContent() {
   return (
     <div className="space-y-5">
       <MarketingHeader
-        title="Hiệu quả tiếp thị"
+        title={t("marketingAnalytics.title")}
         icon={<LineChart className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Hiệu quả" }]}
-        description="Số liệu của các bài đã đăng. Mỗi lần bấm cập nhật lưu thêm một lần đo, nên có thể so bài tăng tương tác theo thời gian."
+        crumbs={[{ label: t("marketingAnalytics.crumb") }]}
+        description={t("marketingAnalytics.description")}
       />
 
       {forbidden ? (
@@ -182,10 +185,10 @@ function AnalyticsContent() {
                 <span className="grid size-7 place-items-center rounded-full bg-primary/10 text-primary">
                   <Send className="size-3.5" aria-hidden />
                 </span>
-                Bài đã đăng
+                {t("marketingAnalytics.published")}
               </span>
               <span className="mt-1 block text-2xl font-bold text-foreground">{meta?.total ?? "…"}</span>
-              <span className="text-xs text-muted-foreground">{measured} bài trang này có số liệu</span>
+              <span className="text-xs text-muted-foreground">{t("marketingAnalytics.measured", { count: measured })}</span>
             </div>
             {FIGURES.map(({ key, label, icon: Icon, chip }) => (
               <div key={key} className="rounded-xl border border-border bg-card p-4 shadow-2xs">
@@ -193,7 +196,7 @@ function AnalyticsContent() {
                   <span className={cn("grid size-7 place-items-center rounded-full", chip)}>
                     <Icon className="size-3.5" aria-hidden />
                   </span>
-                  {label}
+                  {t(label)}
                 </span>
                 <span className="mt-1 block text-2xl font-bold text-foreground">{formatCount(totals[key])}</span>
               </div>
@@ -211,14 +214,14 @@ function AnalyticsContent() {
           ) : schedules.length === 0 ? (
             <EmptyState
               icon={LineChart}
-              title="Chưa có bài nào được đăng"
+              title={t("marketingAnalytics.empty")}
               description={
                 <>
-                  Bài được lên lịch ở{" "}
+                  {t("marketingAnalytics.emptyBefore")}{" "}
                   <Link href="/staff/marketing/calendar" className="font-semibold text-primary underline">
-                    Lịch đăng
+                    {t("marketingAnalytics.emptyLink")}
                   </Link>{" "}
-                  sẽ xuất hiện tại đây sau khi đăng thành công.
+                  {t("marketingAnalytics.emptyAfter")}
                 </>
               }
             />

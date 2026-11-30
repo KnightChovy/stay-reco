@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -47,6 +48,7 @@ const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
 
 function ConfirmationContent() {
+  const { t } = useTranslation('booking');
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('id') ?? undefined;
   const user = useAuthStore((state) => state.user);
@@ -64,9 +66,9 @@ function ConfirmationContent() {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <AlertTriangle className="mx-auto size-10 text-amber-500" />
-        <h1 className="mt-3 text-xl font-bold text-[#202B36]">Không tìm thấy đơn đặt phòng</h1>
+        <h1 className="mt-3 text-xl font-bold text-[#202B36]">{t('payment.notFound')}</h1>
         <Link href="/account/bookings">
-          <Button className="mt-5 bg-[#013758] text-white">Chuyến đi của tôi</Button>
+          <Button className="mt-5 bg-[#013758] text-white">{t('payment.myTrips')}</Button>
         </Link>
       </div>
     );
@@ -75,7 +77,7 @@ function ConfirmationContent() {
   if (bookingQuery.isLoading) {
     return (
       <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
-        <Loader2 className="size-5 animate-spin" /> Đang tải xác nhận…
+        <Loader2 className="size-5 animate-spin" /> {t('confirmation.loading')}
       </div>
     );
   }
@@ -84,12 +86,12 @@ function ConfirmationContent() {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <AlertTriangle className="mx-auto size-10 text-amber-500" />
-        <h1 className="mt-3 text-xl font-bold text-[#202B36]">Không tải được đơn đặt phòng</h1>
+        <h1 className="mt-3 text-xl font-bold text-[#202B36]">{t('payment.loadFailed')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {bookingQuery.error ? getApiErrorMessage(bookingQuery.error) : 'Đơn đặt phòng không tồn tại.'}
+          {bookingQuery.error ? getApiErrorMessage(bookingQuery.error) : t('confirmation.missing')}
         </p>
         <Link href="/account/bookings">
-          <Button className="mt-5 bg-[#013758] text-white">Chuyến đi của tôi</Button>
+          <Button className="mt-5 bg-[#013758] text-white">{t('payment.myTrips')}</Button>
         </Link>
       </div>
     );
@@ -99,13 +101,12 @@ function ConfirmationContent() {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <AlertTriangle className="mx-auto size-10 text-amber-500" />
-        <h1 className="mt-3 text-xl font-bold text-[#202B36]">Đơn chưa được thanh toán</h1>
+        <h1 className="mt-3 text-xl font-bold text-[#202B36]">{t('confirmation.unpaid')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Hoàn tất chuyển khoản để nhận voucher điện tử. Đơn đang giữ chỗ đến{' '}
-          {formatDateTime(booking.holdExpiresAt)}.
+          {t('confirmation.unpaidDescription', { time: formatDateTime(booking.holdExpiresAt) })}
         </p>
         <Link href={`/booking/payment?id=${booking.id}`}>
-          <Button className="mt-5 bg-[#013758] text-white">Đi tới thanh toán</Button>
+          <Button className="mt-5 bg-[#013758] text-white">{t('confirmation.goToPayment')}</Button>
         </Link>
       </div>
     );
@@ -116,11 +117,11 @@ function ConfirmationContent() {
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <AlertTriangle className="mx-auto size-10 text-amber-500" />
         <h1 className="mt-3 text-xl font-bold text-[#202B36]">
-          {booking.status === 'EXPIRED' ? 'Đơn đã hết hạn giữ chỗ' : 'Đơn đặt phòng đã hủy'}
+          {booking.status === 'EXPIRED' ? t('confirmation.expired') : t('confirmation.cancelled')}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">Vui lòng đặt lại nếu bạn vẫn muốn lưu trú.</p>
+        <p className="mt-1 text-sm text-slate-500">{t('confirmation.rebookHint')}</p>
         <Link href="/search">
-          <Button className="mt-5 bg-[#013758] text-white">Tìm chỗ nghỉ</Button>
+          <Button className="mt-5 bg-[#013758] text-white">{t('confirmation.search')}</Button>
         </Link>
       </div>
     );
@@ -134,23 +135,23 @@ function ConfirmationContent() {
 
   const steps: { title: string; detail: string; done: boolean }[] = [
     {
-      title: 'Thanh toán thành công',
-      detail: booking.paidAt ? formatDateTime(booking.paidAt) : 'Đã xác nhận',
+      title: t('confirmation.stepPaid'),
+      detail: booking.paidAt ? formatDateTime(booking.paidAt) : t('labels.bookingStatus.CONFIRMED'),
       done: true,
     },
     {
-      title: 'Nhận email xác nhận',
-      detail: `Gửi tới ${user?.email ?? 'email tài khoản của bạn'}, kèm voucher điện tử`,
+      title: t('confirmation.stepEmail'),
+      detail: t('confirmation.stepEmailDetail', { email: user?.email ?? t('confirmation.accountEmail') }),
       done: true,
     },
     {
-      title: `Nhận phòng ${formatDate(booking.checkIn)}`,
-      detail: 'Đưa mã QR cho lễ tân quét, kèm giấy tờ tuỳ thân của khách nhận phòng',
+      title: t('confirmation.stepCheckIn', { date: formatDate(booking.checkIn) }),
+      detail: t('confirmation.stepCheckInDetail'),
       done: booking.status === 'CHECKED_IN',
     },
     {
-      title: `Trả phòng ${formatDate(booking.checkOut)}`,
-      detail: 'Lễ tân quét lại mã QR; dịch vụ phát sinh (nếu có) thanh toán tại quầy',
+      title: t('confirmation.stepCheckOut', { date: formatDate(booking.checkOut) }),
+      detail: t('confirmation.stepCheckOutDetail'),
       done: false,
     },
   ];
@@ -166,9 +167,9 @@ function ConfirmationContent() {
               <CheckCircle2 className="size-8" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Đặt phòng thành công!</h1>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('confirmation.title')}</h1>
               <p className="mt-1 max-w-xl text-sm text-white/75 print:text-slate-600">
-                Chúng tôi đã gửi email xác nhận và voucher điện tử tới{' '}
+                {t('confirmation.sentTo')}{' '}
                 <span className="font-semibold text-white print:text-[#202B36]">{user?.email ?? booking.contactPhone}</span>.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -183,7 +184,7 @@ function ConfirmationContent() {
             <div className="flex items-center gap-3 self-start rounded-xl bg-white/10 px-4 py-3 md:self-auto">
               <CalendarClock className="size-6 text-amber-300" />
               <div>
-                <span className="block text-[11px] text-white/70">Chuyến đi sắp tới</span>
+                <span className="block text-[11px] text-white/70">{t('confirmation.upcoming')}</span>
                 <span className="text-sm font-bold">{countdown}</span>
               </div>
             </div>
@@ -196,8 +197,8 @@ function ConfirmationContent() {
           <Card className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-md">
             <div className="border-b border-slate-200/60 bg-[#013758] p-4 text-center text-white">
               <QrCode className="mx-auto size-6" />
-              <h2 className="mt-1 text-sm font-bold">E-Voucher check-in</h2>
-              <p className="text-[11px] text-white/70">Bấm vào mã để phóng to khi đưa lễ tân quét</p>
+              <h2 className="mt-1 text-sm font-bold">{t('confirmation.voucherTitle')}</h2>
+              <p className="text-[11px] text-white/70">{t('confirmation.voucherHint')}</p>
             </div>
             <div className="flex flex-col items-center p-5">
               {voucher ? (
@@ -209,14 +210,14 @@ function ConfirmationContent() {
                 </>
               ) : voucherQuery.isLoading ? (
                 <div className="flex items-center gap-2 py-10 text-xs text-slate-500">
-                  <Loader2 className="size-4 animate-spin" /> Đang tạo voucher…
+                  <Loader2 className="size-4 animate-spin" /> {t('confirmation.voucherGenerating')}
                 </div>
               ) : (
                 <div className="py-8 text-center text-xs text-slate-500">
                   <Mail className="mx-auto mb-2 size-6 text-slate-400" />
                   {voucherQuery.error
-                    ? getApiErrorMessage(voucherQuery.error, 'Không tải được voucher. Vui lòng thử lại sau.')
-                    : 'Voucher sẽ hiển thị khi đơn được xác nhận thanh toán.'}
+                    ? getApiErrorMessage(voucherQuery.error, t('confirmation.voucherFailed'))
+                    : t('confirmation.voucherLater')}
                 </div>
               )}
             </div>
@@ -228,7 +229,7 @@ function ConfirmationContent() {
               onClick={() => downloadStayCalendar(booking)}
               className="h-auto flex-col gap-1 border-slate-200 bg-white py-3 text-xs font-semibold"
             >
-              <CalendarPlus className="size-4 text-[#013758]" /> Thêm vào lịch
+              <CalendarPlus className="size-4 text-[#013758]" /> {t('confirmation.addToCalendar')}
             </Button>
             <a
               href={mapsSearchUrl(booking)}
@@ -236,39 +237,41 @@ function ConfirmationContent() {
               rel="noopener noreferrer"
               className="flex flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-3 text-xs font-semibold text-[#202B36] transition-colors hover:bg-slate-50"
             >
-              <Navigation className="size-4 text-[#013758]" /> Chỉ đường
+              <Navigation className="size-4 text-[#013758]" /> {t('confirmation.directions')}
             </a>
             <Button
               variant="outline"
               onClick={() => window.print()}
               className="h-auto flex-col gap-1 border-slate-200 bg-white py-3 text-xs font-semibold"
             >
-              <Printer className="size-4 text-[#013758]" /> In xác nhận
+              <Printer className="size-4 text-[#013758]" /> {t('confirmation.print')}
             </Button>
             <Link
               href={`/account/bookings/${booking.id}`}
               className="flex flex-col items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-3 text-xs font-semibold text-[#202B36] transition-colors hover:bg-slate-50"
             >
-              <FileText className="size-4 text-[#013758]" /> Chi tiết đơn
+              <FileText className="size-4 text-[#013758]" /> {t('confirmation.details')}
             </Link>
           </div>
 
           <div className="rounded-xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 print:hidden">
             <p className="flex items-center gap-1.5 font-semibold text-[#202B36]">
-              <Mail className="size-3.5 text-[#013758]" /> Cần hỗ trợ?
+              <Mail className="size-3.5 text-[#013758]" /> {t('confirmation.needHelp')}
             </p>
             <p className="mt-1">
-              Đổi tên khách hoặc giờ đến trong{' '}
-              <Link href={`/account/bookings/${booking.id}`} className="font-semibold text-[#013758] hover:underline">
-                chi tiết đơn
-              </Link>
-              . Email hỗ trợ: support@stayreco.vn
+              <Trans
+                t={t}
+                i18nKey="confirmation.helpText"
+                components={{
+                  link: <Link href={`/account/bookings/${booking.id}`} className="font-semibold text-[#013758] hover:underline" />,
+                }}
+              />
             </p>
             <Link
               href="/account/bookings"
               className="mt-3 inline-flex items-center gap-1 font-semibold text-[#013758] hover:underline"
             >
-              Quản lý chuyến đi <ArrowRight className="size-3.5" />
+              {t('confirmation.manageTrips')} <ArrowRight className="size-3.5" />
             </Link>
           </div>
         </aside>
@@ -279,7 +282,7 @@ function ConfirmationContent() {
               <div className="relative h-44 w-full shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-auto sm:min-h-40 sm:w-52">
                 <Image src={image} alt={booking.hotel.name} fill sizes="(min-width: 640px) 208px, 100vw" className="object-cover" />
                 <Badge className="absolute top-2 left-2 border-none bg-white/90 text-[11px] font-semibold text-[#35624A]">
-                  {booking.status === 'CHECKED_IN' ? 'Đang lưu trú' : 'Đã xác nhận'}
+                  {booking.status === 'CHECKED_IN' ? t('labels.bookingStatus.CHECKED_IN') : t('labels.bookingStatus.CONFIRMED')}
                 </Badge>
               </div>
               <div className="min-w-0 flex-1 space-y-3">
@@ -294,16 +297,16 @@ function ConfirmationContent() {
                 </div>
                 <div className="flex items-stretch overflow-hidden rounded-xl border border-slate-200 text-xs">
                   <div className="flex-1 bg-[#f1f3f9] p-3">
-                    <span className="block text-[10px] font-semibold uppercase text-slate-400">Nhận phòng</span>
+                    <span className="block text-[10px] font-semibold uppercase text-slate-400">{t('voucherQr.checkIn')}</span>
                     <span className="block text-sm font-bold text-[#202B36]">{formatDate(booking.checkIn)}</span>
                     <span className="capitalize text-slate-500">{formatWeekday(booking.checkIn)}</span>
                   </div>
                   <div className="flex flex-col items-center justify-center border-x border-slate-200 bg-white px-3 text-center">
                     <Moon className="size-4 text-[#013758]" />
-                    <span className="mt-0.5 font-bold text-[#202B36]">{booking.nights} đêm</span>
+                    <span className="mt-0.5 font-bold text-[#202B36]">{t('confirmation.nights', { count: booking.nights })}</span>
                   </div>
                   <div className="flex-1 bg-[#f1f3f9] p-3 text-right">
-                    <span className="block text-[10px] font-semibold uppercase text-slate-400">Trả phòng</span>
+                    <span className="block text-[10px] font-semibold uppercase text-slate-400">{t('voucherQr.checkOut')}</span>
                     <span className="block text-sm font-bold text-[#202B36]">{formatDate(booking.checkOut)}</span>
                     <span className="capitalize text-slate-500">{formatWeekday(booking.checkOut)}</span>
                   </div>
@@ -312,7 +315,7 @@ function ConfirmationContent() {
                   <div className="flex items-start gap-2">
                     <User className="mt-0.5 size-4 shrink-0 text-[#013758]" />
                     <div className="min-w-0">
-                      <span className="block text-[10px] font-semibold uppercase text-slate-400">Khách nhận phòng</span>
+                      <span className="block text-[10px] font-semibold uppercase text-slate-400">{t('voucherQr.guest')}</span>
                       <span className="block truncate font-semibold text-[#202B36]">{booking.guestName}</span>
                       <span className="text-slate-500">{booking.contactPhone}</span>
                     </div>
@@ -320,17 +323,17 @@ function ConfirmationContent() {
                   <div className="flex items-start gap-2">
                     <BedDouble className="mt-0.5 size-4 shrink-0 text-[#013758]" />
                     <div>
-                      <span className="block text-[10px] font-semibold uppercase text-slate-400">Phòng · khách</span>
+                      <span className="block text-[10px] font-semibold uppercase text-slate-400">{t('voucherQr.roomsGuests')}</span>
                       <span className="font-semibold text-[#202B36]">
-                        {booking.rooms} phòng · {booking.guests} khách
+                        {t('voucherQr.roomsGuestsValue', { rooms: booking.rooms, guests: booking.guests })}
                       </span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
                     <Clock className="mt-0.5 size-4 shrink-0 text-[#013758]" />
                     <div>
-                      <span className="block text-[10px] font-semibold uppercase text-slate-400">Giờ đến dự kiến</span>
-                      <span className="font-semibold text-[#202B36]">{booking.arrivalTime ?? 'Chưa chọn'}</span>
+                      <span className="block text-[10px] font-semibold uppercase text-slate-400">{t('confirmation.arrivalTime')}</span>
+                      <span className="font-semibold text-[#202B36]">{booking.arrivalTime ?? t('confirmation.notChosen')}</span>
                     </div>
                   </div>
                 </div>
@@ -338,14 +341,14 @@ function ConfirmationContent() {
             </div>
             {booking.specialRequests && (
               <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
-                <span className="font-semibold text-[#202B36]">Yêu cầu đặc biệt:</span> {booking.specialRequests}
+                <span className="font-semibold text-[#202B36]">{t('confirmation.specialRequests')}</span> {booking.specialRequests}
               </p>
             )}
           </Card>
 
           <Card className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#202B36]">
-              <ListChecks className="size-4 text-[#013758]" /> Các bước tiếp theo
+              <ListChecks className="size-4 text-[#013758]" /> {t('confirmation.nextSteps')}
             </h2>
             <ol className="relative space-y-5 border-l-2 border-slate-100 pl-6">
               {steps.map((step) => (
@@ -367,7 +370,7 @@ function ConfirmationContent() {
 
           <Card className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-[#202B36]">
-              <ReceiptText className="size-4 text-[#013758]" /> Hoá đơn
+              <ReceiptText className="size-4 text-[#013758]" /> {t('confirmation.invoice')}
             </h2>
             <BookingInvoice booking={booking} />
           </Card>
@@ -375,7 +378,7 @@ function ConfirmationContent() {
           <Card className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-bold text-[#202B36]">
-                <ShieldCheck className="size-4 text-[#35624A]" /> Chính sách hủy phòng
+                <ShieldCheck className="size-4 text-[#35624A]" /> {t('confirmation.cancelPolicy')}
               </h2>
               {!stayStarted && (
                 <Badge
@@ -383,22 +386,22 @@ function ConfirmationContent() {
                     freeCancelOpen ? 'bg-[#EDF4EE] text-[#35624A]' : 'bg-amber-50 text-amber-800'
                   }`}
                 >
-                  {freeCancelOpen ? 'Còn trong hạn huỷ miễn phí' : 'Đã qua hạn huỷ miễn phí'}
+                  {freeCancelOpen ? t('confirmation.freeOpen') : t('confirmation.freeClosed')}
                 </Badge>
               )}
             </div>
             <p className="text-xs leading-relaxed text-slate-600">
               {booking.cancellation.freeUntil
-                ? `Miễn phí hủy trước ${formatDateTime(booking.cancellation.freeUntil)}. Sau thời điểm này, phí hủy là ${booking.cancellation.feePercent}% tiền phòng.`
-                : `Đơn không hoàn hủy. Phí hủy là ${booking.cancellation.feePercent}% tiền phòng.`}
-              {booking.invoice.addOnsTotal > 0 && ' Dịch vụ đặt kèm luôn được hoàn đủ.'}
+                ? t('confirmation.policyFree', { date: formatDateTime(booking.cancellation.freeUntil), percent: booking.cancellation.feePercent })
+                : t('confirmation.policyNonRefundable', { percent: booking.cancellation.feePercent })}
+              {booking.invoice.addOnsTotal > 0 && t('confirmation.addOnsRefunded')}
             </p>
             {canCancel && !stayStarted && (
               <Link
                 href={`/account/bookings/${booking.id}/cancel`}
                 className="mt-3 inline-flex text-xs font-semibold text-[#934a33] hover:underline print:hidden"
               >
-                Huỷ đặt phòng
+                {t('confirmation.cancelBooking')}
               </Link>
             )}
           </Card>
@@ -408,14 +411,19 @@ function ConfirmationContent() {
   );
 }
 
+function LoadingFallback() {
+  const { t } = useTranslation('booking');
+  return (
+    <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
+      <Loader2 className="size-5 animate-spin" /> {t('confirmation.loadingShort')}
+    </div>
+  );
+}
+
 export default function ConfirmationPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
-          <Loader2 className="size-5 animate-spin" /> Đang tải…
-        </div>
-      }
+      fallback={<LoadingFallback />}
     >
       <ConfirmationContent />
     </Suspense>

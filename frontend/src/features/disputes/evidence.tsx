@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, FileText, ImageIcon, Loader2, Paperclip, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   DISPUTE_LIMITS,
   UPLOAD_RULES,
@@ -13,6 +14,7 @@ import {
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import i18n from "@/i18n";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as disputesService from "@/services/disputes.service";
 import { disputeKeys } from "./keys";
@@ -24,54 +26,24 @@ import { disputeKeys } from "./keys";
  */
 
 /** What helps each side, by reason: the proof that matches the claim (as card disputes ask). */
-export const EVIDENCE_HINTS: Record<DisputeReason, Record<DisputeSide, string[]>> = {
-  NO_ROOM: {
-    CUSTOMER: [
-      "Ảnh bạn ở quầy lễ tân hoặc trước khách sạn (ảnh chụp có giờ)",
-      "Tin nhắn, email hoặc lịch sử cuộc gọi với khách sạn",
-      "Hoá đơn khách sạn khác bạn phải thuê thay",
-    ],
-    HOTEL: [
-      "Phiếu đăng ký hoặc sổ nhận phòng của đơn",
-      "Sổ giao ca của lễ tân đêm đó",
-      "Tình trạng phòng đêm đó (phòng nào trống, phòng nào đã giao)",
-    ],
-  },
-  WRONG_NO_SHOW: {
-    CUSTOMER: [
-      "Ảnh bạn ở khách sạn trong ngày nhận phòng (ảnh chụp có giờ)",
-      "Ảnh chụp màn hình vị trí của bạn hôm đó",
-      "Tin nhắn hoặc lịch sử cuộc gọi với khách sạn",
-    ],
-    HOTEL: [
-      "Ảnh trích từ camera sảnh trong khung giờ khách nói đã tới",
-      "Sổ giao ca của lễ tân ngày hôm đó",
-      "Tin nhắn hoặc cuộc gọi khách sạn đã liên hệ khách",
-    ],
-  },
-  REFUND_REFUSED: {
-    CUSTOMER: ["Ảnh chụp màn hình yêu cầu huỷ của bạn", "Tin nhắn với khách sạn về việc hoàn tiền"],
-    HOTEL: ["Chứng từ đã hoàn tiền trước đó (nếu từ chối vì trùng)", "Bằng chứng gian lận (nếu từ chối vì nghi gian lận)"],
-  },
-  OTHER: {
-    CUSTOMER: ["Ảnh, tin nhắn hoặc hoá đơn cho thấy điều đã xảy ra"],
-    HOTEL: ["Hồ sơ của khách sạn về đơn này: sổ sách, tin nhắn, ảnh"],
-  },
-};
+export function evidenceHints(reason: DisputeReason, side: DisputeSide): string[] {
+  return i18n.t(`disputes:evidence.hints.${reason}.${side}`, { returnObjects: true }) as string[];
+}
 
 export function EvidenceHints({ reason, side }: { reason: DisputeReason; side: DisputeSide }) {
+  const { t } = useTranslation("disputes");
   return (
     <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-      <p className="font-semibold text-foreground">Nên đính kèm</p>
+      <p className="font-semibold text-foreground">{t("evidence.shouldAttach")}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-4">
-        {EVIDENCE_HINTS[reason][side].map((hint) => (
+        {evidenceHints(reason, side).map((hint) => (
           <li key={hint}>{hint}</li>
         ))}
       </ul>
       <p className="mt-1">
         {side === "HOTEL"
-          ? "Khách sạn giữ quầy lễ tân và phòng nên phải chứng minh: giải trình không kèm tệp chỉ được tính là lời nói."
-          : "Không bắt buộc, nhưng bằng chứng giúp StayReco phân xử nhanh và chính xác hơn."}
+          ? t("evidence.hotelMustProve")
+          : t("evidence.customerOptional")}
       </p>
     </div>
   );
@@ -80,7 +52,7 @@ export function EvidenceHints({ reason, side }: { reason: DisputeReason; side: D
 const sizeLabel = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 const timeLabel = (iso: string) =>
-  new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  new Date(iso).toLocaleString(i18n.language === "en" ? "en-US" : "vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
 export interface PickedFile {
   id: string;
@@ -102,6 +74,7 @@ export function EvidencePicker({
   onChange: (files: PickedFile[]) => void;
   max?: number;
 }) {
+  const { t } = useTranslation("disputes");
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -110,15 +83,15 @@ export function EvidencePicker({
   const pick = async (list: FileList | null) => {
     setError(null);
     const files = Array.from(list ?? []).slice(0, Math.max(0, max - value.length));
-    if ((list?.length ?? 0) > files.length) setError(`Tối đa ${max} tệp mỗi lần gửi.`);
+    if ((list?.length ?? 0) > files.length) setError(t("evidence.picker.tooMany", { max }));
     let next = value;
     for (const file of files) {
       if (!allowed.includes(file.type)) {
-        setError(`"${file.name}" không phải ảnh JPG, PNG hoặc PDF.`);
+        setError(t("evidence.picker.wrongType", { name: file.name }));
         continue;
       }
       if (file.size > UPLOAD_RULES.document.maxBytes) {
-        setError(`"${file.name}" lớn hơn 10 MB.`);
+        setError(t("evidence.picker.tooLarge", { name: file.name }));
         continue;
       }
       setUploading((n) => n + 1);
@@ -127,7 +100,7 @@ export function EvidencePicker({
         next = [...next, { id: uploaded.id, name: file.name, sizeBytes: uploaded.sizeBytes, contentType: uploaded.contentType }];
         onChange(next);
       } catch (err) {
-        setError(getApiErrorMessage(err, `Không tải lên được "${file.name}".`));
+        setError(getApiErrorMessage(err, t("evidence.picker.uploadFailed", { name: file.name })));
       } finally {
         setUploading((n) => n - 1);
       }
@@ -148,7 +121,7 @@ export function EvidencePicker({
                 type="button"
                 onClick={() => onChange(value.filter((f) => f.id !== file.id))}
                 className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-                aria-label={`Bỏ ${file.name}`}
+                aria-label={t("evidence.picker.remove", { name: file.name })}
               >
                 <X className="size-4" aria-hidden />
               </button>
@@ -173,9 +146,9 @@ export function EvidencePicker({
         onClick={() => input.current?.click()}
       >
         {uploading > 0 ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
-        {uploading > 0 ? "Đang tải lên…" : `Đính kèm ảnh hoặc PDF (${value.length}/${max})`}
+        {uploading > 0 ? t("evidence.picker.uploading") : t("evidence.picker.attach", { current: value.length, max })}
       </Button>
-      <p className="text-xs text-muted-foreground">JPG, PNG hoặc PDF, mỗi tệp tối đa 10 MB.</p>
+      <p className="text-xs text-muted-foreground">{t("evidence.picker.rules")}</p>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -192,6 +165,7 @@ function FileIcon({ contentType }: { contentType: string }) {
 
 /** The files of one side, each opened through a 5-minute signed link in a new tab. */
 export function EvidenceList({ bookingId, files }: { bookingId: string; files: DisputeEvidence[] }) {
+  const { t } = useTranslation("disputes");
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!files.length) return null;
@@ -211,7 +185,7 @@ export function EvidenceList({ bookingId, files }: { bookingId: string; files: D
       }
     } catch (err) {
       tab?.close();
-      setError(getApiErrorMessage(err, "Không mở được tệp."));
+      setError(getApiErrorMessage(err, t("evidence.list.openFailed")));
     } finally {
       setOpening(null);
     }
@@ -226,11 +200,11 @@ export function EvidenceList({ bookingId, files }: { bookingId: string; files: D
               type="button"
               onClick={() => void open(file)}
               disabled={opening === file.id}
-              title={`Mã kiểm tra SHA-256: ${file.sha256}`}
+              title={t("evidence.list.checksum", { sha: file.sha256 })}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
             >
               {opening === file.id ? <Loader2 className="size-3.5 animate-spin" /> : <FileIcon contentType={file.contentType} />}
-              Tệp {index + 1} · {sizeLabel(file.sizeBytes)} · gửi {timeLabel(file.uploadedAt)}
+              {t("evidence.list.file", { index: index + 1, size: sizeLabel(file.sizeBytes), time: timeLabel(file.uploadedAt) })}
               <ExternalLink className="size-3 text-muted-foreground" aria-hidden />
             </button>
           </li>
@@ -250,6 +224,7 @@ export function EvidenceList({ bookingId, files }: { bookingId: string; files: D
  * Sending it closes the request.
  */
 export function SupplementForm({ dispute, side }: { dispute: BookingDispute; side: DisputeSide }) {
+  const { t } = useTranslation("disputes");
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<PickedFile[]>([]);
@@ -264,7 +239,7 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
       queryClient.setQueryData(disputeKeys.ofBooking(dispute.bookingId), updated);
       void queryClient.invalidateQueries({ queryKey: disputeKeys.all });
     },
-    onError: (err) => setError(getApiErrorMessage(err, "Không gửi được. Vui lòng thử lại.")),
+    onError: (err) => setError(getApiErrorMessage(err, t("evidence.supplement.sendFailed"))),
   });
   const request = dispute.evidenceRequest;
   if (!request || request.from !== side || dispute.status !== "OPEN") return null;
@@ -272,10 +247,10 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
   return (
     <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
       <div>
-        <p className="text-sm font-bold text-amber-900">StayReco cần thêm bằng chứng</p>
+        <p className="text-sm font-bold text-amber-900">{t("evidence.supplement.title")}</p>
         <p className="mt-1 whitespace-pre-line text-sm text-amber-900">{request.note}</p>
         <p className="mt-1 text-xs text-amber-800">
-          Hạn gửi: {timeLabel(request.dueAt)}. Quá hạn, StayReco phân xử với những gì đã có.
+          {t("evidence.supplement.deadline", { time: timeLabel(request.dueAt) })}
         </p>
       </div>
       <Textarea
@@ -283,8 +258,8 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
         maxLength={DISPUTE_LIMITS.textMax}
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="Giải thích ngắn gọn các tệp bạn gửi thêm."
-        aria-label="Nội dung bổ sung"
+        placeholder={t("evidence.supplement.placeholder")}
+        aria-label={t("evidence.supplement.noteLabel")}
       />
       <EvidencePicker value={files} onChange={setFiles} />
       {error && (
@@ -298,11 +273,11 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
           className="gap-1.5"
           onClick={() => {
             setError(null);
-            if (note.trim().length < 10) return setError("Viết ít nhất 10 ký tự.");
+            if (note.trim().length < 10) return setError(t("evidence.supplement.tooShort"));
             send.mutate();
           }}
         >
-          {send.isPending && <Loader2 className="size-4 animate-spin" />} Gửi bổ sung
+          {send.isPending && <Loader2 className="size-4 animate-spin" />} {t("evidence.supplement.submit")}
         </Button>
       </div>
     </div>

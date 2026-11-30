@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Gender, updateProfileSchema, type Account } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,20 +20,21 @@ import {
   useUpdateProfile,
 } from "@/features/account/api/account-queries";
 
-const GENDERS: Array<{ value: Gender; label: string }> = [
-  { value: Gender.MALE, label: "Nam" },
-  { value: Gender.FEMALE, label: "Nữ" },
-  { value: Gender.OTHER, label: "Khác" },
+const GENDERS: Array<{ value: Gender; labelKey: string }> = [
+  { value: Gender.MALE, labelKey: "profileStep.genderMale" },
+  { value: Gender.FEMALE, labelKey: "profileStep.genderFemale" },
+  { value: Gender.OTHER, labelKey: "profileStep.genderOther" },
 ];
 
 /** First onboarding step: phone and date of birth are required, gender and nationality optional (`PATCH /me/profile`). */
 export function ProfileStep({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation("recommendations");
   const me = useMe();
-  if (me.isLoading) return <LoadingState rows={2} label="Đang tải hồ sơ…" />;
+  if (me.isLoading) return <LoadingState rows={2} label={t("profileStep.loading")} />;
   if (!me.data)
     return (
       <ErrorState
-        title="Không tải được hồ sơ"
+        title={t("profileStep.loadError")}
         error={me.error}
         onRetry={() => void me.refetch()}
       />
@@ -57,6 +59,7 @@ function ProfileForm({
     nationality: profile?.nationality ?? "Việt Nam",
   });
   const [errors, setErrors] = useState<FieldErrors>({});
+  const { t } = useTranslation("recommendations");
   const update = useUpdateProfile();
 
   const set = <K extends keyof typeof form>(
@@ -72,8 +75,8 @@ function ProfileForm({
     if (update.isPending) return;
     const phone = form.phone.replace(/\s/g, "");
     const missing: FieldErrors = {};
-    if (!phone) missing.phone = "Vui lòng nhập số điện thoại.";
-    if (!form.dateOfBirth) missing.dateOfBirth = "Vui lòng nhập ngày sinh.";
+    if (!phone) missing.phone = t("profileStep.phoneRequired");
+    if (!form.dateOfBirth) missing.dateOfBirth = t("profileStep.dobRequired");
     if (Object.keys(missing).length) return setErrors(missing);
     const parsed = validateWith(updateProfileSchema, {
       phone,
@@ -91,7 +94,7 @@ function ProfileForm({
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
       <div className="grid flex-1 gap-4 px-5 py-4 sm:grid-cols-2">
-        <Field id="phone" label="Số điện thoại *" error={errors.phone}>
+        <Field id="phone" label={t("profileStep.phone")} error={errors.phone}>
           <Input
             id="phone"
             type="tel"
@@ -103,7 +106,7 @@ function ProfileForm({
             className="h-11"
           />
         </Field>
-        <Field id="dateOfBirth" label="Ngày sinh *" error={errors.dateOfBirth}>
+        <Field id="dateOfBirth" label={t("profileStep.dob")} error={errors.dateOfBirth}>
           <Input
             id="dateOfBirth"
             type="date"
@@ -115,8 +118,8 @@ function ProfileForm({
             className="h-11"
           />
         </Field>
-        <Field id="gender" label="Giới tính" error={errors.gender}>
-          <div role="radiogroup" aria-label="Giới tính" className="flex gap-2">
+        <Field id="gender" label={t("profileStep.gender")} error={errors.gender}>
+          <div role="radiogroup" aria-label={t("profileStep.genderAria")} className="flex gap-2">
             {GENDERS.map((g) => (
               <button
                 key={g.value}
@@ -133,15 +136,15 @@ function ProfileForm({
                     : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
                 )}
               >
-                {g.label}
+                {t(g.labelKey)}
               </button>
             ))}
           </div>
         </Field>
-        <Field id="nationality" label="Quốc tịch" error={errors.nationality}>
+        <Field id="nationality" label={t("profileStep.nationality")} error={errors.nationality}>
           <Input
             id="nationality"
-            placeholder="Việt Nam"
+            placeholder={t("profileStep.nationalityPlaceholder")}
             autoComplete="country-name"
             value={form.nationality}
             onChange={(e) => set("nationality", e.target.value)}
@@ -165,7 +168,7 @@ function ProfileForm({
             {update.isPending && (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             )}
-            Tiếp tục
+            {t("profileStep.continue")}
           </Button>
         </div>
       </div>

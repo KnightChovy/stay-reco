@@ -35,17 +35,18 @@ import {
   Wallet,
   X
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { usePreferencesStore, type Currency, type Language } from '@/lib/preferences-store';
 import { roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 
-const navigation: { href: string; label: string; badge?: string }[] = [
-  { href: '/', label: 'Khám phá' },
-  // No promotions API yet (phase 4): the page says it is coming soon.
-  { href: '/promotions', label: 'Ưu đãi', badge: 'Sắp có' },
-  { href: '/recommendations', label: 'Gợi ý cho bạn' },
-  { href: '/assistant', label: 'Trợ lý AI' },
-  { href: '/blog', label: 'Blog' },
+const navigation: { href: string; labelKey: string; badgeKey?: string }[] = [
+  { href: '/', labelKey: 'header.nav.explore' },
+  { href: '/promotions', labelKey: 'header.nav.promotions' },
+  { href: '/recommendations', labelKey: 'header.nav.recommendations' },
+  { href: '/assistant', labelKey: 'header.nav.assistant' },
+  { href: '/blog', labelKey: 'header.nav.blog' },
 ];
 
 const PARTNER_SIGNUP_HREF = '/register/partner';
@@ -64,14 +65,12 @@ function isNavigationItemActive(pathname: string, href: string) {
 
 const roleChannels = {
   customer: null,
-  partner: { label: 'Kênh Đối tác Partner', icon: Building2, className: 'text-blue-700' },
-  staff: { label: 'Kênh Nhân viên Staff', icon: UserRound, className: 'text-teal-700' },
-  manager: { label: 'Kênh Quản lý Manager', icon: Shield, className: 'text-indigo-700' },
-  admin: { label: 'Admin Dashboard', icon: Sparkles, className: 'text-purple-700' },
+  partner: { labelKey: 'header.channels.partner', icon: Building2, className: 'text-blue-700' },
+  staff: { labelKey: 'header.channels.staff', icon: UserRound, className: 'text-teal-700' },
+  manager: { labelKey: 'header.channels.manager', icon: Shield, className: 'text-indigo-700' },
+  admin: { labelKey: 'header.channels.admin', icon: Sparkles, className: 'text-purple-700' },
 } as const;
 
-type Language = 'vi' | 'en';
-type Currency = 'VND' | 'USD';
 
 function getInitials(name?: string) {
   return (
@@ -86,9 +85,12 @@ function getInitials(name?: string) {
 }
 
 export default function Header() {
+  const { t } = useTranslation('common');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [language, setLanguage] = useState<Language>('vi');
-  const [currency, setCurrency] = useState<Currency>('VND');
+  const language = usePreferencesStore((state) => state.language);
+  const setLanguage = usePreferencesStore((state) => state.setLanguage);
+  const currency = usePreferencesStore((state) => state.currency);
+  const setCurrency = usePreferencesStore((state) => state.setCurrency);
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -99,7 +101,7 @@ export default function Header() {
   const unreadCount = unreadNotifications.data ?? 0;
 
   const languageLabel = language === 'vi' ? 'VI' : 'ENG';
-  const userName = user?.name ?? 'Khách hàng StayReco';
+  const userName = user?.name ?? t('header.defaultUserName');
   const roleChannel = user ? roleChannels[user.role] : null;
   const RoleChannelIcon = roleChannel?.icon;
   const authHref = `/login?next=${encodeURIComponent(pathname)}`;
@@ -116,7 +118,7 @@ export default function Header() {
         <Link
           href="/"
           className="shrink-0 rounded-md focus-visible:outline-none"
-          aria-label="StayReco - Trang chủ"
+          aria-label={t('header.homeAria')}
         >
           <Image
             src="/images/logo_stayreco.png"
@@ -130,7 +132,7 @@ export default function Header() {
 
         <nav
           className="ml-3 hidden items-center gap-6 lg:flex"
-          aria-label="Điều hướng chính"
+          aria-label={t('header.mainNavAria')}
         >
           {navigation.map((item) => (
             <Link
@@ -143,8 +145,8 @@ export default function Header() {
                   : 'text-muted-foreground'
               }`}
             >
-              {item.label}
-              {item.badge && <NavBadge label={item.badge} />}
+              {t(item.labelKey)}
+              {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
             </Link>
           ))}
         </nav>
@@ -159,15 +161,15 @@ export default function Header() {
               }`}
             >
               <Building2 className="size-4" aria-hidden="true" />
-              <span className="xl:hidden">Đối tác</span>
-              <span className="hidden xl:inline">Trở thành đối tác</span>
+              <span className="xl:hidden">{t('header.partnerShort')}</span>
+              <span className="hidden xl:inline">{t('header.becomePartner')}</span>
             </Link>
           )}
 
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none"
-              aria-label={`Chọn ngôn ngữ, hiện tại là ${language === 'vi' ? 'Tiếng Việt' : 'English'}`}
+              aria-label={t('header.languageAria', { current: language === 'vi' ? 'Tiếng Việt' : 'English' })}
             >
               <Globe2
                 className="size-4 text-muted-foreground"
@@ -186,7 +188,7 @@ export default function Header() {
             >
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="px-3 py-2 text-sm font-medium text-foreground">
-                  Ngôn ngữ
+                  {t('header.language')}
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuRadioGroup
@@ -218,7 +220,7 @@ export default function Header() {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none"
-              aria-label={`Chọn đơn vị tiền tệ, hiện tại là ${currency}`}
+              aria-label={t('header.currencyAria', { current: currency })}
             >
               {currency}
               <ChevronDown
@@ -232,7 +234,7 @@ export default function Header() {
             >
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="px-3 py-2 text-sm font-medium text-foreground">
-                  Tiền tệ
+                  {t('header.currency')}
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuRadioGroup
@@ -265,7 +267,7 @@ export default function Header() {
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger
                 className="inline-flex size-10 items-center justify-center rounded-full focus-visible:outline-none"
-                aria-label={`Mở menu tài khoản của ${userName}`}
+                aria-label={t('header.accountMenuAria', { name: userName })}
               >
                 <Avatar size="default" className="size-9">
                   {user?.avatarUrl && (
@@ -291,21 +293,21 @@ export default function Header() {
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <CalendarCheck className="size-4 text-primary" aria-hidden="true" />
-                  Chuyến đi của tôi
+                  {t('header.menu.trips')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<Link href="/account/profile" />}
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <UserRound className="size-4 text-primary" aria-hidden="true" />
-                  Hồ sơ cá nhân
+                  {t('header.menu.profile')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<Link href="/account/notifications" />}
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <Bell className="size-4 text-primary" aria-hidden="true" />
-                  Thông báo
+                  {t('header.menu.notifications')}
                   {user?.role === 'customer' && unreadCount > 0 && (
                     <span className="ml-auto inline-flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-4 text-white">
                       {unreadCount > 99 ? '99+' : unreadCount}
@@ -317,28 +319,28 @@ export default function Header() {
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <Compass className="size-4 text-primary" aria-hidden="true" />
-                  Sở thích du lịch
+                  {t('header.menu.preferences')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<Link href="/account/rewards" />}
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <Gift className="size-4 text-amber-500" aria-hidden="true" />
-                  Voucher & Điểm thưởng
+                  {t('header.menu.rewards')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<Link href="/account/wallet" />}
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <Wallet className="size-4 text-emerald-600" aria-hidden="true" />
-                  Ví StayReco Wallet
+                  {t('header.menu.wallet')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   render={<Link href="/account/security" />}
                   className="min-h-10 px-3 text-sm cursor-pointer"
                 >
                   <Lock className="size-4 text-primary" aria-hidden="true" />
-                  Mật khẩu & Bảo mật
+                  {t('header.menu.security')}
                 </DropdownMenuItem>
 
                 {roleChannel && RoleChannelIcon && user && (
@@ -346,7 +348,7 @@ export default function Header() {
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="px-3 py-1.5 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                        Kênh hệ thống
+                        {t('header.systemChannels')}
                       </DropdownMenuLabel>
                     </DropdownMenuGroup>
                     <DropdownMenuItem
@@ -354,7 +356,7 @@ export default function Header() {
                       className={`min-h-10 cursor-pointer px-3 text-sm font-semibold ${roleChannel.className}`}
                     >
                       <RoleChannelIcon className="size-4" aria-hidden="true" />
-                      {roleChannel.label}
+                      {t(roleChannel.labelKey)}
                     </DropdownMenuItem>
                   </>
                 )}
@@ -366,7 +368,7 @@ export default function Header() {
                   onClick={handleLogout}
                 >
                   <LogOut className="size-4" aria-hidden="true" />
-                  Đăng xuất
+                  {t('header.logout')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -375,7 +377,7 @@ export default function Header() {
               href={authHref}
               className="inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-xs sm:text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#193b56] focus-visible:outline-none shadow-xs"
             >
-              Đăng ký / Đăng nhập
+              {t('header.signIn')}
             </Link>
           )}
         </div>
@@ -384,7 +386,7 @@ export default function Header() {
           <Link
             href="/account/profile"
             className="ml-auto inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-none lg:hidden"
-            aria-label="Hồ sơ cá nhân"
+            aria-label={t('header.menu.profile')}
           >
             <Avatar className="size-10">
               {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
@@ -397,7 +399,7 @@ export default function Header() {
         <button
           type="button"
           className={`${isAuthenticated ? '' : 'ml-auto'} inline-flex size-11 items-center justify-center rounded-lg text-primary hover:bg-accent focus-visible:outline-none lg:hidden`}
-          aria-label={isMenuOpen ? 'Đóng menu' : 'Mở menu'}
+          aria-label={isMenuOpen ? t('header.closeMenu') : t('header.openMenu')}
           aria-expanded={isMenuOpen}
           aria-controls="mobile-navigation"
           onClick={() => setIsMenuOpen((open) => !open)}
@@ -417,7 +419,7 @@ export default function Header() {
         >
           <nav
             className="mx-auto grid max-w-[100rem] gap-1"
-            aria-label="Điều hướng trên di động"
+            aria-label={t('header.mobileNavAria')}
           >
             {navigation.map((item) => (
               <Link
@@ -431,8 +433,8 @@ export default function Header() {
                     : 'text-foreground hover:bg-muted'
                 }`}
               >
-                {item.label}
-                {item.badge && <NavBadge label={item.badge} />}
+                {t(item.labelKey)}
+                {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
               </Link>
             ))}
             {showPartnerSignup && (
@@ -445,7 +447,7 @@ export default function Header() {
                 }`}
               >
                 <Building2 className="size-4" aria-hidden="true" />
-                Trở thành đối tác
+                {t('header.becomePartner')}
               </Link>
             )}
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-3">
@@ -525,7 +527,7 @@ export default function Header() {
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-foreground focus-visible:outline-none"
                 >
                   <UserRound className="size-4" aria-hidden="true" />
-                  Hồ sơ cá nhân
+                  {t('header.menu.profile')}
                 </Link>
                 <button
                   type="button"
@@ -533,7 +535,7 @@ export default function Header() {
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-danger/25 px-4 text-sm font-medium text-danger focus-visible:outline-none"
                 >
                   <LogOut className="size-4" aria-hidden="true" />
-                  Đăng xuất
+                  {t('header.logout')}
                 </button>
               </div>
             ) : (
@@ -542,7 +544,7 @@ export default function Header() {
                 onClick={() => setIsMenuOpen(false)}
                 className="mt-2 inline-flex h-12 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-visible:outline-none"
               >
-                Đăng ký / Đăng nhập
+                {t('header.signIn')}
               </Link>
             )}
           </nav>

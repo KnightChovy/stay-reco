@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { BOOKING_LIMITS, type RoomTypeListing, type StayQuery } from "@stayreco/shared";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -37,6 +38,7 @@ import { useHotelListing } from "../api/stays-queries";
 import { formatMoney } from "../lib/format";
 import { bookingItemsParam } from "../lib/params";
 import { StaySearchBar } from "./StaySearchBar";
+import { HotelBlogPosts, HotelPromotions } from "./HotelExtras";
 import { StayGallery } from "./StayGallery";
 import {
   AddOnsPreview,
@@ -57,12 +59,7 @@ import {
 
 const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
 
-const POLICY_LABELS: Record<string, string> = {
-  cancellation: "Huỷ phòng",
-  children: "Trẻ em",
-  pets: "Thú cưng",
-  smoking: "Hút thuốc",
-};
+const POLICY_LABEL_KEYS = ["cancellation", "children", "pets", "smoking"];
 
 /** Bookable rooms first, then by price for the stay; the API order otherwise. */
 function sortRooms(rooms: RoomTypeListing[], query: StayQuery) {
@@ -92,6 +89,7 @@ function RoomOffer({
   canAddType: boolean;
   onPick: (rooms: number) => void;
 }) {
+  const { t } = useTranslation("stays");
   const { roomType, offer } = room;
   const image = roomType.images[0]?.url ?? FALLBACK_IMAGE;
   const href = `/hotels/${hotelId}/rooms/${roomType.id}?${staySearch(query, recommendationId)}`;
@@ -104,7 +102,7 @@ function RoomOffer({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xs md:flex">
-      <Link href={href} className="relative block aspect-[4/3] shrink-0 bg-muted md:aspect-auto md:w-72" aria-label={`Xem chi tiết ${roomType.name}`}>
+      <Link href={href} className="relative block aspect-[4/3] shrink-0 bg-muted md:aspect-auto md:w-72" aria-label={t("hotel.viewRoomDetails", { name: roomType.name })}>
         <Image src={image} alt={roomType.name} fill sizes="(min-width: 768px) 288px, 100vw" className="object-cover" />
         {roomType.images.length > 1 && (
           <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs font-semibold text-white">
@@ -124,14 +122,14 @@ function RoomOffer({
             <AvailabilityPill offer={offer} query={query} />
           </div>
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <li className="inline-flex items-center gap-1.5"><Users className="size-4" aria-hidden /> Tối đa {roomType.maxOccupancy} khách</li>
-            <li className="inline-flex items-center gap-1.5"><BedDouble className="size-4" aria-hidden /> {roomType.beds.map((bed) => `${bed.quantity} ${bed.name}`).join(", ") || "Chưa cập nhật giường"}</li>
+            <li className="inline-flex items-center gap-1.5"><Users className="size-4" aria-hidden /> {t("hotel.maxGuests", { count: roomType.maxOccupancy })}</li>
+            <li className="inline-flex items-center gap-1.5"><BedDouble className="size-4" aria-hidden /> {roomType.beds.map((bed) => `${bed.quantity} ${bed.name}`).join(", ") || t("room.noBeds")}</li>
             <li className="inline-flex items-center gap-1.5"><Building2 className="size-4" aria-hidden /> {roomType.areaSqm} m²</li>
           </ul>
           {shownAmenities.length > 0 && (
             <p className="text-xs text-muted-foreground">
               {shownAmenities.map((amenity) => amenity.name).join(" · ")}
-              {moreAmenities > 0 && ` · +${moreAmenities} tiện nghi`}
+              {moreAmenities > 0 && ` · ${t("hotel.moreAmenities", { count: moreAmenities })}`}
             </p>
           )}
         </div>
@@ -144,12 +142,12 @@ function RoomOffer({
           <div className="flex items-end justify-between gap-4 sm:flex-col sm:items-end sm:gap-2">
             {offer ? (
               <div className="text-right">
-                <p className="text-xs text-muted-foreground">{stayNights(query)} đêm · 1 phòng</p>
+                <p className="text-xs text-muted-foreground">{t("units.nights", { count: stayNights(query) })} · {t("units.rooms", { count: 1 })}</p>
                 <p className="text-xl font-bold text-primary">{formatMoney(offer.perRoomTotal)}</p>
-                <p className="text-xs text-muted-foreground">Đã gồm thuế và phí</p>
+                <p className="text-xs text-muted-foreground">{t("price.taxesIncluded")}</p>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">Chọn ngày để xem giá</p>
+              <p className="text-sm text-muted-foreground">{t("hotel.pickDatesForPrice")}</p>
             )}
             {pickable ? (
               <RoomStepper
@@ -160,7 +158,7 @@ function RoomOffer({
               />
             ) : (
               <Link href={href} className={cn(buttonVariants({ variant: "outline" }), "h-10 shrink-0 px-5 whitespace-nowrap")}>
-                Xem chi tiết
+                {t("hotel.viewDetails")}
               </Link>
             )}
           </div>
@@ -171,6 +169,7 @@ function RoomOffer({
 }
 
 export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: string; query: StayQuery; recommendationId?: string }) {
+  const { t } = useTranslation("stays");
   const router = useRouter();
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useHotelListing(hotelId, query);
   const rating = useHotelRatingSummary(hotelId).data;
@@ -181,7 +180,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
       <div className="flex min-h-screen flex-col bg-background">
         <Header />
         <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-6 sm:px-6 lg:px-7">
-          <LoadingState rows={4} label="Đang tải chỗ nghỉ…" className="[&>*:first-of-type]:h-80" />
+          <LoadingState rows={4} label={t("loading.hotel")} className="[&>*:first-of-type]:h-80" />
         </main>
       </div>
     );
@@ -196,22 +195,22 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
           {notFound || !error ? (
             <EmptyState
               icon={Search}
-              title="Không tìm thấy chỗ nghỉ"
-              description="Chỗ nghỉ này không còn mở bán hoặc đường dẫn không đúng."
+              title={t("hotel.notFoundTitle")}
+              description={t("hotel.notFoundDescription")}
               action={
                 <Link href="/search" className={cn(buttonVariants(), "h-10")}>
-                  Tìm chỗ nghỉ khác
+                  {t("hotel.findOther")}
                 </Link>
               }
             />
           ) : (
             <ErrorState
-              title="Không tải được chỗ nghỉ"
+              title={t("hotel.loadError")}
               error={error}
               onRetry={() => void refetch()}
               action={
                 <Link href="/search" className={cn(buttonVariants({ variant: "ghost" }), "h-10")}>
-                  Về trang tìm kiếm
+                  {t("hotel.backToSearch")}
                 </Link>
               }
             />
@@ -236,11 +235,11 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   const updating = isPlaceholderData || isFetching;
 
   const sectionLinks = [
-    { href: "#rooms", label: "Phòng & giá" },
-    { href: "#amenities", label: "Tiện ích" },
-    ...(hotel.addOns.length > 0 ? [{ href: "#add-ons", label: "Dịch vụ thêm" }] : []),
-    { href: "#policies", label: "Chính sách" },
-    { href: "#reviews", label: rating && rating.count > 0 ? `Đánh giá (${rating.count})` : "Đánh giá" },
+    { href: "#rooms", label: t("hotel.nav.rooms") },
+    { href: "#amenities", label: t("hotel.nav.amenities") },
+    ...(hotel.addOns.length > 0 ? [{ href: "#add-ons", label: t("hotel.nav.addOns") }] : []),
+    { href: "#policies", label: t("hotel.nav.policies") },
+    { href: "#reviews", label: rating && rating.count > 0 ? t("hotel.nav.reviewsCount", { count: rating.count }) : t("hotel.nav.reviews") },
   ];
 
   // One booking for every room picked, of one or several room types.
@@ -252,22 +251,22 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
     `/booking?hotelId=${hotelId}&items=${bookingItemsParam(picked.items)}` +
     `&checkIn=${query.checkIn ?? ""}&checkOut=${query.checkOut ?? ""}&guests=${query.guests}&rooms=${picked.rooms}` +
     (recommendationId ? `&recommendationId=${encodeURIComponent(recommendationId)}` : "");
-  const pickedSummary = `${picked.rooms} phòng · ${pickedTypes} hạng · ${stayNights(query)} đêm`;
+  const pickedSummary = `${t("units.rooms", { count: picked.rooms })} · ${t("hotel.types", { count: pickedTypes })} · ${t("units.nights", { count: stayNights(query) })}`;
 
   const primaryAction =
     picked.rooms > 0 ? (
       picked.problem ? (
         <a href="#rooms" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-5 whitespace-nowrap")}>
-          Sửa lựa chọn
+          {t("hotel.editPicks")}
         </a>
       ) : (
         <Link href={bookingHref} className={cn(buttonVariants(), "h-11 px-5 whitespace-nowrap")}>
-          Đặt {picked.rooms} phòng
+          {t("shared.bookRooms", { count: picked.rooms })}
         </Link>
       )
     ) : (
       <a href="#rooms" className={cn(buttonVariants(), "h-11 px-5 whitespace-nowrap")}>
-        Chọn phòng
+        {t("hotel.pickRooms")}
       </a>
     );
 
@@ -277,8 +276,8 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
       <main className="mx-auto w-full max-w-[100rem] flex-grow px-4 pt-5 pb-28 sm:px-6 lg:px-7 lg:pb-10">
         <AppBreadcrumb
           items={[
-            { label: "Trang chủ", href: "/" },
-            { label: `Khách sạn tại ${hotel.city}`, href: searchHref },
+            { label: t("shared.breadcrumbHome"), href: "/" },
+            { label: t("shared.hotelsIn", { city: hotel.city }), href: searchHref },
             { label: hotel.name },
           ]}
           className="mb-4"
@@ -298,7 +297,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                   className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-2 py-1 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
                   <Star className="size-3.5 fill-current" aria-hidden /> {rating.average.toFixed(1)} {ratingWord(rating.average)}
-                  <span className="font-normal opacity-80">· {rating.count} đánh giá</span>
+                  <span className="font-normal opacity-80">· {t("hotel.reviewCount", { count: rating.count })}</span>
                 </a>
               )}
             </div>
@@ -308,7 +307,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                 <MapPin className="size-4 shrink-0" aria-hidden /> {hotel.address}, {hotel.city}
               </span>
               <a href={mapsHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
-                Xem bản đồ
+                {t("hotel.viewMap")}
               </a>
             </p>
           </div>
@@ -320,15 +319,17 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
-            <section id="stay" aria-label="Kỳ nghỉ của bạn" className="scroll-mt-36">
+            <HotelPromotions hotelId={hotelId} />
+
+            <section id="stay" aria-label={t("shared.yourStay")} className="scroll-mt-36">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-bold">
-                <CalendarDays className="size-4 text-primary" aria-hidden /> Kỳ nghỉ của bạn
-                {updating && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="Đang cập nhật giá" />}
+                <CalendarDays className="size-4 text-primary" aria-hidden /> {t("shared.yourStay")}
+                {updating && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t("shared.updatingPrice")} />}
               </h2>
               <StaySearchBar
                 key={staySearch(query)}
                 showDestination={false}
-                submitLabel="Cập nhật giá"
+                submitLabel={t("shared.updatePrice")}
                 initialCheckIn={query.checkIn}
                 initialCheckOut={query.checkOut}
                 initialGuests={query.guests}
@@ -339,9 +340,9 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
 
             <section id="rooms" className="scroll-mt-36 space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="text-lg font-bold">Phòng & giá</h2>
+                <h2 className="text-lg font-bold">{t("hotel.nav.rooms")}</h2>
                 <span className="text-sm text-muted-foreground">
-                  {staySummary(query)} · {bookable.length}/{roomTypes.length} hạng phòng còn đặt được
+                  {staySummary(query)} · {t("hotel.bookableTypes", { bookable: bookable.length, total: roomTypes.length })}
                 </span>
               </div>
               <div className={cn("space-y-4 transition-opacity", updating && "opacity-60")}>
@@ -359,31 +360,30 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                 ))}
                 {roomTypes.length > 1 && (
                   <p className="text-xs text-muted-foreground">
-                    Có thể chọn nhiều hạng phòng trong một đơn: tối đa {BOOKING_LIMITS.maxItems} hạng, tổng{" "}
-                    {BOOKING_LIMITS.maxRooms} phòng, thanh toán một lần.
+                    {t("hotel.multiTypes", { maxItems: BOOKING_LIMITS.maxItems, maxRooms: BOOKING_LIMITS.maxRooms })}
                   </p>
                 )}
               </div>
               {roomTypes.length === 0 && (
-                <EmptyState icon={BedDouble} title="Chỗ nghỉ chưa mở bán hạng phòng nào" description="Quay lại sau hoặc xem chỗ nghỉ khác gần đây." />
+                <EmptyState icon={BedDouble} title={t("hotel.noRoomTypesTitle")} description={t("hotel.noRoomTypesDescription")} />
               )}
               {roomTypes.length > 0 && bookable.length === 0 && (
                 <EmptyState
                   icon={CalendarDays}
-                  title="Không còn phòng phù hợp cho kỳ nghỉ này"
-                  description="Thử đổi ngày, giảm số khách hoặc tăng số phòng ở ô “Kỳ nghỉ của bạn”."
+                  title={t("hotel.noMatchTitle")}
+                  description={t("hotel.noMatchDescription")}
                   action={
                     <a href="#stay" className={cn(buttonVariants({ variant: "outline" }), "h-10")}>
-                      Đổi ngày hoặc số khách
+                      {t("shared.changeStay")}
                     </a>
                   }
                 />
               )}
             </section>
 
-            <Section id="overview" title="Giới thiệu" icon={Building2}>
+            <Section id="overview" title={t("hotel.overview")} icon={Building2}>
               <p className="text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
-                {hotel.description || "Chỗ nghỉ chưa cập nhật mô tả."}
+                {hotel.description || t("hotel.noDescription")}
               </p>
               {(hotel.phone || hotel.website) && (
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -394,51 +394,56 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                   )}
                   {hotel.website && (
                     <a href={hotel.website} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-primary hover:underline">
-                      <Globe className="size-4" aria-hidden /> Website khách sạn
+                      <Globe className="size-4" aria-hidden /> {t("hotel.website")}
                     </a>
                   )}
                 </div>
               )}
             </Section>
 
-            <Section id="amenities" title="Tiện ích" icon={Sparkles}>
+            <Section id="amenities" title={t("hotel.nav.amenities")} icon={Sparkles}>
               <AmenityGroups amenities={hotel.amenities} />
             </Section>
 
             {hotel.addOns.length > 0 && (
-              <Section id="add-ons" title="Dịch vụ thêm" icon={ConciergeBell}>
+              <Section id="add-ons" title={t("hotel.nav.addOns")} icon={ConciergeBell}>
                 <p className="mb-3 text-sm text-muted-foreground">
-                  Đặt trước khi đặt phòng (trả cùng tiền phòng, hoàn đủ nếu huỷ), hoặc gọi tại khách sạn và trả khi trả phòng.
+                  {t("hotel.addOnsNote")}
                 </p>
                 <AddOnsPreview addOns={hotel.addOns} />
               </Section>
             )}
 
-            <Section id="policies" title="Chính sách lưu trú" icon={ScrollText}>
+            <HotelBlogPosts hotelId={hotelId} />
+
+            <Section id="policies" title={t("hotel.policies")} icon={ScrollText}>
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
                 <div className="rounded-xl bg-muted p-3">
-                  <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Clock className="size-3.5" aria-hidden /> Nhận phòng</dt>
-                  <dd className="mt-1 text-base font-bold">Từ {hotel.checkInTime ?? "14:00"}</dd>
+                  <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Clock className="size-3.5" aria-hidden /> {t("shared.checkIn")}</dt>
+                  <dd className="mt-1 text-base font-bold">{t("hotel.fromTime", { time: hotel.checkInTime ?? "14:00" })}</dd>
                 </div>
                 <div className="rounded-xl bg-muted p-3">
-                  <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Clock className="size-3.5" aria-hidden /> Trả phòng</dt>
-                  <dd className="mt-1 text-base font-bold">Trước {hotel.checkOutTime ?? "12:00"}</dd>
+                  <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><Clock className="size-3.5" aria-hidden /> {t("shared.checkOut")}</dt>
+                  <dd className="mt-1 text-base font-bold">{t("hotel.beforeTime", { time: hotel.checkOutTime ?? "12:00" })}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="font-semibold">Huỷ phòng</dt>
+                  <dt className="font-semibold">{t("hotel.policyLabels.cancellation")}</dt>
                   <dd className="text-muted-foreground">
                     {hotel.cancellationPolicy.freeCancellationDays == null
-                      ? `Không huỷ miễn phí. Phí huỷ ${hotel.cancellationPolicy.feePercent}% tiền phòng.`
-                      : `Miễn phí huỷ đến ${hotel.checkInTime ?? "14:00"}, ${hotel.cancellationPolicy.freeCancellationDays} ngày trước ngày nhận phòng; sau đó phí ${hotel.cancellationPolicy.feePercent}% tiền phòng. Dịch vụ đặt kèm luôn được hoàn đủ.`}
+                      ? t("hotel.noFreeCancel", { percent: hotel.cancellationPolicy.feePercent })
+                      : t("hotel.freeCancel", { time: hotel.checkInTime ?? "14:00", days: hotel.cancellationPolicy.freeCancellationDays, percent: hotel.cancellationPolicy.feePercent })}
                   </dd>
                 </div>
                 {hotel.lateCheckoutPolicy && (
                   <div className="sm:col-span-2">
-                    <dt className="font-semibold">Trả phòng muộn</dt>
+                    <dt className="font-semibold">{t("hotel.lateCheckout")}</dt>
                     <dd className="text-muted-foreground">
-                      Miễn phí {hotel.lateCheckoutPolicy.graceMinutes} phút sau giờ trả phòng. Sau đó đến{" "}
-                      {hotel.lateCheckoutPolicy.cutoffTime} tính {hotel.lateCheckoutPolicy.beforeCutoffPercent}% giá đêm cuối,
-                      từ {hotel.lateCheckoutPolicy.cutoffTime} tính {hotel.lateCheckoutPolicy.afterCutoffPercent}%. Thu tại quầy lễ tân.
+                      {t("hotel.lateCheckoutText", {
+                        grace: hotel.lateCheckoutPolicy.graceMinutes,
+                        cutoff: hotel.lateCheckoutPolicy.cutoffTime,
+                        before: hotel.lateCheckoutPolicy.beforeCutoffPercent,
+                        after: hotel.lateCheckoutPolicy.afterCutoffPercent,
+                      })}
                     </dd>
                   </div>
                 )}
@@ -446,7 +451,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                   .filter(([key]) => key !== "cancellation")
                   .map(([key, value]) => (
                     <div key={key} className="sm:col-span-2">
-                      <dt className="font-semibold">{POLICY_LABELS[key] ?? key}</dt>
+                      <dt className="font-semibold">{POLICY_LABEL_KEYS.includes(key) ? t(`hotel.policyLabels.${key}`) : key}</dt>
                       <dd className="text-muted-foreground">{value}</dd>
                     </div>
                   ))}
@@ -461,7 +466,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
               <p className="text-sm text-muted-foreground">{staySummary(query)}</p>
               {picked.rooms > 0 ? (
                 <>
-                  <p className="mt-2 text-xs text-muted-foreground">Phòng bạn chọn</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t("hotel.yourRooms")}</p>
                   <ul className="mt-1 space-y-1 text-sm">
                     {picked.lines.map((line) => (
                       <li key={line.room.roomType.id} className="flex justify-between gap-3">
@@ -473,36 +478,36 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                     ))}
                   </ul>
                   <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
-                    <span className="text-sm font-semibold">Tổng {pickedSummary}</span>
+                    <span className="text-sm font-semibold">{t("hotel.totalOf", { summary: pickedSummary })}</span>
                     <span className="text-2xl font-bold text-primary">{formatMoney(picked.total)}</span>
                   </p>
-                  <p className="text-xs text-muted-foreground">Đã gồm thuế và phí; ưu đãi tính ở bước sau</p>
+                  <p className="text-xs text-muted-foreground">{t("hotel.taxesDiscountLater")}</p>
                   {picked.problem && <p className="mt-2 text-xs font-medium text-amber-800">{picked.problem}</p>}
                   <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
                 </>
               ) : cheapest?.offer ? (
                 <>
-                  <p className="mt-2 text-xs text-muted-foreground">Giá thấp nhất cho kỳ nghỉ</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t("hotel.lowestPrice")}</p>
                   <p className="text-2xl font-bold text-primary">{formatMoney(cheapest.offer.total)}</p>
-                  <p className="text-xs text-muted-foreground">{cheapest.roomType.name} · đã gồm thuế và phí</p>
+                  <p className="text-xs text-muted-foreground">{cheapest.roomType.name} · {t("hotel.taxesIncludedLower")}</p>
                   <CancellationLine offer={cheapest.offer} className="mt-3" />
                   <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
                 </>
               ) : (
                 <>
-                  <p className="mt-2 text-sm font-semibold">Chưa có phòng phù hợp</p>
-                  <p className="text-sm text-muted-foreground">Đổi ngày hoặc số khách để xem phòng trống.</p>
+                  <p className="mt-2 text-sm font-semibold">{t("hotel.noMatchShort")}</p>
+                  <p className="text-sm text-muted-foreground">{t("hotel.changeToSeeRooms")}</p>
                   <a href="#stay" className={cn(buttonVariants({ variant: "outline" }), "mt-4 h-11 w-full")}>
-                    Đổi ngày hoặc số khách
+                    {t("shared.changeStay")}
                   </a>
                 </>
               )}
             </section>
             <section className="rounded-2xl border border-border bg-card p-5 text-sm shadow-2xs">
               <h2 className="mb-1 flex items-center gap-2 font-bold">
-                <ShieldCheck className="size-4 text-primary" aria-hidden /> Đặt phòng với StayReco
+                <ShieldCheck className="size-4 text-primary" aria-hidden /> {t("hotel.bookWithUs")}
               </h2>
-              <p className="text-muted-foreground">Giá xác nhận ngay khi đặt, thanh toán chuyển khoản hoặc bằng ví StayReco.</p>
+              <p className="text-muted-foreground">{t("hotel.bookWithUsText")}</p>
             </section>
           </aside>
         </div>
@@ -517,11 +522,11 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
             </>
           ) : cheapest?.offer ? (
             <>
-              <span className="block text-xs text-muted-foreground">Từ</span>
+              <span className="block text-xs text-muted-foreground">{t("hotel.from")}</span>
               <span className="text-lg font-bold text-primary">{formatMoney(cheapest.offer.total)}</span>
             </>
           ) : (
-            <span className="text-sm font-semibold">Chưa có phòng phù hợp</span>
+            <span className="text-sm font-semibold">{t("hotel.noMatchShort")}</span>
           )
         }
         note={picked.problem ?? staySummary(query)}
@@ -530,7 +535,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
             primaryAction
           ) : (
             <a href="#stay" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}>
-              Đổi ngày
+              {t("hotel.changeDates")}
             </a>
           )
         }

@@ -1,0 +1,167 @@
+{
+  "reasons": {
+    "NO_ROOM": {
+      "label": "Tới nơi không có phòng",
+      "hint": "Khách sạn báo hết phòng hoặc không nhận đơn khi bạn tới."
+    },
+    "WRONG_NO_SHOW": {
+      "label": "Bị ghi không đến dù đã tới",
+      "hint": "Bạn đã tới hoặc đã ở, nhưng đơn bị ghi là không đến."
+    },
+    "REFUND_REFUSED": {
+      "label": "Bị từ chối hoàn tiền không đúng",
+      "hint": "Bạn huỷ đúng chính sách mà khách sạn không hoàn."
+    },
+    "OTHER": {
+      "label": "Sự cố khác",
+      "hint": "Vấn đề khác liên quan tới tiền của đơn này."
+    }
+  },
+  "outcomes": {
+    "STAYED": {
+      "label": "Khách đã ở",
+      "hint": "Lễ tân quên nhận phòng trên hệ thống. Không hoàn tiền; đơn thành đã ở xong, khách được cộng điểm và viết đánh giá.",
+      "result": "Đơn được ghi lại là khách đã ở xong, không còn tính là không đến."
+    },
+    "TURNED_AWAY": {
+      "label": "Khách bị từ chối nhận phòng",
+      "hint": "Khách tới nhưng phòng đã bị bán hoặc không được nhận. Hoàn tiền; đơn được huỷ, không tính là không đến.",
+      "result": "Khách tới mà không được nhận phòng: đơn được huỷ, không tính là không đến."
+    }
+  },
+  "statuses": {
+    "OPEN": "Đang chờ StayReco phân xử",
+    "RESOLVED_FOR_CUSTOMER": "Đã phân xử: khách đúng",
+    "RESOLVED_FOR_HOTEL": "Đã phân xử: khách sạn đúng"
+  },
+  "summary": {
+    "youReported": "Sự cố bạn đã báo",
+    "guestReported": "Khách báo sự cố",
+    "youWrote": "Bạn đã viết",
+    "guestWrote": "Khách viết",
+    "youSupplemented": "Bạn đã bổ sung theo yêu cầu",
+    "guestSupplemented": "Khách bổ sung theo yêu cầu",
+    "hotelResponse": "Giải trình của khách sạn",
+    "none": "Chưa có.",
+    "hotelSupplemented": "Khách sạn bổ sung theo yêu cầu",
+    "waitingGuest": "Đang chờ khách bổ sung bằng chứng, hạn {{time}}",
+    "waitingHotel": "Đang chờ khách sạn bổ sung bằng chứng, hạn {{time}}",
+    "decideBy": "StayReco sẽ phân xử trước {{date}}.",
+    "heldHotel": "Tiền của đơn này được giữ lại, chưa chuyển sang số dư có thể rút, cho tới khi StayReco phân xử.",
+    "heldManager": "Tiền của đơn đang được giữ lại, chưa quyết toán cho khách sạn, cho tới khi bạn phân xử.",
+    "heldCustomer": "Tiền của đơn được giữ lại cho tới khi StayReco phân xử. Bạn sẽ nhận thông báo khi có kết quả.",
+    "result": "Kết quả phân xử",
+    "refunded": "Hoàn {{amount}} vào ví StayReco của khách.",
+    "round": "Lần {{index}} · gửi lúc {{at}}"
+  },
+  "evidence": {
+    "hints": {
+      "NO_ROOM": {
+        "CUSTOMER": [
+          "Ảnh bạn ở quầy lễ tân hoặc trước khách sạn (ảnh chụp có giờ)",
+          "Tin nhắn, email hoặc lịch sử cuộc gọi với khách sạn",
+          "Hoá đơn khách sạn khác bạn phải thuê thay"
+        ],
+        "HOTEL": [
+          "Phiếu đăng ký hoặc sổ nhận phòng của đơn",
+          "Sổ giao ca của lễ tân đêm đó",
+          "Tình trạng phòng đêm đó (phòng nào trống, phòng nào đã giao)"
+        ]
+      },
+      "WRONG_NO_SHOW": {
+        "CUSTOMER": [
+          "Ảnh bạn ở khách sạn trong ngày nhận phòng (ảnh chụp có giờ)",
+          "Ảnh chụp màn hình vị trí của bạn hôm đó",
+          "Tin nhắn hoặc lịch sử cuộc gọi với khách sạn"
+        ],
+        "HOTEL": [
+          "Ảnh trích từ camera sảnh trong khung giờ khách nói đã tới",
+          "Sổ giao ca của lễ tân ngày hôm đó",
+          "Tin nhắn hoặc cuộc gọi khách sạn đã liên hệ khách"
+        ]
+      },
+      "REFUND_REFUSED": {
+        "CUSTOMER": [
+          "Ảnh chụp màn hình yêu cầu huỷ của bạn",
+          "Tin nhắn với khách sạn về việc hoàn tiền"
+        ],
+        "HOTEL": [
+          "Chứng từ đã hoàn tiền trước đó (nếu từ chối vì trùng)",
+          "Bằng chứng gian lận (nếu từ chối vì nghi gian lận)"
+        ]
+      },
+      "OTHER": {
+        "CUSTOMER": [
+          "Ảnh, tin nhắn hoặc hoá đơn cho thấy điều đã xảy ra"
+        ],
+        "HOTEL": [
+          "Hồ sơ của khách sạn về đơn này: sổ sách, tin nhắn, ảnh"
+        ]
+      }
+    },
+    "shouldAttach": "Nên đính kèm",
+    "hotelMustProve": "Khách sạn giữ quầy lễ tân và phòng nên phải chứng minh: giải trình không kèm tệp chỉ được tính là lời nói.",
+    "customerOptional": "Không bắt buộc, nhưng bằng chứng giúp StayReco phân xử nhanh và chính xác hơn.",
+    "picker": {
+      "tooMany": "Tối đa {{max}} tệp mỗi lần gửi.",
+      "wrongType": "\"{{name}}\" không phải ảnh JPG, PNG hoặc PDF.",
+      "tooLarge": "\"{{name}}\" lớn hơn 10 MB.",
+      "uploadFailed": "Không tải lên được \"{{name}}\".",
+      "remove": "Bỏ {{name}}",
+      "uploading": "Đang tải lên…",
+      "attach": "Đính kèm ảnh hoặc PDF ({{current}}/{{max}})",
+      "rules": "JPG, PNG hoặc PDF, mỗi tệp tối đa 10 MB."
+    },
+    "list": {
+      "openFailed": "Không mở được tệp.",
+      "checksum": "Mã kiểm tra SHA-256: {{sha}}",
+      "file": "Tệp {{index}} · {{size}} · gửi {{time}}"
+    },
+    "supplement": {
+      "sendFailed": "Không gửi được. Vui lòng thử lại.",
+      "title": "StayReco cần thêm bằng chứng",
+      "deadline": "Hạn gửi: {{time}}. Quá hạn, StayReco phân xử với những gì đã có.",
+      "placeholder": "Giải thích ngắn gọn các tệp bạn gửi thêm.",
+      "noteLabel": "Nội dung bổ sung",
+      "tooShort": "Viết ít nhất 10 ký tự.",
+      "submit": "Gửi bổ sung"
+    }
+  },
+  "disputePage": {
+    "sendFailed": "Không gửi được. Vui lòng thử lại.",
+    "loading": "Đang tải đơn đặt phòng…",
+    "breadcrumb": {
+      "account": "Tài khoản",
+      "myTrips": "Chuyến đi của tôi",
+      "detailCode": "Chi tiết #{{code}}",
+      "report": "Báo sự cố"
+    },
+    "viewBooking": "Xem đơn",
+    "sent": {
+      "title": "Đã gửi tới StayReco",
+      "body": "Tiền của đơn {{code}} được giữ lại, khách sạn chưa nhận được. StayReco sẽ nghe cả hai bên rồi phân xử; nếu bạn đúng, tiền được hoàn vào Ví StayReco. Bạn sẽ nhận thông báo khi có kết quả."
+    },
+    "notAllowed": {
+      "title": "Chưa thể báo sự cố cho đơn này",
+      "refundPending": "Khách sạn đang xem yêu cầu hoàn tiền của bạn. Nếu bị từ chối không đúng, bạn có thể quay lại đây.",
+      "beforeStay": "Trước ngày nhận phòng, bạn có thể huỷ đơn theo chính sách huỷ. Báo sự cố dành cho khi tới nơi gặp vấn đề, hoặc khi bị từ chối hoàn tiền.",
+      "window_other": "Báo sự cố mở tới {{count}} ngày sau ngày trả phòng, cho đơn đã thanh toán."
+    },
+    "errors": {
+      "chooseReason": "Chọn điều đã xảy ra.",
+      "descriptionTooShort": "Kể lại sự việc ít nhất 10 ký tự để StayReco hiểu rõ."
+    },
+    "title": "Báo sự cố",
+    "paid": "đã trả",
+    "whatHappened": "Điều gì đã xảy ra?",
+    "reasonLabel": "Lý do",
+    "descriptionLabel": "Kể lại sự việc",
+    "descriptionPlaceholder": "Ví dụ: Tôi tới lúc 15:00 ngày 20/12, lễ tân báo hết phòng và không sắp xếp chỗ khác.",
+    "descriptionHint": "Ghi rõ thời gian, người bạn đã gặp. StayReco sẽ đọc cả phần giải trình của khách sạn trước khi phân xử.",
+    "evidenceTitle": "Bằng chứng (không bắt buộc)",
+    "evidencePrivate": "Chỉ StayReco xem được tệp của bạn; khách sạn không thấy.",
+    "holdNotice": "Sau khi gửi, tiền của đơn được giữ lại, khách sạn chưa rút được. Mỗi đơn chỉ báo sự cố một lần.",
+    "back": "Quay lại",
+    "submit": "Gửi tới StayReco"
+  }
+}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ReportReason, reportReviewSchema } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,14 +11,14 @@ import { getApiErrorCode, getApiErrorMessage, validateWith } from "@/lib/api-err
 import { cn } from "@/lib/utils";
 import { useReportReview } from "@/features/account/api/rewards-queries";
 
-const REASONS: Array<{ value: ReportReason; label: string; hint: string }> = [
-  { value: ReportReason.OFFENSIVE, label: "Xúc phạm, thô tục", hint: "Ngôn từ lăng mạ, phản cảm" },
-  { value: ReportReason.NOT_A_STAY, label: "Không phải khách đã ở", hint: "Người viết có vẻ chưa từng lưu trú" },
-  { value: ReportReason.PERSONAL_DATA, label: "Lộ thông tin cá nhân", hint: "Khuôn mặt, tên, số điện thoại, giấy tờ" },
-  { value: ReportReason.SPAM_OR_ADVERT, label: "Spam hoặc quảng cáo", hint: "Nội dung rác, chèn liên kết, quảng cáo" },
-  { value: ReportReason.WRONG_HOTEL, label: "Sai khách sạn", hint: "Đánh giá về một nơi khác" },
-  { value: ReportReason.AI_GENERATED, label: "Ảnh hoặc nội dung do AI tạo", hint: "Trông như được tạo ra, không phải ảnh chụp thật" },
-  { value: ReportReason.OTHER, label: "Lý do khác", hint: "Mô tả ở ô ghi chú" },
+const REASONS: Array<{ value: ReportReason; key: string }> = [
+  { value: ReportReason.OFFENSIVE, key: "offensive" },
+  { value: ReportReason.NOT_A_STAY, key: "notAStay" },
+  { value: ReportReason.PERSONAL_DATA, key: "personalData" },
+  { value: ReportReason.SPAM_OR_ADVERT, key: "spamOrAdvert" },
+  { value: ReportReason.WRONG_HOTEL, key: "wrongHotel" },
+  { value: ReportReason.AI_GENERATED, key: "aiGenerated" },
+  { value: ReportReason.OTHER, key: "other" },
 ];
 
 export type ReportTarget = { reviewId: string; reviewImageId?: string; authorName: string };
@@ -37,6 +38,7 @@ export function ReviewReportDialog({ target, onClose }: { target: ReportTarget |
 }
 
 function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+  const { t } = useTranslation("reviews");
   const report = useReportReview();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
@@ -47,11 +49,11 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
   const submit = () => {
     setError(null);
     if (!reason) {
-      setError("Chọn một lý do báo cáo.");
+      setError(t("reportDialog.errors.chooseReason"));
       return;
     }
     if (reason === ReportReason.OTHER && !note.trim()) {
-      setError("Mô tả ngắn lý do ở ô ghi chú.");
+      setError(t("reportDialog.errors.describeOther"));
       return;
     }
     const result = validateWith(reportReviewSchema, {
@@ -60,7 +62,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
       reviewImageId: target.reviewImageId,
     });
     if (result.errors) {
-      setError(Object.values(result.errors)[0] ?? "Thông tin chưa hợp lệ.");
+      setError(Object.values(result.errors)[0] ?? t("reportDialog.errors.invalid"));
       return;
     }
     report.mutate(
@@ -72,7 +74,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
             setDone(true);
             return;
           }
-          setError(getApiErrorMessage(err, "Không gửi được báo cáo. Vui lòng thử lại."));
+          setError(getApiErrorMessage(err, t("reportDialog.errors.sendFailed")));
         },
       },
     );
@@ -82,15 +84,14 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Đã nhận báo cáo</DialogTitle>
+          <DialogTitle>{t("reportDialog.doneTitle")}</DialogTitle>
           <DialogDescription>
-            Quản lý StayReco sẽ xem xét {isPhoto ? "ảnh" : "đánh giá"} này. Nội dung vẫn hiển thị cho tới khi có quyết định;
-            bạn không cần báo cáo lại.
+            {t(isPhoto ? "reportDialog.doneBodyPhoto" : "reportDialog.doneBodyReview")}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button onClick={onClose} className="h-10">
-            Đóng
+            {t("reportDialog.close")}
           </Button>
         </DialogFooter>
       </>
@@ -101,16 +102,15 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Flag className="size-4 text-red-600" aria-hidden /> Báo cáo {isPhoto ? "ảnh" : "đánh giá"}
+          <Flag className="size-4 text-red-600" aria-hidden /> {t(isPhoto ? "reportDialog.titlePhoto" : "reportDialog.titleReview")}
         </DialogTitle>
         <DialogDescription>
-          {isPhoto ? "Ảnh" : "Đánh giá"} của {target.authorName}. Quản lý StayReco xem xét trước khi ẩn; báo cáo không tự
-          gỡ nội dung.
+          {t(isPhoto ? "reportDialog.descriptionPhoto" : "reportDialog.descriptionReview", { name: target.authorName })}
         </DialogDescription>
       </DialogHeader>
 
       <fieldset className="space-y-1.5">
-        <legend className="mb-1 text-sm font-semibold text-foreground">Lý do</legend>
+        <legend className="mb-1 text-sm font-semibold text-foreground">{t("reportDialog.reason")}</legend>
         {REASONS.map((item) => (
           <label
             key={item.value}
@@ -125,14 +125,14 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
               value={item.value}
               checked={reason === item.value}
               onChange={() => setReason(item.value)}
-              aria-label={item.label}
+              aria-label={t(`reportDialog.reasons.${item.key}.label`)}
               aria-describedby={`report-hint-${item.value}`}
               className="mt-1 size-4 accent-[var(--primary)]"
             />
             <span>
-              <span className="block font-semibold text-foreground">{item.label}</span>
+              <span className="block font-semibold text-foreground">{t(`reportDialog.reasons.${item.key}.label`)}</span>
               <span id={`report-hint-${item.value}`} className="block text-xs text-muted-foreground">
-                {item.hint}
+                {t(`reportDialog.reasons.${item.key}.hint`)}
               </span>
             </span>
           </label>
@@ -141,7 +141,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
 
       <div className="space-y-1">
         <label htmlFor="report-note" className="text-sm font-semibold text-foreground">
-          Ghi chú <span className="font-normal text-muted-foreground">{reason === ReportReason.OTHER ? "(bắt buộc)" : "(không bắt buộc)"}</span>
+          {t("reportDialog.note")} <span className="font-normal text-muted-foreground">{reason === ReportReason.OTHER ? t("reportDialog.required") : t("reportDialog.optional")}</span>
         </label>
         <Textarea
           id="report-note"
@@ -149,7 +149,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
           maxLength={1000}
           rows={3}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="Điều gì khiến bạn thấy nội dung này vi phạm?"
+          placeholder={t("reportDialog.notePlaceholder")}
           className="text-base sm:text-sm"
         />
         <p className="text-right text-xs text-muted-foreground">{note.length}/1000</p>
@@ -163,11 +163,11 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
 
       <DialogFooter className="gap-2">
         <Button variant="ghost" onClick={onClose} disabled={report.isPending} className="h-10">
-          Huỷ
+          {t("reportDialog.cancel")}
         </Button>
         <Button variant="destructive" onClick={submit} disabled={report.isPending} className="h-10 gap-1.5">
           {report.isPending && <Loader2 className="size-4 animate-spin" />}
-          Gửi báo cáo
+          {t("reportDialog.submit")}
         </Button>
       </DialogFooter>
     </>

@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import { HotelDetail } from '@/features/stays/components/HotelDetail';
@@ -19,13 +20,14 @@ function HotelDetailContent() {
 }
 
 export default function HotelDetailPage() {
+  const { t } = useTranslation('stays');
   return (
     <Suspense
       fallback={
         <div className="flex min-h-screen flex-col bg-background">
           <Header />
           <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            Đang tải chỗ nghỉ…
+            {t('loading.hotel')}
           </div>
         </div>
       }

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
 import { DISPUTE_LIMITS, DISPUTE_REASONS, openDisputeSchema, type DisputeReason } from '@stayreco/shared';
@@ -36,6 +37,7 @@ import * as disputesService from '@/services/disputes.service';
  * marked on a guest who came, a refund refused. The money of the booking is held until a platform manager decides.
  */
 export default function DisputeBookingPage() {
+  const { t } = useTranslation('disputes');
   const params = useParams<{ id: string }>();
   const bookingQuery = useBooking(params.id);
   const booking = bookingQuery.data;
@@ -54,10 +56,10 @@ export default function DisputeBookingPage() {
         ...(files.length ? { evidence: files.map((f) => f.id) } : {}),
       }),
     onSuccess: (dispute) => queryClient.setQueryData(disputeKeys.ofBooking(params.id), dispute),
-    onError: (err) => setError(getApiErrorMessage(err, 'Không gửi được. Vui lòng thử lại.')),
+    onError: (err) => setError(getApiErrorMessage(err, t('disputePage.sendFailed'))),
   });
 
-  if (bookingQuery.isLoading || disputeQuery.isLoading) return <BookingPageLoading label="Đang tải đơn đặt phòng…" />;
+  if (bookingQuery.isLoading || disputeQuery.isLoading) return <BookingPageLoading label={t('disputePage.loading')} />;
   if (bookingQuery.error || !booking) {
     return <BookingPageError error={bookingQuery.error} onRetry={() => void bookingQuery.refetch()} />;
   }
@@ -65,16 +67,16 @@ export default function DisputeBookingPage() {
   const breadcrumb = (
     <BookingBreadcrumb
       items={[
-        { label: 'Tài khoản', href: '/account/profile' },
-        { label: 'Chuyến đi của tôi', href: '/account/bookings' },
-        { label: `Chi tiết #${booking.code}`, href: `/account/bookings/${booking.id}` },
-        { label: 'Báo sự cố', active: true },
+        { label: t('disputePage.breadcrumb.account'), href: '/account/profile' },
+        { label: t('disputePage.breadcrumb.myTrips'), href: '/account/bookings' },
+        { label: t('disputePage.breadcrumb.detailCode', { code: booking.code }), href: `/account/bookings/${booking.id}` },
+        { label: t('disputePage.breadcrumb.report'), active: true },
       ]}
     />
   );
   const back = (
     <Link href={`/account/bookings/${booking.id}`} className={linkButton('default')}>
-      Xem đơn
+      {t('disputePage.viewBooking')}
     </Link>
   );
 
@@ -86,10 +88,9 @@ export default function DisputeBookingPage() {
           <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
             <CheckCircle2 className="size-9" aria-hidden />
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-foreground">Đã gửi tới StayReco</h1>
+          <h1 className="mt-4 text-2xl font-bold text-foreground">{t('disputePage.sent.title')}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Tiền của đơn {booking.code} được giữ lại, khách sạn chưa nhận được. StayReco sẽ nghe cả hai bên rồi phân xử;
-            nếu bạn đúng, tiền được hoàn vào Ví StayReco. Bạn sẽ nhận thông báo khi có kết quả.
+            {t('disputePage.sent.body', { code: booking.code })}
           </p>
           <div className="mt-6 flex justify-center">{back}</div>
         </div>
@@ -104,13 +105,13 @@ export default function DisputeBookingPage() {
         <div className="mx-auto max-w-lg px-4 py-14">
           <EmptyState
             icon={ShieldAlert}
-            title="Chưa thể báo sự cố cho đơn này"
+            title={t('disputePage.notAllowed.title')}
             description={
               booking.paymentStatus === 'REFUND_PENDING'
-                ? 'Khách sạn đang xem yêu cầu hoàn tiền của bạn. Nếu bị từ chối không đúng, bạn có thể quay lại đây.'
+                ? t('disputePage.notAllowed.refundPending')
                 : booking.status === 'CONFIRMED'
-                  ? 'Trước ngày nhận phòng, bạn có thể huỷ đơn theo chính sách huỷ. Báo sự cố dành cho khi tới nơi gặp vấn đề, hoặc khi bị từ chối hoàn tiền.'
-                  : `Báo sự cố mở tới ${DISPUTE_LIMITS.daysAfterCheckOut} ngày sau ngày trả phòng, cho đơn đã thanh toán.`
+                  ? t('disputePage.notAllowed.beforeStay')
+                  : t('disputePage.notAllowed.window', { count: DISPUTE_LIMITS.daysAfterCheckOut })
             }
             action={back}
           />
@@ -122,12 +123,12 @@ export default function DisputeBookingPage() {
   const submit = () => {
     setError(null);
     if (!reason) {
-      setError('Chọn điều đã xảy ra.');
+      setError(t('disputePage.errors.chooseReason'));
       return;
     }
     const result = validateWith(openDisputeSchema, { reason, description });
     if (result.errors) {
-      setError('Kể lại sự việc ít nhất 10 ký tự để StayReco hiểu rõ.');
+      setError(t('disputePage.errors.descriptionTooShort'));
       return;
     }
     open.mutate();
@@ -139,17 +140,17 @@ export default function DisputeBookingPage() {
       <div className="mx-auto w-full max-w-2xl space-y-5 px-4 py-8 sm:px-6">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <AlertTriangle className="size-6 text-amber-600" aria-hidden /> Báo sự cố
+            <AlertTriangle className="size-6 text-amber-600" aria-hidden /> {t('disputePage.title')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {booking.hotel.name} · {formatDate(booking.checkIn)} – {formatDate(booking.checkOut)} · đã trả{' '}
+            {booking.hotel.name} · {formatDate(booking.checkIn)} – {formatDate(booking.checkOut)} · {t('disputePage.paid')}{' '}
             {formatMoney(booking.invoice.total)}
           </p>
         </div>
 
         <Card className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs">
-          <p className="text-sm font-semibold text-foreground">Điều gì đã xảy ra?</p>
-          <div className="grid gap-2" role="radiogroup" aria-label="Lý do">
+          <p className="text-sm font-semibold text-foreground">{t('disputePage.whatHappened')}</p>
+          <div className="grid gap-2" role="radiogroup" aria-label={t('disputePage.reasonLabel')}>
             {DISPUTE_REASONS.map((value) => (
               <button
                 key={value}
@@ -162,8 +163,8 @@ export default function DisputeBookingPage() {
                   reason === value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:bg-muted/50',
                 )}
               >
-                <span className="block text-sm font-semibold text-foreground">{disputeReasonLabels[value].label}</span>
-                <span className="block text-xs text-muted-foreground">{disputeReasonLabels[value].hint}</span>
+                <span className="block text-sm font-semibold text-foreground">{disputeReasonLabels()[value].label}</span>
+                <span className="block text-xs text-muted-foreground">{disputeReasonLabels()[value].hint}</span>
               </button>
             ))}
           </div>
@@ -171,7 +172,7 @@ export default function DisputeBookingPage() {
 
         <Card className="space-y-2 rounded-xl border border-border bg-card p-5 shadow-xs">
           <label htmlFor="dispute-description" className="text-sm font-semibold text-foreground">
-            Kể lại sự việc
+            {t('disputePage.descriptionLabel')}
           </label>
           <Textarea
             id="dispute-description"
@@ -179,24 +180,24 @@ export default function DisputeBookingPage() {
             maxLength={DISPUTE_LIMITS.textMax}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="Ví dụ: Tôi tới lúc 15:00 ngày 20/12, lễ tân báo hết phòng và không sắp xếp chỗ khác."
+            placeholder={t('disputePage.descriptionPlaceholder')}
           />
           <p className="text-xs text-muted-foreground">
-            Ghi rõ thời gian, người bạn đã gặp. StayReco sẽ đọc cả phần giải trình của khách sạn trước khi phân xử.
+            {t('disputePage.descriptionHint')}
           </p>
         </Card>
 
         <Card className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs">
-          <p className="text-sm font-semibold text-foreground">Bằng chứng (không bắt buộc)</p>
+          <p className="text-sm font-semibold text-foreground">{t('disputePage.evidenceTitle')}</p>
           {reason && <EvidenceHints reason={reason} side="CUSTOMER" />}
           <EvidencePicker value={files} onChange={setFiles} />
           <p className="text-xs text-muted-foreground">
-            Chỉ StayReco xem được tệp của bạn; khách sạn không thấy.
+            {t('disputePage.evidencePrivate')}
           </p>
         </Card>
 
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Sau khi gửi, tiền của đơn được giữ lại, khách sạn chưa rút được. Mỗi đơn chỉ báo sự cố một lần.
+          {t('disputePage.holdNotice')}
         </p>
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -205,10 +206,10 @@ export default function DisputeBookingPage() {
         )}
         <div className="flex justify-end gap-2">
           <Link href={`/account/bookings/${booking.id}`} className={linkButton('outline')}>
-            Quay lại
+            {t('disputePage.back')}
           </Link>
           <Button onClick={submit} disabled={open.isPending} className="gap-1.5">
-            {open.isPending && <Loader2 className="size-4 animate-spin" />} Gửi tới StayReco
+            {open.isPending && <Loader2 className="size-4 animate-spin" />} {t('disputePage.submit')}
           </Button>
         </div>
       </div>

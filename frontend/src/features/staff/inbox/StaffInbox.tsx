@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { Bot, Inbox, Loader2, MessageSquare, Send, UserRound } from "lucide-react";
 import {
   HOTEL_CONVERSATION_TABS,
@@ -22,20 +23,6 @@ import { ConfirmDialog } from "../marketing/MarketingParts";
 
 type Tab = (typeof HOTEL_CONVERSATION_TABS)[number];
 
-const TAB_LABELS: Record<Tab, string> = {
-  waiting: "Chờ nhận",
-  mine: "Của tôi",
-  handling: "Đang xử lý",
-  closed: "Đã kết thúc",
-};
-
-const EMPTY: Record<Tab, string> = {
-  waiting: "Chưa có khách nào chờ. Khi khách hoặc trợ lý AI chuyển cuộc trò chuyện cho khách sạn, nó sẽ hiện ở đây.",
-  mine: "Bạn chưa nhận cuộc trò chuyện nào.",
-  handling: "Chưa có cuộc trò chuyện nào đang được nhân viên xử lý.",
-  closed: "Chưa có cuộc trò chuyện nào kết thúc.",
-};
-
 /**
  * The staff inbox (docs/api/assistant.md, "Hand-over to hotel staff"): conversations handed to the hotel by the
  * customer or the assistant. The list and the open conversation are read again every 5 s (no websocket, C7). Staff
@@ -43,6 +30,7 @@ const EMPTY: Record<Tab, string> = {
  * (the API answers 403, shown as such).
  */
 export function StaffInbox() {
+  const { t } = useTranslation("staffOps");
   const { hotel } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const router = useRouter();
@@ -66,14 +54,13 @@ export function StaffInbox() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 font-sans antialiased text-foreground">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Hộp thư khách</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-primary">{t("inbox.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Cuộc trò chuyện khách hoặc trợ lý AI chuyển cho khách sạn. Nhận một cuộc để trả lời; trả lại cho trợ lý khi xong
-          việc, hoặc kết thúc.
+          {t("inbox.subtitle")}
         </p>
       </header>
 
-      <div role="tablist" aria-label="Lọc hộp thư" className="flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label={t("inbox.filterLabel")} className="flex flex-wrap gap-1.5">
         {HOTEL_CONVERSATION_TABS.map((value) => (
           <Button
             key={value}
@@ -83,7 +70,7 @@ export function StaffInbox() {
             className="h-10"
             onClick={() => setParams({ tab: value, conversation: null })}
           >
-            {TAB_LABELS[value]}
+            {t(`inbox.tabs.${value}`)}
             {tab === value && list.data && <span className="ml-1 tabular-nums">({list.data.meta.total})</span>}
           </Button>
         ))}
@@ -94,7 +81,7 @@ export function StaffInbox() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
           <ul
-            aria-label={TAB_LABELS[tab]}
+            aria-label={t(`inbox.tabs.${tab}`)}
             className={cn(
               "divide-y divide-border overflow-hidden rounded-xl border border-border bg-card",
               openId && "hidden lg:block",
@@ -102,12 +89,12 @@ export function StaffInbox() {
           >
             {list.isLoading ? (
               <li className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" aria-hidden /> Đang tải…
+                <Loader2 className="size-4 animate-spin" aria-hidden /> {t("common.loading")}
               </li>
             ) : conversations.length === 0 ? (
               <li className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
                 <Inbox className="size-6" aria-hidden />
-                {EMPTY[tab]}
+                {t(`inbox.empty.${tab}`)}
               </li>
             ) : (
               conversations.map((c) => (
@@ -130,7 +117,7 @@ export function StaffInbox() {
             />
           ) : (
             <div className="hidden min-h-80 items-center justify-center rounded-xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground lg:flex">
-              Chọn một cuộc trò chuyện để xem tin nhắn.
+              {t("inbox.pickConversation")}
             </div>
           )}
         </div>
@@ -148,6 +135,7 @@ function ConversationRow({
   active: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation("staffOps");
   return (
     <li>
       <button
@@ -165,11 +153,11 @@ function ConversationRow({
             <span className="truncate text-sm font-semibold text-foreground">{c.customer.name}</span>
             {c.awaitingReply && (
               <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                Chờ trả lời
+                {t("inbox.awaitingReply")}
               </span>
             )}
           </span>
-          {c.reason && <span className="block truncate text-xs text-foreground">Lý do: {c.reason}</span>}
+          {c.reason && <span className="block truncate text-xs text-foreground">{t("inbox.reason", { reason: c.reason })}</span>}
           <span className="block truncate text-xs text-muted-foreground">{c.lastMessage?.content ?? "—"}</span>
           <span className="block text-xs text-muted-foreground">
             {c.handledBy ? `${c.handledBy.name} · ` : ""}
@@ -192,6 +180,7 @@ function ConversationPanel({
   onBack: () => void;
   onLeft: (tab: Tab) => void;
 }) {
+  const { t } = useTranslation("staffOps");
   const me = useAuthStore((state) => state.user?.id);
   const query = useInboxConversation(hotelId, conversationId);
   const action = useInboxAction(hotelId);
@@ -202,7 +191,7 @@ function ConversationPanel({
     return (
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <Button variant="outline" className="h-10 lg:hidden" onClick={onBack}>
-          ← Danh sách
+          {t("inbox.backToList")}
         </Button>
         <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
       </section>
@@ -212,7 +201,7 @@ function ConversationPanel({
   if (!c) {
     return (
       <section className="flex min-h-80 items-center justify-center rounded-xl border border-border bg-card text-sm text-muted-foreground">
-        <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> Đang tải cuộc trò chuyện…
+        <Loader2 className="mr-2 size-4 animate-spin" aria-hidden /> {t("inbox.loadingConversation")}
       </section>
     );
   }
@@ -234,31 +223,33 @@ function ConversationPanel({
   };
 
   return (
-    <section aria-label={`Cuộc trò chuyện với ${c.customer.name}`} className="flex min-h-[32rem] flex-col rounded-xl border border-border bg-card">
+    <section aria-label={t("inbox.conversationWith", { name: c.customer.name })} className="flex min-h-[32rem] flex-col rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <Button variant="outline" className="h-10 lg:hidden" onClick={onBack}>
-          ← Danh sách
+          {t("inbox.backToList")}
         </Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-bold text-foreground">{c.customer.name}</h2>
           <p className="truncate text-xs text-muted-foreground">
             {c.status === "CLOSED"
-              ? "Đã kết thúc"
+              ? t("inbox.closed")
               : c.handledBy
-                ? `${mine ? "Bạn" : c.handledBy.name} đang hỗ trợ`
-                : "Chưa ai nhận"}
-            {c.reason ? ` · Lý do: ${c.reason}` : ""}
+                ? mine
+                  ? t("inbox.youHandling")
+                  : t("inbox.handlingBy", { name: c.handledBy.name })
+                : t("inbox.unassigned")}
+            {c.reason ? ` · ${t("inbox.reason", { reason: c.reason })}` : ""}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {waiting && (
             <Button className="h-10" disabled={action.isPending} onClick={() => run("take-over", "mine")}>
-              {action.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} Nhận xử lý
+              {action.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />} {t("inbox.takeOver")}
             </Button>
           )}
           {mine && (
             <Button variant="outline" className="h-10" disabled={action.isPending} onClick={() => run("release", "mine")}>
-              <Bot className="size-4" aria-hidden /> Trả lại trợ lý AI
+              <Bot className="size-4" aria-hidden /> {t("inbox.release")}
             </Button>
           )}
           {(mine || waiting) && (
@@ -268,7 +259,7 @@ function ConversationPanel({
               disabled={action.isPending}
               onClick={() => setConfirmClose(true)}
             >
-              Kết thúc
+              {t("inbox.close")}
             </Button>
           )}
         </div>
@@ -286,21 +277,21 @@ function ConversationPanel({
       ) : (
         <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
           {c.status === "CLOSED"
-            ? "Cuộc trò chuyện đã kết thúc; khách sẽ mở cuộc mới nếu cần."
+            ? t("inbox.closedNote")
             : waiting
-              ? "Nhận xử lý để trả lời khách."
-              : "Chỉ nhân viên đã nhận mới trả lời được."}
+              ? t("inbox.takeToReply")
+              : t("inbox.onlyHandlerReplies")}
         </p>
       )}
 
       <ConfirmDialog
         open={confirmClose}
         onOpenChange={setConfirmClose}
-        title="Kết thúc cuộc trò chuyện?"
+        title={t("inbox.closeTitle")}
         description={
           <ConversationCloseNote conversation={c} />
         }
-        confirmLabel="Kết thúc"
+        confirmLabel={t("inbox.close")}
         pending={action.isPending}
         onConfirm={() => run("close", "closed")}
       />
@@ -309,22 +300,14 @@ function ConversationPanel({
 }
 
 function ConversationCloseNote({ conversation }: { conversation: HotelConversation }) {
+  const { t } = useTranslation("staffOps");
   return (
-    <>
-      {conversation.customer.name} sẽ được báo và không gửi thêm được vào cuộc này; nếu cần, khách mở cuộc trò chuyện mới
-      với trợ lý.
-    </>
+    <>{t("inbox.closeNote", { name: conversation.customer.name })}</>
   );
 }
 
-const ROLE_LABEL: Record<AssistantMessage["role"], string> = {
-  USER: "Khách",
-  ASSISTANT: "Trợ lý AI",
-  STAFF: "Nhân viên",
-  SYSTEM: "Hệ thống",
-};
-
 function MessageList({ messages }: { messages: AssistantMessage[] }) {
+  const { t } = useTranslation("staffOps");
   const end = useRef<HTMLDivElement>(null);
   const last = messages.at(-1)?.id;
   useEffect(() => {
@@ -332,7 +315,7 @@ function MessageList({ messages }: { messages: AssistantMessage[] }) {
   }, [last]);
 
   return (
-    <ol aria-label="Tin nhắn" className="flex max-h-[32rem] flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+    <ol aria-label={t("inbox.messages")} className="flex max-h-[32rem] flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
       {messages.map((m) =>
         m.role === "SYSTEM" ? (
           <li key={m.id} className="mx-auto max-w-md text-center text-xs text-muted-foreground">
@@ -342,7 +325,7 @@ function MessageList({ messages }: { messages: AssistantMessage[] }) {
           <li key={m.id} className={cn("flex flex-col gap-1", m.role === "STAFF" ? "items-end" : "items-start")}>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               {m.role === "ASSISTANT" ? <Bot className="size-3.5" aria-hidden /> : <UserRound className="size-3.5" aria-hidden />}
-              {m.role === "STAFF" && m.author ? m.author : ROLE_LABEL[m.role]} · {formatDateTime(m.createdAt)}
+              {m.role === "STAFF" && m.author ? m.author : t(`inbox.role.${m.role}`)} · {formatDateTime(m.createdAt)}
             </span>
             <p
               className={cn(
@@ -363,6 +346,7 @@ function MessageList({ messages }: { messages: AssistantMessage[] }) {
 }
 
 function Composer({ hotelId, conversationId }: { hotelId: string | undefined; conversationId: string }) {
+  const { t } = useTranslation("staffOps");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const reply = useReplyToConversation(hotelId, conversationId);
@@ -392,13 +376,13 @@ function Composer({ hotelId, conversationId }: { hotelId: string | undefined; co
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) submit(e);
           }}
-          aria-label="Trả lời khách"
-          placeholder="Nhập câu trả lời… (Enter để gửi, Shift+Enter xuống dòng)"
+          aria-label={t("inbox.replyLabel")}
+          placeholder={t("inbox.replyPlaceholder")}
           maxLength={2000}
           rows={2}
           className="min-h-10 flex-1 resize-none"
         />
-        <Button type="submit" aria-label="Gửi" className="h-10 w-10 shrink-0 p-0" disabled={!text.trim() || reply.isPending}>
+        <Button type="submit" aria-label={t("inbox.send")} className="h-10 w-10 shrink-0 p-0" disabled={!text.trim() || reply.isPending}>
           {reply.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
         </Button>
       </div>
@@ -407,22 +391,23 @@ function Composer({ hotelId, conversationId }: { hotelId: string | undefined; co
 }
 
 function ErrorPanel({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation("staffOps");
   const status = (error as { response?: { status?: number } })?.response?.status;
   return (
     <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
       <p>
         {status === 403
-          ? "Bạn chưa có quyền Chăm sóc khách hàng để xem hộp thư. Liên hệ chủ khách sạn để được cấp quyền."
+          ? t("inbox.forbidden")
           : getApiErrorMessage(error)}
       </p>
       {status !== 403 && (
         <button type="button" onClick={onRetry} className={buttonVariants({ variant: "outline", className: "h-10" })}>
-          Thử lại
+          {t("common.retry")}
         </button>
       )}
       {status === 403 && (
         <Link href="/staff/dashboard" className={buttonVariants({ variant: "outline", className: "h-10" })}>
-          Về tổng quan ca làm
+          {t("inbox.backToDashboard")}
         </Link>
       )}
     </div>
