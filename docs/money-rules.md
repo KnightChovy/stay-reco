@@ -80,8 +80,10 @@ When the customer clicks "Continue to payment", the backend prices the stay agai
 - SePay calls the StayReco webhook for every incoming transfer. The backend checks the API key, then matches the **booking code in the content** and the **exact amount**:
   - match while the booking is still `PENDING` → the booking is confirmed, a confirmation email is sent, an e-voucher QR is created. A transfer that arrives just after the 15 minutes but before the expiry job has run (at most about a minute) still counts;
   - a repeated notification for the same transaction → ignored; a booking is never confirmed twice;
-  - no booking code, wrong amount, or no matching booking → not confirmed; logged for manual checking (SRS 3.5.5);
-  - money arriving after the booking expired → logged and refunded to the customer (SRS 3.5.4).
+  - **less** than the total, with the booking code → a **wallet top-up** (decision W4, 2026-11-30): the amount is credited to the customer's wallet (`TOPUP`). If the booking is still `PENDING` and the wallet now covers the whole total, the wallet pays it in full in the same step, exactly as "pay from wallet" would (§5.2), and the booking is confirmed. Otherwise the customer is told the balance and the shortfall, and may transfer the rest with the same code. A top-up that arrives after the booking expired or was cancelled stays in the wallet for another booking, and the customer is told;
+  - no booking code, **more** than the total, or no matching booking → not confirmed; logged for manual checking (SRS 3.5.5);
+  - the full amount arriving after the booking expired → logged and refunded to the customer (SRS 3.5.4).
+- The payment page of a customer whose wallet holds part of the total shows that choice: transfer the whole total, or transfer only the **shortfall** (total − balance) with the same booking code and let the wallet pay the whole booking (`payment.walletTopUp`). There is no separate top-up code.
 - While waiting, the payment page shows MSG15; success shows MSG17 and opens the booking voucher; an expired hold shows the expired state.
 
 ## 5. Money flow and wallets
@@ -102,6 +104,7 @@ There is **no** payment-transaction table and no refund-request table.
 | Customer holds rooms | `PENDING` | `UNPAID` | none |
 | SePay reports a matching transfer | `CONFIRMED` | `PAID`, with the SePay transaction id and payment time | booking payment into the hotel wallet's **pending** balance (BR-22) |
 | Customer pays from their wallet (W1) | `CONFIRMED` | `PAID`, method `WALLET` | customer wallet available −total; booking payment into the hotel wallet's **pending** balance, as a transfer would |
+| SePay reports a transfer **below** the total (W4) | stays `PENDING`; `CONFIRMED` once the wallet covers the total | `UNPAID`; then `PAID`, method `WALLET` | customer wallet available +amount (`TOPUP`, key `sepay:<transaction>`); once it covers the total, the row above in the same step |
 | 15 minutes without payment | `EXPIRED` | `FAILED` | none (rooms released) |
 | Customer cancels, nothing to refund | `CANCELLED` | stays `PAID` | none (rooms released; the hotel keeps the money as the cancellation fee, settled after the holding period) |
 | Customer cancels, money to refund | stays `CONFIRMED` | `REFUND_PENDING` | none (waiting for the decision, section 7) |
@@ -120,7 +123,7 @@ StayReco's own money is tracked like a party of its own, so revenue is managed p
 - At check-out (or no-show) the commission moves as a pair of transactions: hotel wallet pending −commission, platform wallet available +commission.
 - Costs or compensations the platform bears (goodwill credits to a customer, bank fees) are debited from the platform wallet. A platform-funded discount is not a debit: it is taken out of the commission of the booking that used it (§5.4), so the platform wallet simply receives less.
 - Platform revenue for a period = the platform wallet's commission transactions minus its debits; its balance is always at hand.
-- Reconciliation: money in the platform's bank account = money received through SePay for bookings − withdrawals paid = sum of all wallet balances (hotels, customers, platform), each counted as **available + pending + reserved** (an amount waiting to be paid out is still in the bank). SePay transfers that confirmed nothing, or came late, are in the bank but in no wallet until they are refunded by hand, so they are shown apart.
+- Reconciliation: money in the platform's bank account = money received through SePay for bookings + wallet top-ups (W4) − withdrawals paid = sum of all wallet balances (hotels, customers, platform), each counted as **available + pending + reserved** (an amount waiting to be paid out is still in the bank). SePay transfers that confirmed nothing, or came late, are in the bank but in no wallet until they are refunded by hand, so they are shown apart.
 
 ### 5.4 Commission and payouts
 
@@ -229,7 +232,7 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 ## 9. Not built yet, or still open
 
 - Promotions, vouchers and loyalty points (BR-06, BR-11) are built; see §2.1.
-- Paying a booking **from the customer wallet** is built (decision W1): all or nothing, the hotel still credited into pending exactly as a transfer would. See [api/customer-wallet.md](./api/customer-wallet.md).
+- Paying a booking **from the customer wallet** is built (decision W1): all or nothing, the hotel still credited into pending exactly as a transfer would. A wallet that is short is topped up by transferring the shortfall with the booking code (W4, §4). See [api/customer-wallet.md](./api/customer-wallet.md).
 - **Withdrawing** the customer wallet to a bank account: open. Customers have no bank details in the schema; storing them needs a decision first. Partner withdrawals do not need this, the beneficiary comes from the hotel's verification.
 - Partner withdrawals (BR-22): built, §5.4. The holding period and the gateway settings stay environment settings, shown read-only to the admin (decision M10).
 - **Who pays for discounts** (decision M4, 2026-11-12): a hotel's own promotions and vouchers are paid by the hotel (it is credited the total after the discount, as now). The platform's own campaigns are paid by the platform out of its commission (§2.1, §5.4, 2026-11-22). The platform-wide loyalty points are to be paid by the platform: the platform wallet will make up the value of the points to the hotel. Until that is built in the loyalty flow, the hotel is credited the total after points; a hotel's redemption conditions (L10: not taking points, or a share below 100 %) are how it limits that cost. Bonus points a hotel gives (L9) would be spent at other hotels, which would then pay for them: a hotel could run a cash-back on other hotels' money, or book itself and spend the points elsewhere at a profit. So the earning rate is held at the platform rate (since 2026-11-18) until the hotel that gives a bonus also pays for it, for example by charging it the value of the extra points at check-out; that is decided with M4.
@@ -259,3 +262,4 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 | 2026-11-18 | Hotel earning rate held at the platform rate (§2.1, §9, L9) until the hotel that gives bonus points also pays for them: otherwise the hotel where they are spent pays, which a hotel could turn into a cash-back on other hotels' money |
 | 2026-11-22 | Platform campaigns (§2.1, §5.4, §9): at most 8 % of the room subtotal, always code-only, and paid by the platform out of its commission: commission = (total + platform discount) × rate − platform discount, so the hotel nets the same as without it. The welcome voucher for finishing onboarding (5 %, at most 200,000 ₫, from 500,000 ₫, 30 days). Code-only campaigns are marked by `requires_code` |
 | 2026-11-29 | Refunds (§7.1): a cancel goes through only for the refund the customer was shown; if the free-cancellation deadline passed in between, nothing is cancelled and the new quote is shown (`CANCELLATION_QUOTE_CHANGED`) |
+| 2026-11-30 | Wallet top-up (§4, §5.2, §5.3, decision W4): a transfer **below** the total with the booking code is credited to the customer's wallet (`TOPUP`); once the wallet covers the total and the booking is still `PENDING`, the wallet pays the whole booking in the same step (W1 unchanged: a booking is never paid in parts). A top-up after the booking expired stays in the wallet. Only a transfer **above** the total is still unmatched. Reconciliation counts top-ups as money received |
