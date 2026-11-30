@@ -4,11 +4,15 @@ import type {
   BookingStatus,
   HotelStatsBreakdown,
   HotelStatsOverview,
+  HotelRevenue,
   HotelStatsSeries,
   Metric,
   PaymentMethod,
   PaymentStatus,
   RateMetric,
+  RevenueLine,
+  RevenueLineType,
+  SettlementStatus,
   StatsRangeQuery,
   WalletTxnType,
 } from '@stayreco/shared';
@@ -23,6 +27,7 @@ import {
 import { toNumber } from '../../common/http/decimal';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RevenueService } from './revenue.service';
 import { resolvePeriod } from './stats-math';
 import { BOOKING_SOURCE, EARNINGS, StatsService } from './stats.service';
 
@@ -66,6 +71,17 @@ const TXN: Record<WalletTxnType, string> = {
   TOPUP: 'Nạp tiền',
   ADJUSTMENT: 'Điều chỉnh',
   SETTLEMENT: 'Chuyển sang khả dụng',
+};
+const RECOGNITION: Record<RevenueLineType, string> = {
+  STAY: 'Lưu trú',
+  NO_SHOW: 'Không đến',
+  CANCELLATION_FEE: 'Phí huỷ',
+  ADJUSTMENT: 'Điều chỉnh',
+};
+const SETTLEMENT: Record<SettlementStatus, string> = {
+  HOLDING: 'Đang giữ',
+  SETTLED: 'Đã chuyển sang khả dụng',
+  DISPUTE_HOLD: 'Giữ do khiếu nại',
 };
 
 export const MONEY = '#,##0 "₫"';
@@ -122,6 +138,7 @@ export class StatsExportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stats: StatsService,
+    private readonly revenue: RevenueService,
   ) {}
 
   async export(
@@ -131,18 +148,28 @@ export class StatsExportService {
   ): Promise<StatsExport> {
     const period = resolvePeriod(query, todayInVietnam(now));
     const range = { from: period.from, to: period.to };
-    const [hotel, overview, series, breakdown, bookings, ledger] =
-      await Promise.all([
-        this.prisma.hotel.findUniqueOrThrow({
-          where: { hotelId },
-          select: { name: true },
-        }),
-        this.stats.overview(hotelId, range, now),
-        this.stats.series(hotelId, range, now),
-        this.stats.breakdown(hotelId, range, now),
-        this.bookings(hotelId, period.from, period.to),
-        this.ledger(hotelId, period.from, period.to),
-      ]);
+    const [
+      hotel,
+      overview,
+      series,
+      breakdown,
+      bookings,
+      ledger,
+      statement,
+      lines,
+    ] = await Promise.all([
+      this.prisma.hotel.findUniqueOrThrow({
+        where: { hotelId },
+        select: { name: true },
+      }),
+      this.stats.overview(hotelId, range, now),
+      this.stats.series(hotelId, range, now),
+      this.stats.breakdown(hotelId, range, now),
+      this.bookings(hotelId, period.from, period.to),
+      this.ledger(hotelId, period.from, period.to),
+      this.revenue.revenue(hotelId, range, now),
+      this.revenue.periodLines(hotelId, period.from, period.to),
+    ]);
 
     const book = new ExcelJS.Workbook();
     book.creator = 'StayReco';
@@ -152,6 +179,8 @@ export class StatsExportService {
     breakdownSheet(book, breakdown);
     bookingsSheet(book, bookings);
     ledgerSheet(book, ledger, overview.cash.netEarnings.value);
+    statementSheet(book, statement);
+    statementLinesSheet(book, lines);
 
     // On Node exceljs already returns a Buffer: no copy then.
     const raw = await book.xlsx.writeBuffer();
@@ -566,4 +595,176 @@ function ledgerSheet(
   total.getCell(5).value = net ?? 0;
   total.getCell(5).numFmt = MONEY;
   total.font = { bold: true };
+}
+
+/** `GET /hotels/:hotelId/revenue` as a sheet: the steps from room revenue to the net, then the checks beside it. */
+function statementSheet(book: ExcelJS.Workbook, r: HotelRevenue) {
+  const sheet = book.addWorksheet('Sao kê doanh thu');
+  sheet.getCell('A1').value =
+    'Sao kê doanh thu (ghi nhận trọn đơn vào ngày có kết quả)';
+  sheet.getCell('A1').font = { bold: true, size: 14 };
+  sheet.getCell('A2').value =
+    `Kỳ ${viDate(r.period.from)} – ${viDate(r.period.to)}, so với ${viDate(r.previous.from)} – ${viDate(r.previous.to)}. Mọi số đã gồm VAT.`;
+
+  const s = r.statement;
+  const m = (label: string, x: Metric) => [
+    label,
+    x.value,
+    x.previous,
+    x.deltaPercent,
+  ];
+  let row = table(
+    sheet,
+    4,
+    [
+      { header: 'Bước tính', width: 46 },
+      { header: 'Kỳ này', width: 18, numFmt: MONEY },
+      { header: 'Kỳ trước', width: 18, numFmt: MONEY },
+      { header: 'Thay đổi (%)', width: 13, numFmt: ONE },
+    ],
+    [
+      m('Doanh thu phòng', s.roomRevenue),
+      m('+ Dịch vụ thêm trả trước', s.addOnRevenue),
+      m('= Doanh thu gộp', s.grossRevenue),
+      m('− Giảm giá của khách sạn', s.hotelDiscount),
+      m(
+        '− Giảm giá StayReco (StayReco chịu, bù qua hoa hồng)',
+        s.platformDiscount,
+      ),
+      m('− Điểm StayMiles khách dùng', s.pointsRedeemed),
+      m('= Khách đã trả', s.amountPaid),
+      m('− Đã hoàn cho khách', s.refunded),
+      m('− Hoa hồng StayReco', s.commission),
+      m('± Điều chỉnh của kỳ trước, quyết định trong kỳ này', s.adjustments),
+      m('= Thực nhận', s.netRevenue),
+    ],
+  );
+  const rate = sheet.getRow(row - 1);
+  rate.getCell(1).value = 'Tỷ lệ hoa hồng thực tế (%)';
+  rate.getCell(2).value = s.effectiveCommissionRate.value;
+  rate.getCell(3).value = s.effectiveCommissionRate.previous;
+  [2, 3].forEach((c) => (rate.getCell(c).numFmt = ONE));
+  row += 1;
+
+  const block = (title: string, rows: [string, number, number][]) => {
+    row = table(
+      sheet,
+      row,
+      [
+        { header: title, width: 46 },
+        { header: 'Số đơn', width: 18, numFmt: INT },
+        { header: 'Số tiền', width: 18, numFmt: MONEY },
+      ],
+      rows,
+    );
+  };
+  block(
+    'Theo loại ghi nhận',
+    r.byRecognitionType.map((t) => [
+      RECOGNITION[t.type],
+      t.bookings,
+      t.netRevenue,
+    ]),
+  );
+  const st = r.settlement;
+  block('Trạng thái tiền của các đơn ghi nhận trong kỳ', [
+    [SETTLEMENT.SETTLED, st.settled.bookings, st.settled.amount],
+    [SETTLEMENT.HOLDING, st.holding.bookings, st.holding.amount],
+    [SETTLEMENT.DISPUTE_HOLD, st.disputeHold.bookings, st.disputeHold.amount],
+    [
+      'Không còn tiền để chuyển',
+      st.nothingToSettle.bookings,
+      st.nothingToSettle.amount,
+    ],
+  ]);
+  const u = r.upcoming;
+  block('Dự kiến (đơn đã trả, chưa ghi nhận)', [
+    ['Khách đã trả', u.bookings, u.amountPaid],
+    ['Hoa hồng dự kiến', u.bookings, u.expectedCommission],
+    ['Thực nhận dự kiến', u.bookings, u.expectedNetRevenue],
+    [
+      'Đang chờ duyệt hoàn tiền',
+      u.refundPending.bookings,
+      u.refundPending.amount,
+    ],
+  ]);
+  block('Thu tại quầy, ngoài StayReco (chỉ để tham khảo)', [
+    [
+      'Phí trả phòng muộn',
+      r.frontDesk.lateCheckoutFees.count,
+      r.frontDesk.lateCheckoutFees.amount,
+    ],
+    [
+      'Dịch vụ thêm tại quầy',
+      r.frontDesk.addOns.count,
+      r.frontDesk.addOns.amount,
+    ],
+  ]);
+  table(
+    sheet,
+    row,
+    [
+      { header: 'Đối chiếu với sổ ví', width: 46 },
+      { header: 'Số tiền', width: 18, numFmt: MONEY },
+    ],
+    [
+      ['Thực nhận theo sao kê', r.reconciliation.statementNet],
+      ['Thực nhận theo sổ ví', r.reconciliation.ledgerNet],
+      ['Chênh lệch (phải bằng 0)', r.reconciliation.difference],
+    ],
+  );
+}
+
+/** Every statement line of the period, as `GET /hotels/:hotelId/revenue/bookings` returns them. */
+function statementLinesSheet(book: ExcelJS.Workbook, lines: RevenueLine[]) {
+  listSheet(
+    book,
+    'Dòng sao kê',
+    [
+      { header: 'Mã đơn', width: 18 },
+      { header: 'Tên khách', width: 24 },
+      { header: 'Loại phòng', width: 22 },
+      { header: 'Nhận phòng', width: 12, numFmt: DATE },
+      { header: 'Trả phòng', width: 12, numFmt: DATE },
+      { header: 'Loại ghi nhận', width: 14 },
+      { header: 'Ngày ghi nhận', width: 14, numFmt: DATE },
+      { header: 'Hoa hồng (%)', width: 12, numFmt: '0.00' },
+      { header: 'Tiền phòng', width: 15, numFmt: MONEY },
+      { header: 'Dịch vụ thêm', width: 14, numFmt: MONEY },
+      { header: 'Doanh thu gộp', width: 15, numFmt: MONEY },
+      { header: 'Giảm giá KS', width: 14, numFmt: MONEY },
+      { header: 'Giảm giá StayReco', width: 17, numFmt: MONEY },
+      { header: 'Điểm', width: 12, numFmt: MONEY },
+      { header: 'Khách trả', width: 15, numFmt: MONEY },
+      { header: 'Đã hoàn', width: 14, numFmt: MONEY },
+      { header: 'Hoa hồng', width: 14, numFmt: MONEY },
+      { header: 'Thực nhận', width: 15, numFmt: MONEY },
+      { header: 'Trạng thái tiền', width: 22 },
+      { header: 'Phí trả muộn (tại quầy)', width: 20, numFmt: MONEY },
+      { header: 'Dịch vụ tại quầy', width: 16, numFmt: MONEY },
+    ],
+    lines.map((l) => [
+      l.booking.code,
+      l.guestName,
+      l.roomTypes.join(', '),
+      day(l.checkInDate),
+      day(l.checkOutDate),
+      l.recognitionType && RECOGNITION[l.recognitionType],
+      l.recognizedOn && day(l.recognizedOn),
+      l.commissionRate,
+      l.roomRevenue,
+      l.addOnRevenue,
+      l.grossRevenue,
+      l.hotelDiscount,
+      l.platformDiscount,
+      l.pointsRedeemed,
+      l.amountPaid,
+      l.refunded,
+      l.commission,
+      l.netRevenue,
+      l.settlement && SETTLEMENT[l.settlement.status],
+      l.frontDesk.lateCheckoutFee,
+      l.frontDesk.addOns,
+    ]),
+  );
 }
