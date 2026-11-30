@@ -4,6 +4,7 @@ import { ProfileController } from './profile.controller';
 import { AuthService } from './services/auth.service';
 import { PasswordService } from './services/password.service';
 import { ProfileService } from './services/profile.service';
+import { SocialIdentityService } from './services/social-identity.service';
 import { TokenService } from './services/token.service';
 import { VerificationService } from './services/verification.service';
 
@@ -13,6 +14,7 @@ import { VerificationService } from './services/verification.service';
     AuthService,
     PasswordService,
     ProfileService,
+    SocialIdentityService,
     TokenService,
     VerificationService,
   ],

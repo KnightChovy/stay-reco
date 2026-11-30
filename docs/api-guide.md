@@ -183,6 +183,9 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `AUTH_REFRESH_TOKEN_INVALID` | 401 | Refresh token missing, invalid, expired or reused | Clear the signed-in state and go to `/login` |
 | `AUTH_INVITATION_ACCEPTED` | 409 | Invitation already accepted | Go to sign-in |
 | `AUTH_SESSION_NOT_FOUND` | 404 | Revoking a session that doesn't exist | Reload the session list |
+| `AUTH_SOCIAL_TOKEN_INVALID` | 401 | Google or Apple token not signed by the provider, for another app, expired, or without a verified email | Sign in with the provider again |
+| `AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED` | 409 | Google or Apple sign-in with the email of a hotel, staff, manager or admin account | Ask for the password sign-in |
+| `AUTH_SOCIAL_DISABLED` | 503 | Google or Apple sign-in is not configured on the server | Hide the button; use email and password |
 | `HOTEL_NOT_FOUND` | 404 | Hotel doesn't exist or doesn't belong to the caller (not distinguished) | "Hotel not found" |
 | `PARTNER_SUSPENDED` | 403 / 409 | 403: the suspended partner tries to create or change anything (hotels stay readable). 409: a platform manager approves the first verification of a suspended partner's hotel | Show the suspension notice; hide edit actions |
 | `ROOM_TYPE_NOT_FOUND` | 404 | Room type doesn't exist or belongs to another hotel | Reload the room type list |

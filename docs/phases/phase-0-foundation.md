@@ -30,7 +30,7 @@ A shared base so later phases only add features: sign-in for the 5 roles, a fixe
 
 ## Out of scope
 
-- Social sign-in (Google / Facebook): not built, see Open questions
+- Social sign-in: Google and Apple for customers built 2026-11-30 ([api/auth.md](../api/auth.md#google-and-apple-sign-in)); Facebook not built
 - Detailed profile (`account/profile`) → phase 4
 
 ## Agreed decisions
@@ -60,3 +60,4 @@ A shared base so later phases only add features: sign-in for the 5 roles, a fixe
 | 2026-10-21 | BE | Docs moved from `packages/docs/` to `docs/` at the repo root; endpoints moved to [api/auth.md](../api/auth.md) |
 | 2026-10-21 | BE | Docs translated to English |
 | 2026-11-09 | BE | Social sign-in not built (FE buttons removed 2026-11-03); auth e2e item ticked |
+| 2026-11-30 | Khiêm | Google and Apple sign-in for customers: `POST /auth/google { idToken }`, `POST /auth/apple { identityToken, fullName?, nonce? }`. The token is checked against the provider's keys with `jose` (issuer, our client ids `GOOGLE_CLIENT_IDS` / `APPLE_CLIENT_IDS`, expiry, verified email); the verified email links the account (no new table): created on the first sign-in, a pending one activated, a non-customer email refused (`AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED`). Three error codes. 4 e2e, 5 unit |
