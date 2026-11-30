@@ -290,6 +290,24 @@ export const bookingPaymentResponseSchema = z
       .url()
       .describe("VietQR image with the amount and the content filled in."),
     expiresAt: isoDateTime().describe("End of the 15-minute hold."),
+    walletTopUp: z
+      .object({
+        walletBalance: z
+          .number()
+          .describe("What the customer's wallet holds now."),
+        amount: z
+          .number()
+          .describe(
+            "The shortfall: `amount` minus `walletBalance`. Transferred with the same content, it lands in the wallet, which then pays the whole booking.",
+          ),
+        qrImageUrl: z
+          .url()
+          .describe("VietQR image with the shortfall and the content filled in."),
+      })
+      .nullable()
+      .describe(
+        "Set only for the customer, while the wallet holds some money but less than the booking (money-rules §5, W4).",
+      ),
   })
   .register(responseSchemas, {
     id: "BookingPayment",
@@ -591,9 +609,16 @@ export type CancellationQuote = z.infer<typeof cancellationQuoteResponseSchema>;
 export const sepayWebhookResultResponseSchema = z
   .object({
     outcome: z
-      .enum(["CONFIRMED", "DUPLICATE", "IGNORED_OUTGOING", "UNMATCHED", "LATE"])
+      .enum([
+        "CONFIRMED",
+        "TOPPED_UP",
+        "DUPLICATE",
+        "IGNORED_OUTGOING",
+        "UNMATCHED",
+        "LATE",
+      ])
       .describe(
-        "UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
+        "TOPPED_UP: less than the booking, credited to the customer's wallet (W4); CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
       ),
   })
   .register(responseSchemas, {

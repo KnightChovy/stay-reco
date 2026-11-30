@@ -314,3 +314,12 @@ export const rejectChangeSchema = z.strictObject({
   reason: z.string().trim().min(1).max(BOOKING_LIMITS.refundNoteMax),
 });
 export type RejectChangeInput = z.infer<typeof rejectChangeSchema>;
+
+/**
+ * `POST /dev/bookings/:id/simulate-payment` (development only): `amount` below the total simulates a wallet top-up
+ * (W4); left out, the transfer is exactly the booking total.
+ */
+export const simulatePaymentQuerySchema = z.object({
+  amount: z.coerce.number().int().positive().optional(),
+});
+export type SimulatePaymentQuery = z.infer<typeof simulatePaymentQuerySchema>;

@@ -213,7 +213,7 @@ describe('SePay webhook (e2e)', () => {
     const unknown = transfer({ content: 'SR-990101-0001' });
     const wrongAmount = transfer({
       content: booking.code,
-      transferAmount: 1999000,
+      transferAmount: 2001000,
     });
     const otherAccount = transfer({
       content: booking.code,
@@ -244,8 +244,27 @@ describe('SePay webhook (e2e)', () => {
     expect(JSON.parse(mismatch.newValue!)).toMatchObject({
       sepayId: String(wrongAmount.id),
       code: booking.code,
-      amount: 1999000,
+      amount: 2001000,
     });
+  });
+
+  it('tops up the wallet with a transfer below the total, and pays the booking once it covers it', async () => {
+    const h = await hotel();
+    const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const booking = await book(me.token, h.roomTypeId);
+
+    const first = await notify(
+      transfer({ content: booking.code, transferAmount: 500000 }),
+    ).expect(200);
+    expect(first.body.data.outcome).toBe('TOPPED_UP');
+    expect(await status(booking.id)).toEqual(['PENDING', 'UNPAID']);
+
+    const second = await notify(
+      transfer({ content: booking.code, transferAmount: 1500000 }),
+    ).expect(200);
+    expect(second.body.data.outcome).toBe('CONFIRMED');
+    expect(await status(booking.id)).toEqual(['CONFIRMED', 'PAID']);
+    expect(await audits('SEPAY_TRANSFER_UNMATCHED')).toHaveLength(0);
   });
 
   it('logs a transfer that arrives after the hold expired, without confirming', async () => {

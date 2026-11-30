@@ -88,6 +88,8 @@ export type PaymentDetails = (input: {
   amount: number;
   code: string;
   expiresAt: Date;
+  /** The customer's wallet balance, read only for the customer: the hotel never sees it (`walletTopUp` stays null). */
+  walletBalance?: number;
 }) => BookingPayment;
 
 export function toBookingSummary(b: BookingSummaryRow): BookingSummary {

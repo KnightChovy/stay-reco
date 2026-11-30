@@ -216,6 +216,8 @@ export class PlatformExportService {
           ['— đã quyết toán cho khách sạn', c.split.hotelSettled],
           ['— đang giữ cho khách sạn', c.split.hotelPending],
           ['Chênh lệch (phải bằng 0)', c.split.difference],
+          ['Khách nạp ví qua SePay trong kỳ', c.received.topUps],
+          ['Số lần nạp ví', c.received.topUpCount],
           ['Chuyển khoản không khớp hoặc đến trễ', c.unmatched.amount],
           ['Tiền rút đã chi cho đối tác trong kỳ', c.payoutsPaid.amount],
           [

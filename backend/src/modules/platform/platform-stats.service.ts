@@ -393,6 +393,8 @@ export class PlatformStatsService {
           sepay: Prisma.Decimal;
           transfers: number;
           wallet: Prisma.Decimal;
+          topUps: Prisma.Decimal;
+          topUpCount: number;
           refunded: Prisma.Decimal;
           commission: Prisma.Decimal;
           settled: Prisma.Decimal;
@@ -412,13 +414,20 @@ export class PlatformStatsService {
               AND (wt.type IN ('BOOKING_PAYMENT', 'REFUND', 'COMMISSION') OR (wt.type = 'SETTLEMENT' AND wt.amount < 0))), 0) AS pending
           FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
           WHERE wt.booking_id IN (SELECT booking_id FROM paid WHERE payment_method = 'SEPAY')
+        ),
+        top_ups AS (
+          SELECT coalesce(sum(wt.amount), 0) AS "topUps", count(*)::int AS "topUpCount"
+          FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
+          WHERE w.owner_type = 'CUSTOMER' AND wt.type = 'TOPUP' AND wt.amount > 0
+            AND wt.created_at >= ${start} AND wt.created_at < ${end}
         )
         SELECT
           (SELECT coalesce(sum(total_amount), 0) FROM paid WHERE payment_method = 'SEPAY') AS sepay,
           (SELECT count(*) FROM paid WHERE payment_method = 'SEPAY')::int AS transfers,
           (SELECT coalesce(sum(total_amount), 0) FROM paid WHERE payment_method = 'WALLET') AS wallet,
+          top_ups.*,
           moves.*
-        FROM moves`,
+        FROM moves, top_ups`,
       this.prisma.$queryRaw<{ count: number; amount: Prisma.Decimal }[]>`
         SELECT count(*)::int AS count,
           coalesce(sum(CASE WHEN a.action IN ('SEPAY_TRANSFER_UNMATCHED', 'SEPAY_TRANSFER_LATE') THEN
@@ -440,7 +449,9 @@ export class PlatformStatsService {
         }[]
       >`
         SELECT
-          (SELECT coalesce(sum(total_amount), 0) FROM invoice WHERE payment_method = 'SEPAY' AND paid_at IS NOT NULL) AS received,
+          (SELECT coalesce(sum(total_amount), 0) FROM invoice WHERE payment_method = 'SEPAY' AND paid_at IS NOT NULL)
+            + (SELECT coalesce(sum(wt.amount), 0) FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
+              WHERE w.owner_type = 'CUSTOMER' AND wt.type = 'TOPUP' AND wt.amount > 0) AS received,
           (SELECT coalesce(-sum(wt.amount), 0) FROM audit_log a
             JOIN wallet_transaction wt ON wt.wallet_transaction_id = a.entity_id
             WHERE a.action = 'PAYOUT_PAID' AND a.entity_type = 'wallet_transaction') AS "paidOut",
@@ -459,6 +470,8 @@ export class PlatformStatsService {
         sepay: money(flow.sepay),
         transfers: flow.transfers,
         wallet: money(flow.wallet),
+        topUps: money(flow.topUps),
+        topUpCount: flow.topUpCount,
       },
       split: {
         refunded: money(flow.refunded),
