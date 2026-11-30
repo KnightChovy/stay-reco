@@ -161,6 +161,24 @@ Example. Last night 1,200,000 ₫, one room, check-out time 12:00, 30 minutes fr
 - Leaves at 19:00: 1,200,000 ₫.
 - Leaves the next day at 10:00: 1,200,000 + 600,000 = 1,800,000 ₫.
 
+### 5.6 Revenue statement: when a booking counts as the hotel's revenue
+
+The partner's revenue statement ([partner-dashboard.md §4.9](api/partner-dashboard.md)) **recognises** each booking once, in full, on the day its outcome is known. This is a reporting rule: it moves no money and changes no balance.
+
+| Outcome | Recognised as | On | Commission |
+|---|---|---|---|
+| Checked out (early check-out included) | `STAY` | when the commission was charged at check-out | yes |
+| Marked no-show (by staff or the job) | `NO_SHOW` | when the commission was charged at the no-show | yes |
+| Cancelled, the hotel keeps money (nothing refunded, or the fee of a partial refund) | `CANCELLATION_FEE` | `cancelled_at`: at the cancellation when nothing is refunded, at the partner's approval otherwise | no |
+| Cancelled with everything refunded | not recognised | | |
+| `CONFIRMED`, `CHECKED_IN` | not yet: shown as expected | | expected |
+
+- The **first** outcome decides, and it is never reclassified. A no-show the customer wins in a dispute (§7.4) stays a `NO_SHOW`, recognised when its commission was charged, even when the booking becomes `COMPLETED` (stayed) or `CANCELLED` (turned away).
+- **Past periods do not change.** A dispute refund decided **after** the recognition is an `ADJUSTMENT` of the period of the decision, never a change to the booking's line. A dispute refund decided before or at the recognition (during the stay, or the "no room" refund that cancels the booking) is part of it.
+- Amounts come from what was fixed on the booking and invoice and from the hotel wallet: gross = rooms + prepaid add-ons (`invoice.subtotal`); the hotel's discounts, the platform's discounts (§2.1, paid by the platform out of its commission) and the points (paid by the hotel for now, §9) come off it to give what the customer paid (`invoice.total_amount`); **net = paid − refunded − commission + adjustments**. Every booking's net equals the sum of its hotel wallet rows (payment, refunds, commission), which the statement checks and shows as a reconciliation.
+- Late check-out fees (§5.5) and add-ons paid at the desk are shown beside the statement for reference, never in it.
+- This is not the dashboard's **room revenue**, which spreads each night over the period it falls in: a stay from 30/11 to 02/12 is 1 night of room revenue in November and 1 in December, but recognised in full on 02/12.
+
 ## 6. Cancellation policy
 
 ### 6.1 Set by the partner
@@ -293,3 +311,4 @@ Without this, a hotel that sold rooms it does not have could turn a guest away a
 | 2026-11-29 | Disputes: a 5-working-day deadline to decide, shown to both sides and on the manager overview; points earned only on money not refunded, taken back in proportion when a dispute refunds a completed stay (§7.4) |
 | 2026-11-29 | Disputes take evidence files from both sides (private, SHA-256), a manager can ask one side for more within 48 hours, and desk lookups count only before the no-show, by visit (§7.4) |
 | 2026-11-28 | Refund rejection reasons fixed to the BR-20 list (`DUPLICATE`, `FRAUD_SUSPECTED`) with details (§7.3). Disputes (§7.4): the customer reports a hotel's fault, the booking is not settled meanwhile, a platform manager decides; for the customer the refund comes from the hotel wallet (pending first, then available, possibly below zero) and a compliance case is opened |
+| 2026-12-01 | Revenue statement (§5.6): each booking recognised once, in full, on its first outcome (commission at check-out or no-show, or the cancellation that left the hotel a fee); a dispute refund decided later is an adjustment of the period of the decision, past periods never change; net = paid − refunded − commission + adjustments, checked against the hotel wallet. A reporting rule: no money moves differently |

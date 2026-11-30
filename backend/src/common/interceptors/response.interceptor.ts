@@ -21,11 +21,13 @@ export class ResponseInterceptor implements NestInterceptor {
         // File downloads (e.g. an Excel export) are sent as they are.
         if (result instanceof StreamableFile) return result;
         if (result instanceof Paginated) {
+          // `instanceof` cannot know the type arguments: name them so `meta` is not `any`.
+          const page = result as Paginated<unknown>;
           return {
             success: true,
             message: 'OK',
-            data: result.items,
-            meta: result.meta,
+            data: page.items,
+            meta: page.meta,
           };
         }
         return { success: true, message: 'OK', data: result };

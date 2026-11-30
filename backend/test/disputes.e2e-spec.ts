@@ -327,10 +327,12 @@ describe('Booking disputes (e2e)', () => {
     const refused = await t.signIn('CUSTOMER', 'refused@mail.test');
     const a = await paidBooking(stayed.token, h.roomTypeId);
     const b = await paidBooking(refused.token, h2.roomTypeId);
-    await shift(a.id, 32); // both check out today, never checked in
-    await shift(b.id, 32);
+    // Both checked out yesterday, never checked in, and were marked at yesterday's check-out time: a mark at today's
+    // 12:00 would sit after the decision in the timeline whenever the test runs in the morning.
+    await shift(a.id, 33);
+    await shift(b.id, 33);
     expect(
-      await t.app.get(NoShowService).markDue(vietnamDateTime(day(0), '12:00')),
+      await t.app.get(NoShowService).markDue(vietnamDateTime(day(-1), '12:00')),
     ).toBe(2);
     const opened = async (token: string, bookingId: string) => {
       await dispute(token, bookingId, {

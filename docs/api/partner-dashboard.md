@@ -1,6 +1,6 @@
 # API: Partner dashboard *(Draft)*
 
-> Status **BE Done**: proposed by FE (2026-10-22), revised by BE against the booking data model (2026-10-28), built; FE wired the first release (2026-11-03); §4.7 built 2026-11-12. Built **before** the hotel operations phase, ahead of the rest of [phase 6](../phases/phase-6-reporting-admin.md) (decision PD8). FE screen: `partner/dashboard` (later also `staff/dashboard`). Rules for every API (envelope, errors, dates, money): [api-guide.md](../api-guide.md). URL rules: [CONVENTIONS.md §1](../../backend/docs/CONVENTIONS.md#1-api-url-naming). Money rules behind the figures: [money-rules.md](../money-rules.md).
+> Status **BE Done**: proposed by FE (2026-10-22), revised by BE against the booking data model (2026-10-28), built; FE wired the first release (2026-11-03); §4.7 built 2026-11-12; §4.9–§4.10 (revenue statement) built 2026-12-01. Built **before** the hotel operations phase, ahead of the rest of [phase 6](../phases/phase-6-reporting-admin.md) (decision PD8). FE screen: `partner/dashboard` (later also `staff/dashboard`). Rules for every API (envelope, errors, dates, money): [api-guide.md](../api-guide.md). URL rules: [CONVENTIONS.md §1](../../backend/docs/CONVENTIONS.md#1-api-url-naming). Money rules behind the figures: [money-rules.md](../money-rules.md).
 >
 > Uses the booking data (`booking`, `room_calendars`, `invoice`, `wallet_transaction`, `audit_log`). Check-in / check-out figures come from the hotel operations phase; figures that need reviews (loyalty phase) are `0` until it exists; the response shapes do not change when they arrive.
 
@@ -105,6 +105,8 @@ The commission is never recomputed from the partner's current rate: the rate is 
 | GET | `/hotels/:hotelId/stats/occupancy-forecast` | member | `days?` (default 30, 7–90) | `OccupancyForecast` |
 | GET | `/hotels/:hotelId/stats/breakdown` | owner | `from?`, `to?` | `HotelStatsBreakdown` |
 | GET | `/hotels/:hotelId/stats/export` | owner | `from?`, `to?` | `.xlsx` file (no envelope) |
+| GET | `/hotels/:hotelId/revenue` | owner | `from?`, `to?`, `granularity?` | `HotelRevenue` |
+| GET | `/hotels/:hotelId/revenue/bookings` | owner | `from?`, `to?`, `scope?`, `recognitionType?`, `settlement?`, `search?`, `sort?`, `page?`, `pageSize?` | `RevenueLine[]`, `meta.totals`: `RevenueTotals` |
 
 Errors: `HOTEL_NOT_FOUND` (not the caller's hotel), `FORBIDDEN` (staff on an owner-only endpoint), `VALIDATION_ERROR` (bad dates, range too large, `granularity` / `days` / `arrivalsLimit` out of range). **No new error codes.**
 
@@ -336,8 +338,71 @@ Every figure comes from `overview`, `series` and `breakdown` computed for the sa
 | **Theo loại phòng** | `breakdown.byRoomType` with a total line (Loại phòng · Số phòng · Đêm đã bán · Đêm có thể bán · Công suất (%) · Doanh thu phòng · ADR), then three small tables Số đơn · Tỷ lệ (%) by source, current status and payment method. |
 | **Danh sách đơn** | The bookings counted in `bookingsCreated` (paid, created in the period, cancelled later included), oldest first: Mã đơn · Ngày đặt · Tên khách · SĐT liên hệ · Loại phòng (`2× Deluxe, 1× Suite`) · Số phòng (over every type) · Nhận phòng · Trả phòng · Số đêm · Số khách · Trạng thái đơn · Trạng thái thanh toán · Phương thức · Nguồn · Tổng tiền · Hoa hồng · Hoàn tiền · Thực nhận của đơn · Ngày huỷ. Commission, refunds and net come from the hotel wallet rows of the booking (all dates), never recomputed. |
 | **Giao dịch ví** | Every hotel wallet movement created in the period, oldest first (payouts and settlements included): Thời gian · Loại giao dịch · Mã đơn · Mô tả · Số tiền (±) · Số dư sau; then **Tổng thực nhận** = sum of the payment, commission, refund and adjustment rows, equal to `overview.cash.netEarnings`. |
+| **Sao kê doanh thu** | `GET /revenue` of the period (§4.9): the steps from room revenue to the net with the previous period and the change, the effective commission rate; then small tables by recognition type, by where the money is, the upcoming bookings, the front-desk amounts, and the reconciliation with the ledger. |
+| **Dòng sao kê** | Every statement line of the period (§4.10), oldest first: Mã đơn · Tên khách · Loại phòng · Nhận phòng · Trả phòng · Loại ghi nhận · Ngày ghi nhận · Hoa hồng (%) · Tiền phòng · Dịch vụ thêm · Doanh thu gộp · Giảm giá KS · Giảm giá StayReco · Điểm · Khách trả · Đã hoàn · Hoa hồng · Thực nhận · Trạng thái tiền · Phí trả muộn (tại quầy) · Dịch vụ tại quầy. |
 
-Not in the file: the late check-out fee (paid at the front desk, never through StayReco, money-rules §5.5) and the hotel's own costs, so it is a report of the revenue through StayReco, not a profit and loss statement.
+Not in the figures: the late check-out fee and add-ons paid at the front desk (never through StayReco, money-rules §5.5; the statement sheets show them apart, for reference) and the hotel's own costs, so it is a report of the revenue through StayReco, not a profit and loss statement.
+
+### 4.9 `GET /hotels/:hotelId/revenue`
+
+The revenue statement, asked for by FE on 2026-11-30: from room revenue down to what the hotel nets, booking by booking, and which part can be withdrawn already. Owner only (`owner-view`, also while suspended), same `from?`/`to?` as `overview`, `granularity?` as `series`. The recognition rule is money-rules §5.6:
+
+| Outcome | `recognitionType` | `recognizedOn` (Vietnam date) | Commission |
+|---|---|---|---|
+| Checked out | `STAY` | when the commission was charged at check-out | yes |
+| No-show | `NO_SHOW` | when the commission was charged at the no-show | yes |
+| Cancelled, the hotel keeps money | `CANCELLATION_FEE` | `cancelled_at` (the cancellation, or the partner's approval of a partial refund) | no |
+| Cancelled, all refunded | not recognised | | |
+| `CONFIRMED`, `CHECKED_IN` | `upcoming` | | expected |
+
+The first outcome decides and is never reclassified (a no-show won in a dispute stays a `NO_SHOW`). A dispute refund decided **after** the recognition is an adjustment of the period of the decision; one decided before or at it (during the stay, or the "no room" refund that cancels the booking) is part of the booking's `refunded`. Past periods never change.
+
+Money of a booking, all from what was fixed on it and the hotel wallet:
+
+| Field | Definition | Source |
+|---|---|---|
+| `roomRevenue` | Nightly prices × rooms | `booking_item.subtotal` |
+| `addOnRevenue` | Add-ons paid with the booking | `invoice.subtotal` − rooms |
+| `grossRevenue` | rooms + add-ons | `invoice.subtotal` |
+| `hotelDiscount` / `platformDiscount` | The discount of the booking's campaign: the platform's when the campaign has no hotel, the hotel's otherwise | `BOOKING_DISCOUNT_APPLIED` amount |
+| `pointsRedeemed` | The rest of `invoice.discount_amount` | |
+| `amountPaid` | gross − discounts − points | `invoice.total_amount` |
+| `refunded` | Refunds before or at the recognition | `REFUND` rows of the hotel wallet |
+| `commission` | Charged | `COMMISSION` row of the hotel wallet |
+| `netRevenue` | paid − refunded − commission | |
+
+Response `HotelRevenue`:
+
+- `statement`: each field of the table above summed over the period's lines, plus `adjustments` (negative) and `effectiveCommissionRate` (commission / amountPaid × 100), each a `Metric` / `RateMetric` against the previous period. `netRevenue` = `amountPaid` − `refunded` − `commission` + `adjustments`.
+- `byRecognitionType`: `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, adding up to the statement without the adjustments.
+- `upcoming`: paid bookings not recognised yet, whatever the period: `amountPaid`, `refunded` (a dispute during the stay), `expectedCommission` (the check-out formula, money-rules §5.4), `expectedNetRevenue`, and `refundPending` (cancellations waiting for the hotel, with the refund they ask for).
+- `settlement`: the period's recognised bookings by where their money is: `settled` (the `SETTLEMENT` pair exists), `holding` (with `nextSettlementAt`, the earliest; the job runs every hour), `disputeHold` (an open dispute), `nothingToSettle` (the booking holds nothing in the hotel wallet any more: a dispute gave it back). Amounts are the lines' `netRevenue`.
+- `reconciliation`: `statementNet`, `ledgerNet` (the same bookings and adjustments summed from the hotel wallet rows counted in `netEarnings`), `difference`. Not 0 → a bug, never rounded away.
+- `frontDesk`: late check-out fees collected (after a reduction by staff) and add-ons paid at the desk: count of bookings and amount, for reference only.
+- `granularity` and `series`: every bucket of the period with `bookings`, `grossRevenue`, `refunded`, `commission`, `adjustments`, `netRevenue`; they add up to the statement.
+- `pricesIncludeVat: true`: every amount includes VAT (BR-05).
+
+Name it apart from `overview.performance.roomRevenue` on the screen ("Doanh thu phòng" spreads nights over periods; "Doanh thu ghi nhận" here does not).
+
+### 4.10 `GET /hotels/:hotelId/revenue/bookings`
+
+The lines behind §4.9, for the owner to check them one by one. Owner only.
+
+| Query | Values |
+|---|---|
+| `from`, `to` | as §4.9, on `recognizedOn` |
+| `scope` | `RECOGNIZED` (default) or `UPCOMING` (ignores the period) |
+| `recognitionType` | `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, `ADJUSTMENT`; may be repeated |
+| `settlement` | `HOLDING`, `SETTLED`, `DISPUTE_HOLD`; may be repeated |
+| `search` | the booking code or the guest name, Vietnamese marks ignored |
+| `sort` | `recognizedOn-desc` (default; on `UPCOMING`, the soonest check-out first), `netRevenue-desc`, `amountPaid-desc` |
+| `page`, `pageSize` | api-guide §5 |
+
+`RevenueLine`: `booking` (`id`, `code`, `status`), `guestName`, `roomTypes`, `checkInDate`, `checkOutDate`, `recognitionType` and `recognizedOn` (null on `UPCOMING`), `commissionRate` (fixed at booking), the money fields of §4.9, `settlement` (`status`, `settledAt`, `expectedSettledAt` for `HOLDING`, `disputeId` for `DISPUTE_HOLD`; null on upcoming and adjustment lines and when nothing is left to settle), `adjusts` (an `ADJUSTMENT` line only: `recognitionType`, `recognizedOn`, `disputeId` of what it corrects) and `frontDesk` (`lateCheckoutFee`, `addOns`, for reference). An `ADJUSTMENT` line has 0 in every field but `refunded` (the refund) and `netRevenue` (its negative). On `UPCOMING`, `commission` and `netRevenue` are expected.
+
+`meta.totals` (`RevenueTotals`) sums the money fields over **every** matching line, not only the page.
+
+Example: 2 nights × 1,500,000 + breakfast 400,000 paid in advance; the hotel's 10 % off the rooms (−300,000) and 50,000 of points: the customer pays 3,050,000; rate 10 %: commission 305,000 (prepaid add-ons pay commission too); net 2,745,000.
 
 ## 5. Shared types (in `packages/shared`, before the backend code)
 
@@ -345,6 +410,8 @@ Not in the file: the late check-out fee (paid at the front desk, never through S
 |---|---|
 | `src/schemas/stats.ts` | `statsRangeQuerySchema` (`from` + `to` together, 366-day limit), `statsSeriesQuerySchema` (+ `granularity`, bucket limit per granularity), `occupancyForecastQuerySchema` (`days` 7–90, default 30), `todayStatsQuerySchema` (`arrivalsLimit` 1–20, default 5), `STATS_GRANULARITIES`, `STATS_LIMITS`, and the helpers `defaultGranularity(from, to)` and `statsBucketCount(from, to, granularity)` |
 | `src/responses/stats.ts` | `Metric`, `RateMetric`, `StatsPeriod`, `RoomTypeBreakdown`, `HotelStatsBreakdown` (+ `BOOKING_SOURCES`, `CREATED_BOOKING_STATUSES`), `ActionItem` (a union on `type`, so each type has typed `params`; + `ACTION_ITEM_TYPES`, `ACTION_ITEM_SEVERITIES`, `SETUP_STEPS`), `ActionItemList`, `TodayArrival`, `HotelTodayStats`, `HotelStatsOverview`, `StatsSeriesPoint`, `HotelStatsSeries`, `OccupancyForecastDay`, `OccupancyForecast`, `PortfolioHotel`, `PartnerPortfolio`, all registered in `responseSchemas` for Swagger |
+| `src/schemas/revenue.ts` | `hotelRevenueQuerySchema` (= `statsSeriesQuerySchema`), `hotelRevenueLineQuerySchema`, `RECOGNITION_TYPES`, `REVENUE_LINE_TYPES`, `SETTLEMENT_STATUSES`, `REVENUE_SCOPES`, `REVENUE_LINE_SORTS` |
+| `src/responses/revenue.ts` | `HotelRevenue`, `RevenueStatement`, `RevenueByType`, `RevenueSeriesPoint`, `RevenueLine`, `RevenueTotals` |
 
 ## 6. Backend notes
 
@@ -374,6 +441,7 @@ Changes from FE's draft (2026-10-22), because of the booking data model: booking
 
 | Date | Who | Change |
 |---|---|---|
+| 2026-12-01 | BE | Revenue statement built from FE's request of 2026-11-30 (§4.9, §4.10, money-rules §5.6), with these changes: the recognition date of a stay and a no-show is when its commission was charged (there is no check-out column); dispute refunds are `REFUND` rows, so an adjustment is a dispute refund decided after the recognition, and the first outcome is never reclassified; discount and points split by the `BOOKING_DISCOUNT_APPLIED` amount; `settlement.nothingToSettle` added; `upcoming` holds every `CONFIRMED` / `CHECKED_IN` booking (overdue ones included); `pointsCompensation` waits for M4; two sheets added to `stats/export` |
 | 2026-11-12 | BE | `GET /me/hotels/stats` built (§4.7): every hotel of the partner with the figures of its own overview and its action items by severity; totals with occupancy from the summed room nights; e2e checks each hotel against its overview |
 | 2026-11-09 | BE | `stats/export` built (§4.8): five-sheet workbook with the figures of `overview`, `series` and `breakdown`, the bookings created in the period and the wallet movements; downloads are sent without the envelope (api-guide §4) |
 | 2026-11-06 | BE | `stats/breakdown` built (§4.6): room types with the §3 figures adding up to `overview`, bookings created by source, current status and payment method with `sharePercent`; no new index (the dashboard indexes cover it) |

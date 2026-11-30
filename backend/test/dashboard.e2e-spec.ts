@@ -769,6 +769,8 @@ describe('Partner dashboard (e2e)', () => {
         'Theo loại phòng',
         'Danh sách đơn',
         'Giao dịch ví',
+        'Sao kê doanh thu',
+        'Dòng sao kê',
       ]);
       /** Values of a sheet's row, from column 1. */
       const row = (sheet: string, n: number) =>
