@@ -253,7 +253,9 @@ describe('Booking emails (e2e)', () => {
     expect(approval.text).toContain(
       '2.000.000 ₫ đã được cộng vào ví StayReco của bạn.',
     );
-    expect(rejection.text).toContain('Lý do: Đơn đã được hoàn hoặc yêu cầu bị trùng: Trùng yêu cầu SR-1 đã duyệt');
+    expect(rejection.text).toContain(
+      'Lý do: Đơn đã được hoàn hoặc yêu cầu bị trùng: Trùng yêu cầu SR-1 đã duyệt',
+    );
   });
 
   it('tells the customer and the owner about an automatic approval', async () => {
