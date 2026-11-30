@@ -5,6 +5,7 @@ export * from './errors';
 export * from './http';
 export * from './responses/add-on';
 export * from './responses/assistant';
+export * from './assistant-starters';
 export * from './responses/auth';
 export * from './responses/admin';
 export * from './responses/ai';

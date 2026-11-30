@@ -3,13 +3,13 @@ import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextIn
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ASSISTANT_MESSAGE_MAX, type AssistantReply, type Conversation } from '@stayreco/shared';
+import { ASSISTANT_MESSAGE_MAX, assistantStarters, type AssistantReply, type Conversation } from '@stayreco/shared';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { AssistantAvatar, MessageRow, STARTERS, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
+import { AssistantAvatar, MessageRow, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
 import { useVoiceInput } from '@/features/assistant/use-voice-input';
 import { Sheet } from '@/features/staff/ui';
 import {
@@ -22,6 +22,7 @@ import {
   sendMessage,
   startConversation,
 } from '@/services/assistant.service';
+import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
 
 const keys = {
@@ -80,6 +81,9 @@ export default function AssistantScreen() {
   }, []);
 
   const conversations = useQuery({ queryKey: keys.list, queryFn: getConversations, enabled: isCustomer, staleTime: 30_000 });
+  // Câu mở đầu dựa trên gợi ý của khách (cùng cache với trang chủ); mặc định khi chưa tải xong.
+  const recommendations = useQuery({ ...recommendationsQuery({ limit: 4 }, true), enabled: isCustomer });
+  const starters = assistantStarters(recommendations.data);
   const candidateId = chosenId !== undefined ? chosenId : (conversations.data?.[0]?.id ?? null);
   const conversation = useQuery({
     queryKey: keys.one(candidateId ?? ''),
@@ -247,7 +251,7 @@ export default function AssistantScreen() {
               </Text>
             </View>
             <View className="w-full gap-2">
-              {STARTERS.map((text) => (
+              {starters.map((text) => (
                 <Pressable
                   key={text}
                   accessibilityRole="button"
@@ -263,8 +267,9 @@ export default function AssistantScreen() {
             </View>
           </View>
         )}
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <MessageRow
+            onReply={i === messages.length - 1 && !send.isPending ? sendText : undefined}
             key={m.id}
             message={m}
             dates={dates}

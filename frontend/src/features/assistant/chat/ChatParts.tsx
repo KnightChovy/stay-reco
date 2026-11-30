@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import {
   ASSISTANT_MESSAGE_MAX,
+  assistantStarters,
   type AssistantHotel,
   type AssistantMessage,
   type BookingProposal,
@@ -38,6 +39,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { formatDate, formatDateTime, formatMoney } from "@/features/stays/lib/format";
 import { useBooking } from "@/features/booking/api/booking-queries";
 import { useMyWallet, usePayWithWallet } from "@/features/account/api/rewards-queries";
+import { useRecommendations } from "@/features/recommendations/api/recommendation-queries";
 import { StaySearchBar } from "@/features/stays/components/StaySearchBar";
 import { StyleBadges } from "@/features/stays/components/StyleBadges";
 import { ChatMarkdown } from "../lib/chat-markdown";
@@ -713,9 +715,16 @@ export function TypingBubble({ status }: { status?: string | null }) {
 
 export const STARTER_KEYS = ["daNangWeekend", "matchTaste", "beachPool", "haNoiBooking"] as const;
 
-/** What an empty conversation shows: who the assistant is, what it can do, and a few ways to start. */
+/**
+ * What an empty conversation shows: who the assistant is, what it can do, and a few ways to start, built from the
+ * customer's recommendations (the same cached list as the home page), topped up with the translated defaults.
+ */
 export function ChatWelcome({ name, onPick }: { name?: string; onPick: (text: string) => void }) {
-  const { t } = useTranslation("assistant");
+  const { t, i18n } = useTranslation("assistant");
+  const recommendations = useRecommendations({ limit: 4 });
+  const defaults = STARTER_KEYS.map((key) => t(`welcome.starters.${key}`));
+  // The personal lines are Vietnamese: in another language only the translated defaults are offered.
+  const starters = assistantStarters(i18n.language.startsWith("vi") ? recommendations.data : null, { defaults });
   return (
     <div className="flex flex-col items-center gap-4 py-6 text-center">
       <AssistantAvatar className="size-14 [&>img]:size-10" />
@@ -726,7 +735,7 @@ export function ChatWelcome({ name, onPick }: { name?: string; onPick: (text: st
         </p>
       </div>
       <div className="flex w-full flex-col gap-2">
-        {STARTER_KEYS.map((key) => t(`welcome.starters.${key}`)).map((text) => (
+        {starters.map((text) => (
           <button
             key={text}
             type="button"
