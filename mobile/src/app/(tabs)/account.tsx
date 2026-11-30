@@ -394,7 +394,7 @@ export default function AccountScreen() {
           accessibilityState={{ disabled: signingOut }}
           disabled={signingOut}
           onPress={signOut}
-          className="min-h-[52px] flex-row items-center justify-center gap-2 rounded-md bg-secondary-fixed" style={signingOut && { opacity: 0.5 }}
+          className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-md bg-secondary-fixed" style={signingOut && { opacity: 0.5 }}
         >
           <Icon name="logout" size={18} color={colors.secondary} />
           <Text variant="label" weight="bold" color={colors.secondary}>

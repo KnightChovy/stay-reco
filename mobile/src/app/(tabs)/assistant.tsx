@@ -308,7 +308,7 @@ export default function AssistantScreen() {
           placeholder={voice.listening ? 'Đang nghe, bạn nói đi...' : 'Nhắn cho trợ lý...'}
           placeholderTextColor={colors.outline}
           accessibilityLabel="Tin nhắn cho trợ lý"
-          className="max-h-28 flex-1 py-2.5 font-be-regular text-[15px] text-on-surface"
+          className="max-h-28 flex-1 py-2.5 font-be-regular text-[14px] text-on-surface"
         />
         <Pressable
           accessibilityRole="button"
