@@ -27,8 +27,9 @@
     "eyebrow": "Top destinations",
     "title": "Explore by destination",
     "subtitle": "Places with a network of boutique stays and culturally rich service.",
-    "count": "{{count}}+ boutique stays",
-    "explore": "See hotels →"
+    "count": "{{count}} stays",
+    "explore": "See hotels →",
+    "from": "from {{price}} / night"
   },
   "trust": {
     "eyebrow": "Our commitments",

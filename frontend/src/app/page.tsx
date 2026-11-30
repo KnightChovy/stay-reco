@@ -5,6 +5,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import HotelCard from '@/components/common/card/HotelCard';
 import DestinationCard from '@/components/common/card/DestinationCard';
+import { useDestinations } from '@/features/stays/api/stays-queries';
 import { useBlogPosts } from '@/features/blog/blog-queries';
 import { toArticleCard } from '@/features/blog/to-article-card';
 import ArticleCard from '@/components/common/card/ArticleCard';
@@ -25,6 +26,8 @@ const FEATURED_STAYS = {
   sort: 'recommended' as const,
 };
 
+const DESTINATION_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
+
 export default function HomePage() {
   const { t } = useTranslation('home');
   const { data: featuredData, isLoading: featuredLoading, error: featuredError, refetch: refetchFeatured } =
@@ -36,33 +39,16 @@ export default function HomePage() {
     `/hotels/${hotelId}?checkIn=${FEATURED_STAYS.checkIn}&checkOut=${FEATURED_STAYS.checkOut}&guests=2&rooms=1`;
 
 
-  // Fixed list until the backend serves `GET /destinations`; no hotel counts, since they would be made up.
-  const destinations = [
-    {
-      name: 'Hội An',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAsiNPMoR80a471Yprz9VZm8dWikwo5riP15btQ6MV0P-HYp9ZIqLT5SuGAzJPDQ_c-DBH1zJ9mRckeYXHHsXpQfrd8EyhqzD2-J1kc9xqODOMJs9XHhwnqZk7phj0SObVWzHXhV81SHb5IqHiqjxbEdsqA3GRKzT5of_JsHY0n19frLX5HIo7GIJvjTBsKha1EEgXNMT2HTIXVJ8aiB75ppqFkrUNHCgqCuDxbHqSe3pznv7LEWJTK',
-      countText: t('destinations.explore'),
-      href: `/search?destination=${encodeURIComponent('Hội An')}`,
-    },
-    {
-      name: 'Đà Lạt',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDQJJI3prPOAY-_on21KHQ8vwpEZEq529kN0Q4BMs9C3_Y8nqlgs2REq8l8_Dszj-oK8RxqWDtmUd7oF5C2zWkayEpQm3Wm71mekprEsxJAnTWQicloD1nyzuFQ1rWXVc1PA60tYY8JpiDrHEUFjmBvd5dXJz9LhFPBpJVyEs6IStqidRaOwjetbRRMz6DfSFfybAASCWBAcKodqOJjvlIZB5DFDes1d6MVW-FYU2B113Hmx71eH_U6',
-      countText: t('destinations.explore'),
-      href: `/search?destination=${encodeURIComponent('Đà Lạt')}`,
-    },
-    {
-      name: 'Phú Quốc',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA4XhdLh0CuG_TSo4zX2jjwnskgidplTzgcvX4_z38uO04Ev9LyHQUOklP_--sH_pjyjnODhlBAGQtvgW8Ro8jQQHqFz3_FJUjigdM0_0WD6YzLixfwS0zZAB7uJwT72mYpbgPbB7x1Y-LLblOktBu-5SAg3TCIPKdMi3zleWmgZ3da_q4s1LZhVEg7-8A_0zLFn44y-XBRY_tTKX-L-hDwEwHcX1DND-U-6hc6ojzeD01xKYoXhtmZ',
-      countText: t('destinations.explore'),
-      href: `/search?destination=${encodeURIComponent('Phú Quốc')}`,
-    },
-    {
-      name: 'Ninh Bình',
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBq_dh6uInEnJdBqblYzP09L3o0LSR_Ys-nNYyOL5TvkKC-xzzMjumnkifQuOmxTipnmtabnuSi8axc-7tytfAgej_ZhDUx0OrzwmX90VLcaoQV9WQj2ET9mpNWApHGNbSLU_t4XNzvKJSOYl1_J-rmS5BgSo3TGzJJFcsULm7eUHiuHH6WDSeJpC1Ux7ynZqpWSXGM4KrQ2b9rTE0KhyTlit7ZEAn31j_QdpPobwbhyGyKnHTfJFsk',
-      countText: t('destinations.explore'),
-      href: `/search?destination=${encodeURIComponent('Ninh Bình')}`,
-    },
-  ];
+  const { data: destinationList } = useDestinations(4);
+  const destinations = (destinationList ?? []).map((d) => ({
+    name: d.city,
+    image: d.coverImageUrl ?? DESTINATION_FALLBACK_IMAGE,
+    countText: [
+      t('destinations.count', { count: d.hotelCount }),
+      d.fromPricePerNight != null ? t('destinations.from', { price: formatMoney(d.fromPricePerNight) }) : null,
+    ].filter(Boolean).join(' · '),
+    href: `/search?destination=${encodeURIComponent(d.city)}`,
+  }));
 
   const { data: latestBlog } = useBlogPosts({ pageSize: 3 });
   const blogArticles = (latestBlog?.posts ?? []).map((post) => toArticleCard(post));
@@ -216,8 +202,8 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {destinations.map((dest, idx) => (
-                <DestinationCard key={idx} {...dest} />
+              {destinations.map((dest) => (
+                <DestinationCard key={dest.name} {...dest} />
               ))}
             </div>
           </div>

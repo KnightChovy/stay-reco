@@ -74,3 +74,11 @@ export function useRoomTypeListing(roomTypeId: string | undefined, query: StayQu
 export function useAmenities() {
   return useQuery({ queryKey: staysKeys.amenities, queryFn: staysService.getAmenities, staleTime: Infinity });
 }
+
+export function useDestinations(limit = 4) {
+  return useQuery({
+    queryKey: [...staysKeys.all, "destinations", limit] as const,
+    queryFn: () => staysService.getDestinations(limit),
+    staleTime: 5 * 60_000,
+  });
+}

@@ -26,8 +26,9 @@
     "eyebrow": "Địa danh tiêu biểu",
     "title": "Khám phá theo điểm đến",
     "subtitle": "Những vùng đất có mạng lưới chỗ nghỉ boutique và dịch vụ giàu bản sắc văn hóa.",
-    "count": "{{count}}+ chỗ nghỉ boutique",
-    "explore": "Xem khách sạn →"
+    "count": "{{count}} chỗ nghỉ",
+    "explore": "Xem khách sạn →",
+    "from": "từ {{price}} / đêm"
   },
   "trust": {
     "eyebrow": "Cam kết dịch vụ",
