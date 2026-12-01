@@ -27,6 +27,8 @@ import {
   toCalendarDate,
   todayInVietnam,
 } from '../../common/http/calendar-date';
+import { escapeLike } from '../../common/db/like';
+import { bookingIdsByPhone, phoneQuery } from '../../common/db/phone';
 import { Paginated } from '../../common/http/api-response';
 import { pageArgs } from '../../common/http/pagination';
 import {
@@ -497,8 +499,25 @@ export class DisputesService {
 
   /** The platform's queue: OPEN by default, oldest first; decided ones newest first. */
   async list(query: DisputeListQuery): Promise<Paginated<BookingDispute>> {
+    // `search`: the booking code, the guest name, or a phone number (contact or account phone, digits only).
+    const search = query.search && escapeLike(query.search);
+    const phone = phoneQuery(query.search);
+    const byPhone = phone ? await bookingIdsByPhone(this.prisma, phone) : [];
     const where = {
       status: query.status,
+      booking: search
+        ? {
+            OR: [
+              {
+                invoice: {
+                  invoiceNumber: { contains: search, mode: 'insensitive' },
+                },
+              },
+              { guestName: { contains: search, mode: 'insensitive' } },
+              ...(byPhone.length ? [{ bookingId: { in: byPhone } }] : []),
+            ],
+          }
+        : undefined,
     } satisfies Prisma.BookingDisputeWhereInput;
     const [rows, total] = await Promise.all([
       this.prisma.bookingDispute.findMany({

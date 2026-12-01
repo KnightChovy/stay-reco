@@ -12,6 +12,7 @@ import {
   WEBHOOK_SILENCE_DAYS,
 } from '@stayreco/shared';
 import { escapeLike } from '../../common/db/like';
+import { phoneMatches, phoneQuery } from '../../common/db/phone';
 import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
 import {
@@ -355,8 +356,15 @@ export class AdminPaymentsService {
     }
     if (query.search) {
       const pattern = `%${escapeLike(query.search)}%`;
+      // A customer calling support gives a phone number: the booking's contact phone or their account phone.
+      const phone = phoneQuery(query.search);
+      const byPhone = phone
+        ? Prisma.sql` OR ${phoneMatches('b.contact_phone', phone)} OR EXISTS (
+            SELECT 1 FROM user_account ua
+            WHERE ua.user_account_id = b.customer_id AND ${phoneMatches('ua.phone', phone)})`
+        : Prisma.empty;
       filters.push(
-        Prisma.sql`(i.invoice_number ILIKE ${pattern} OR i.vnpay_txn_ref ILIKE ${pattern})`,
+        Prisma.sql`(i.invoice_number ILIKE ${pattern} OR i.vnpay_txn_ref ILIKE ${pattern}${byPhone})`,
       );
     }
     if (query.mismatch === 'true') filters.push(MISMATCH);

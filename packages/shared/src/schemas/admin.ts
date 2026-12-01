@@ -6,7 +6,10 @@ import { dateSchema, daysBetween, hasAtMost2Decimals, isCalendarDate, listQueryS
 
 export const ADMIN_USER_SORTS = ['created-desc', 'created-asc', 'name-asc'] as const;
 
-/** `GET /admin/users`: `search` matches the name or the email; `role` and `status` may be repeated. */
+/**
+ * `GET /admin/users`: `search` matches the name, the email or the phone (digits only, from 4 digits, `+84` = `0`);
+ * `role` and `status` may be repeated.
+ */
 export const adminUserListQuerySchema = listQuerySchema.extend({
   role: repeatedQuery(z.enum(Role)).optional(),
   status: repeatedQuery(z.enum(AccountStatus)).optional(),
@@ -117,7 +120,8 @@ const periodRange = (v: { from?: string; to?: string }, ctx: z.RefinementCtx) =>
 
 /**
  * `GET /admin/transactions` (UC79, SRS 3.16.5): one row per invoice, period on its creation (default the last 30 days);
- * `search` matches the booking code or the SePay transaction id; `mismatch=true` keeps the invoices whose confirmed
+ * `search` matches the booking code, the SePay transaction id or the customer's phone (the booking's contact phone or
+ * the account phone, digits only, from 4 digits); `mismatch=true` keeps the invoices whose confirmed
  * amount differs from the expected one.
  */
 export const adminTransactionListQuerySchema = listQuerySchema

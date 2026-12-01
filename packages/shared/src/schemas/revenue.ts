@@ -30,7 +30,10 @@ export type RevenueLineSort = (typeof REVENUE_LINE_SORTS)[number];
 export const hotelRevenueQuerySchema = statsSeriesQuerySchema;
 export type HotelRevenueQuery = z.infer<typeof hotelRevenueQuerySchema>;
 
-/** `GET /hotels/:hotelId/revenue/bookings`: the statement lines, filtered, sorted and paged. */
+/**
+ * `GET /hotels/:hotelId/revenue/bookings`: the statement lines, filtered, sorted and paged. `search` matches the
+ * guest name, the booking code or a phone number (contact or account phone, digits only, from 4 digits).
+ */
 export const hotelRevenueLineQuerySchema = listQuerySchema
   .omit({ sort: true })
   .extend({

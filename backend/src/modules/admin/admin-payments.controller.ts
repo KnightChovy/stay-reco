@@ -60,7 +60,7 @@ export class AdminPaymentsController {
 
   @ApiOperation({
     summary: 'Payments and refunds, one row per booking invoice',
-    description: `Period on the invoice's creation. \`status\` (payment status) and \`method\` may be repeated; \`search\` matches the booking code or the SePay transaction id; \`mismatch=true\` keeps the invoices whose confirmed amount differs from the expected one. ${PERIOD}`,
+    description: `Period on the invoice's creation. \`status\` (payment status) and \`method\` may be repeated; \`search\` matches the booking code, the SePay transaction id or the customer's phone (contact or account phone, digits only, from 4 digits); \`mismatch=true\` keeps the invoices whose confirmed amount differs from the expected one. ${PERIOD}`,
   })
   @ApiPage(adminTransactionResponseSchema)
   @Get('transactions')

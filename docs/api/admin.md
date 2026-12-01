@@ -36,7 +36,7 @@ UC77, SRS 3.16.1. Each block links to its list.
 
 UC82, SRS 3.16.2–3.16.3, decision M9.
 
-- **List**: `search` matches the name or email; `role` and `status` may be repeated; `sort`: `created-desc` (default), `created-asc`, `name-asc`. `organization` is the partner's company for a partner, the hotel for a staff member, `null` otherwise.
+- **List**: `search` matches the name, the email or the phone (account phone or a partner's contact phone, compared on digits from 4 digits, `+84` = `0`); `role` and `status` may be repeated; `sort`: `created-desc` (default), `created-asc`, `name-asc`. `organization` is the partner's company for a partner, the hotel for a staff member, `null` otherwise.
 - **Detail**: the summary, the role's details (partner: status, commission rate, hotels; staff: hotel, position, permissions), the number of signed-in devices, the 50 latest audit events done by or about the account, and for a partner its suspension requests.
 - **Suspend** (lock the account): `ACTIVE` or `INVITED` → `SUSPENDED`, every session revoked at once; the person cannot sign in (`AUTH_ACCOUNT_SUSPENDED`) and is emailed with the reason. Not for an admin account, the admin's own included (`403 FORBIDDEN`).
 - **Activate**: `SUSPENDED` → `ACTIVE` (an invited person who never set a password goes back to `INVITED`), emailed. Staff turned off by their hotel (`DEACTIVATED`) are the partner's to turn back on.
@@ -124,7 +124,7 @@ UC80, SRS 3.16.7, 3.16.9. Read-only: nothing can be changed or deleted.
 
 UC79, SRS 3.16.5–3.16.6. A transaction is the payment of a booking and its refunds: one invoice ([money-rules.md §5.1](../money-rules.md#51-model-lecturer-feedback)).
 
-- **List**: period on the invoice's creation; `status` is the invoice's payment status (repeatable), `method` the payment method; `search` matches the booking code or the SePay transaction id; `mismatch=true` keeps the invoices whose confirmed amount differs from the expected one. Newest first.
+- **List**: period on the invoice's creation; `status` is the invoice's payment status (repeatable), `method` the payment method; `search` matches the booking code, the SePay transaction id or the customer's phone (the booking's contact phone or the account phone, compared on digits from 4 digits); `mismatch=true` keeps the invoices whose confirmed amount differs from the expected one. Newest first.
 - **List**: period default the last 30 days, at most 366; `paidAt` is `null` while unpaid; `refunded` sums the refunds credited to the customer wallet.
 - **Detail**: the booking (code, hotel, customer, status), the expected amount (`invoice.totalAmount`) and the amount the payment confirmation reported (from the `BOOKING_CONFIRMED` event: the SePay transfer, or the customer wallet), with `mismatch` when they differ; the event history of the booking (details masked like the logs); and every wallet movement of the booking in every wallet (hotel, customer, platform), oldest first. Unknown invoice: `404 NOT_FOUND`.
 - Route order: `transactions/unmatched` and `transactions/export` are matched before `transactions/:invoiceId`.

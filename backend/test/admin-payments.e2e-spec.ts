@@ -268,6 +268,41 @@ describe('Admin transactions and payment settings (e2e)', () => {
     expect(
       codes(await get(`/transactions?${query}&search=SR-D`).expect(200)),
     ).toEqual(['SR-D']);
+    // Support finds a payment by the phone the customer reads out: the booking's contact phone or the account phone.
+    await t.prisma.booking.update({
+      where: { bookingId: ids['SR-C:booking'] },
+      data: { contactPhone: '+84 933 111 222' },
+    });
+    const customer = await t.prisma.userAccount.findUniqueOrThrow({
+      where: { email: 'khach@mail.test' },
+    });
+    await t.prisma.userAccount.update({
+      where: { userAccountId: customer.userAccountId },
+      data: { phone: '0977-888-999' },
+    });
+    try {
+      expect(
+        codes(
+          await get(`/transactions?${query}&search=0933111222`).expect(200),
+        ),
+      ).toEqual(['SR-C']);
+      expect(
+        codes(
+          await get(
+            `/transactions?${query}&search=${encodeURIComponent('+84 977 888 999')}`,
+          ).expect(200),
+        ).sort(),
+      ).toEqual(['SR-A', 'SR-B', 'SR-C', 'SR-D']);
+    } finally {
+      await t.prisma.booking.update({
+        where: { bookingId: ids['SR-C:booking'] },
+        data: { contactPhone: '0905123456' },
+      });
+      await t.prisma.userAccount.update({
+        where: { userAccountId: customer.userAccountId },
+        data: { phone: null },
+      });
+    }
     expect(
       (await get('/transactions?from=2026-09-01&to=2026-09-30').expect(200))
         .body.data,

@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { BookingSummary, HotelBookingsQuery } from '@stayreco/shared';
 import { escapeLike } from '../../common/db/like';
+import { bookingIdsByPhone, phoneQuery } from '../../common/db/phone';
 import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
 import { fromCalendarDate } from '../../common/http/calendar-date';
@@ -46,6 +47,12 @@ export class HotelBookingsService {
       });
     }
     const search = query.search && escapeLike(query.search);
+    // A guest at the desk reads out a phone number: the booking's contact phone or their account phone, this hotel's
+    // bookings only.
+    const phone = phoneQuery(query.search);
+    const byPhone = phone
+      ? await bookingIdsByPhone(this.prisma, phone, access.hotelId)
+      : [];
     // The change-request queue: waiting requests live in audit_log, not on the booking row.
     const pendingChanges =
       query.changeRequest &&
@@ -71,6 +78,7 @@ export class HotelBookingsService {
               },
             },
             { guestName: { contains: search, mode: 'insensitive' } },
+            ...(byPhone.length ? [{ bookingId: { in: byPhone } }] : []),
           ]
         : undefined,
     } satisfies Prisma.BookingWhereInput;

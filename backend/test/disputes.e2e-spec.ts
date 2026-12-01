@@ -220,6 +220,19 @@ describe('Booking disputes (e2e)', () => {
     expect(queue.body.data).toHaveLength(1);
     const id = queue.body.data[0].id as string;
     expect(queue.body.data[0].hotelResponse).toContain('đoàn khác');
+    // The manager finds the case by the phone the customer gives, typed any way.
+    const search = async (text: string) =>
+      (
+        (
+          await t
+            .api()
+            .get(`/api/v1/disputes?search=${encodeURIComponent(text)}`)
+            .set(auth(manager.token))
+            .expect(200)
+        ).body as { data: { id: string }[] }
+      ).data.map((d) => d.id);
+    expect(await search('+84 905 123 456')).toEqual([id]);
+    expect(await search('0999999999')).toEqual([]);
 
     // More than was paid is refused; the hotel cannot decide its own case.
     await resolve(manager.token, id, {

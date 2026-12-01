@@ -220,7 +220,8 @@ export const HOTEL_BOOKING_SORTS = ['check-in-asc', 'check-in-desc', 'created-de
 
 /**
  * `GET /hotels/:hotelId/bookings` (UC57). `status` and `paymentStatus` may be repeated; `search` matches the booking
- * code or the guest name. The refund queue is `?paymentStatus=REFUND_PENDING`.
+ * code, the guest name or a phone number: the booking's contact phone or the customer's account phone, digits only,
+ * from 4 digits, `+84` = `0`. The refund queue is `?paymentStatus=REFUND_PENDING`.
  */
 export const hotelBookingsQuerySchema = listQuerySchema
   .omit({ sort: true })
@@ -357,7 +358,10 @@ export const resolveDisputeSchema = z
   });
 export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
 
-/** `GET /disputes` (platform manager): `OPEN` by default, oldest first. */
+/**
+ * `GET /disputes` (platform manager): `OPEN` by default, oldest first. `search` matches the booking code, the guest
+ * name or a phone number (contact or account phone, digits only, from 4 digits).
+ */
 export const disputeListQuerySchema = listQuerySchema.extend({
   status: z.enum(DISPUTE_STATUSES).default("OPEN"),
 });

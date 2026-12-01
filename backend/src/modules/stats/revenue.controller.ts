@@ -41,7 +41,7 @@ export class RevenueController {
   @ApiOperation({
     summary: 'The statement lines, one per recognised booking or adjustment',
     description:
-      '`scope=RECOGNIZED` (default): the lines of the period, by `recognizedOn`. `scope=UPCOMING`: paid bookings not recognised yet (CONFIRMED, CHECKED_IN) with their expected commission and net, whatever the period. `recognitionType` and `settlement` may be repeated; `search` matches the booking code or the guest name (Vietnamese marks ignored). `sort`: `recognizedOn-desc` (default; on UPCOMING the soonest check-out first), `netRevenue-desc`, `amountPaid-desc`. `meta.totals` sums every matching line, not only the page; an ADJUSTMENT line counts its refund in `refunded` and its negative amount in `netRevenue`.',
+      '`scope=RECOGNIZED` (default): the lines of the period, by `recognizedOn`. `scope=UPCOMING`: paid bookings not recognised yet (CONFIRMED, CHECKED_IN) with their expected commission and net, whatever the period. `recognitionType` and `settlement` may be repeated; `search` matches the booking code, the guest name (Vietnamese marks ignored) or a phone number (contact or account phone, digits only, from 4 digits). `sort`: `recognizedOn-desc` (default; on UPCOMING the soonest check-out first), `netRevenue-desc`, `amountPaid-desc`. `meta.totals` sums every matching line, not only the page; an ADJUSTMENT line counts its refund in `refunded` and its negative amount in `netRevenue`.',
   })
   @HotelAccessRequired('owner-view')
   @ApiPage(revenueLineResponseSchema, { totals: revenueTotalsResponseSchema })

@@ -16,6 +16,7 @@ import type {
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
 import { escapeLike } from '../../common/db/like';
+import { phoneMatches, phoneQuery } from '../../common/db/phone';
 import { lockAccount } from '../../common/db/locks';
 import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
@@ -87,6 +88,17 @@ export class AdminAccountsService {
   ) {}
 
   async list(query: AdminUserListQuery): Promise<Paginated<AdminUserSummary>> {
+    // The account phone, or a partner's contact phone, compared on digits.
+    const phone = phoneQuery(query.search);
+    const byPhone = phone
+      ? (
+          await this.prisma.$queryRaw<{ id: string }[]>`
+            SELECT ua.user_account_id AS id
+            FROM user_account ua
+            LEFT JOIN hotel_partner hp ON hp.hotel_partner_id = ua.user_account_id
+            WHERE ${phoneMatches('ua.phone', phone)} OR ${phoneMatches('hp.contact_phone', phone)}`
+        ).map((r) => r.id)
+      : [];
     const where: Prisma.UserAccountWhereInput = {
       ...(query.role && { role: { in: query.role } }),
       status: query.status ? { in: query.status } : { not: 'DELETED' },
@@ -101,6 +113,7 @@ export class AdminAccountsService {
           {
             email: { contains: escapeLike(query.search), mode: 'insensitive' },
           },
+          ...(byPhone.length ? [{ userAccountId: { in: byPhone } }] : []),
         ],
       }),
     };
