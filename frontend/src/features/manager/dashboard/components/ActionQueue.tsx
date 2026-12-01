@@ -1,12 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, BadgeCheck, Banknote, Flag, Scale, ShieldAlert, UserX, type LucideIcon } from "lucide-react";
-import type { PlatformCashflow, PlatformOverview } from "@stayreco/shared";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  BadgeCheck,
+  Banknote,
+  CircleCheck,
+  Flag,
+  ReceiptText,
+  Scale,
+  ShieldAlert,
+  UserX,
+  type LucideIcon,
+} from "lucide-react";
+import type { PlatformOverview } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { ManagerPanel } from "../../components";
 import { formatMoney, formatWaiting } from "../../lib/labels";
 
+/** `danger`: past its deadline or critical. `warning`: waiting. `clear`: nothing to do. */
 type Tone = "clear" | "warning" | "danger";
 
 type QueueItem = {
@@ -15,119 +28,163 @@ type QueueItem = {
   detail: string;
   icon: LucideIcon;
   tone: Tone;
+  /** No list for it on the manager portal (it waits for the admin or for a hotel): the card says who acts. */
   href?: string;
-  note?: string;
+  owner?: string;
 };
 
-const toneClasses: Record<Tone, { icon: string; count: string }> = {
-  clear: { icon: "bg-success-soft text-success", count: "text-muted-foreground" },
-  warning: { icon: "bg-warning-soft text-warning", count: "text-foreground" },
-  danger: { icon: "bg-danger-soft text-danger", count: "text-danger" },
+const toneClasses: Record<Tone, { icon: string; count: string; ring: string }> = {
+  clear: { icon: "bg-success-soft text-success", count: "text-muted-foreground", ring: "" },
+  warning: { icon: "bg-warning-soft text-warning", count: "text-foreground", ring: "" },
+  danger: { icon: "bg-danger-soft text-danger", count: "text-danger", ring: "ring-1 ring-danger/40" },
 };
 
-function waiting(iso: string | null, prefix: string) {
-  return iso ? `${prefix} ${formatWaiting(iso)}` : "Không có việc đang chờ";
+const order: Record<Tone, number> = { danger: 0, warning: 1, clear: 2 };
+
+function waitedFor(iso: string | null) {
+  return iso ? `Cũ nhất đã chờ ${formatWaiting(iso)}` : "";
 }
 
-export function ActionQueue({
-  queue,
-  unmatched,
-}: {
-  queue: PlatformOverview["queue"];
-  /** MGR-04: SePay transfers matched to no booking, from the cashflow report of the same period. */
-  unmatched?: PlatformCashflow["unmatched"];
-}) {
-  const { verifications, payouts, disputes, contentReports, complianceCases, suspensionRequests } = queue;
-
-  const items: QueueItem[] = [
-    {
-      title: "Hồ sơ xác minh",
-      count: verifications.pending,
-      detail: waiting(verifications.oldestSubmittedAt, "Cũ nhất đã chờ"),
-      icon: BadgeCheck,
-      tone: verifications.pending > 0 ? "warning" : "clear",
-      href: "/manager/verifications",
-    },
-    {
-      title: "Yêu cầu rút tiền",
-      count: payouts.pending,
-      detail:
-        payouts.pending > 0
-          ? `${formatMoney(payouts.amount)}${payouts.overdue > 0 ? ` · ${payouts.overdue} quá hạn` : ""}`
-          : "Không có việc đang chờ",
-      icon: Banknote,
-      tone: payouts.overdue > 0 ? "danger" : payouts.pending > 0 ? "warning" : "clear",
-      href: "/manager/payouts",
-    },
+function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
+  const { verifications, payouts, disputes, contentReports, complianceCases, suspensionRequests, refundsPending, unmatched } =
+    queue;
+  return [
     {
       title: "Khiếu nại đặt phòng",
       count: disputes.open,
       detail:
-        disputes.open > 0
-          ? disputes.overdue > 0
-            ? `${disputes.overdue} quá hạn 5 ngày làm việc`
-            : waiting(disputes.oldestCreatedAt, "Cũ nhất đã chờ")
-          : "Không có việc đang chờ",
+        disputes.overdue > 0
+          ? `${disputes.overdue} quá hạn 5 ngày làm việc`
+          : disputes.awaitingEvidence > 0
+            ? `${disputes.awaitingEvidence} đang chờ bổ sung bằng chứng · ${waitedFor(disputes.oldestCreatedAt)}`
+            : waitedFor(disputes.oldestCreatedAt),
       icon: Scale,
       tone: disputes.overdue > 0 ? "danger" : disputes.open > 0 ? "warning" : "clear",
       href: "/manager/disputes",
     },
     {
-      title: "Báo cáo nội dung",
-      count: contentReports.open,
-      detail: waiting(contentReports.oldestCreatedAt, "Cũ nhất đã mở"),
-      icon: Flag,
-      tone: contentReports.open > 0 ? "warning" : "clear",
-      href: "/manager/compliance?view=reports",
+      title: "Yêu cầu rút tiền",
+      count: payouts.pending,
+      detail: `${formatMoney(payouts.amount)}${payouts.overdue > 0 ? ` · ${payouts.overdue} quá hạn 2 ngày làm việc` : ""}`,
+      icon: Banknote,
+      tone: payouts.overdue > 0 ? "danger" : payouts.pending > 0 ? "warning" : "clear",
+      href: "/manager/payouts",
+    },
+    {
+      title: "Hồ sơ xác minh",
+      count: verifications.pending,
+      detail: waitedFor(verifications.oldestSubmittedAt),
+      icon: BadgeCheck,
+      tone: verifications.pending > 0 ? "warning" : "clear",
+      href: "/manager/verifications",
     },
     {
       title: "Hồ sơ vi phạm",
       count: complianceCases.open,
-      detail:
-        complianceCases.open > 0
-          ? complianceCases.critical > 0
-            ? `${complianceCases.critical} hồ sơ nghiêm trọng`
-            : "Không có hồ sơ nghiêm trọng"
-          : "Không có hồ sơ đang mở",
+      detail: complianceCases.critical > 0 ? `${complianceCases.critical} hồ sơ nghiêm trọng` : "Không có hồ sơ nghiêm trọng",
       icon: ShieldAlert,
       tone: complianceCases.critical > 0 ? "danger" : complianceCases.open > 0 ? "warning" : "clear",
       href: "/manager/compliance",
     },
     {
-      title: "Đề nghị tạm ngưng",
-      count: suspensionRequests.pending,
-      detail: suspensionRequests.pending > 0 ? "Đang chờ admin quyết định" : "Không có đề nghị đang chờ",
-      icon: UserX,
-      tone: suspensionRequests.pending > 0 ? "warning" : "clear",
+      title: "Báo cáo nội dung",
+      count: contentReports.open,
+      detail: waitedFor(contentReports.oldestCreatedAt),
+      icon: Flag,
+      tone: contentReports.open > 0 ? "warning" : "clear",
+      href: "/manager/compliance?view=reports",
     },
-  ];
-
-  if (unmatched) {
-    items.push({
+    {
       title: "Chuyển khoản chưa khớp",
       count: unmatched.count,
-      detail: unmatched.count > 0 ? `${formatMoney(unmatched.amount)} · admin hoàn tay cho khách` : "Không có giao dịch lệch",
+      detail: `${formatMoney(unmatched.amount)} cần hoàn tay cho khách`,
       icon: ArrowLeftRight,
       tone: unmatched.count > 0 ? "warning" : "clear",
       href: "/manager/cashflow#unmatched",
-    });
-  }
+    },
+    {
+      title: "Hoàn tiền khách sạn chưa duyệt",
+      count: refundsPending.count,
+      detail: waitedFor(refundsPending.oldestRequestedAt),
+      icon: ReceiptText,
+      tone: refundsPending.count > 0 ? "warning" : "clear",
+      owner: "Khách sạn đang giữ, StayReco theo dõi",
+    },
+    {
+      title: "Đề nghị tạm ngưng",
+      count: suspensionRequests.pending,
+      detail: "",
+      icon: UserX,
+      tone: suspensionRequests.pending > 0 ? "warning" : "clear",
+      owner: "Đang chờ admin quyết định",
+    },
+  ];
+}
+
+/**
+ * "Việc cần xử lý": what waits for the platform, the late and critical first. Queues with nothing in them are listed on
+ * one line instead of a wall of zero cards, so the cards on screen are the work.
+ */
+export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
+  const items = itemsOf(queue);
+  const open = items.filter((item) => item.count > 0).sort((a, b) => order[a.tone] - order[b.tone]);
+  const clear = items.filter((item) => item.count === 0);
 
   return (
     <section aria-labelledby="queue-heading" className="space-y-3">
-      <h2 id="queue-heading" className="font-bold text-primary">
-        Việc cần xử lý
-      </h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        {items.map((item) => (
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id="queue-heading" className="font-bold text-primary">
+          Việc cần xử lý
+        </h2>
+        <span className="text-sm text-muted-foreground">
+          {open.length === 0 ? "Không có việc nào đang chờ" : `${open.length} hàng đợi có việc`}
+        </span>
+      </div>
+
+      {/* The "nothing to do" block takes the columns the cards leave on their last row, so the row never has a hole. */}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {open.map((item) => (
           <li key={item.title}>
             <QueueCard item={item} />
           </li>
         ))}
+        {clear.length > 0 && (
+          <li className={cn(clearSpan.sm[open.length % 2], clearSpan.xl[open.length % 4])}>
+            <ManagerPanel className="flex h-full flex-col gap-2 p-4">
+              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success">
+                <CircleCheck size={16} aria-hidden />
+                Không có việc
+              </span>
+              <span className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {clear.map((item) =>
+                  item.href ? (
+                    <Link
+                      key={item.title}
+                      href={item.href}
+                      className="text-sm text-muted-foreground hover:text-primary hover:underline"
+                    >
+                      {item.title}
+                    </Link>
+                  ) : (
+                    <span key={item.title} className="text-sm text-muted-foreground">
+                      {item.title}
+                    </span>
+                  ),
+                )}
+              </span>
+            </ManagerPanel>
+          </li>
+        )}
       </ul>
     </section>
   );
 }
+
+/** Columns left on the cards' last row (index = cards modulo the column count; 0 = a full row of its own). */
+const clearSpan = {
+  sm: ["sm:col-span-2", "sm:col-span-1"],
+  xl: ["xl:col-span-4", "xl:col-span-3", "xl:col-span-2", "xl:col-span-1"],
+} as const;
 
 function QueueCard({ item }: { item: QueueItem }) {
   const Icon = item.icon;
@@ -141,16 +198,19 @@ function QueueCard({ item }: { item: QueueItem }) {
         <strong className={cn("text-3xl font-bold tabular-nums", tone.count)}>{item.count}</strong>
       </div>
       <p className="mt-3 text-sm font-semibold text-foreground">{item.title}</p>
-      <p className={cn("text-xs", item.tone === "danger" ? "font-semibold text-danger" : "text-muted-foreground")}>
-        {item.detail}
-      </p>
+      {item.detail && (
+        <p className={cn("text-xs", item.tone === "danger" ? "font-semibold text-danger" : "text-muted-foreground")}>
+          {item.tone === "danger" && <span className="sr-only">Quá hạn hoặc nghiêm trọng: </span>}
+          {item.detail}
+        </p>
+      )}
       {item.href ? (
-        <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary">
-          Mở danh sách
+        <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-primary">
+          Xử lý ngay
           <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </span>
       ) : (
-        item.note && <span className="mt-3 block text-xs text-muted-foreground">{item.note}</span>
+        <span className="mt-auto block pt-3 text-xs text-muted-foreground">{item.owner}</span>
       )}
     </>
   );
@@ -161,9 +221,11 @@ function QueueCard({ item }: { item: QueueItem }) {
         href={item.href}
         className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ManagerPanel className="h-full p-4 transition-shadow group-hover:shadow-md">{body}</ManagerPanel>
+        <ManagerPanel className={cn("flex h-full flex-col p-4 transition-shadow group-hover:shadow-md", tone.ring)}>
+          {body}
+        </ManagerPanel>
       </Link>
     );
   }
-  return <ManagerPanel className="h-full p-4">{body}</ManagerPanel>;
+  return <ManagerPanel className={cn("flex h-full flex-col p-4", tone.ring)}>{body}</ManagerPanel>;
 }
