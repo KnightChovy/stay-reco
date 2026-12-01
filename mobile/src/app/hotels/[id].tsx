@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOOKING_LIMITS, type RoomTypeListing } from '@stayreco/shared';
+import { HotelMap } from '@/components/common/HotelMap';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -296,6 +297,12 @@ export default function HotelDetailScreen() {
             </Text>
           )}
         </View>
+
+        {hotel.latitude != null && hotel.longitude != null && (
+          <View className="mx-4 mt-5">
+            <HotelMap lat={hotel.latitude} lng={hotel.longitude} label={hotel.name} />
+          </View>
+        )}
 
         <View className="mx-4 mt-5 flex-row items-center gap-3 rounded-lg bg-surface-container-low p-4">
           <Icon name="calendar_month" size={22} color={colors.primaryContainer} />
