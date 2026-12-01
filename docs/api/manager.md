@@ -115,6 +115,9 @@ Common rules, as in the partner dashboard ([partner-dashboard.md §2](./partner-
 | Bookings | Bookings paid in the period |
 | Cancellation rate | Of the bookings paid in the period, the share cancelled since (1 decimal) |
 | Region | From the hotel's city (M7): `NORTH`, `CENTRAL`, `SOUTH`, `OTHER` |
+| Expected commission | Of the bookings paid in the period (the GMV cohort): the commission charged, or the one check-out will charge while `CONFIRMED` / `CHECKED_IN` (money-rules §5.4), 0 when cancelled (MO1) |
+| Take rate | Expected commission / GMV × 100, 1 decimal: unlike commission / GMV, both sides are the same bookings, so it compares between periods |
+| Platform discounts | The discounts of StayReco's own campaigns on the GMV cohort. StayReco pays them out of its commission, so platform revenue already counts them: never subtract them again |
 
 **`PlatformOverview`** (dashboard): `partners` (active, new in the period), `hotels` (active, new), `customers` (total, new), `bookings`, `gmv`, `commission` as `Metric`s; and the **action queue** counts with the age of the oldest item, each block linking to its list:
 
@@ -131,6 +134,25 @@ Common rules, as in the partner dashboard ([partner-dashboard.md §2](./partner-
     "complianceCases": { "open": 3, "critical": 1 },
     "suspensionRequests": { "pending": 1 } } }
 ```
+
+Since 2026-12-01 (decisions MO1–MO9) it also tells how healthy the platform is. Fields were only added, none changed:
+
+| Field | Content |
+|---|---|
+| `partners.approved` | Partners approved in the period: their first hotel verification was approved, which is when a partner becomes `APPROVED`. `partners.new` still counts registrations, approved or not (MO2) |
+| `revenue` | `platformRevenue` and `refunds` as `PlatformRevenue`; on the GMV cohort: `platformDiscounts`, `expectedCommission`, `takeRate` and `cancellationRate` (`RateMetric`), `avgBookingValue` (GMV / bookings, whole dong) |
+| `granularity`, `series`, `byRegion` | As `PlatformRevenue`, the granularity chosen from the period's length (`day` up to 31 days, `week` up to 92, otherwise `month`) |
+| `bySource` | The GMV cohort by source (`AI_RECOMMENDATION` when the booking came from a recommendation, `PROMOTION` with a campaign or code, otherwise `DIRECT`): `bookings`, `gmv`, `sharePercent` of the bookings |
+| `assistant` | `bookings`: of the GMV cohort, those the guest confirmed from an AI assistant proposal; `handoffs`: conversations handed to hotel staff in the period. Both `Metric`s |
+| `onTheBooks` | Now, whatever the period: paid bookings `CONFIRMED` or `CHECKED_IN`, their GMV and expected commission |
+| `liabilities` | Now: available + pending + reserved of every hotel wallet, every customer wallet, and the platform wallet |
+| `queue.disputes.awaitingEvidence` | Open disputes waiting for one side's evidence |
+| `queue.refundsPending` | Cancellations waiting for a hotel's refund decision on the whole platform, with the oldest request (MO5: no "overdue" threshold, a request made before check-in is approved automatically at check-in) |
+| `queue.unmatched` | SePay transfers of the period that confirmed nothing or came late, as `PlatformCashflow.unmatched` (there is no "handled" state, so it is per period) |
+| `queue.reconciliation.difference` | `PlatformCashflow.reconciliation.difference`: all time, now. Not 0 → the first thing to look into |
+| `risks` | Four lists, each `{ count, items }` with the top 5 (MO7): `cancellationSpike` (cancellation rate ≥ 20 % and ≥ 10 points above the previous period, with ≥ 5 bookings; `rate`, `previousRate`, `bookings`), `disputes` (2 or more opened in the period), `lowRating` (average of the visible reviews below 3.5 with 3 or more), `dormant` (`ACTIVE` with no booking paid in the period; `previousBookings`). Each item has `hotel` (`id`, `name`, `city`, `region`) |
+
+Not given (MO3): last period's number of active partners or hotels, since their status history is not kept; `partners.approved` and `hotels.new` show the trend.
 
 **`PlatformRevenue`**: `totals` (`gmv`, `discounts`, `pointsUsed`, `refunds`, `commission`, `platformDebits`, `platformRevenue`, `bookings` as `Metric`s), `granularity`, `series` (continuous buckets of `day`, `week` or `month` with `periodStart`, `days`, `gmv`, `commission`, `bookings`; default granularity and bucket limits as the partner's `series`), `byRegion` (every region in the order `NORTH`, `CENTRAL`, `SOUTH`, `OTHER`, with `gmv`, `commission`, `bookings` as `Metric`s and `hotels`, the active hotels of the region now). Discounts are the `BOOKING_DISCOUNT_APPLIED` amount of each booking; points are the rest of the invoice's `discountAmount`.
 
