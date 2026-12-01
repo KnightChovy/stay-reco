@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Check, Lock, X } from "lucide-react";
 import { rejectContentSchema, type MarketingContent } from "@stayreco/shared";
@@ -14,23 +14,36 @@ import { FormField, StatusBadge, SubmitButton } from "../components";
 import { formatDateTime } from "../lib/labels";
 import { contentsOf } from "./approval-queries";
 
+const STYLE_REASON = "Văn phong chưa đúng với khách sạn.";
+
 const quickReasons = [
   "Có thông tin chưa chính xác (giá, ngày, ưu đãi).",
-  "Giọng văn chưa đúng thương hiệu.",
+  STYLE_REASON,
   "Ảnh chưa phù hợp hoặc chất lượng thấp.",
   "Nội dung dài, cần ngắn gọn hơn.",
 ];
+
+/** A key press meant for the page, not for a field being typed in or a dialog on top. */
+export function isPageShortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return false;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("input, textarea, select, [contenteditable='true']")) return false;
+  return !document.querySelector("[role='dialog'], [role='alertdialog']");
+}
 
 export function ApprovalDetail({
   content,
   hotelId,
   canDecide,
   onDecided,
+  onFixStyle,
 }: {
   content: MarketingContent;
   hotelId: string;
   canDecide: boolean;
   onDecided: (contentId: string) => void;
+  /** Opens the style settings beside the post, so the next drafts come out right. */
+  onFixStyle: () => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -49,6 +62,25 @@ export function ApprovalDetail({
     onSuccess: () => onDecided(content.id),
   });
   const busy = approve.isPending || reject.isPending;
+  const decidable = pending && canDecide;
+
+  // A approves, R opens the reasons: with J/K in the list, a queue is reviewed without the mouse.
+  useEffect(() => {
+    if (!decidable) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!isPageShortcut(event) || busy || rejecting) return;
+      const key = event.key.toLowerCase();
+      if (key === "a") {
+        event.preventDefault();
+        approve.mutate();
+      } else if (key === "r") {
+        event.preventDefault();
+        setRejecting(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [decidable, busy, rejecting, approve]);
 
   function submitReject() {
     const result = validateWith(rejectContentSchema, { reason });
@@ -100,7 +132,7 @@ export function ApprovalDetail({
         <p className="text-xs text-muted-foreground">{content.body.length.toLocaleString("vi-VN")} ký tự</p>
       </div>
 
-      {pending && canDecide && (
+      {decidable && (
         <footer className="sticky bottom-0 border-t bg-card/95 p-4 backdrop-blur">
           {rejecting ? (
             <div className="space-y-3">
@@ -117,8 +149,22 @@ export function ApprovalDetail({
                 ))}
               </div>
               <FormField label="Lý do từ chối (nhân viên sẽ thấy)" required error={reasonError}>
-                <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={3} maxLength={1000} />
+                <Textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  autoFocus
+                />
               </FormField>
+              {reason.includes(STYLE_REASON) && (
+                <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
+                  AI sẽ viết sai văn phong ở cả những bài sau nếu chưa sửa thiết lập.
+                  <button type="button" onClick={onFixStyle} className="font-semibold underline underline-offset-2">
+                    Sửa văn phong ngay
+                  </button>
+                </p>
+              )}
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => setRejecting(false)} disabled={busy}>
                   Huỷ
@@ -132,6 +178,13 @@ export function ApprovalDetail({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <p className="flex-1 text-xs text-muted-foreground">
                 Sau khi duyệt, nội dung được khoá và đăng đúng như bạn đang xem.
+                <span className="hidden lg:inline">
+                  {" "}
+                  Phím tắt: <kbd className="rounded border px-1 font-sans">A</kbd> duyệt ·{" "}
+                  <kbd className="rounded border px-1 font-sans">R</kbd> từ chối ·{" "}
+                  <kbd className="rounded border px-1 font-sans">J</kbd>/<kbd className="rounded border px-1 font-sans">K</kbd>{" "}
+                  chuyển bài
+                </span>
               </p>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setRejecting(true)} disabled={busy}>

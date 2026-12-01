@@ -28,7 +28,14 @@ function bucketLabel(point: Point, granularity: PlatformRevenue["granularity"], 
   return long ? day : day.slice(0, 5);
 }
 
-export function RevenueChart({ revenue, metric }: { revenue: PlatformRevenue; metric: RevenueMetric }) {
+/** Takes the series of `PlatformRevenue` or of `PlatformOverview`: both send the same buckets. */
+export function RevenueChart({
+  revenue,
+  metric,
+}: {
+  revenue: Pick<PlatformRevenue, "series" | "granularity">;
+  metric: RevenueMetric;
+}) {
   const points = revenue.series;
   if (points.every((point) => !point[metric])) {
     return (

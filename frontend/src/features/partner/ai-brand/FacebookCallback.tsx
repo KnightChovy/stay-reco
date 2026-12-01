@@ -67,7 +67,7 @@ export default function FacebookCallback() {
         try {
           window.sessionStorage.removeItem(FACEBOOK_CONNECT_HOTEL_KEY);
         } catch {}
-        router.replace("/partner/ai-brand");
+        router.replace("/partner/content-approvals?settings=social");
       },
     },
   );
@@ -87,7 +87,7 @@ export default function FacebookCallback() {
         {error ? (
           <>
             <FormAlert message={error} />
-            <Link href="/partner/ai-brand" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/partner/content-approvals?settings=social" className={buttonVariants({ variant: "outline" })}>
               Quay lại
             </Link>
           </>
@@ -96,7 +96,7 @@ export default function FacebookCallback() {
         ) : exchange.pages.length === 0 ? (
           <>
             <p className="text-sm text-muted-foreground">Tài khoản Facebook này không quản trị trang nào.</p>
-            <Link href="/partner/ai-brand" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/partner/content-approvals?settings=social" className={buttonVariants({ variant: "outline" })}>
               Quay lại
             </Link>
           </>
@@ -124,7 +124,7 @@ export default function FacebookCallback() {
             </ul>
             <FormAlert message={connect.error ? getApiErrorMessage(connect.error) : undefined} />
             <div className="flex justify-end gap-2">
-              <Link href="/partner/ai-brand" className={buttonVariants({ variant: "ghost" })}>
+              <Link href="/partner/content-approvals?settings=social" className={buttonVariants({ variant: "ghost" })}>
                 Huỷ
               </Link>
               <SubmitButton

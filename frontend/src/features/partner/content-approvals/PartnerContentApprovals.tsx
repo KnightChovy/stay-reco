@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, FileCheck2, Sparkles } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ArrowLeft, FileCheck2, Settings2 } from "lucide-react";
 import type { MarketingContent } from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table/TablePagination";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { contentStatusLabels, contentTypeLabels } from "@/features/staff/lib/marketing-labels";
 import { cn } from "@/lib/utils";
@@ -20,10 +19,12 @@ import {
   PartnerTitle,
   StatusBadge,
   SuspendedBanner,
+  useConfirmDiscard,
   usePartnerHotel,
 } from "../components";
 import { formatDateTime } from "../lib/labels";
-import { ApprovalDetail } from "./ApprovalDetail";
+import { AiSettingsSheet, AiStatusChips, isSettingsSection, SetupChecklist, type SettingsSection } from "./AiSetup";
+import { ApprovalDetail, isPageShortcut } from "./ApprovalDetail";
 import {
   APPROVAL_PAGE_SIZE,
   approvalTabs,
@@ -45,19 +46,41 @@ function isTab(value: string | null): value is ApprovalTab {
   return approvalTabs.some((tab) => tab.id === value);
 }
 
+/**
+ * "Bài đăng AI": the owner's one place for AI posts. The queue to approve is the screen (a daily task); the AI
+ * settings (style, Facebook pages, budget: set once, rarely changed) open in a sheet beside it, from the header, a
+ * status chip, the "Bắt đầu" checklist or a reject reason, so fixing them never loses the post being reviewed.
+ * The URL holds `tab`, `id` and `settings`; it is updated with the History API (no server round trip).
+ */
 export default function PartnerContentApprovals() {
   const { hotel, hotels, isLoading, error, refetch, isSuspended } = usePartnerHotel();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const confirmDiscard = useConfirmDiscard();
+  const requested = searchParams.get("settings");
+  const settings: SettingsSection | null = isSettingsSection(requested) ? requested : null;
+
+  function setSettings(section: SettingsSection | null) {
+    writeParams(pathname, { settings: section });
+  }
+
+  async function closeSettings() {
+    // The style form may hold unsaved edits: the same "save, drop or stay" question as every partner form.
+    if (await confirmDiscard()) setSettings(null);
+  }
 
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Duyệt bài marketing"
-        description="Nhân viên soạn bài với AI, bạn đọc và quyết định. Bài được khoá khi duyệt nên đăng lên đúng như bạn đã đọc."
+        title="Bài đăng AI"
+        description="Nhân viên soạn bài với AI, bạn đọc và duyệt trước khi đăng. Bài được khoá khi duyệt nên lên trang đúng như bạn đã đọc."
         action={
-          <Link href="/partner/ai-brand" className={buttonVariants({ variant: "outline" })}>
-            <Sparkles />
-            Giọng thương hiệu
-          </Link>
+          hotel && (
+            <Button variant="outline" onClick={() => setSettings("voice")}>
+              <Settings2 />
+              Thiết lập AI viết bài
+            </Button>
+          )
         }
       />
       {isSuspended && <SuspendedBanner />}
@@ -68,15 +91,36 @@ export default function PartnerContentApprovals() {
       ) : !hotel || hotels.length === 0 ? (
         <NoHotelPanel />
       ) : (
-        <ApprovalWorkspace key={hotel.id} hotelId={hotel.id} />
+        <div key={hotel.id} className="space-y-4">
+          <AiStatusChips hotelId={hotel.id} onOpen={setSettings} />
+          <SetupChecklist hotelId={hotel.id} onOpen={setSettings} />
+          <ApprovalWorkspace hotelId={hotel.id} onOpenSettings={setSettings} />
+          <AiSettingsSheet hotelId={hotel.id} section={settings} onClose={() => void closeSettings()} />
+        </div>
       )}
     </div>
   );
 }
 
-function ApprovalWorkspace({ hotelId }: { hotelId: string }) {
+/** Sets or removes query parameters in place; Next.js syncs `useSearchParams` with the History API. */
+function writeParams(pathname: string, changes: Record<string, string | null>) {
+  const params = new URLSearchParams(window.location.search);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+  }
+  const query = params.toString();
+  window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
+}
+
+function ApprovalWorkspace({
+  hotelId,
+  onOpenSettings,
+}: {
+  hotelId: string;
+  onOpenSettings: (section: SettingsSection) => void;
+}) {
   const { canEdit } = usePartnerHotel();
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
@@ -85,16 +129,15 @@ function ApprovalWorkspace({ hotelId }: { hotelId: string }) {
   const [page, setPage] = useState(1);
   const pendingCount = usePendingContentCount(hotelId);
   const query = useApprovalContents(hotelId, tab, page);
-  const contents = query.data?.contents ?? [];
+  const contents = useMemo(() => query.data?.contents ?? [], [query.data]);
   const meta = query.data?.meta;
   const selected = contents.find((item) => item.id === selectedId) ?? (selectedId ? undefined : contents[0]);
 
   function navigate(next: { tab?: ApprovalTab; id?: string | null }) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (next.tab) params.set("tab", next.tab);
-    if (next.id === null) params.delete("id");
-    else if (next.id) params.set("id", next.id);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    writeParams(pathname, {
+      ...(next.tab ? { tab: next.tab } : {}),
+      ...(next.id !== undefined ? { id: next.id } : {}),
+    });
   }
 
   function changeTab(next: ApprovalTab) {
@@ -107,6 +150,22 @@ function ApprovalWorkspace({ hotelId }: { hotelId: string }) {
     const next = contents[index + 1] ?? contents[index - 1];
     navigate({ id: next ? next.id : null });
   }
+
+  // J / K: next and previous post in the list (A and R decide, in ApprovalDetail).
+  const selectedIndex = selected ? contents.findIndex((item) => item.id === selected.id) : -1;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!isPageShortcut(event)) return;
+      const key = event.key.toLowerCase();
+      if (key !== "j" && key !== "k") return;
+      const next = contents[selectedIndex + (key === "j" ? 1 : -1)];
+      if (!next) return;
+      event.preventDefault();
+      writeParams(pathname, { id: next.id });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [contents, selectedIndex, pathname]);
 
   return (
     <div className="space-y-4">
@@ -176,6 +235,7 @@ function ApprovalWorkspace({ hotelId }: { hotelId: string }) {
                 hotelId={hotelId}
                 canDecide={canEdit}
                 onDecided={afterDecision}
+                onFixStyle={() => onOpenSettings("voice")}
               />
             ) : query.isFetching ? (
               <Skeleton className="m-5 h-64" />

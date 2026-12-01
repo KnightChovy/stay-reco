@@ -1,5 +1,6 @@
-import PartnerAiBrand from "@/features/partner/ai-brand/PartnerAiBrand";
+import { redirect } from "next/navigation";
 
+/** The AI settings moved into a sheet of "Bài đăng AI"; old links and bookmarks open it there. */
 export default function Page() {
-  return <PartnerAiBrand />;
+  redirect("/partner/content-approvals?settings=voice");
 }

@@ -50,18 +50,24 @@ function toDraft(voice: BrandVoice): VoiceDraft {
   };
 }
 
-export function BrandVoicePanel({ hotelId }: { hotelId: string }) {
+export function BrandVoicePanel({
+  hotelId,
+  className = "overflow-visible! p-5",
+}: {
+  hotelId: string;
+  className?: string;
+}) {
   const voice = useBrandVoice(hotelId);
   const { canEdit } = usePartnerHotel();
   const [learnOpen, setLearnOpen] = useState(false);
 
   return (
-    <PartnerPanel className="overflow-visible! p-5">
+    <PartnerPanel className={className}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="font-bold text-primary">Giọng thương hiệu</h2>
+          <h2 className="font-bold text-primary">Văn phong bài viết</h2>
           <p className="text-xs text-muted-foreground">
-            AI dùng mô tả này mỗi khi viết bài cho khách sạn. Giọng văn dùng chung cho mọi khách sạn của bạn.
+            Cách AI viết khi soạn bài cho khách sạn: giọng điệu, khách hướng tới, điểm nổi bật, từ cần tránh. Dùng chung cho mọi khách sạn của bạn.
           </p>
         </div>
         {canEdit && (
@@ -97,17 +103,16 @@ function VoiceForm({ hotelId, voice, canEdit }: { hotelId: string; voice: BrandV
     (input: UpdateBrandVoiceInput) => marketingService.updateBrandVoice(hotelId, input),
     {
       invalidate: () => [marketingKeys.voice(hotelId)],
-      successMessage: () => savedMessage("giọng thương hiệu"),
+      successMessage: () => savedMessage("văn phong bài viết"),
       errorNotice: false,
     },
   );
 
   const trimmed = Object.fromEntries(voiceFields.map(({ key }) => [key, draft[key].trim()])) as VoiceDraft;
   const changes = canEdit ? countChanges(trimmed, stored) : 0;
-  useUnsavedChanges(changes > 0);
+  useUnsavedChanges(changes > 0, save);
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     setFormError(undefined);
     const input = Object.fromEntries(
       voiceFields
@@ -117,22 +122,29 @@ function VoiceForm({ hotelId, voice, canEdit }: { hotelId: string; voice: BrandV
     const result = validateWith(updateBrandVoiceSchema, input);
     if (result.errors) {
       setErrors(result.errors);
-      return;
+      return false;
     }
     setErrors({});
-    mutation.mutate(result.data, {
-      onError: (error) => {
-        setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
-      },
-    });
+    try {
+      await mutation.mutateAsync(result.data);
+      return true;
+    } catch (error) {
+      setErrors(getApiFieldErrors(error));
+      setFormError(getApiErrorMessage(error));
+      return false;
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void save();
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
       {!voice.summary && (
         <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-          Chưa có giọng thương hiệu: AI đang viết theo giọng ấm áp mặc định. Dán 2–5 bài bạn ưng ý vào “Học từ bài mẫu” để
+          Chưa thiết lập văn phong: AI đang viết theo giọng ấm áp mặc định. Dán 2–5 bài bạn ưng ý vào “Học từ bài mẫu” để
           AI tự mô tả giọng văn.
         </p>
       )}
@@ -161,13 +173,14 @@ function VoiceForm({ hotelId, voice, canEdit }: { hotelId: string; voice: BrandV
           setErrors({});
           setFormError(undefined);
         }}
-        submitLabel="Lưu giọng thương hiệu"
+        submitLabel="Lưu văn phong"
       />
     </form>
   );
 }
 
-function LearnVoiceDialog({
+/** Also opened from the "Bắt đầu" checklist of the posts page. */
+export function LearnVoiceDialog({
   open,
   onOpenChange,
   hotelId,
@@ -200,7 +213,7 @@ function LearnVoiceForm({ hotelId, onDone }: { hotelId: string; onDone: () => vo
     (input: LearnBrandVoiceInput) => marketingService.learnBrandVoice(hotelId, input),
     {
       invalidate: () => [marketingKeys.voice(hotelId), marketingKeys.budget(hotelId)],
-      successMessage: "AI đã cập nhật giọng thương hiệu từ bài mẫu.",
+      successMessage: "AI đã cập nhật văn phong từ bài mẫu.",
       errorNotice: false,
       onSuccess: onDone,
     },

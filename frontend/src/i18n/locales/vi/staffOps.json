@@ -256,7 +256,7 @@
     "pickTitle_other": "Chọn 1 trong {{count}} phương án",
     "title": "Viết nội dung bằng AI",
     "pickDescription": "Chưa phương án nào được lưu. Chọn bản ưng ý nhất, sửa nếu cần, rồi lưu thành bản nháp. Các bản còn lại sẽ bị bỏ.",
-    "description": "AI viết {{count}} phương án theo giọng thương hiệu của khách sạn và không tự bịa giá, ngày hay ưu đãi. Bản nháp cần chủ khách sạn duyệt trước khi đăng.",
+    "description": "AI viết {{count}} phương án theo văn phong của khách sạn và không tự bịa giá, ngày hay ưu đãi. Bản nháp cần chủ khách sạn duyệt trước khi đăng.",
     "versions": "Phương án",
     "version": "Phương án {{number}}",
     "picked": "Đã chọn",

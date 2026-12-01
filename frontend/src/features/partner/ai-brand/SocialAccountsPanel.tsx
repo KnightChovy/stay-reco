@@ -15,12 +15,38 @@ import { formatDateTime } from "../lib/labels";
 
 export const FACEBOOK_CONNECT_HOTEL_KEY = "stayreco-facebook-connect-hotel";
 
-export function SocialAccountsPanel({ hotelId }: { hotelId: string }) {
+/**
+ * "Kết nối Facebook": asks the API for the Facebook consent link and leaves for it; Facebook comes back to
+ * `/partner/social/facebook/callback` for the hotel remembered in sessionStorage. Shared by the settings and the
+ * "Bắt đầu" checklist, so connecting is one click from either.
+ */
+export function useConnectFacebook(hotelId: string) {
+  const [redirecting, setRedirecting] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function connect() {
+    setError(undefined);
+    setRedirecting(true);
+    try {
+      const { authorizeUrl } = await marketingService.getFacebookAuthorizeUrl(hotelId);
+      try {
+        window.sessionStorage.setItem(FACEBOOK_CONNECT_HOTEL_KEY, hotelId);
+      } catch {}
+      window.location.assign(authorizeUrl);
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
+      setRedirecting(false);
+    }
+  }
+
+  return { connect, redirecting, error };
+}
+
+export function SocialAccountsPanel({ hotelId, className = "p-5" }: { hotelId: string; className?: string }) {
   const { canEdit } = usePartnerHotel();
   const accounts = useSocialAccounts(hotelId);
   const [toRemove, setToRemove] = useState<SocialAccount>();
-  const [redirecting, setRedirecting] = useState(false);
-  const [connectError, setConnectError] = useState<string>();
+  const facebook = useConnectFacebook(hotelId);
 
   const disconnect = usePartnerMutation(
     (account: SocialAccount) => marketingService.disconnectSocialAccount(account.id),
@@ -31,23 +57,8 @@ export function SocialAccountsPanel({ hotelId }: { hotelId: string }) {
     },
   );
 
-  async function connectFacebook() {
-    setConnectError(undefined);
-    setRedirecting(true);
-    try {
-      const { authorizeUrl } = await marketingService.getFacebookAuthorizeUrl(hotelId);
-      try {
-        window.sessionStorage.setItem(FACEBOOK_CONNECT_HOTEL_KEY, hotelId);
-      } catch {}
-      window.location.assign(authorizeUrl);
-    } catch (error) {
-      setConnectError(getApiErrorMessage(error));
-      setRedirecting(false);
-    }
-  }
-
   return (
-    <PartnerPanel className="p-5">
+    <PartnerPanel className={className}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="font-bold text-primary">Trang mạng xã hội</h2>
@@ -56,14 +67,14 @@ export function SocialAccountsPanel({ hotelId }: { hotelId: string }) {
           </p>
         </div>
         {canEdit && (
-          <Button className="shrink-0" onClick={() => void connectFacebook()} disabled={redirecting}>
+          <Button className="shrink-0" onClick={() => void facebook.connect()} disabled={facebook.redirecting}>
             <Link2 />
-            {redirecting ? "Đang chuyển tới Facebook…" : "Kết nối Facebook"}
+            {facebook.redirecting ? "Đang chuyển tới Facebook…" : "Kết nối Facebook"}
           </Button>
         )}
       </div>
       <div className="mt-3">
-        <FormAlert message={connectError} />
+        <FormAlert message={facebook.error} />
       </div>
 
       {accounts.isLoading ? (
