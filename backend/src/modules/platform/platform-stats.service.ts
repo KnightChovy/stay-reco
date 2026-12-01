@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type BookingSource,
   type CommissionListQuery,
   type CommissionRow,
   defaultGranularity,
@@ -41,6 +42,7 @@ import {
   rateMetric,
   ratio,
 } from '../stats/stats-math';
+import { BOOKING_SOURCE } from '../stats/stats.service';
 import { PLATFORM_WALLET_ID } from '../wallets/wallet-ledger';
 
 const ZERO = new Prisma.Decimal(0);
@@ -387,7 +389,7 @@ export class PlatformStatsService {
   ): Promise<PlatformCashflow> {
     const period = platformPeriod(query, todayInVietnam(now));
     const [start, end] = bounds(period);
-    const [[flow], [unmatched], [paid], [rec]] = await Promise.all([
+    const [[flow], unmatched, [paid], rec] = await Promise.all([
       this.prisma.$queryRaw<
         {
           sepay: Prisma.Decimal;
@@ -428,41 +430,19 @@ export class PlatformStatsService {
           top_ups.*,
           moves.*
         FROM moves, top_ups`,
-      this.prisma.$queryRaw<{ count: number; amount: Prisma.Decimal }[]>`
-        SELECT count(*)::int AS count,
-          coalesce(sum(CASE WHEN a.action IN ('SEPAY_TRANSFER_UNMATCHED', 'SEPAY_TRANSFER_LATE') THEN
-            CASE WHEN jsonb_typeof(a.new_value::jsonb -> 'amount') = 'number'
-              THEN (a.new_value::jsonb ->> 'amount')::numeric END END), 0) AS amount
-        FROM audit_log a
-        WHERE a.action IN ('SEPAY_TRANSFER_UNMATCHED', 'SEPAY_TRANSFER_LATE')
-          AND a.created_at >= ${start} AND a.created_at < ${end}`,
+      this.unmatched(period),
       this.prisma.$queryRaw<{ count: number; amount: Prisma.Decimal }[]>`
         SELECT count(*)::int AS count, coalesce(-sum(wt.amount), 0) AS amount
         FROM audit_log a JOIN wallet_transaction wt ON wt.wallet_transaction_id = a.entity_id
         WHERE a.action = 'PAYOUT_PAID' AND a.entity_type = 'wallet_transaction'
           AND a.created_at >= ${start} AND a.created_at < ${end}`,
-      this.prisma.$queryRaw<
-        {
-          received: Prisma.Decimal;
-          paidOut: Prisma.Decimal;
-          wallets: Prisma.Decimal;
-        }[]
-      >`
-        SELECT
-          (SELECT coalesce(sum(total_amount), 0) FROM invoice WHERE payment_method = 'SEPAY' AND paid_at IS NOT NULL)
-            + (SELECT coalesce(sum(wt.amount), 0) FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
-              WHERE w.owner_type = 'CUSTOMER' AND wt.type = 'TOPUP' AND wt.amount > 0) AS received,
-          (SELECT coalesce(-sum(wt.amount), 0) FROM audit_log a
-            JOIN wallet_transaction wt ON wt.wallet_transaction_id = a.entity_id
-            WHERE a.action = 'PAYOUT_PAID' AND a.entity_type = 'wallet_transaction') AS "paidOut",
-          (SELECT coalesce(sum(balance_available + balance_pending + balance_reserved), 0) FROM wallet) AS wallets`,
+      this.reconciliation(),
     ]);
 
     const parts = flow.refunded
       .plus(flow.commission)
       .plus(flow.settled)
       .plus(flow.pending);
-    const bankExpected = rec.received.minus(rec.paidOut);
     return {
       generatedAt: now.toISOString(),
       period,
@@ -480,14 +460,115 @@ export class PlatformStatsService {
         hotelPending: money(flow.pending),
         difference: money(flow.sepay.minus(parts)),
       },
-      unmatched: { count: unmatched.count, amount: money(unmatched.amount) },
+      unmatched,
       payoutsPaid: { count: paid.count, amount: money(paid.amount) },
-      reconciliation: {
-        bankExpected: money(bankExpected),
-        walletTotal: money(rec.wallets),
-        difference: money(bankExpected.minus(rec.wallets)),
-      },
+      reconciliation: rec,
     };
+  }
+
+  /** SePay transfers of the period that confirmed nothing or came late, to refund by hand. */
+  async unmatched(period: StatsPeriod) {
+    const [start, end] = bounds(period);
+    const [row] = await this.prisma.$queryRaw<
+      { count: number; amount: Prisma.Decimal }[]
+    >`
+      SELECT count(*)::int AS count,
+        coalesce(sum(CASE WHEN a.action IN ('SEPAY_TRANSFER_UNMATCHED', 'SEPAY_TRANSFER_LATE') THEN
+          CASE WHEN jsonb_typeof(a.new_value::jsonb -> 'amount') = 'number'
+            THEN (a.new_value::jsonb ->> 'amount')::numeric END END), 0) AS amount
+      FROM audit_log a
+      WHERE a.action IN ('SEPAY_TRANSFER_UNMATCHED', 'SEPAY_TRANSFER_LATE')
+        AND a.created_at >= ${start} AND a.created_at < ${end}`;
+    return { count: row.count, amount: money(row.amount) };
+  }
+
+  /** Money-rules §5.3, all time, now: what the bank should hold against every wallet. */
+  async reconciliation() {
+    const [rec] = await this.prisma.$queryRaw<
+      {
+        received: Prisma.Decimal;
+        paidOut: Prisma.Decimal;
+        wallets: Prisma.Decimal;
+      }[]
+    >`
+      SELECT
+        (SELECT coalesce(sum(total_amount), 0) FROM invoice WHERE payment_method = 'SEPAY' AND paid_at IS NOT NULL)
+          + (SELECT coalesce(sum(wt.amount), 0) FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
+            WHERE w.owner_type = 'CUSTOMER' AND wt.type = 'TOPUP' AND wt.amount > 0) AS received,
+        (SELECT coalesce(-sum(wt.amount), 0) FROM audit_log a
+          JOIN wallet_transaction wt ON wt.wallet_transaction_id = a.entity_id
+          WHERE a.action = 'PAYOUT_PAID' AND a.entity_type = 'wallet_transaction') AS "paidOut",
+        (SELECT coalesce(sum(balance_available + balance_pending + balance_reserved), 0) FROM wallet) AS wallets`;
+    const bankExpected = rec.received.minus(rec.paidOut);
+    return {
+      bankExpected: money(bankExpected),
+      walletTotal: money(rec.wallets),
+      difference: money(bankExpected.minus(rec.wallets)),
+    };
+  }
+
+  /**
+   * The bookings paid in the period (the GMV cohort), each with what the dashboard derives from it: its source, its
+   * commission (charged, or expected while not checked out, 0 when cancelled), the platform's discount, and whether
+   * the AI assistant proposed it.
+   */
+  cohort(period: StatsPeriod) {
+    const [start, end] = bounds(period);
+    return this.bookingFigures(
+      Prisma.sql`i.paid_at >= ${start} AND i.paid_at < ${end}`,
+    );
+  }
+
+  /** Paid bookings not checked out yet, whatever the period: the money on the books. */
+  onTheBooks() {
+    return this.bookingFigures(
+      Prisma.sql`b.status IN ('CONFIRMED', 'CHECKED_IN') AND i.paid_at IS NOT NULL`,
+    );
+  }
+
+  private async bookingFigures(where: Prisma.Sql): Promise<BookingFigures[]> {
+    const rows = await this.prisma.$queryRaw<BookingSqlRow[]>`
+      WITH applied AS (
+        SELECT CASE WHEN a.action = 'BOOKING_DISCOUNT_APPLIED' THEN a.new_value::jsonb ->> 'bookingId' END AS booking_id,
+          CASE WHEN a.action = 'BOOKING_DISCOUNT_APPLIED' THEN (a.new_value::jsonb ->> 'amount')::numeric END AS amount
+        FROM audit_log a
+        WHERE a.action = 'BOOKING_DISCOUNT_APPLIED'
+      ),
+      -- Bookings the guest confirmed from an assistant proposal (the proposal keeps the booking it became).
+      proposed AS (
+        SELECT DISTINCT m.metadata -> 'proposal' ->> 'bookingId' AS booking_id
+        FROM message m
+        WHERE m.metadata -> 'proposal' ->> 'bookingId' IS NOT NULL
+      )
+      SELECT b.status::text AS status, ${BOOKING_SOURCE} AS source, i.total_amount AS total,
+        b.commission_rate AS rate, c.amount AS charged,
+        (SELECT coalesce(sum(bi.subtotal), 0) FROM booking_item bi WHERE bi.booking_id = b.booking_id) AS "roomSubtotal",
+        (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
+        coalesce(v.discount_type, pp.discount_type) AS "discountType",
+        coalesce(v.discount_value, pp.discount_value) AS "discountValue",
+        v.max_discount AS "maxDiscount",
+        (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS discount,
+        EXISTS (SELECT 1 FROM proposed pr WHERE pr.booking_id = b.booking_id::text) AS "viaAssistant"
+      FROM invoice i
+      JOIN booking b ON b.booking_id = i.booking_id
+      LEFT JOIN wallet_transaction c ON c.idempotency_key = 'commission:' || b.booking_id || ':platform'
+      LEFT JOIN promotion pp ON pp.promotion_id = b.promotion_id
+      LEFT JOIN voucher v ON v.voucher_id = b.voucher_id
+      WHERE ${where}`;
+    return rows.map((r) => {
+      const platformDiscount = r.platformWide
+        ? (r.discount ?? platformDiscountOf(platformDiscountSourceOf(r)))
+        : ZERO;
+      const open = r.status === 'CONFIRMED' || r.status === 'CHECKED_IN';
+      return {
+        status: r.status,
+        source: r.source,
+        total: r.total,
+        platformDiscount,
+        viaAssistant: r.viaAssistant,
+        commission: r.charged ?? (open ? expectedCommission(r) : ZERO),
+      };
+    });
   }
 
   /** The transfers SePay reported that confirmed nothing or came late, in the period, for the cash flow export. */
@@ -668,16 +749,10 @@ export class PlatformStatsService {
   }
 }
 
-interface CommissionSqlRow {
-  bookingId: string;
-  code: string;
-  hotelId: string;
-  hotelName: string;
-  checkOutDate: string;
+/** What a booking's commission is worked out from: its total, its rate and its platform discount, if any. */
+interface CommissionSource {
   total: Prisma.Decimal;
   rate: Prisma.Decimal;
-  charged: Prisma.Decimal | null;
-  chargedAt: Date | null;
   /** What the platform discount, if any, is worked out from (`platformDiscountOf`). */
   roomSubtotal: Prisma.Decimal;
   platformWide: boolean;
@@ -685,6 +760,59 @@ interface CommissionSqlRow {
   discountValue: Prisma.Decimal | null;
   maxDiscount: Prisma.Decimal | null;
 }
+
+interface CommissionSqlRow extends CommissionSource {
+  bookingId: string;
+  code: string;
+  hotelId: string;
+  hotelName: string;
+  checkOutDate: string;
+  charged: Prisma.Decimal | null;
+  chargedAt: Date | null;
+}
+
+interface BookingSqlRow extends CommissionSource {
+  status: string;
+  source: BookingSource;
+  charged: Prisma.Decimal | null;
+  /** The `BOOKING_DISCOUNT_APPLIED` amount; null without a discount. */
+  discount: Prisma.Decimal | null;
+  viaAssistant: boolean;
+}
+
+/** One booking of `cohort` or `onTheBooks`. */
+export interface BookingFigures {
+  status: string;
+  source: BookingSource;
+  total: Prisma.Decimal;
+  /** Charged, or expected while CONFIRMED / CHECKED_IN, 0 otherwise. */
+  commission: Prisma.Decimal;
+  platformDiscount: Prisma.Decimal;
+  viaAssistant: boolean;
+}
+
+const platformDiscountSourceOf = (r: CommissionSource) => ({
+  roomSubtotal: r.roomSubtotal,
+  terms:
+    r.platformWide && r.discountType && r.discountValue
+      ? {
+          discountType: r.discountType,
+          discountValue: r.discountValue,
+          maxDiscount: r.maxDiscount,
+        }
+      : null,
+});
+
+/**
+ * What check-out will charge, by the same function: a booking that took a platform discount gets the commission net
+ * of it (money-rules §5.4), so a forecast and the charged figure cannot disagree.
+ */
+const expectedCommission = (r: CommissionSource) =>
+  commissionAfterPlatformDiscount(
+    r.total,
+    r.rate,
+    platformDiscountOf(platformDiscountSourceOf(r)),
+  );
 
 const commissionColumns = Prisma.sql`
   SELECT b.booking_id AS "bookingId", i.invoice_number AS code, h.hotel_id AS "hotelId", h.name AS "hotelName",
@@ -702,26 +830,7 @@ const toCommissionRow = (r: CommissionSqlRow): CommissionRow => ({
   checkOutDate: r.checkOutDate,
   total: money(r.total),
   rate: money(r.rate),
-  // What check-out will charge, by the same function: a booking that took a platform discount shows the commission
-  // net of it (money-rules §5.4), so the forecast and the charged figure cannot disagree.
-  amount: money(
-    r.charged ??
-      commissionAfterPlatformDiscount(
-        r.total,
-        r.rate,
-        platformDiscountOf({
-          roomSubtotal: r.roomSubtotal,
-          terms:
-            r.platformWide && r.discountType && r.discountValue
-              ? {
-                  discountType: r.discountType,
-                  discountValue: r.discountValue,
-                  maxDiscount: r.maxDiscount,
-                }
-              : null,
-        }),
-      ),
-  ),
+  amount: money(r.charged ?? expectedCommission(r)),
   status: r.charged ? 'CHARGED' : 'EXPECTED',
   chargedAt: r.chargedAt?.toISOString() ?? null,
 });

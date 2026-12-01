@@ -35,14 +35,16 @@ const ref = (schema: z.ZodType) => {
   return { $ref: `#/components/schemas/${id}` };
 };
 
-const envelope = (data: object, withMeta = false) => ({
+const PAGE_META = { $ref: '#/components/schemas/PageMeta' };
+
+const envelope = (data: object, meta?: object) => ({
   type: 'object',
-  required: ['success', 'message', 'data', ...(withMeta ? ['meta'] : [])],
+  required: ['success', 'message', 'data', ...(meta ? ['meta'] : [])],
   properties: {
     success: { type: 'boolean', example: true },
     message: { type: 'string', example: 'OK' },
     data,
-    ...(withMeta ? { meta: { $ref: '#/components/schemas/PageMeta' } } : {}),
+    ...(meta ? { meta } : {}),
   },
 });
 
@@ -85,12 +87,32 @@ export function ApiStream(
   });
 }
 
-/** Paginated list: `data` is an array of the schema and `meta` holds page, pageSize, total, totalPages. */
-export function ApiPage(schema: z.ZodType) {
+/**
+ * Paginated list: `data` is an array of the schema and `meta` holds page, pageSize, total, totalPages, plus the
+ * `extraMeta` fields when given (`Paginated.of`'s third argument).
+ */
+export function ApiPage(
+  schema: z.ZodType,
+  extraMeta?: Record<string, z.ZodType>,
+) {
+  const meta = extraMeta
+    ? {
+        allOf: [
+          PAGE_META,
+          {
+            type: 'object',
+            required: Object.keys(extraMeta),
+            properties: Object.fromEntries(
+              Object.entries(extraMeta).map(([k, s]) => [k, ref(s)]),
+            ),
+          },
+        ],
+      }
+    : PAGE_META;
   return ApiResponse({
     status: HttpStatus.OK,
     description: 'Success, one page of results',
-    schema: envelope({ type: 'array', items: ref(schema) }, true),
+    schema: envelope({ type: 'array', items: ref(schema) }, meta),
   });
 }
 

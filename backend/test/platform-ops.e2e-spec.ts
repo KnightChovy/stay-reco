@@ -1,3 +1,5 @@
+import { type PlatformOverview, regionOf } from '@stayreco/shared';
+import { PLATFORM_WALLET_ID } from '../src/modules/wallets/wallet-ledger';
 import { FILES, createTestApp } from './helpers';
 
 /**
@@ -322,6 +324,308 @@ describe('Platform operations (e2e)', () => {
         suspensionRequests: { pending: 1 },
       },
     });
+  });
+
+  it("tells the platform's health: the GMV cohort, sources, the assistant, the books, the wallets, alarms and risks", async () => {
+    const customer = async (email: string) =>
+      (await t.prisma.userAccount.findFirstOrThrow({ where: { email } }))
+        .userAccountId;
+    const c1 = await customer('c1@mail.test');
+    const c2 = await customer('c2@mail.test');
+    const roomType = async (hotelId: string) =>
+      (await t.prisma.roomType.findFirstOrThrow({ where: { hotelId } }))
+        .roomTypeId;
+
+    /** A paid booking of one room type, 1,000,000 of rooms unless told; a discount comes off the rooms. */
+    const stay = async (
+      hotelId: string,
+      customerId: string,
+      o: {
+        status: 'COMPLETED' | 'CONFIRMED';
+        paidAt: string;
+        rooms?: number;
+        discount?: number;
+        promotionId?: string;
+        paymentStatus?: 'PAID' | 'REFUND_PENDING';
+      },
+    ) => {
+      const rooms = o.rooms ?? 1000000;
+      const total = rooms - (o.discount ?? 0);
+      return t.prisma.booking.create({
+        data: {
+          customerId,
+          hotelId,
+          promotionId: o.promotionId ?? null,
+          checkInDate: at('2026-12-10T00:00:00Z'),
+          checkOutDate: at('2026-12-11T00:00:00Z'),
+          items: {
+            create: {
+              roomTypeId: await roomType(hotelId),
+              numRooms: 1,
+              nightlyPrices: [{ date: '2026-12-10', price: rooms }],
+              subtotal: rooms,
+            },
+          },
+          totalAmount: total,
+          status: o.status,
+          guestName: 'Khách',
+          contactPhone: '0905123456',
+          cancelFeePercent: 100,
+          commissionRate: 8,
+          invoice: {
+            create: {
+              invoiceNumber: `SR-OPS-${++seq}`,
+              subtotal: rooms,
+              taxAmount: 0,
+              discountAmount: o.discount ?? 0,
+              totalAmount: total,
+              paymentMethod: 'SEPAY',
+              paymentStatus: o.paymentStatus ?? 'PAID',
+              paidAt: at(o.paidAt),
+            },
+          },
+        },
+      });
+    };
+    const charged = (bookingId: string, amount: number, when: string) =>
+      t.prisma.walletTransaction.create({
+        data: {
+          walletId: PLATFORM_WALLET_ID,
+          bookingId,
+          type: 'COMMISSION',
+          amount,
+          balanceAfter: 0,
+          idempotencyKey: `commission:${bookingId}:platform`,
+          createdAt: at(when),
+        },
+      });
+    const paidIn = async (hotelId: string, month: '09' | '10') =>
+      t.prisma.booking.findMany({
+        where: {
+          hotelId,
+          invoice: { paidAt: { gte: at(`2026-${month}-01T00:00:00+07:00`) } },
+        },
+        orderBy: { totalAmount: 'desc' },
+      });
+
+    // An Nhiên: 3 more stays paid in October, 5 in all with 1 cancelled (20 %, nothing in September); commission of
+    // the 2,000,000 stay charged; two disputes opened in October, one waiting for the hotel's evidence.
+    for (let i = 0; i < 3; i++) {
+      await stay(ids.h1, c1, {
+        status: 'COMPLETED',
+        paidAt: '2026-10-10T03:00:00Z',
+      });
+    }
+    const [big] = await paidIn(ids.h1, '10');
+    const cancelled = await t.prisma.booking.findFirstOrThrow({
+      where: { hotelId: ids.h1, status: 'CANCELLED' },
+    });
+    await charged(big.bookingId, 160000, '2026-10-11T03:00:00Z');
+    await t.prisma.bookingDispute.create({
+      data: {
+        bookingId: big.bookingId,
+        reason: 'OTHER',
+        description: 'Phòng bẩn',
+        evidenceRequestedFrom: 'HOTEL',
+        createdAt: at('2026-10-20T03:00:00Z'),
+      },
+    });
+    await t.prisma.bookingDispute.create({
+      data: {
+        bookingId: cancelled.bookingId,
+        reason: 'OTHER',
+        description: 'Không hoàn tiền',
+        createdAt: at('2026-10-21T03:00:00Z'),
+      },
+    });
+
+    // Biển Xanh: its October stay charged; a stay to come with StayReco's 5 % welcome code (expected commission
+    // (950,000 + 50,000) × 8 % − 50,000 = 30,000); one to come booked through the assistant, waiting for a refund
+    // decision since 20/10; two more reviews of 3 (average 3.0 of 3).
+    const [october] = await paidIn(ids.h2, '10');
+    await charged(october.bookingId, 80000, '2026-10-12T03:00:00Z');
+    const welcome = await t.prisma.promotion.create({
+      data: {
+        hotelId: null,
+        name: 'Chào mừng',
+        discountType: 'PERCENTAGE',
+        discountValue: 5,
+      },
+    });
+    const voucher = await stay(ids.h2, c2, {
+      status: 'CONFIRMED',
+      paidAt: '2026-10-09T03:00:00Z',
+      discount: 50000,
+      promotionId: welcome.promotionId,
+    });
+    await t.prisma.auditLog.create({
+      data: {
+        action: 'BOOKING_DISCOUNT_APPLIED',
+        newValue: JSON.stringify({
+          bookingId: voucher.bookingId,
+          amount: 50000,
+        }),
+      },
+    });
+    const asked = await stay(ids.h2, c2, {
+      status: 'CONFIRMED',
+      paidAt: '2026-10-12T03:00:00Z',
+      paymentStatus: 'REFUND_PENDING',
+    });
+    await t.prisma.auditLog.create({
+      data: {
+        action: 'BOOKING_CANCEL_REQUESTED',
+        entityType: 'booking',
+        entityId: asked.bookingId,
+        createdAt: at('2026-10-20T03:00:00Z'),
+        newValue: JSON.stringify({ refund: 1000000 }),
+      },
+    });
+    const chat = await t.prisma.conversation.create({
+      data: { customerId: c2, channel: 'WEB' },
+    });
+    await t.prisma.message.createMany({
+      data: [
+        {
+          conversationId: chat.conversationId,
+          role: 'ASSISTANT',
+          content: 'Đề xuất',
+          metadata: { proposal: { bookingId: asked.bookingId } },
+          createdAt: at('2026-10-12T02:00:00Z'),
+        },
+        {
+          conversationId: chat.conversationId,
+          role: 'SYSTEM',
+          content: 'Đã chuyển cho khách sạn',
+          metadata: { handoff: { hotelId: ids.h2, reason: 'x', by: 'AI' } },
+          createdAt: at('2026-10-16T03:00:00Z'),
+        },
+      ],
+    });
+    await review(ids.h2, c2, 3);
+    await review(ids.h2, c2, 3);
+
+    // A hotel that sold one stay in September and nothing in October.
+    const d = await partner(
+      'd@hotel.test',
+      'Đà Lạt Co',
+      'APPROVED',
+      '2026-08-01T03:00:00Z',
+    );
+    const quiet = await hotel(d, 'Đà Lạt Pine', 'Đà Lạt', 'ACTIVE', 1);
+    await stay(quiet.hotelId, c1, {
+      status: 'COMPLETED',
+      paidAt: '2026-09-20T03:00:00Z',
+    });
+
+    // Money held, and a transfer that matched nothing.
+    await t.prisma.wallet.create({
+      data: { ownerType: 'CUSTOMER', customerId: c1, balanceAvailable: 200000 },
+    });
+    await t.prisma.auditLog.create({
+      data: {
+        action: 'SEPAY_TRANSFER_UNMATCHED',
+        newValue: JSON.stringify({ amount: 300000 }),
+        createdAt: at('2026-10-15T03:00:00Z'),
+      },
+    });
+
+    const o = (await api().get(`/platform/stats/overview?${query}`).expect(200))
+      .body.data as PlatformOverview;
+    const ref = (id: string, name: string, city: string) => ({
+      id,
+      name,
+      city,
+      region: regionOf(city),
+    });
+    // October: 8 bookings paid for 8,950,000, 1 cancelled; September: 2 for 3,000,000.
+    expect(o).toMatchObject({
+      partners: { approved: { value: 1, previous: 1 } },
+      bookings: { value: 8, previous: 2 },
+      gmv: { value: 8950000, previous: 3000000 },
+      commission: { value: 240000, previous: 0 },
+      revenue: {
+        platformRevenue: { value: 240000 },
+        platformDiscounts: { value: 50000, previous: 0 },
+        // 160,000 + 80,000 charged, 30,000 + 80,000 expected.
+        expectedCommission: { value: 350000, previous: 0 },
+        takeRate: { value: 3.9, previous: 0, deltaPoints: 3.9 },
+        cancellationRate: { value: 12.5, previous: 0, deltaPoints: 12.5 },
+        avgBookingValue: { value: 1118750, previous: 1500000 },
+      },
+      granularity: 'day',
+      bySource: [
+        { source: 'AI_RECOMMENDATION', bookings: 0, gmv: 0, sharePercent: 0 },
+        { source: 'PROMOTION', bookings: 1, gmv: 950000, sharePercent: 12.5 },
+        { source: 'DIRECT', bookings: 7, gmv: 8000000, sharePercent: 87.5 },
+      ],
+      assistant: {
+        bookings: { value: 1, previous: 0 },
+        handoffs: { value: 1, previous: 0 },
+      },
+      onTheBooks: { bookings: 2, gmv: 1950000, expectedCommission: 110000 },
+      liabilities: { hotelWallets: 500000, customerWallets: 200000 },
+      queue: {
+        disputes: { open: 2, awaitingEvidence: 1 },
+        refundsPending: {
+          count: 1,
+          oldestRequestedAt: '2026-10-20T03:00:00.000Z',
+        },
+        unmatched: { count: 1, amount: 300000 },
+      },
+      risks: {
+        cancellationSpike: {
+          count: 1,
+          items: [
+            {
+              hotel: ref(ids.h1, 'An Nhiên Riverside', 'Đà Nẵng'),
+              rate: 20,
+              previousRate: null,
+              bookings: 5,
+            },
+          ],
+        },
+        disputes: {
+          count: 1,
+          items: [{ hotel: { id: ids.h1 }, disputes: 2 }],
+        },
+        lowRating: {
+          count: 1,
+          items: [{ hotel: { id: ids.h2 }, average: 3, reviews: 3 }],
+        },
+        dormant: {
+          count: 1,
+          items: [
+            {
+              hotel: ref(quiet.hotelId, 'Đà Lạt Pine', 'Đà Lạt'),
+              previousBookings: 1,
+            },
+          ],
+        },
+      },
+    });
+    expect(o.series).toHaveLength(31);
+    expect(o.byRegion.map((r) => r.region)).toEqual([
+      'NORTH',
+      'CENTRAL',
+      'SOUTH',
+      'OTHER',
+    ]);
+    // The same alarm and wallets as the cash-flow screen.
+    const cashflow = (
+      await api().get(`/platform/cashflow?${query}`).expect(200)
+    ).body.data;
+    expect(o.queue.reconciliation.difference).toBe(
+      cashflow.reconciliation.difference,
+    );
+    const platform = await t.prisma.wallet.findUniqueOrThrow({
+      where: { walletId: PLATFORM_WALLET_ID },
+    });
+    expect(o.liabilities.platformWallet).toBe(
+      Number(platform.balanceAvailable) +
+        Number(platform.balancePending) +
+        Number(platform.balanceReserved),
+    );
   });
 
   it('lists the hotels past the draft stage with their activity and satisfaction', async () => {

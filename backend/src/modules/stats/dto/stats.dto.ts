@@ -1,4 +1,6 @@
 import {
+  hotelRevenueLineQuerySchema,
+  hotelRevenueQuerySchema,
   occupancyForecastQuerySchema,
   statsRangeQuerySchema,
   statsSeriesQuerySchema,
@@ -12,3 +14,7 @@ export class OccupancyForecastQueryDto extends zodDto(
   occupancyForecastQuerySchema,
 ) {}
 export class TodayStatsQueryDto extends zodDto(todayStatsQuerySchema) {}
+export class HotelRevenueQueryDto extends zodDto(hotelRevenueQuerySchema) {}
+export class HotelRevenueLineQueryDto extends zodDto(
+  hotelRevenueLineQuerySchema,
+) {}
