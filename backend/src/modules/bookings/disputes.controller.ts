@@ -176,7 +176,7 @@ export class DisputesController {
   @ApiOperation({
     summary: 'The dispute queue',
     description:
-      '`status` `OPEN` (default, oldest first), `RESOLVED_FOR_CUSTOMER` or `RESOLVED_FOR_HOTEL` (newest first).',
+      '`status` `OPEN` (default, oldest first), `RESOLVED_FOR_CUSTOMER` or `RESOLVED_FOR_HOTEL` (newest first). `search` matches the booking code, the guest name or a phone number (contact or account phone, digits only, from 4 digits).',
   })
   @Roles(UserRole.PLATFORM_MANAGER)
   @ApiPage(bookingDisputeResponseSchema)

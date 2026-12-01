@@ -45,7 +45,7 @@ Customers' complaints about a booking (money-rules §7.4), decided here. The cus
 
 | Method | Path | Body / Query | Response |
 |---|---|---|---|
-| GET | `/disputes` | `?status=&page=&pageSize=` (`disputeListQuerySchema`; `OPEN` by default, oldest first) | `BookingDispute[]` + `meta` |
+| GET | `/disputes` | `?status=&search=&page=&pageSize=` (`disputeListQuerySchema`; `OPEN` by default, oldest first; `search` matches the booking code, the guest name or a phone number) | `BookingDispute[]` + `meta` |
 | GET | `/bookings/:id/dispute` | | `BookingDispute` |
 | POST | `/disputes/:id/request-evidence` | `{ from: "CUSTOMER" \| "HOTEL", note }` (`requestDisputeEvidenceSchema`) | `BookingDispute`; that side is notified and has 48 hours; replaces an earlier request |
 | GET | `/bookings/:id/dispute/evidence/:evidenceId` | | `EvidenceLink` (5 minutes), any file of the dispute |

@@ -394,7 +394,7 @@ The lines behind §4.9, for the owner to check them one by one. Owner only.
 | `scope` | `RECOGNIZED` (default) or `UPCOMING` (ignores the period) |
 | `recognitionType` | `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, `ADJUSTMENT`; may be repeated |
 | `settlement` | `HOLDING`, `SETTLED`, `DISPUTE_HOLD`; may be repeated |
-| `search` | the booking code or the guest name, Vietnamese marks ignored |
+| `search` | the booking code or the guest name, Vietnamese marks ignored, or a phone number (contact or account phone, compared on digits from 4 digits) |
 | `sort` | `recognizedOn-desc` (default; on `UPCOMING`, the soonest check-out first), `netRevenue-desc`, `amountPaid-desc` |
 | `page`, `pageSize` | api-guide §5 |
 

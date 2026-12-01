@@ -233,7 +233,7 @@ UC57: the partner sees the bookings of the selected hotel, read-only.
 | GET | `/hotels/:hotelId/bookings` | owner (also while suspended); staff with `BOOKING`, `REFUND` or `FRONT_DESK` | `?status=&paymentStatus=&changeRequest=&checkInFrom=&checkInTo=&search=&sort=&page=&pageSize=` (`hotelBookingsQuerySchema`) | `BookingSummary[]` + `meta` |
 | GET | `/bookings/:id` | owner; staff with `BOOKING`, `REFUND` or `FRONT_DESK`; the customer who booked | | `Booking` ([customer.md](./customer.md#types)) |
 
-- `search` matches the booking code or the guest name. `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.
+- `search` matches the booking code, the guest name or a phone number: the booking's contact phone or the customer's account phone, compared on digits from 4 digits, `+84` = `0` (`0905 123 456`, `+84905123456` and `3456` all find `0905123456`). The check-in screen searches the guest's phone with `status=CONFIRMED&status=CHECKED_IN` and the stay dates around today, then opens the chosen booking with `GET .../bookings/lookup?code=`, which records the desk lookup. `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.
 - `changeRequest=PENDING` (phase 3): bookings with a change request waiting for the hotel.
 - Phase 3: the owner can also check guests in and out, mark no-shows, mark rooms cleaned and decide change requests ([staff.md](./staff.md#front-desk-phase-3)); `FRONT_DESK` was added to the staff who can read bookings.
 

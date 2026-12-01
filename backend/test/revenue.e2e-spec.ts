@@ -821,6 +821,16 @@ describe('Revenue statement (e2e)', () => {
       `${NOV}&search=${made[2].code.toLowerCase()}`,
     );
     expect(byCode.items.map((l) => l.booking.id)).toEqual([made[2].id]);
+    // A phone number, typed any way, finds the line of its booking.
+    await t.prisma.booking.update({
+      where: { bookingId: made[2].id },
+      data: { contactPhone: '+84 933 111 222' },
+    });
+    const byPhone = await lines(
+      h,
+      `${NOV}&search=${encodeURIComponent('0933-111-222')}`,
+    );
+    expect(byPhone.items.map((l) => l.booking.id)).toEqual([made[2].id]);
     const byType = await lines(h, `${NOV}&recognitionType=NO_SHOW`);
     expect(byType.meta.total).toBe(0);
   });

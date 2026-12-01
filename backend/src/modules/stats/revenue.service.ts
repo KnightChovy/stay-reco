@@ -25,6 +25,7 @@ import { Paginated } from '../../common/http/api-response';
 import { toNumber } from '../../common/http/decimal';
 import type { Env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
+import { bookingIdsByPhone, phoneQuery } from '../../common/db/phone';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   commissionAfterPlatformDiscount,
@@ -356,6 +357,11 @@ export class RevenueService {
 
     const search = query.search ? placeKey(query.search) : null;
     const code = query.search?.trim().toUpperCase() ?? null;
+    // A phone number reads the booking's contact phone and the customer's account phone, this hotel only.
+    const phone = phoneQuery(query.search);
+    const byPhone = phone
+      ? new Set(await bookingIdsByPhone(this.prisma, phone, hotelId))
+      : null;
     const matching = all.filter(
       ({ out }) =>
         (!query.recognitionType ||
@@ -366,7 +372,8 @@ export class RevenueService {
             query.settlement.includes(out.settlement.status))) &&
         (!search ||
           placeKey(out.guestName).includes(search) ||
-          out.booking.code.toUpperCase().includes(code!)),
+          out.booking.code.toUpperCase().includes(code!) ||
+          byPhone?.has(out.booking.id)),
     );
 
     const by = {
