@@ -563,6 +563,11 @@ body:has(.partner-role)
     width: 28% !important;
   }
 
+  /* Statements (line name and its note, then a few amounts): the name column takes half. */
+  .sr-dense-ui table.sr-table-statement th:first-child {
+    width: 50% !important;
+  }
+
   .sr-dense-ui table button {
     font-size: 0.8125rem !important;
     line-height: 1.125rem !important;

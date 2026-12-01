@@ -153,7 +153,7 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
                     scope="col"
                     className="px-5 py-2 text-right font-semibold"
                   >
-                    Số dư khả dụng
+                    Số dư sau
                   </th>
                 </tr>
               </thead>
