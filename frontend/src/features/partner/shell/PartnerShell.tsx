@@ -10,7 +10,6 @@ import {
   Building2,
   CalendarDays,
   ChartNoAxesCombined,
-  FileCheck2,
   FolderKanban,
   LayoutDashboard,
   Megaphone,
@@ -103,15 +102,10 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     section: "Tiếp thị & khách hàng",
   },
   {
-    href: "/partner/ai-brand",
-    label: "Giọng thương hiệu AI",
-    icon: Sparkles,
-    section: "Tiếp thị & khách hàng",
-  },
-  {
+    // One item for AI posts: the approval queue, with the AI settings in a sheet on the same page.
     href: "/partner/content-approvals",
-    label: "Duyệt bài marketing",
-    icon: FileCheck2,
+    label: "Bài đăng AI",
+    icon: Sparkles,
     section: "Tiếp thị & khách hàng",
   },
   {

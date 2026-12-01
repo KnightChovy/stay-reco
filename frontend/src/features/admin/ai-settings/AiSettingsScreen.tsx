@@ -226,7 +226,7 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
         {(
           [
             ["assistant", "Trợ lý chat & tư vấn đặt phòng", "Khách hỏi, tìm phòng, đặt và huỷ trong khung chat.", settings.modelOptions.text],
-            ["marketing", "Viết nội dung marketing", "Bài đăng, giọng thương hiệu, ý tưởng cho khách sạn.", settings.modelOptions.text],
+            ["marketing", "Viết nội dung marketing", "Bài đăng, văn phong, ý tưởng cho khách sạn.", settings.modelOptions.text],
             ["image", "Vẽ ảnh marketing", "Ảnh minh hoạ cho bài đăng.", settings.modelOptions.image],
           ] as const
         ).map(([key, name, hint, options]) => (
