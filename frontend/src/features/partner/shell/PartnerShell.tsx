@@ -19,6 +19,7 @@ import {
   Sparkles,
   Tags,
   UsersRound,
+  WalletCards,
 } from "lucide-react";
 import Navbar from "@/components/common/navbar/Navbar";
 import Sidebar, {
@@ -55,8 +56,14 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
   },
   {
     href: "/partner/revenue",
-    label: "Doanh thu & đối soát",
+    label: "Doanh thu",
     icon: ChartNoAxesCombined,
+    section: "Kinh doanh",
+  },
+  {
+    href: "/partner/wallet",
+    label: "Ví & rút tiền",
+    icon: WalletCards,
     section: "Kinh doanh",
   },
   {
@@ -193,7 +200,8 @@ export function PartnerShell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="min-h-[calc(100dvh-5rem)] bg-background p-3 outline-none sm:p-4 lg:p-5"
         >
-          <div className="sr-dense-ui mx-auto min-h-[calc(100dvh-8rem)] max-w-[1480px] rounded-[1.5rem] bg-card p-4 shadow-[0_1px_2px_rgb(32_43_54/4%),0_18px_48px_rgb(32_43_54/6%)] ring-1 ring-border/70 md:p-5 xl:p-6">
+          {/* No max width: zoomed out (a wider viewport in CSS px) the workspace still fills the space beside the sidebar. */}
+          <div className="sr-dense-ui min-h-[calc(100dvh-8rem)] w-full rounded-3xl bg-card p-4 shadow-[0_1px_2px_rgb(32_43_54/4%),0_18px_48px_rgb(32_43_54/6%)] ring-1 ring-border/70 md:p-5 xl:p-6">
             {children}
           </div>
         </main>

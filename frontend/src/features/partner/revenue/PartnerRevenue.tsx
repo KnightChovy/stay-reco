@@ -1,34 +1,59 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { Banknote } from "lucide-react";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import {
+  defaultGranularity,
+  STATS_GRANULARITIES,
+  type HotelRevenue,
+  type Metric,
+  type StatsGranularity,
+} from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useBeneficiary, useStatsOverview } from "../api/partner-queries";
+import { cn } from "@/lib/utils";
+import { partnerKeys, useHotelRevenue } from "../api/partner-queries";
 import {
+  CustomRangeFields,
   ErrorPanel,
+  fitsSeries,
   LoadingPanel,
   NoHotelPanel,
   PartnerPanel,
   PartnerTitle,
-  StatusBadge,
+  PeriodPresetButtons,
   SuspendedBanner,
   usePartnerHotel,
+  usePeriod,
+  type PeriodPreset,
 } from "../components";
-import { formatDateTime, formatMoney } from "../lib/labels";
-import { PayoutDialog } from "./PayoutDialog";
-import { PayoutList } from "./PayoutList";
-import { WalletTransactions } from "./WalletTransactions";
+import { BookingDetailDialog } from "../bookings/BookingDetailDialog";
+import { ExportExcelButton } from "../dashboard/ExportExcelButton";
+import { Delta, formatNumber, formatPercent } from "../dashboard/format";
+import { formatDate, formatDateTime, formatMoney } from "../lib/labels";
+import { RevenueChart, revenueChartMetrics, type RevenueChartMetric } from "./RevenueChart";
+import { RevenueLines } from "./RevenueLines";
+import { FrontDeskPanel, RecognitionTypePanel, SettlementPanel } from "./RevenueSidePanels";
+import { RevenueStatementTable } from "./RevenueStatementTable";
 
+const presets: PeriodPreset[] = ["7d", "30d", "month", "lastMonth", "custom"];
+
+const granularityLabels: Record<StatsGranularity, string> = { day: "Ngày", week: "Tuần", month: "Tháng" };
+
+/**
+ * "Doanh thu" (docs/api/partner-dashboard.md §4.9): the revenue statement of a period, from what guests paid down to
+ * what the hotel nets, booking by booking, and how much of it can be withdrawn already. The wallet itself (balances,
+ * withdrawals, ledger) is "Ví & rút tiền" (`/partner/wallet`). Owner only, like every money figure.
+ */
 export default function PartnerRevenue() {
-  const { hotel, hotels, isLoading, error, refetch, isSuspended, canEdit } = usePartnerHotel();
+  const { hotel, hotels, isLoading, error, refetch, isSuspended } = usePartnerHotel();
 
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Doanh thu & đối soát"
-        description="Số dư ví khách sạn, tài khoản nhận tiền, yêu cầu rút tiền và từng giao dịch tiền vào ra."
+        title="Doanh thu"
+        description="Sao kê doanh thu qua StayReco: từ tiền khách trả đến số khách sạn thực nhận, từng booking."
       />
       {isSuspended && <SuspendedBanner />}
       {isLoading ? (
@@ -38,106 +63,218 @@ export default function PartnerRevenue() {
       ) : !hotel || hotels.length === 0 ? (
         <NoHotelPanel />
       ) : (
-        <RevenueContent key={hotel.id} hotelId={hotel.id} canRequest={canEdit} />
+        <RevenueWorkspace key={hotel.id} hotelId={hotel.id} hotelName={hotel.name} />
       )}
     </div>
   );
 }
 
-function RevenueContent({ hotelId, canRequest }: { hotelId: string; canRequest: boolean }) {
-  const overview = useStatsOverview(hotelId, {});
-  const beneficiary = useBeneficiary(hotelId);
-  const [payoutOpen, setPayoutOpen] = useState(false);
-  const wallet = overview.data?.wallet;
-  const account = beneficiary.data?.account;
+function RevenueWorkspace({ hotelId, hotelName }: { hotelId: string; hotelName: string }) {
+  const queryClient = useQueryClient();
+  // 30 days, not the month to date: on the first days of a month that would be an almost empty statement.
+  const { today, preset, setPreset, custom, setCustom, range, rangeError } = usePeriod("30d");
+  const [granularity, setGranularity] = useState<StatsGranularity>();
+  const [chartMetric, setChartMetric] = useState<RevenueChartMetric>("netRevenue");
+  const [openBooking, setOpenBooking] = useState<string>();
+  // A granularity picked for a shorter period falls back to the default when it no longer fits.
+  const effectiveGranularity = range
+    ? granularity && fitsSeries(range, granularity)
+      ? granularity
+      : defaultGranularity(range.from, range.to)
+    : undefined;
+  const revenueQuery = useHotelRevenue(hotelId, range && { ...range, granularity: effectiveGranularity });
+  const revenue = revenueQuery.data;
+  const refreshing = useIsFetching({ queryKey: partnerKeys.revenueOf(hotelId) }) > 0;
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <PartnerPanel className="p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <h2 className="font-bold text-primary">Ví khách sạn</h2>
-            {canRequest && (
-              <Button onClick={() => setPayoutOpen(true)} disabled={!wallet || wallet.available <= 0}>
-                <Banknote />
-                Rút tiền
-              </Button>
-            )}
+    <section className="space-y-5">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PeriodPresetButtons presets={presets} value={preset} onChange={setPreset} />
+          <div className="flex items-center gap-2">
+            <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label="Làm mới số liệu"
+            title="Làm mới số liệu"
+            disabled={refreshing}
+            onClick={() => void queryClient.invalidateQueries({ queryKey: partnerKeys.revenueOf(hotelId) })}
+          >
+              <RefreshCw className={cn(refreshing && "animate-spin")} aria-hidden />
+            </Button>
+            {/* The dashboard workbook carries the statement sheets of the same period. */}
+            <ExportExcelButton hotelId={hotelId} hotelName={hotelName} range={range} />
           </div>
-          {overview.error ? (
-            <div className="mt-3">
-              <ErrorPanel error={overview.error} onRetry={() => void overview.refetch()} />
-            </div>
-          ) : overview.isLoading ? (
-            <Skeleton className="mt-3 h-20 w-full" />
-          ) : !wallet ? (
-            <p className="mt-3 text-sm text-muted-foreground">Khách sạn chưa có ví.</p>
-          ) : (
-            <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Balance label="Khả dụng" value={wallet.available} hint="Rút được ngay" strong />
-              <Balance label="Đang chờ" value={wallet.pending} hint="Chuyển sang khả dụng sau thời gian giữ" />
-              <Balance label="Tạm giữ" value={wallet.reserved} hint="Đang chờ chuyển cho yêu cầu rút" />
-            </dl>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {revenue && (
+            <>
+              Kỳ {formatDate(revenue.period.from)} – {formatDate(revenue.period.to)}, so với{" "}
+              {formatDate(revenue.previous.from)} – {formatDate(revenue.previous.to)} ·{" "}
+            </>
           )}
-        </PartnerPanel>
-
-        <PartnerPanel className="p-5">
-          <h2 className="font-bold text-primary">Tài khoản nhận tiền</h2>
-          {beneficiary.error ? (
-            <div className="mt-3">
-              <ErrorPanel error={beneficiary.error} onRetry={() => void beneficiary.refetch()} />
-            </div>
-          ) : beneficiary.isLoading ? (
-            <Skeleton className="mt-3 h-20 w-full" />
-          ) : account ? (
-            <div className="mt-3 space-y-1 text-sm">
-              <p className="font-semibold text-foreground">{account.bankName}</p>
-              <p className="tabular-nums text-muted-foreground">
-                {account.accountNumber} · {account.accountHolder}
-              </p>
-              {beneficiary.data?.verifiedAt && (
-                <p className="text-xs text-muted-foreground">Xác minh lúc {formatDateTime(beneficiary.data.verifiedAt)}</p>
-              )}
-              {beneficiary.data?.updatePending && (
-                <StatusBadge tone="warning" className="mt-1">
-                  Tài khoản mới đang chờ duyệt
-                </StatusBadge>
-              )}
-            </div>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Chưa có tài khoản đã xác minh.{" "}
-              <Link href="/partner/verification" className="font-semibold text-primary underline">
-                Gửi hồ sơ xác minh
-              </Link>{" "}
-              để nhận tiền.
-            </p>
-          )}
-        </PartnerPanel>
+          Giá đã gồm VAT
+        </p>
       </div>
 
-      <PayoutList hotelId={hotelId} />
-      <WalletTransactions hotelId={hotelId} />
+      {preset === "custom" && <CustomRangeFields value={custom} onChange={setCustom} today={today} error={rangeError} />}
 
-      <PayoutDialog
-        open={payoutOpen}
-        onOpenChange={setPayoutOpen}
+      {revenueQuery.error ? (
+        <ErrorPanel error={revenueQuery.error} onRetry={() => void revenueQuery.refetch()} />
+      ) : !revenue ? (
+        rangeError ? null : <RevenueSkeleton />
+      ) : (
+        <div className={cn("space-y-5", revenueQuery.isPlaceholderData && "opacity-60 transition-opacity")}>
+          <Kpis revenue={revenue} />
+
+          {/* Both cards of a row stretch to the taller one, so neither leaves a hole beside the other. */}
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <RevenueStatementTable revenue={revenue} />
+            <SettlementPanel revenue={revenue} />
+          </div>
+          <div className={cn("grid gap-5", hasFrontDesk(revenue) && "xl:grid-cols-[minmax(0,1fr)_360px]")}>
+            <RecognitionTypePanel revenue={revenue} />
+            <FrontDeskPanel revenue={revenue} />
+          </div>
+
+          <PartnerPanel className="p-5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 className="mr-auto font-bold text-primary">Diễn biến theo thời gian</h2>
+              <div role="group" aria-label="Chỉ số hiển thị" className="flex flex-wrap gap-1.5">
+                {(Object.keys(revenueChartMetrics) as RevenueChartMetric[]).map((value) => (
+                  <Button
+                    key={value}
+                    size="sm"
+                    variant={chartMetric === value ? "outline" : "ghost"}
+                    aria-pressed={chartMetric === value}
+                    onClick={() => setChartMetric(value)}
+                  >
+                    {revenueChartMetrics[value].label}
+                  </Button>
+                ))}
+              </div>
+              <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
+              <div role="group" aria-label="Gộp theo" className="flex gap-1.5">
+                {STATS_GRANULARITIES.map((value) => (
+                  <Button
+                    key={value}
+                    size="sm"
+                    variant={effectiveGranularity === value ? "secondary" : "ghost"}
+                    aria-pressed={effectiveGranularity === value}
+                    disabled={!range || !fitsSeries(range, value)}
+                    onClick={() => setGranularity(value)}
+                  >
+                    {granularityLabels[value]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <RevenueChart revenue={revenue} metric={chartMetric} />
+          </PartnerPanel>
+
+          <p className="text-xs text-muted-foreground">
+            Mỗi booking được ghi nhận một lần, trọn vẹn, vào ngày có kết quả: khi khách trả phòng, khi đánh dấu không đến,
+            hoặc khi việc huỷ có hiệu lực mà khách sạn giữ lại phí. Vì vậy số này khác &quot;Doanh thu phòng&quot; ở Tổng quan
+            (chia theo từng đêm lưu trú). Cập nhật lúc {formatDateTime(revenue.generatedAt)}.
+          </p>
+        </div>
+      )}
+
+      <RevenueLines hotelId={hotelId} range={range} onOpenBooking={setOpenBooking} />
+
+      <BookingDetailDialog
+        bookingId={openBooking}
         hotelId={hotelId}
-        available={wallet?.available}
-        beneficiary={beneficiary.data}
+        onOpenChange={(open) => !open && setOpenBooking(undefined)}
       />
+    </section>
+  );
+}
+
+function hasFrontDesk(revenue: HotelRevenue) {
+  return revenue.frontDesk.lateCheckoutFees.count > 0 || revenue.frontDesk.addOns.count > 0;
+}
+
+function RevenueSkeleton() {
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-28 w-full rounded-xl" />
+        ))}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </div>
     </div>
   );
 }
 
-function Balance({ label, value, hint, strong }: { label: string; value: number; hint: string; strong?: boolean }) {
+function Kpi({
+  label,
+  value,
+  metric,
+  hint,
+  primary,
+}: {
+  label: string;
+  value: string;
+  /** With a comparison to the previous period. */
+  metric?: Metric;
+  hint: string;
+  primary?: boolean;
+}) {
   return (
-    <div>
-      <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
-      <dd className={strong ? "text-xl font-bold tabular-nums text-primary" : "text-lg font-semibold tabular-nums text-foreground"}>
-        {formatMoney(value)}
-      </dd>
-      <p className="text-xs text-muted-foreground">{hint}</p>
+    <PartnerPanel className={cn("p-4", primary && "ring-1 ring-primary/30")}>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <strong title={value} className="mt-1 block truncate text-lg tabular-nums text-primary sm:text-xl">
+        {value}
+      </strong>
+      {metric?.previous != null && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <Delta metric={metric} />
+          <span>Kỳ trước {formatMoney(metric.previous)}</span>
+        </p>
+      )}
+      <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+    </PartnerPanel>
+  );
+}
+
+function Kpis({ revenue }: { revenue: HotelRevenue }) {
+  const { statement, upcoming, byRecognitionType } = revenue;
+  const recognizedBookings = byRecognitionType.reduce((sum, row) => sum + row.bookings, 0);
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <Kpi
+        primary
+        label="Thực nhận"
+        value={formatMoney(statement.netRevenue.value)}
+        metric={statement.netRevenue}
+        hint={`${formatNumber(recognizedBookings)} booking ghi nhận, sau giảm giá, hoàn tiền và hoa hồng`}
+      />
+      <Kpi
+        label="Doanh thu gộp"
+        value={formatMoney(statement.grossRevenue.value)}
+        metric={statement.grossRevenue}
+        hint="Tiền phòng và dịch vụ đặt kèm, trước giảm giá"
+      />
+      <Kpi
+        label="Hoa hồng StayReco"
+        value={formatMoney(statement.commission.value)}
+        hint={`Tỷ lệ thực tế ${formatPercent(statement.effectiveCommissionRate.value)} trên tiền khách trả`}
+      />
+      <Kpi
+        label="Sắp ghi nhận"
+        value={formatMoney(upcoming.expectedNetRevenue)}
+        hint={
+          upcoming.refundPending.bookings > 0
+            ? `${formatNumber(upcoming.bookings)} booking chưa trả phòng · ${formatNumber(upcoming.refundPending.bookings)} chờ duyệt hoàn tiền`
+            : `${formatNumber(upcoming.bookings)} booking đã thanh toán, chưa trả phòng`
+        }
+      />
     </div>
   );
 }

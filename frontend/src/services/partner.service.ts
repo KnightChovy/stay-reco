@@ -39,6 +39,12 @@ import type {
   CreateRoomTypeInput,
   Hotel,
   HotelImage,
+  HotelRevenue,
+  HotelRevenueLineQuery,
+  RevenueLine,
+  RevenueLineType,
+  RevenueTotals,
+  SettlementStatus,
   HotelStatsBreakdown,
   HotelStatsOverview,
   HotelStatsSeries,
@@ -525,6 +531,31 @@ export async function createPayout(hotelId: string, input: CreatePayoutInput) {
 export async function cancelPayout(hotelId: string, payoutId: string) {
   const { data } = await api.post<APIResponse<Payout>>(`/hotels/${hotelId}/payouts/${payoutId}/cancel`);
   return data.data;
+}
+
+// ── Revenue statement (docs/api/partner-dashboard.md §4.9) ──
+
+export type HotelRevenueParams = StatsRangeParams & { granularity?: StatsGranularity };
+
+/** Owner only. Each booking recognised once, in full, when its outcome is known; amounts include VAT. */
+export async function getHotelRevenue(hotelId: string, params: HotelRevenueParams) {
+  const { data } = await api.get<APIResponse<HotelRevenue>>(`/hotels/${hotelId}/revenue`, { params });
+  return data.data;
+}
+
+export type RevenueLineParams = Partial<Omit<HotelRevenueLineQuery, "recognitionType" | "settlement">> & {
+  recognitionType?: RevenueLineType[];
+  settlement?: SettlementStatus[];
+};
+
+/** One line per recognised booking or adjustment (or per upcoming booking); `totals` sums every matching line. */
+export async function getRevenueLines(hotelId: string, params: RevenueLineParams) {
+  const { data } = await api.get<APIResponse<RevenueLine[]>>(`/hotels/${hotelId}/revenue/bookings`, {
+    params,
+    paramsSerializer: { indexes: null },
+  });
+  const meta = data.meta as PageMeta & { totals: RevenueTotals };
+  return { lines: data.data, meta };
 }
 
 // ── Pricing rules ───────────────────────────────────────────
