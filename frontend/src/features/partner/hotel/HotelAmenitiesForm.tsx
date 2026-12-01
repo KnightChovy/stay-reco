@@ -37,11 +37,21 @@ export function HotelAmenitiesForm({ hotel }: { hotel: Hotel }) {
     ? selected.filter((id) => !saved.has(id)).length +
       [...saved].filter((id) => !selected.includes(id)).length
     : 0;
-  useUnsavedChanges(changes > 0);
+  useUnsavedChanges(changes > 0, save);
+
+  /** A failure is shown as a notice by the mutation. */
+  async function save() {
+    try {
+      await mutation.mutateAsync(selected);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    mutation.mutate(selected);
+    void save();
   }
 
   return (

@@ -243,6 +243,8 @@
       "VOUCHER_ALREADY_USED": "Mã giảm giá này đã được dùng cho một đặt phòng khác.",
       "VOUCHER_EXPIRED": "Mã giảm giá đã hết hạn hoặc chương trình đã kết thúc.",
       "VOUCHER_NOT_APPLICABLE": "Mã giảm giá không áp dụng cho khách sạn này hoặc đơn chưa đạt giá trị tối thiểu.",
+      "PROMOTION_NOT_FOUND": "Không tìm thấy chiến dịch. Danh sách đã được tải lại.",
+      "PROMOTION_NOT_ACTIVE": "Chiến dịch đã tắt, ngoài thời gian chạy hoặc hết lượt nên không phát mã được.",
       "LOYALTY_PROGRAM_NOT_FOUND": "Chương trình điểm thưởng StayMiles hiện chưa hoạt động.",
       "LOYALTY_POINTS_INSUFFICIENT": "Bạn không đủ điểm StayMiles để dùng số điểm này.",
       "WALLET_INSUFFICIENT": "Số dư ví không đủ để thanh toán toàn bộ đơn. Vui lòng chuyển khoản.",
@@ -301,10 +303,18 @@
       "s30": "Tối đa 62 ngày mỗi lần.",
       "s31": "Ngày kết thúc không được trước ngày bắt đầu.",
       "s32": "Điểm chỉ có tối đa 1 chữ số thập phân.",
-      "s33": "Chưa có sở thích nào để lưu."
+      "s33": "Chưa có sở thích nào để lưu.",
+      "s34": "Nhập ít nhất một số phòng.",
+      "s35": "Chọn đúng một nhóm khách nhận mã.",
+      "s36": "Ngày lọc chỉ dùng khi phát cho khách cũ."
     },
     "issues": {
       "priceNotPositive": "Giá mỗi đêm sẽ bằng 0 hoặc âm (giá cơ bản {{base}} ₫).",
+      "roomRangePrefix": "\"{{range}}\": hai đầu khoảng phải cùng tiền tố.",
+      "roomRangeDown": "\"{{range}}\": số đầu phải nhỏ hơn số cuối.",
+      "roomBulkMax": "Tối đa {{max}} phòng mỗi lần.",
+      "roomNumberTooLong": "\"{{value}}\" dài quá 20 ký tự.",
+      "roomNumberRepeated": "Bị lặp: {{values}}.",
       "generic": "Đã có lỗi xảy ra. Vui lòng thử lại.",
       "network": "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.",
       "required": "Không được để trống.",

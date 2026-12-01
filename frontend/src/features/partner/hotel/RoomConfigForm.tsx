@@ -36,10 +36,9 @@ export function RoomConfigForm({ hotel }: { hotel: Hotel }) {
     basePrice: hotel.roomConfig?.basePrice.toString() ?? "",
   };
   const changes = canEdit ? countChanges({ totalRooms: totalRooms.trim(), basePrice: basePrice.trim() }, saved) : 0;
-  useUnsavedChanges(changes > 0);
+  useUnsavedChanges(changes > 0, save);
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     setFormError(undefined);
     const result = validateWith(roomConfigSchema, {
       totalRooms: toOptionalNumber(totalRooms),
@@ -47,15 +46,22 @@ export function RoomConfigForm({ hotel }: { hotel: Hotel }) {
     });
     if (result.errors) {
       setErrors(result.errors);
-      return;
+      return false;
     }
     setErrors({});
-    mutation.mutate(result.data, {
-      onError: (error) => {
-        setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
-      },
-    });
+    try {
+      await mutation.mutateAsync(result.data);
+      return true;
+    } catch (error) {
+      setErrors(getApiFieldErrors(error));
+      setFormError(getApiErrorMessage(error));
+      return false;
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void save();
   }
 
   const preview = toOptionalNumber(basePrice);

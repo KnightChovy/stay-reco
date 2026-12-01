@@ -243,6 +243,8 @@
       "VOUCHER_ALREADY_USED": "This discount code has already been used for another booking.",
       "VOUCHER_EXPIRED": "The discount code has expired or the promotion has ended.",
       "VOUCHER_NOT_APPLICABLE": "The discount code doesn't apply to this hotel or the booking is below the minimum amount.",
+      "PROMOTION_NOT_FOUND": "Campaign not found. The list has been reloaded.",
+      "PROMOTION_NOT_ACTIVE": "The campaign is switched off, outside its dates or out of uses, so no codes can be issued.",
       "LOYALTY_PROGRAM_NOT_FOUND": "The StayMiles rewards program is not active yet.",
       "LOYALTY_POINTS_INSUFFICIENT": "You don't have enough StayMiles points to use this amount.",
       "WALLET_INSUFFICIENT": "Your wallet balance is not enough to pay the whole booking. Please pay by bank transfer.",
@@ -301,10 +303,18 @@
       "s30": "At most 62 days per request.",
       "s31": "The end date cannot be before the start date.",
       "s32": "A score can have at most 1 decimal place.",
-      "s33": "There are no preferences to save."
+      "s33": "There are no preferences to save.",
+      "s34": "Enter at least one room number.",
+      "s35": "Choose exactly one group of guests to receive codes.",
+      "s36": "The date filter only applies when issuing to past guests."
     },
     "issues": {
       "priceNotPositive": "The nightly price would be 0 or less (base price {{base}} ₫).",
+      "roomRangePrefix": "\"{{range}}\": both ends of the range need the same prefix.",
+      "roomRangeDown": "\"{{range}}\": the first number must be lower than the last.",
+      "roomBulkMax": "At most {{max}} rooms at once.",
+      "roomNumberTooLong": "\"{{value}}\" is longer than 20 characters.",
+      "roomNumberRepeated": "Repeated: {{values}}.",
       "generic": "Something went wrong. Please try again.",
       "network": "Couldn't reach the server. Please check your network and try again.",
       "required": "This field cannot be empty.",

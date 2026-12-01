@@ -80,7 +80,9 @@ export function LateCheckoutPolicyForm({ hotel }: { hotel: Hotel }) {
         stored ? { enabled: true, ...toDraft(stored) } : { enabled: false },
       )
     : 0;
-  useUnsavedChanges(changes > 0);
+  // Switching the fee off keeps its own confirmation (it reaches guests already staying), so only a fee can be saved
+  // from the leave dialog.
+  useUnsavedChanges(changes > 0, enabled ? save : undefined);
 
   const preview = validateWith(lateCheckoutPolicySchema, {
     graceMinutes: toOptionalNumber(draft.grace),
@@ -100,6 +102,23 @@ export function LateCheckoutPolicyForm({ hotel }: { hotel: Hotel }) {
     setFormError(undefined);
   }
 
+  async function save() {
+    setFormError(undefined);
+    if (preview.errors) {
+      setErrors(preview.errors);
+      return false;
+    }
+    setErrors({});
+    try {
+      await saveMutation.mutateAsync(preview.data);
+      return true;
+    } catch (error) {
+      setErrors(getApiFieldErrors(error));
+      setFormError(getApiErrorMessage(error));
+      return false;
+    }
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(undefined);
@@ -107,17 +126,7 @@ export function LateCheckoutPolicyForm({ hotel }: { hotel: Hotel }) {
       if (stored) setConfirmOpen(true);
       return;
     }
-    if (preview.errors) {
-      setErrors(preview.errors);
-      return;
-    }
-    setErrors({});
-    saveMutation.mutate(preview.data, {
-      onError: (error) => {
-        setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
-      },
-    });
+    void save();
   }
 
   function confirmRemove() {
@@ -132,12 +141,6 @@ export function LateCheckoutPolicyForm({ hotel }: { hotel: Hotel }) {
   return (
     <>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
-        <p className="text-sm text-muted-foreground">
-          Phí trả phòng muộn được thu tại quầy, không qua ví StayReco và không tính hoa hồng. Chính sách đang áp dụng lúc
-          khách trả phòng sẽ được dùng, kể cả với booking đã đặt trước đó. Mốc giờ là giờ trả phòng của khách sạn
-          ({checkOutTime}).
-        </p>
-
         <label className="flex items-center gap-2.5 text-sm">
           <Checkbox checked={enabled} onCheckedChange={setEnabled} disabled={!canEdit} />
           Thu phí khi khách trả phòng muộn

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Percent, Plus, Power, Ticket } from "lucide-react";
+import { Pencil, Percent, Plus, Power, Send, Ticket } from "lucide-react";
 import type { Promotion } from "@stayreco/shared";
 import { ActionMenu } from "@/components/common/ActionBar";
 import { TablePagination } from "@/components/common/table/TablePagination";
@@ -22,6 +22,7 @@ import {
   usePartnerHotel,
 } from "../components";
 import { formatDate, formatMoney, type StatusTone } from "../lib/labels";
+import { IssueVouchersDialog } from "./IssueVouchersDialog";
 import { PromotionDialog } from "./PromotionDialog";
 
 const PAGE_SIZE = 20;
@@ -61,6 +62,7 @@ export default function PartnerPromotions() {
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<DialogState>({ open: false });
   const [toDeactivate, setToDeactivate] = useState<Promotion>();
+  const [issuing, setIssuing] = useState<Promotion>();
   const hotelId = hotel?.id;
   const active = tabs.find((item) => item.id === tab)?.active;
   const query = usePromotions(hotelId, { active, page, pageSize: PAGE_SIZE });
@@ -150,6 +152,7 @@ export default function PartnerPromotions() {
                     onEdit={() => setDialog({ open: true, promotion })}
                     onDeactivate={() => setToDeactivate(promotion)}
                     onActivate={() => activateMutation.mutate(promotion)}
+                    onIssueVouchers={() => setIssuing(promotion)}
                   />
                 ))}
               </ul>
@@ -164,6 +167,12 @@ export default function PartnerPromotions() {
             onOpenChange={(open) => !open && setDialog({ open: false })}
             hotelId={hotel.id}
             promotion={dialog.open ? dialog.promotion : undefined}
+          />
+          <IssueVouchersDialog
+            open={!!issuing}
+            onOpenChange={(open) => !open && setIssuing(undefined)}
+            hotelId={hotel.id}
+            promotion={issuing}
           />
           <ConfirmDialog
             open={!!toDeactivate}
@@ -188,6 +197,7 @@ function PromotionRow({
   onEdit,
   onDeactivate,
   onActivate,
+  onIssueVouchers,
 }: {
   promotion: Promotion;
   canEdit: boolean;
@@ -195,6 +205,7 @@ function PromotionRow({
   onEdit: () => void;
   onDeactivate: () => void;
   onActivate: () => void;
+  onIssueVouchers: () => void;
 }) {
   const status = statusOf(promotion);
   return (
@@ -249,6 +260,16 @@ function PromotionRow({
             variant="icon"
             label={`Thao tác với ${promotion.name}`}
             items={[
+              ...(promotion.usable
+                ? [
+                    {
+                      label: "Phát mã cho khách cũ",
+                      icon: Send,
+                      description: "Mỗi khách đã ở và chưa có mã nhận một mã riêng.",
+                      onSelect: onIssueVouchers,
+                    },
+                  ]
+                : []),
               promotion.isActive
                 ? {
                     label: "Tắt chiến dịch",

@@ -6,7 +6,7 @@ export { PartnerTitle } from "./PartnerTitle";
 export { DateInput, TimeSelect } from "./DateTimeInputs";
 export { PartnerUnavailable } from "./PartnerUnavailable";
 export { StickySaveBar, countChanges, savedMessage } from "./StickySaveBar";
-export { UnsavedChangesProvider, useConfirmDiscard, useUnsavedChanges } from "./UnsavedChanges";
+export { UnsavedChangesProvider, useConfirmDiscard, useUnsavedChanges, type SaveChanges } from "./UnsavedChanges";
 export {
   ConfirmDialog,
   EmptyPanel,

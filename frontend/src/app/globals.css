@@ -521,27 +521,37 @@ body:has(.partner-role)
     font-size: 0.8125rem;
   }
 
+  /* Columns size to their content: text columns wrap at spaces, numbers and codes are never cut in two. The table fits
+     the card whenever its content can (its own `min-w-[…]` is ignored) and the container scrolls sideways only when it
+     cannot, on a narrow screen. */
   .sr-dense-ui table {
     width: 100% !important;
     min-width: 0 !important;
-    table-layout: fixed;
+    table-layout: auto;
   }
 
+  /* Table text is read row after row, so it stays at body size (14px); headers and badges never go below 12px. */
   .sr-dense-ui table th,
   .sr-dense-ui table td {
     min-width: 0 !important;
-    padding: 0.625rem 0.5rem !important;
-    font-size: 0.75rem !important;
-    line-height: 1.0625rem !important;
+    padding: 0.75rem 0.625rem !important;
+    font-size: 0.875rem !important;
+    line-height: 1.25rem !important;
     vertical-align: top;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
   }
 
   .sr-dense-ui table th {
-    font-size: 0.6875rem !important;
-    line-height: 0.9375rem !important;
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
+  }
+
+  /* Second lines of a cell (booking time, guest count) stay a step smaller than the value above them. */
+  .sr-dense-ui table td .text-xs {
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
   }
 
   .sr-dense-ui table th:first-child {
@@ -553,10 +563,23 @@ body:has(.partner-role)
     width: 28% !important;
   }
 
-  .sr-dense-ui table button,
+  .sr-dense-ui table button {
+    font-size: 0.8125rem !important;
+    line-height: 1.125rem !important;
+    white-space: nowrap;
+  }
+
+  /* Status pills read as one label ("Chờ xác minh"), never split over two lines. */
   .sr-dense-ui table [class*='rounded-full'] {
-    font-size: 0.6875rem !important;
-    line-height: 0.9375rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1rem !important;
+    white-space: nowrap;
+  }
+
+  /* Amounts and counts (right-aligned, tabular figures) stay on one line. */
+  .sr-dense-ui table td.text-right,
+  .sr-dense-ui table td .tabular-nums {
+    white-space: nowrap;
   }
 
   .sr-dense-ui [data-slot='card'].flex-wrap {
@@ -575,9 +598,10 @@ body:has(.partner-role)
   }
 }
 
-/* MGR-13: keep the scrollbar's room in the manager portal, so short pages (no scrollbar) do not shift the layout
+/* MGR-13: keep the scrollbar's room in the manager and partner portals, so short pages (no scrollbar) do not shift the layout
    sideways compared with long ones. */
-html:has(.manager-role) {
+html:has(.manager-role),
+html:has(.partner-role) {
   scrollbar-gutter: stable;
 }
 

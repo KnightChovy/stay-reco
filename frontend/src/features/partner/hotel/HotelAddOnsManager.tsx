@@ -36,7 +36,7 @@ export function HotelAddOnsManager({ hotelId }: { hotelId: string }) {
           được nhân viên thêm vào booking và thu khi trả phòng. Giảm giá và điểm thưởng không áp dụng cho dịch vụ.
         </p>
         {canEdit && (
-          <Button className="shrink-0" onClick={() => setDialog({ open: true })}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => setDialog({ open: true })}>
             <Plus />
             Thêm dịch vụ
           </Button>
