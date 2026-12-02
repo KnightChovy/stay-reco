@@ -310,7 +310,7 @@ describe('Hotel verification (e2e)', () => {
       expect(t.outbox).toContainEqual(
         expect.objectContaining({
           to: 'legal@annhien.test',
-          subject: 'Your hotel has been verified',
+          subject: 'Khách sạn Riverside đã được xác minh',
         }),
       );
 
@@ -383,7 +383,7 @@ describe('Hotel verification (e2e)', () => {
       expect(await hotelStatus(hotelId)).toBe('DRAFT');
       expect(t.outbox.at(-1)).toMatchObject({
         to: 'legal@annhien.test',
-        subject: 'Your hotel verification needs changes',
+        subject: 'Hồ sơ xác minh khách sạn Riverside cần bổ sung',
         text: expect.stringContaining('Blurry fire safety certificate'),
       });
 
@@ -443,7 +443,7 @@ describe('Hotel verification (e2e)', () => {
       expect(await hotelStatus(owner.hotelId)).toBe('ACTIVE');
       expect(t.outbox.at(-1)).toMatchObject({
         to: 'legal@annhien.test',
-        subject: 'Please verify your hotel again',
+        subject: 'Khách sạn Riverside cần xác minh lại',
       });
       const twice = await reverify().expect(409);
       expect(twice.body.code).toBe('VERIFICATION_PENDING');

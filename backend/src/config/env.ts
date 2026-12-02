@@ -151,6 +151,11 @@ const envSchema = z
     SMTP_PASS: z.string().optional(),
     /** Sender shown to users, e.g. "StayReco <stayreco.noreply@gmail.com>". */
     MAIL_FROM: z.string().optional(),
+    /** Where replies to the emails go (support inbox); the email footer then invites the reader to reply. Optional. */
+    MAIL_REPLY_TO: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.email().optional(),
+    ),
     /** Cloudinary for hotel images and verification documents. Leave empty to disable uploads (they answer 503). */
     CLOUDINARY_CLOUD_NAME: z.string().optional(),
     CLOUDINARY_API_KEY: z.string().optional(),

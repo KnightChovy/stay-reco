@@ -37,6 +37,7 @@ function setup(overrides: Record<string, unknown> = {}) {
     audit as unknown as Args[5],
     {} as Args[6],
     {} as Args[7],
+    {} as Args[8],
   );
   return { service, prisma, passwords, tokens, audit };
 }
