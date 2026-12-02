@@ -228,7 +228,7 @@ function Kpis({ overview }: { overview: HotelStatsOverview }) {
           label="Thực nhận"
           metric={cash.netEarnings}
           format={formatMoney}
-          hint="Tiền vào ví, sau hoa hồng và hoàn tiền"
+          hint="Tiền vào ví, sau hoa hồng nền tảng và hoàn tiền"
         />
         <KpiCard
           label="Công suất"

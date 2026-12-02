@@ -340,7 +340,7 @@
     "viewBooking": "Xem chi tiết đơn",
     "another": "Tìm đơn khác",
     "confirmTitle": "Trả phòng cho {{name}}?",
-    "confirmDescription": "Đơn {{code}} chuyển sang “Đã trả phòng”, phòng {{rooms}} chuyển sang “Đang dọn” và hoa hồng được ghi nhận. Không hoàn tác được.",
+    "confirmDescription": "Đơn {{code}} chuyển sang “Đã trả phòng”, phòng {{rooms}} chuyển sang “Đang dọn” và hoa hồng nền tảng được ghi nhận. Không hoàn tác được.",
     "collected": "Đã thu tại quầy?",
     "lateFeeLabel": "Phí trả muộn:",
     "addOnsLabel": "Dịch vụ phát sinh:",

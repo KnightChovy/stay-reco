@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useCashflow } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle } from "../components";
+import { ErrorPanel, ExportReportButton, ManagerPanel } from "../components";
 import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
 import { formatDateTime, formatMoney } from "../lib/labels";
 
@@ -18,18 +18,27 @@ const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 
 const splitParts = [
   { key: "hotelSettled", label: "Đã quyết toán cho khách sạn", hint: "Một phần có thể đã được rút", color: "bg-chart-1" },
   { key: "hotelPending", label: "Đang giữ cho khách sạn", hint: "Kỳ nghỉ chưa xong hoặc đang trong thời gian giữ", color: "bg-chart-2" },
-  { key: "commission", label: "Hoa hồng đã thu", hint: "Thu khi trả phòng hoặc không đến", color: "bg-chart-3" },
+  {
+    key: "commission",
+    label: "Hoa hồng nền tảng đã thu",
+    hint: "Thu khi trả phòng, không đến hoặc huỷ còn giữ phí",
+    color: "bg-chart-3",
+  },
   { key: "refunded", label: "Đã hoàn cho khách", hint: "Vào ví khách hàng", color: "bg-chart-4" },
 ] as const;
 
-export default function ManagerCashflow() {
+/**
+ * The "Dòng tiền & đối soát" tab, the default one of `/manager/transactions` ("Hoa hồng & đối soát"); the page title
+ * is the parent's, so this view starts with its own period picker and export.
+ */
+export function CashflowReport() {
   const [preset, setPreset] = useState<PeriodPreset>("30d");
   const range = presetRange(preset);
   const query = useCashflow(range);
   const data = query.data;
   const loaded = !!data;
 
-  // MGR-04: the dashboard links to `#unmatched`; the section only exists once the report has loaded.
+  // MGR-04: the dashboard links to `/manager/transactions#unmatched`; the section only exists once the report has loaded.
   useEffect(() => {
     if (loaded && window.location.hash === "#unmatched") {
       document.getElementById("unmatched")?.scrollIntoView({ block: "start" });
@@ -38,28 +47,27 @@ export default function ManagerCashflow() {
 
   return (
     <div className="space-y-6">
-      <ManagerTitle
-        title="Dòng tiền & đối soát"
-        description="Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân hàng có khớp tổng các ví trên nền tảng hay không."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
-              {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={preset === value ? "default" : "outline"}
-                  aria-pressed={preset === value}
-                  onClick={() => setPreset(value)}
-                >
-                  {periodPresetLabels[value]}
-                </Button>
-              ))}
-            </div>
-            <ExportReportButton report="cashflow" range={range} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân hàng có khớp tổng các ví hay không.
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
+            {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={preset === value ? "default" : "outline"}
+                aria-pressed={preset === value}
+                onClick={() => setPreset(value)}
+              >
+                {periodPresetLabels[value]}
+              </Button>
+            ))}
           </div>
-        }
-      />
+          <ExportReportButton report="cashflow" range={range} />
+        </div>
+      </div>
 
       {query.error ? (
         <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />

@@ -44,7 +44,7 @@ export function OverviewKpis({ overview }: { overview: PlatformOverview }) {
       label: "Doanh thu nền tảng",
       metric: revenue.platformRevenue,
       format: formatMoney,
-      hint: "Hoa hồng đã thu trừ các khoản StayReco chi",
+      hint: "Hoa hồng nền tảng đã thu trừ các khoản StayReco chi",
     },
     {
       label: "Booking đã thanh toán",
@@ -56,19 +56,24 @@ export function OverviewKpis({ overview }: { overview: PlatformOverview }) {
       label: "Take rate",
       metric: revenue.takeRate,
       format: formatRate,
-      hint: `Hoa hồng dự kiến ${formatMoney(revenue.expectedCommission.value)} trên GMV`,
+      hint: `Hoa hồng nền tảng dự kiến ${formatMoney(revenue.expectedCommission.value)} trên GMV`,
     },
   ];
   const secondary: Card[] = [
     { label: "Giá trị booking TB", metric: revenue.avgBookingValue, format: formatMoney, hint: "" },
     { label: "Tỷ lệ huỷ", metric: revenue.cancellationRate, format: formatRate, hint: "", good: "down" },
     { label: "Hoàn tiền", metric: revenue.refunds, format: formatMoney, hint: "", good: "down" },
-    { label: "Hoa hồng đã thu", metric: overview.commission, format: formatMoney, hint: "Theo ngày trả phòng" },
+    {
+      label: "Hoa hồng nền tảng đã thu",
+      metric: overview.commission,
+      format: formatMoney,
+      hint: "Gồm trả phòng, không đến và huỷ còn giữ phí",
+    },
     {
       label: "Giảm giá StayReco tài trợ",
       metric: revenue.platformDiscounts,
       format: formatMoney,
-      hint: "Đã trừ trong hoa hồng",
+      hint: "Đã trừ trong hoa hồng nền tảng",
     },
   ];
 

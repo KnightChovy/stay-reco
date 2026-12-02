@@ -459,7 +459,7 @@
   "wallet": {
     "txnTypes": {
       "BOOKING_PAYMENT": "Booking payment",
-      "COMMISSION": "Commission",
+      "COMMISSION": "Platform commission",
       "PAYOUT": "Payout",
       "REFUND": "Cancellation refund",
       "TOPUP": "Top-up",

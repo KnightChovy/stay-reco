@@ -73,13 +73,13 @@ function HotelRevenueBody({ detail, range }: { detail: HotelRevenueDetail; range
         {detail.partner.status !== "APPROVED" && (
           <StatusBadge tone={partnerStatus.tone}>{partnerStatus.label}</StatusBadge>
         )}
-        <span className="text-muted-foreground">· Hoa hồng {percentFormat.format(detail.partner.commissionRate)}%</span>
+        <span className="text-muted-foreground">· Hoa hồng nền tảng {percentFormat.format(detail.partner.commissionRate)}%</span>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Figure label="Booking" metric={detail.bookings} format={(v) => (v == null ? "—" : countFormat.format(v))} />
         <Figure label="GMV" metric={detail.gmv} format={formatMoney} />
-        <Figure label="Hoa hồng" metric={detail.commission} format={formatMoney} />
+        <Figure label="Hoa hồng nền tảng" metric={detail.commission} format={formatMoney} />
         <Figure label="Hoàn tiền" metric={detail.refunds} format={formatMoney} good="down" />
         <Figure
           label="Tỉ lệ huỷ"
