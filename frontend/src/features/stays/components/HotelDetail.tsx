@@ -47,6 +47,7 @@ import {
   AvailabilityPill,
   CancellationLine,
   RoomStepper,
+  defaultPicks,
   Section,
   SectionNav,
   StickyBookingBar,
@@ -79,6 +80,7 @@ function RoomOffer({
   recommendationId,
   picked,
   canAddType,
+  canRemove,
   onPick,
 }: {
   room: RoomTypeListing;
@@ -88,6 +90,8 @@ function RoomOffer({
   picked: number;
   /** False once the booking holds 8 rooms, or 5 room types and this is not one of them. */
   canAddType: boolean;
+  /** False when this type holds the last room picked: a booking never drops to 0 rooms. */
+  canRemove: boolean;
   onPick: (rooms: number) => void;
 }) {
   const { t } = useTranslation("stays");
@@ -155,6 +159,7 @@ function RoomOffer({
                 name={roomType.name}
                 value={picked}
                 canAdd={picked < offer.available && canAddType}
+                canRemove={canRemove}
                 onChange={onPick}
               />
             ) : (
@@ -174,7 +179,8 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   const router = useRouter();
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useHotelListing(hotelId, query);
   const rating = useHotelRatingSummary(hotelId).data;
-  const [picks, setPicks] = useState<RoomPicks>({});
+  // null until the guest changes a stepper: the default pick follows the listing (dates, free rooms) until then.
+  const [ownPicks, setPicks] = useState<RoomPicks | null>(null);
 
   if (isLoading) {
     return (
@@ -245,6 +251,9 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   ];
 
   // One booking for every room picked, of one or several room types.
+  // The guest's own picks, unless they no longer hold a room (e.g. after a change of dates): then the default again.
+  const ownHasRoom = ownPicks !== null && summarizePicks(ownPicks, data.roomTypes, query.guests).rooms > 0;
+  const picks = ownHasRoom ? ownPicks : defaultPicks(data.roomTypes, query.rooms, BOOKING_LIMITS.maxRooms);
   const picked = summarizePicks(picks, data.roomTypes, query.guests);
   const pickedTypes = picked.lines.length;
   const canAddType = (roomTypeId: string) =>
@@ -357,7 +366,8 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                     recommendationId={recommendationId}
                     picked={picks[room.roomType.id] ?? 0}
                     canAddType={canAddType(room.roomType.id)}
-                    onPick={(rooms) => setPicks((current) => ({ ...current, [room.roomType.id]: rooms }))}
+                    canRemove={picked.rooms > 1}
+                    onPick={(rooms) => setPicks({ ...picks, [room.roomType.id]: rooms })}
                   />
                 ))}
                 {roomTypes.length > 1 && (
