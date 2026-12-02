@@ -143,6 +143,7 @@ Invite staff with `POST /auth/invitations/staff` ([auth.md](./auth.md)). The inv
 
 - **4-step wizard** (body `submitVerificationSchema`): step 1 Legal entity (`legal` and the 3 `beneficiary` fields), step 2 Property (`property`), step 3 Documents (`documents`), step 4 Confirmation (`commitment: true`). Do **not** send the request type: the backend derives it (`DRAFT` → `INITIAL`; an active hotel asked to re-verify → `RENEWAL`; otherwise `UPDATE`).
 - **Documents**: business license, fire safety and security certificates are required (`REQUIRED_VERIFICATION_DOCUMENTS`; missing ones return `VERIFICATION_DOCUMENTS_MISSING`), the rating certificate (`OTHER`) is optional. PDF/JPG/PNG, at most 10 MB, **a different file for each document**. A `fileId` can only be used in requests of the partner who uploaded it (otherwise `VALIDATION_ERROR` at `documents.<i>.fileId`).
+- **Submitting again** (after changes were requested or a rejection): the detail of the previous request (`GET /verification-requests/:id`) gives each document's `fileId`; send it back in `documents[].fileId` to keep that file, and upload a new file only for the documents to fix. The history list has no `fileId`.
 - A request already waiting returns `VERIFICATION_PENDING`; clicking submit twice still creates one request. A suspended hotel returns `HOTEL_STATUS_CONFLICT`.
 - The beneficiary account number is encrypted at rest; the detail shows it in full, the history shows only the last 4 digits (as for the representative's ID card number). Hotel staff cannot read requests (403).
 - **Viewing a document**: call `GET /verification-documents/:id/file` (with the Bearer token), get a signed link valid for 5 minutes, then open it in a new tab or use it as the `src` of an `<img>` / `<iframe>`. Ask for a new link each time. Open the tab inside the click handler so the popup is not blocked:
@@ -421,7 +422,8 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
   "reason": null, "submittedAt": "…", "reviewedAt": null,
   "legal": { … }, "beneficiary": { "bankName": "…", "accountNumber": "…", "accountHolder": "…" },
   "property": { … },
-  "documents": [{ "id": "uuid", "documentType": "FIRE_SAFETY", "uploadedAt": "…" }] }
+  "documents": [{ "id": "uuid", "documentType": "FIRE_SAFETY", "uploadedAt": "…",
+                  "fileId": "stayreco/verification/…/abc.pdf" }] }   // fileId: detail only, not in the history
 
 // UploadedDocument
 { "fileId": "stayreco/verification/<partnerId>/<id>.pdf" }
