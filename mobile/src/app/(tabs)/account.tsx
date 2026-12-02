@@ -13,7 +13,7 @@ import { colors } from '@/constants/theme';
 import { tierLabel, tierThreshold } from '@/features/rewards/tier';
 import { images } from '@/lib/mock-data';
 import { formatDate, formatVnd } from '@/lib/stay';
-import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
+import { AMENITIES, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
 import { getMyPreferences } from '@/services/recommendations.service';
 import { getMyLoyalty, getMyVouchers, getMyWallet } from '@/services/rewards.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -85,7 +85,8 @@ export default function AccountScreen() {
             ? [preferences[PREF_KEYS.city]]
             : []
         ).map((city) => ({ label: city, icon: 'location_on' as IconName })),
-        ...BUDGETS.filter((b) => b.id && b.id === preferences[PREF_KEYS.budget]).map((b) => ({ label: b.label + ' / đêm', icon: 'payments' as IconName })),
+        // Ngân sách là số tuỳ ý (thanh kéo), không còn chỉ các mức có sẵn.
+        ...(Number(preferences[PREF_KEYS.budget]) > 0 ? [{ label: `Dưới ${formatVnd(Number(preferences[PREF_KEYS.budget]))} / đêm`, icon: 'payments' as IconName }] : []),
       ]
     : [];
   const l = loyalty.data;

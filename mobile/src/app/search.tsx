@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { alert } from '@/lib/alert';
-import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { formatDate, formatVnd, nightsBetween, stayFromParams, type Stay } from '@/lib/stay';
+import { HomeSearch } from '@/features/stays/HomeSearch';
 import { STYLES } from '@/features/recommendations/preference-options';
 import { getAmenities, getFilterSuggestions, searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -40,6 +41,13 @@ export default function SearchScreen() {
   const stay = stayFromParams(useLocalSearchParams());
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Bản nháp kỳ ở khi đang sửa; mở lại khung thì lấy lại từ kết quả đang hiện.
+  const [draft, setDraft] = useState<Stay | null>(null);
+  const toggleEdit = (open: boolean) => {
+    setDraft(open ? stay : null);
+    setEditing(open);
+  };
   const [sort, setSort] = useState<Sort>('recommended');
   const [freeCancellation, setFreeCancellation] = useState(false);
   const [starRating, setStarRating] = useState<number[]>([]);
@@ -162,8 +170,22 @@ export default function SearchScreen() {
             {nights} đêm · {stay.guests} khách · {stay.rooms} phòng
           </Text>
         </View>
-        <Button label="Sửa" leadingIcon="tune" variant="secondary" size="sm" onPress={() => router.back()} />
+        <Button label={editing ? 'Đóng' : 'Sửa'} leadingIcon={editing ? 'close' : 'tune'} variant="secondary" size="sm" onPress={() => toggleEdit(!editing)} />
       </View>
+      {/* Sửa điểm đến, ngày, khách ngay tại đây (không quay về trang chủ); ghi vào route params nên kết quả tải lại. */}
+      {editing && draft && (
+        <View className="mx-4 mt-2 rounded-lg bg-surface-container-lowest p-3 shadow-card">
+          <HomeSearch
+            stay={draft}
+            onChange={setDraft}
+            submitLabel="Cập nhật kết quả"
+            onSearch={() => {
+              router.setParams({ ...draft, guests: String(draft.guests), rooms: String(draft.rooms) });
+              toggleEdit(false);
+            }}
+          />
+        </View>
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-2 px-4 py-3.5" className="shrink-0 grow-0">
         <Pressable onPress={() => setFilterOpen(true)} className="flex-row items-center gap-1.5 rounded-full bg-primary-container px-3.5 py-2">

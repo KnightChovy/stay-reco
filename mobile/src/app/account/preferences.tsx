@@ -9,7 +9,9 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
+import { Slider } from '@expo/ui/community/slider';
+import { formatVnd } from '@/lib/stay';
+import { AMENITIES, BUDGET_MAX, BUDGET_MIN, BUDGET_STEP, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getMyPreferences, getOnboarding, updateMyPreferences, type PreferenceMap } from '@/services/recommendations.service';
 
@@ -127,10 +129,28 @@ function PreferencesForm({ initial }: { initial: Form }) {
         <Text variant="label" weight="semibold">
           Ngân sách mỗi đêm
         </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {BUDGETS.map((b) => (
-            <Chip key={b.id || 'none'} label={b.label} tone={form.budget === b.id ? 'selected' : 'outline'} onPress={() => edit({ ...form, budget: b.id })} />
-          ))}
+        <View className="flex-row items-center justify-between gap-2">
+          <Text variant="label" weight="bold" color={colors.primary}>
+            {form.budget ? `Dưới ${formatVnd(Number(form.budget))} / đêm` : 'Không giới hạn'}
+          </Text>
+          <Chip label="Không giới hạn" tone={form.budget ? 'outline' : 'selected'} onPress={() => edit({ ...form, budget: '' })} />
+        </View>
+        {/* Backend lưu một mức tối đa (budgetPerNight): kéo để chọn, bước 1 triệu. */}
+        <Slider
+          value={form.budget ? Math.min(Number(form.budget), BUDGET_MAX) : BUDGET_MAX}
+          minimumValue={BUDGET_MIN}
+          maximumValue={BUDGET_MAX}
+          step={BUDGET_STEP}
+          minimumTrackTintColor={colors.primary}
+          onValueChange={(v) => edit({ ...form, budget: String(Math.round(v / BUDGET_STEP) * BUDGET_STEP) })}
+        />
+        <View className="flex-row justify-between">
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {formatVnd(BUDGET_MIN)}
+          </Text>
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {formatVnd(BUDGET_MAX)}
+          </Text>
         </View>
       </View>
       {save.isError && (
