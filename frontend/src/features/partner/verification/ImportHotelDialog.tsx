@@ -37,21 +37,27 @@ import { verificationFieldLabel } from "../lib/labels";
 const MAX_BYTES = 2 * 1024 * 1024;
 
 const sheets = [
-  { name: "Khách sạn", description: "Tên, địa chỉ, liên hệ, giờ nhận/trả phòng, tiện ích, chính sách" },
+  { name: "Khách sạn", description: "Tên, địa chỉ, liên hệ, giờ nhận/trả phòng, chính sách" },
   { name: "Loại phòng", description: "Mỗi dòng một loại phòng: giá, sức chứa, giường, diện tích" },
   { name: "Phòng", description: "Mỗi dòng một dãy số phòng, ví dụ 101-110, 115" },
+  { name: "Danh mục", description: "Đánh dấu ✓ tiện ích cho khách sạn và từng loại phòng" },
   { name: "Xác minh", description: "Pháp nhân, tài khoản nhận tiền, cơ sở lưu trú (có thể để trống một phần)" },
+  { name: "Danh mục giường", description: "Tên loại giường để ghi ở cột Giường, ví dụ Giường đôi x1" },
 ];
 
 type CellProblem = { sheet: string; cell: string; message: string };
 
-/** `details[].field` is `<sheet>!<cell>`; the cell is empty for a problem with the whole sheet. */
+/**
+ * `details[].field` is `<sheet>!<cell>`; the cell is empty for a problem with the whole sheet, and the sheet too for a
+ * problem with the whole file (a workbook that cannot be read).
+ */
 function toProblems(error: unknown): CellProblem[] {
   return getApiErrorDetails(error).map((detail) => {
-    const at = detail.field.lastIndexOf("!");
+    const field = detail.field ?? "";
+    const at = field.lastIndexOf("!");
     return at < 0
-      ? { sheet: detail.field || "File", cell: "", message: detail.message }
-      : { sheet: detail.field.slice(0, at), cell: detail.field.slice(at + 1), message: detail.message };
+      ? { sheet: "", cell: "", message: detail.message }
+      : { sheet: field.slice(0, at), cell: field.slice(at + 1), message: detail.message };
   });
 }
 
@@ -95,7 +101,8 @@ export function ImportHotelDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      {/* minmax(0,1fr): the dialog is a grid, and a long file name (nowrap) would otherwise widen it past the screen. */}
+      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
         {open && <ImportHotelFlow hotel={hotel} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
@@ -149,7 +156,7 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
         showNotice(
           isReimport
             ? `Đã cập nhật "${result.hotelName}" từ file Excel.`
-            : `Đã tạo khách sạn "${result.hotelName}" ở dạng bản nháp.`,
+            : `Đã tạo khách sạn "${result.hotelName}" ở dạng bản nháp. Bước tiếp theo: tải giấy tờ lên và gửi duyệt.`,
         );
         onDone();
       },
@@ -244,9 +251,9 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
           <div className="space-y-1">
             <strong className="block">File sẽ thay thế dữ liệu hiện tại</strong>
             <p className="opacity-90">
-              Thông tin chung, tiện ích, chính sách, danh sách phòng và bản nháp xác minh được ghi đè theo file (ô để
+              Thông tin chung, tiện ích, chính sách, danh sách phòng và thông tin xác minh được ghi đè theo file (ô để
               trống sẽ xoá giá trị cũ). Loại phòng trùng tên giữ nguyên ảnh; loại phòng không còn trong file bị xoá cùng
-              ảnh. Ảnh khách sạn không bị ảnh hưởng.
+              ảnh. Ảnh khách sạn và giấy tờ đã tải lên không bị ảnh hưởng.
             </p>
           </div>
         </div>
@@ -284,7 +291,8 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Sheet “Danh mục” liệt kê đúng tên tiện ích và loại giường cần dùng. Sheet “Hướng dẫn” giải thích từng cột.
+            Tiện ích không cần gõ: chọn ✓ trong ô của sheet “Danh mục” (cột “Khách sạn” và một cột cho mỗi loại phòng).
+            Sheet “Hướng dẫn” giải thích từng cột.
           </p>
         </Step>
 
@@ -382,8 +390,34 @@ function Step({ index, title, children }: { index: number; title: string; childr
   );
 }
 
-/** Every problem, grouped by sheet, with its cell: the partner fixes them in Excel and uploads again. */
+/**
+ * Every problem, grouped by sheet, with its cell: the partner fixes them in Excel and uploads again. A problem with the
+ * whole file (unreadable workbook) has no sheet: it is said plainly, without a sheet heading.
+ */
 function ProblemList({ problems }: { problems: CellProblem[] }) {
+  const fileProblems = problems.filter((problem) => !problem.sheet);
+  const cellProblems = problems.filter((problem) => problem.sheet);
+
+  if (cellProblems.length === 0) {
+    return (
+      <div role="alert" className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-soft/60 p-4 text-sm">
+        <TriangleAlert size={18} className="mt-0.5 shrink-0 text-danger" />
+        <div className="min-w-0">
+          <strong className="block text-danger">Không nhập được file này</strong>
+          {fileProblems.map((problem, index) => (
+            <p key={index} className="mt-1 break-words text-foreground">
+              {problem.message}
+            </p>
+          ))}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Hãy tải file mẫu ở bước 1, điền lại bằng Excel rồi lưu ở định dạng .xlsx. File tạo từ mẫu cũ, đổi đuôi hoặc
+            xuất từ công cụ khác có thể không đọc được.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div role="alert" className="rounded-xl border border-danger/30 bg-danger-soft/60">
       <p className="flex items-start gap-2 px-4 pt-3 text-sm font-semibold text-danger">
@@ -392,7 +426,12 @@ function ProblemList({ problems }: { problems: CellProblem[] }) {
       </p>
       <p className="px-4 pt-1 text-xs text-muted-foreground">Sửa các ô dưới đây trong Excel rồi tải file lên lại.</p>
       <div className="max-h-64 space-y-3 overflow-y-auto p-4">
-        {groupBySheet(problems).map(([sheet, items]) => (
+        {fileProblems.map((problem, index) => (
+          <p key={`file-${index}`} className="break-words text-sm text-foreground">
+            {problem.message}
+          </p>
+        ))}
+        {groupBySheet(cellProblems).map(([sheet, items]) => (
           <div key={sheet}>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Sheet “{sheet}” · {items.length} lỗi
@@ -446,8 +485,8 @@ function CheckSummary({ result, isReimport }: { result: HotelImportResult; isRei
       {result.draft.missing.length > 0 && (
         <p className="rounded-lg bg-info-soft p-3 text-xs text-info">
           Hồ sơ xác minh còn thiếu {result.draft.missing.length} thông tin:{" "}
-          {result.draft.missing.map(verificationFieldLabel).join(", ")}. Bạn có thể bổ sung ở bước gửi hồ sơ xác minh hoặc
-          điền vào file rồi nhập lại.
+          {result.draft.missing.map(verificationFieldLabel).join(", ")}. Bạn vẫn có thể tạo khách sạn, rồi điền vào file và
+          nhập lại (hoặc điền bằng form) trước khi gửi duyệt.
         </p>
       )}
       {result.warnings.length > 0 && (

@@ -25,6 +25,8 @@ import type {
   CreatePricingRuleInput,
   CreatePromotionInput,
   CreateRoomsBulkInput,
+  DraftDocuments,
+  DraftDocumentUpload,
   HotelBookingsQuery,
   IssueVouchersInput,
   LateCheckoutPolicyInput,
@@ -64,7 +66,9 @@ import type {
   StaffMember,
   StaffPermission,
   StatsGranularity,
+  SubmitVerificationDraftInput,
   SubmitVerificationInput,
+  UpdateDraftDocumentInput,
   UpdateHotelImageInput,
   UpdateHotelInput,
   UpdateRoomInput,
@@ -404,6 +408,50 @@ export async function importHotelWorkbook(
 export async function getVerificationDraft(hotelId: string) {
   const { data } = await api.get<APIResponse<VerificationDraft>>(
     `/hotels/${hotelId}/verification-draft`,
+  );
+  return data.data;
+}
+
+/**
+ * Adds documents to the draft, several at once (repeated `files` field). The type of each is guessed from its name;
+ * `uploaded[i].guessed === false` means it was kept as OTHER and the partner should pick the type.
+ */
+export async function uploadDraftDocuments(hotelId: string, files: File[]) {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  const { data } = await api.post<APIResponse<DraftDocumentUpload>>(
+    `/hotels/${hotelId}/verification-draft/documents`,
+    form,
+    { ...multipart, timeout: 120_000 },
+  );
+  return data.data;
+}
+
+/** Corrects a guessed type; the draft's file already of that type (unless OTHER) is dropped. */
+export async function changeDraftDocumentType(
+  hotelId: string,
+  documentId: string,
+  input: UpdateDraftDocumentInput,
+) {
+  const { data } = await api.patch<APIResponse<DraftDocuments>>(
+    `/hotels/${hotelId}/verification-draft/documents/${documentId}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function removeDraftDocument(hotelId: string, documentId: string) {
+  const { data } = await api.delete<APIResponse<DraftDocuments>>(
+    `/hotels/${hotelId}/verification-draft/documents/${documentId}`,
+  );
+  return data.data;
+}
+
+/** Sends the draft for review, like the wizard's request; the hotel becomes PENDING_VERIFICATION, the draft is cleared. */
+export async function submitVerificationDraft(hotelId: string) {
+  const { data } = await api.post<APIResponse<VerificationRequest>>(
+    `/hotels/${hotelId}/verification-draft/submit`,
+    { commitment: true } satisfies SubmitVerificationDraftInput,
   );
   return data.data;
 }
