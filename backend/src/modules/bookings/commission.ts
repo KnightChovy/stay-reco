@@ -1,5 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
+import { AuditAction } from '../audit/audit.service';
 import { campaignDiscount, type DiscountTerms } from '../promotions/discount';
+import { recordedParts } from '../promotions/stay-discounts';
 import { addOnsOf } from './booking-invoice';
 import {
   PLATFORM_WALLET_ID,
@@ -47,17 +49,37 @@ export interface PlatformDiscountSource {
 }
 
 /**
- * The platform discount of a booking, worked out again from what was fixed when it was made: the room subtotal and
- * the voucher's (or campaign's) terms. Both are copied onto the booking at that moment and never change, so the
- * result is the amount the guest was given - computed by the same `campaignDiscount` the quote used, which is why no
- * column is needed to remember it.
+ * The platform discount of a booking made before discounts stacked (2026-12-03), worked out again from the room
+ * subtotal and the voucher's (or campaign's) terms - by the same `campaignDiscount` the quote used. Later bookings
+ * keep the amount given (`bookingPlatformDiscount`).
  */
 export function platformDiscountOf(source: PlatformDiscountSource) {
   if (!source.terms) return new Prisma.Decimal(0);
   return campaignDiscount(source.roomSubtotal, source.terms, true);
 }
 
-/** The booking's platform discount source, read in the caller's transaction. */
+/**
+ * The platform discount of a booking, in the caller's transaction: the amount kept when it was made
+ * (`BOOKING_DISCOUNT_APPLIED`, `platformAmount`), or for a booking made before that was kept, worked out again.
+ */
+export async function bookingPlatformDiscount(
+  tx: Prisma.TransactionClient,
+  bookingId: string,
+): Promise<Prisma.Decimal> {
+  const applied = await tx.auditLog.findFirst({
+    where: {
+      entityType: 'booking',
+      entityId: bookingId,
+      action: AuditAction.BOOKING_DISCOUNT_APPLIED,
+    },
+    select: { newValue: true },
+  });
+  const parts = applied && recordedParts(applied.newValue);
+  if (parts) return new Prisma.Decimal(parts.platformAmount);
+  return platformDiscountOf(await platformDiscountSource(tx, bookingId));
+}
+
+/** What a booking made before discounts stacked works its platform discount out from, in the caller's transaction. */
 export async function platformDiscountSource(
   tx: Prisma.TransactionClient,
   bookingId: string,
@@ -107,7 +129,7 @@ export async function chargeCommission(
   const commission = commissionAfterPlatformDiscount(
     booking.totalAmount,
     booking.commissionRate,
-    platformDiscountOf(await platformDiscountSource(tx, bookingId)),
+    await bookingPlatformDiscount(tx, bookingId),
   );
   await postCommission(tx, ledger, {
     bookingId,
@@ -124,7 +146,7 @@ export interface KeptAmounts {
   kept: Prisma.Decimal;
   /** The part of the payment the cancellation fee is a percent of: paid − prepaid add-ons (§7.1). */
   roomPart: Prisma.Decimal;
-  /** The booking's platform discount (`platformDiscountOf`). */
+  /** The booking's platform discount (`bookingPlatformDiscount`). */
   platformDiscount: Prisma.Decimal;
 }
 
@@ -187,9 +209,7 @@ export async function chargeCancellationCommission(
     {
       kept,
       roomPart: payment.amount.minus(addOnsOf(booking, 'PREPAID')),
-      platformDiscount: platformDiscountOf(
-        await platformDiscountSource(tx, bookingId),
-      ),
+      platformDiscount: await bookingPlatformDiscount(tx, bookingId),
     },
     booking.commissionRate,
   );

@@ -108,7 +108,7 @@ Common rules, as in the partner dashboard ([partner-dashboard.md §2](./partner-
 | Figure | Definition |
 |---|---|
 | GMV | Sum of `invoice.totalAmount` of the bookings **paid** in the period (`paidAt`), cancelled later included (M5) |
-| Discounts, points | The promotion or voucher discount and the value of the points used, of the same bookings (M4) |
+| Discounts, points | The promotion and voucher discounts and the value of the points used, of the same bookings (M4) |
 | Refunds | Refunds approved in the period (`REFUND` movements credited to customer wallets) |
 | Commission | Commission charged in the period: the platform wallet's `COMMISSION` credits (check-out, no-show or a cancellation fee, BR-13) |
 | Platform revenue | Commission minus the platform wallet's debits in the period (money-rules §5.3) |

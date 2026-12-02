@@ -425,6 +425,16 @@ export const bookingPaymentResponseSchema = z
   });
 export type BookingPayment = z.infer<typeof bookingPaymentResponseSchema>;
 
+const invoiceDiscountSchema = z.object({
+  kind: z.enum(["PROMOTION", "VOUCHER"]),
+  name: z.string().describe("Name of the campaign."),
+  code: z
+    .string()
+    .nullable()
+    .describe("The voucher code; null for a promotion, which has none."),
+  amount: z.number(),
+});
+
 export const bookingInvoiceResponseSchema = z
   .object({
     number: z.string().describe("Same as the booking `code`."),
@@ -441,19 +451,20 @@ export const bookingInvoiceResponseSchema = z
       .describe(
         "The PREPAID add-ons inside `subtotal`; the discount and points never touch them.",
       ),
-    discount: z
-      .object({
-        kind: z.enum(["PROMOTION", "VOUCHER"]),
-        name: z.string().describe("Name of the campaign."),
-        code: z
-          .string()
-          .nullable()
-          .describe("The voucher code; null for a promotion, which has none."),
-        amount: z.number(),
-      })
+    promotion: invoiceDiscountSchema
       .nullable()
       .describe(
-        "The promotion or the voucher (never both); null when none applied.",
+        "The hotel's promotion, taken off the rooms; null when none applied.",
+      ),
+    voucher: invoiceDiscountSchema
+      .nullable()
+      .describe(
+        "The code the customer used, taken off what the promotion left; null without one.",
+      ),
+    discount: invoiceDiscountSchema
+      .nullable()
+      .describe(
+        "Deprecated, for app builds made before promotions and vouchers stacked: the promotion or the voucher, or both as one line (both names, the voucher code, the sum). Use `promotion` and `voucher`.",
       ),
     points: z
       .object({
@@ -469,7 +480,9 @@ export const bookingInvoiceResponseSchema = z
       ),
     total: z
       .number()
-      .describe("subtotal − discount − points + tax; what was charged."),
+      .describe(
+        "subtotal − promotion − voucher − points + tax; what was charged.",
+      ),
     frontDeskDue: z
       .number()
       .describe(

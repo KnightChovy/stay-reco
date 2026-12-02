@@ -723,7 +723,7 @@ export class AssistantTools {
     });
     if (!input.success) return invalid(input.error);
 
-    // Priced exactly as the booking page prices it: the best campaign or the code, the points, the add-ons. A code
+    // Priced exactly as the booking page prices it: the promotion, then the code, the points, the add-ons. A code
     // that does not apply, or points the guest does not have, throw here and reach the model as an error to explain.
     const quote = await this.stayDiscount.quote(customer.id, {
       items: input.data.items,

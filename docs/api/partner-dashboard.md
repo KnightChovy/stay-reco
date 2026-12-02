@@ -364,7 +364,7 @@ Money of a booking, all from what was fixed on it and the hotel wallet:
 | `roomRevenue` | Nightly prices × rooms | `booking_item.subtotal` |
 | `addOnRevenue` | Add-ons paid with the booking | `invoice.subtotal` − rooms |
 | `grossRevenue` | rooms + add-ons | `invoice.subtotal` |
-| `hotelDiscount` / `platformDiscount` | The discount of the booking's campaign: the platform's when the campaign has no hotel, the hotel's otherwise | `BOOKING_DISCOUNT_APPLIED` amount |
+| `hotelDiscount` / `platformDiscount` | The booking's discounts: the platform's part is a StayReco voucher, the hotel's its promotion and its own vouchers (they stack since 2026-12-03). Before that, the one discount was the platform's when its campaign had no hotel, the hotel's otherwise | `BOOKING_DISCOUNT_APPLIED` amount and `platformAmount` |
 | `pointsRedeemed` | The rest of `invoice.discount_amount` | |
 | `amountPaid` | gross − discounts − points | `invoice.total_amount` |
 | `refunded` | Refunds before or at the recognition | `REFUND` rows of the hotel wallet |

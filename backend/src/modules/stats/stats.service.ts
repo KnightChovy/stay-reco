@@ -69,6 +69,19 @@ export const BOOKING_CAMPAIGN = Prisma.sql`(CASE
   )
 END)`;
 
+/**
+ * The platform's part of the discounts of the booking aliased `b` (a StayReco voucher, paid out of the commission),
+ * as kept when the booking was made: `platformAmount` of its `BOOKING_DISCOUNT_APPLIED` row, written with the booking
+ * since discounts stack (2026-12-03). Null for a booking without discounts or made before, whose readers work it out
+ * from the campaign's terms as before.
+ */
+export const BOOKING_PLATFORM_DISCOUNT = Prisma.sql`(
+  SELECT CASE WHEN a.action = 'BOOKING_DISCOUNT_APPLIED' THEN (a.new_value::jsonb ->> 'platformAmount')::numeric END
+  FROM audit_log a
+  WHERE a.entity_type = 'booking' AND a.entity_id = b.booking_id AND a.action = 'BOOKING_DISCOUNT_APPLIED'
+  LIMIT 1
+)`;
+
 /** `BookingSource` of the booking aliased `b` (an AI suggestion wins over a promotion). */
 export const BOOKING_SOURCE = Prisma.sql`CASE
           WHEN b.recommendation_id IS NOT NULL THEN 'AI_RECOMMENDATION'
