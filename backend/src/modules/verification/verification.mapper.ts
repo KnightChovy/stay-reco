@@ -122,8 +122,8 @@ export const toVerificationSummary = (
 });
 
 /**
- * `full`: the detail view shows the account and ID card numbers in full to the owner and platform managers; lists
- * show only their last 4 digits (contract D12).
+ * `full`: the detail view shows the account and ID card numbers in full to the owner and platform managers, and the
+ * `fileId` of each document so a resubmission can keep it; lists show only the last 4 digits (contract D12).
  */
 export function toVerificationRequest(
   r: RequestWithDetails,
@@ -165,6 +165,8 @@ export function toVerificationRequest(
       id: d.verificationDocumentId,
       documentType: d.documentType,
       uploadedAt: d.uploadedAt.toISOString(),
+      // For submitting again with the same file. Useless without a signed link, but lists still leave it out.
+      ...(full && { fileId: d.fileUrl }),
     })),
   };
 }

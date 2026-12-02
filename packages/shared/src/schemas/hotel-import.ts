@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DocumentType } from '../enums';
 import { submitVerificationSchema } from './hotel';
 
 /**
@@ -30,3 +31,22 @@ export const verificationDraftSchema = z.strictObject({
   property: submitVerificationSchema.shape.property.partial(),
 });
 export type VerificationDraftInput = z.infer<typeof verificationDraftSchema>;
+
+/**
+ * Documents of the draft (decision I5): several files per upload, each document type guessed from the file name and
+ * changed here when the guess is wrong. One file per type, except `OTHER` which may hold several.
+ */
+export const MAX_DRAFT_DOCUMENTS = 10;
+
+export const updateDraftDocumentSchema = z.strictObject({
+  documentType: z.enum(DocumentType),
+});
+export type UpdateDraftDocumentInput = z.infer<typeof updateDraftDocumentSchema>;
+
+/** Step 4 of the wizard: the partner confirms the draft is accurate before it goes to review. */
+export const submitVerificationDraftSchema = z.strictObject({
+  commitment: z.literal(true),
+});
+export type SubmitVerificationDraftInput = z.infer<
+  typeof submitVerificationDraftSchema
+>;
