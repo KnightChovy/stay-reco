@@ -31,12 +31,14 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 
 | Method | Path | Query | Response |
 |---|---|---|---|
-| GET | `/hotels` | stay params + `destination`, `priceMin`, `priceMax`, `starRating` (repeatable), `amenityIds` (repeatable), `freeCancellation`, `sort`, `page`, `pageSize` (`hotelSearchQuerySchema`) | `HotelSearchResult[]` + `meta` |
+| GET | `/hotels` | stay params + `destination`, `priceMin`, `priceMax`, `starRating` (repeatable), `amenityIds` (repeatable), `freeCancellation`, `style`, `sort`, `page`, `pageSize` (`hotelSearchQuerySchema`) | `HotelSearchResult[]` + `meta` |
+| GET | `/me/filter-suggestions` | the same query as `/hotels` (customer token) | `FilterSuggestion[]` |
 | GET | `/hotels/:hotelId/listing` | stay params, all optional | `HotelListing` |
 | GET | `/room-types/:id/listing` | stay params, all optional | `RoomTypeListing` |
 
 - **Only bookable hotels appear**: `ACTIVE` hotels of partners that are not suspended (BR-01). Any other hotel returns `404 HOTEL_NOT_FOUND`, even if it exists.
-- **Search** lists only hotels with at least one room type that fits the guests and has enough rooms free on **every night** (BR-02). `destination` (at most 100 characters) matches the city, hotel name or address, ignoring case and Vietnamese accents ("da nang" finds "Đà Nẵng"). `priceMin` / `priceMax` filter on the total of the stay; `amenityIds` takes at most 20 ids. `freeCancellation=true` keeps hotels whose policy has a free-cancellation period. `sort` is one of `HOTEL_SORTS`: `recommended` (default: personalized when signed in), `price-asc`, `price-desc`, `star-desc`. Guest ratings arrive with reviews (phase 4); until then `rating` is `null`.
+- **Search** lists only hotels with at least one room type that fits the guests and has enough rooms free on **every night** (BR-02). `destination` (at most 100 characters) matches the city, hotel name or address, ignoring case and Vietnamese accents ("da nang" finds "Đà Nẵng"). `priceMin` / `priceMax` filter on the total of the stay; `amenityIds` takes at most 20 ids. `freeCancellation=true` keeps hotels whose policy has a free-cancellation period. `sort` is one of `HOTEL_SORTS`: `recommended` (default: personalized when signed in), `price-asc`, `price-desc`, `star-desc`. `rating` is the average overall rating of the hotel's visible reviews to one decimal (`null` while it has none) and `reviewCount` how many reviews that average covers, the same figures as the hotel page and the recommendations. `styles` lists the travel styles the hotel is (`resort`, `nature`, `foodie`, `business`, `family`, `chill`), read from its own text by the recommender's rule; empty when it says too little. `style` (one of `TRAVEL_STYLES`) keeps only hotels of that style, by the same rule.
+- **Filter suggestions** (`GET /me/filter-suggestions`, customers only, added 2026-11-27) offer up to 4 filters above the results, after Airbnb's filter recommendation (arXiv 2602.23717, and SIFT, arXiv 2610.07810 for the personalised version). Each is scored by how likely this customer wants it (their travel styles and room amenities, what most of the stays they rated 4★ or more share, free cancellation when the stay starts 30 days or more ahead) times, squared, how much it concentrates the hotels the recommender ranks best for them against the unfiltered search; one that keeps a smaller share of them is left out. One already applied, one that would not narrow the search, or one that would leave fewer than 3 hotels is never offered. Each comes with `kind` (`style`, `amenity`, `star`, `freeCancellation`), the `value` to set, a `label`, a Vietnamese `reason` and the `count` of hotels left. Nothing is applied by the endpoint: the customer taps one and the search applies it as any filter.
 - **Listing without dates** returns the hotel and its room types without prices (`offer: null`). With dates, each room type carries an `offer`: rooms still available, the price of each night and the total for the requested rooms, and the cancellation terms the booking would get. A room type that is full or too small for the guests comes back with `offer.available: 0` or `fitsGuests: false` (show "sold out"), not left out.
 - Prices are final prices (VAT and service fee included, BR-05), computed by the backend from the partner's pricing rules.
 - `checkIn` in the past or more than 365 days ahead (Vietnam time) answers `400 VALIDATION_ERROR` on `checkIn`.
@@ -52,8 +54,15 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 | GET | `/bookings/:id` | the customer who booked; the hotel owner; staff with `BOOKING`, `REFUND` or `FRONT_DESK` | | `Booking` |
 | GET | `/me/bookings` | CUSTOMER | `?tab=&search=&page=&pageSize=` (`myBookingsQuerySchema`) | `BookingSummary[]` + `meta` |
 | GET | `/bookings/:id/cancellation-quote` | the customer who booked | | `CancellationQuote` |
-| POST | `/bookings/:id/cancel` | the customer who booked | `{ reason }` (`cancelBookingSchema`) | `Booking` |
+| POST | `/bookings/:id/cancel` | the customer who booked | `{ reason, expectedRefund? }` (`cancelBookingSchema`) | `Booking` |
 | GET | `/bookings/:id/voucher` | the customer who booked | | `BookingVoucher` |
+| POST | `/disputes/evidence` | a customer | multipart `file` (JPG, PNG, PDF, 10 MB) | `DisputeEvidence` (201): send its `id` within a day |
+| POST | `/bookings/:id/dispute` | the customer who booked | `{ reason, description, evidence? }` (`openDisputeSchema`; up to 5 ids) | `BookingDispute` (201) |
+| GET | `/bookings/:id/dispute` | the customer who booked | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none); `evidence` holds the customer's own files only |
+| GET | `/bookings/:id/dispute/evidence/:evidenceId` | the customer who booked | | `EvidenceLink` (5 minutes), own files only |
+| POST | `/bookings/:id/dispute/evidence` | the customer, when `evidenceRequest.from` is `CUSTOMER` | `{ note, evidence? }` (`supplementDisputeSchema`) | `BookingDispute`; `409 DISPUTE_STATUS_CONFLICT` when nothing was asked |
+
+**Report a problem** ("Báo sự cố", money-rules §7.4): `reason` is `NO_ROOM`, `WRONG_NO_SHOW`, `REFUND_REFUSED` or `OTHER`, `description` 10–1000 characters. Allowed on a paid booking (`PAID` or `PARTIALLY_REFUNDED`) that is `CONFIRMED`, `CHECKED_IN`, `COMPLETED` or `NO_SHOW`, until 7 days after the check-out date; before the check-in date only after the hotel refused a refund (otherwise the customer cancels); not while a refund request waits. Otherwise `409 DISPUTE_NOT_ALLOWED`; a second one `409 DISPUTE_EXISTS`. The money of the booking is held until StayReco decides; the customer is notified of the decision, and a refund lands in the StayReco wallet.
 
 **Create a booking** (`createBookingSchema`):
 
@@ -80,7 +89,7 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
 - Two customers booking the last room at the same time: one gets the hold, the other `ROOM_SOLD_OUT`.
 - A hold not paid in time: the booking becomes `EXPIRED`, its invoice `FAILED`, and the rooms are released (a job runs every minute).
 
-**Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking. It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
+**Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking; `?amount=` below the total simulates a wallet top-up instead (W4). It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
 
 **Payment (SePay).** While the booking is `PENDING`, `Booking.payment` holds what the payment page shows:
 
@@ -91,11 +100,12 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
   "amount": 3600000,
   "transferContent": "SR-261022-0842",   // must be copied exactly
   "qrImageUrl": "https://…",              // VietQR image with amount and content filled in
-  "expiresAt": "2026-10-22T10:15:00.000Z"
+  "expiresAt": "2026-10-22T10:15:00.000Z",
+  "walletTopUp": null                      // or { walletBalance, amount, qrImageUrl }: transfer only the shortfall (W4)
 }
 ```
 
-The booking becomes `CONFIRMED` only when SePay reports a transfer with this content and **exactly** this amount (BR-04); there is no "I have paid" button. The confirmation email and the voucher follow. A transfer that matches no booking, or arrives after the hold expired, is logged for manual handling and refunded (see the rules document).
+The booking becomes `CONFIRMED` only when SePay reports a transfer with this content and **exactly** this amount (BR-04), or a smaller transfer that lets the customer's wallet pay the whole booking (`walletTopUp`, [customer-wallet.md](./customer-wallet.md#topping-up-a-short-wallet)); there is no "I have paid" button. The confirmation email and the voucher follow. A transfer that matches no booking, or arrives after the hold expired, is logged for manual handling and refunded (see the rules document).
 
 **My trips** (`GET /me/bookings`). `tab` is one of `upcoming` (default: `PENDING` and `CONFIRMED` not checked in yet), `staying` (`CHECKED_IN`), `completed` (`COMPLETED` and `NO_SHOW`), `cancelled` (`CANCELLED` and `EXPIRED`). `search` matches the booking code, ignoring case. Newest first.
 
@@ -107,6 +117,7 @@ The booking becomes `CONFIRMED` only when SePay reports a transfer with this con
    - refund > 0 → a refund request: the invoice becomes `REFUND_PENDING`, the booking **stays** `CONFIRMED` and keeps its rooms until the hotel decides ([partner.md](./partner.md#refund-requests-phase-2)). Approved → `CANCELLED`, refund credited to the customer's wallet. Rejected → the booking stays, with the reason. A request made before the check-in time and still undecided at that time is approved automatically; one made after the check-in time waits for the hotel.
 3. The fee and refund shown by the quote are fixed when the customer confirms: the hotel approves exactly that amount, even if the deadline passes while it waits. After the cancel, `Booking.cancelReason` holds the reason, `Booking.refund` the request (`{ status, amount }`, `status` being the invoice status), and `timeline` gains `CANCEL_REQUESTED` (and `CANCELLED` once cancelled).
 4. Only a `CONFIRMED` booking without a pending refund can be cancelled. A `CHECKED_IN` booking returns `409 CANCELLATION_NOT_ALLOWED` (BR-09); any other status, or a refund already pending, returns `409 BOOKING_STATUS_CONFLICT`.
+5. **Send `expectedRefund`**, the `refund` of the quote the customer is looking at (added 2026-11-29). The cancel is priced again at the moment it is sent; if that no longer gives back exactly `expectedRefund` (the free period ended while the dialog was open), it answers `409 CANCELLATION_QUOTE_CHANGED` with the refund now in `details[0].message` (field `expectedRefund`) and changes nothing. Show the new quote and let the customer confirm again. Left out, the cancel goes through at whatever the fee is now, as before.
 
 Changing dates, room type or guests is not offered: cancel and book again (BR-09). Changing the guest name, phone, arrival time or special requests: see [Change requests](#change-requests-phase-3).
 
@@ -145,10 +156,25 @@ Changing dates, room type or guests is not offered: cancel and book again (BR-09
 | GET | `/me/notifications/unread-count` | signed in | | `{ count }` |
 | POST | `/me/notifications/:id/read` | the recipient | | `Notification` |
 | POST | `/me/notifications/read-all` | signed in | | `{ updated }` |
+| PUT | `/me/push-token` | signed in | `{ token }` (`pushTokenSchema`, an Expo push token) | 204 |
+| DELETE | `/me/push-token` | signed in | | 204 |
 
 - Newest first. `unread=true` keeps only the unread ones; `unread=false` or no value lists all. `type` may be repeated and keeps those kinds (`BOOKING`, `PAYMENT`, `PROMOTION`, `REVIEW`, `ALERT`, `SYSTEM`): for the FE tabs, "Đặt phòng" = `type=BOOKING&type=PAYMENT`; promotions and system notifications come with later phases. An unknown type returns `400 VALIDATION_ERROR`. `link` is the app path to open (`/account/bookings/<id>`, `/staff/bookings/<id>`, `/partner/bookings`); `null` when there is nothing to open.
 - Written for the same person as each booking email, at the same moment (after the change, in the background): `title` is the email subject, `message` its first paragraph. `type` is `PAYMENT` for refund requests and decisions, `BOOKING` for the rest (confirmation, cancellation, change requests). The customer's link opens the booking, a staff member's the staff booking page, the owner's the partner bookings list.
 - Someone else's notification returns `404 NOTIFICATION_NOT_FOUND`. Marking a read notification again is fine (no error).
+
+### Push notifications on the phone (added 2026-11-30)
+
+Every in-app notification is also **pushed to the phones** the account is signed in on, through the Expo push service (which forwards to Apple and Google). Nothing else changes: the notification is written first, the push follows in the background.
+
+- **Register the phone** after signing in, and whenever Expo gives a new token: `PUT /me/push-token { token }` with the value of `Notifications.getExpoPushTokenAsync({ projectId })` (`ExponentPushToken[…]`; anything else answers `400 VALIDATION_ERROR`). The token is kept on **this signed-in session** (`auth_session.push_token`).
+- **Signing out stops the pushes** to that phone, as does the session being revoked from `/auth/sessions` or `/auth/logout-all`: no call needed. `DELETE /me/push-token` is for a "notifications off" switch in the app.
+- **One phone, one account**: a token belongs to the session that registered it last, so a phone that signs in to another account stops getting the first one's pushes.
+- **What arrives**: title = the notification's `title`, body = its `message` (cut at 180 characters), `data` = `{ notificationId, type, link }`. On a tap, open `link` (the same app paths as the in-app list) and mark the notification read with `POST /me/notifications/:id/read`.
+- A phone Expo reports as no longer registered (the app was removed) is forgotten.
+- Every role gets them: customers, and staff or partners who use the app.
+
+**Mobile set-up (Expo).** `expo-notifications` (plugin in `app.json`), a development build (Expo Go on iOS cannot receive pushes), the EAS `projectId` for `getExpoPushTokenAsync`, and on iOS the push key uploaded to EAS (`eas credentials`). Ask for the permission at a moment that makes sense (after the first booking, for example), not at launch. The server needs no key; `EXPO_ACCESS_TOKEN` is only for projects with "enhanced push security" turned on.
 
 ## Types
 
@@ -156,7 +182,8 @@ Changing dates, room type or guests is not offered: cancel and book again (BR-09
 // HotelSearchResult
 { "id": "uuid", "name": "Sơn Trà Bay Resort & Spa", "city": "Đà Nẵng", "address": "…",
   "starRating": 5, "coverImageUrl": "https://…", "latitude": 16.1, "longitude": 108.27,
-  "rating": null,                         // phase 4
+  "rating": 4.3,                          // visible reviews only; null with none
+  "reviewCount": 118,
   "nights": 2, "fromTotal": 5600000,      // cheapest total for the stay and the requested rooms
   "freeCancellation": true }
 

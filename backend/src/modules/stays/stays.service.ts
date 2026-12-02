@@ -1,6 +1,7 @@
 import { toHotelAddOn } from '../add-ons/add-on.mapper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  Destination,
   CancellationPolicy,
   HotelListing,
   HotelSearchQuery,
@@ -15,7 +16,9 @@ import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
 import { toNumber } from '../../common/http/decimal';
 import { isUuid } from '../../common/hotel-access/hotel-access.service';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { DiscountService } from '../promotions/discount.service';
 import { AvailabilityService } from '../availability/availability.service';
 import {
   cancellationPolicyOf,
@@ -24,8 +27,13 @@ import {
   hotelInclude,
   toHotel,
 } from '../hotels/hotel.mapper';
-import { RecommendationsService } from '../recommendations/recommendations.service';
+import { HotelStyles } from '../recommendations/hotel-styles';
+import {
+  type PersonalScore,
+  RecommendationsService,
+} from '../recommendations/recommendations.service';
 import { PriceEngine } from '../pricing/price-engine';
+import { basePriceWhere } from '../rooms/room.mapper';
 import { roomTypeNotFound } from '../rooms/room-types.service';
 import {
   roomTypeInclude,
@@ -57,6 +65,8 @@ export class StaysService {
     private readonly availability: AvailabilityService,
     private readonly engine: PriceEngine,
     private readonly recommendations: RecommendationsService,
+    private readonly styles: HotelStyles,
+    private readonly discounts: DiscountService,
   ) {}
 
   /**
@@ -67,6 +77,28 @@ export class StaysService {
     query: HotelSearchQuery,
     customerId?: string,
   ): Promise<Paginated<HotelSearchResult>> {
+    const { matching } = await this.ranked(query, customerId);
+    const start = (query.page - 1) * query.pageSize;
+    const page = matching.slice(start, start + query.pageSize);
+    // Read for the page shown only: it parses each hotel's text.
+    const styles = await this.styles.of(page.map((hotel) => hotel.id));
+    return Paginated.of(
+      page.map((hotel) => ({ ...hotel, styles: styles.get(hotel.id) ?? [] })),
+      { ...query, total: matching.length },
+    );
+  }
+
+  /**
+   * Every hotel the search shows, in the order it shows them (without `styles`), with the customer's personal ranks
+   * when the order is theirs. Shared with the filter suggestions, which need the whole result, not one page.
+   */
+  async ranked(
+    query: HotelSearchQuery,
+    customerId?: string,
+  ): Promise<{
+    matching: HotelSearchResult[];
+    scores: Map<string, PersonalScore> | null;
+  }> {
     assertBookableDates(query.checkIn);
     const personalized = query.sort === 'recommended' && customerId;
     const hotels = await this.prisma.hotel.findMany({
@@ -107,7 +139,10 @@ export class StaysService {
         checkInTime: fromTime(h.checkInTime),
       })),
     );
-    const offers = await this.offers(requests, query);
+    const [offers, ratings] = await Promise.all([
+      this.offers(requests, query),
+      this.ratingsOf(hotels.map((h) => h.hotelId)),
+    ]);
 
     const results: HotelSearchResult[] = [];
     for (const h of hotels) {
@@ -126,21 +161,51 @@ export class StaysService {
         coverImageUrl: h.hotelImages[0]?.imageUrl ?? null,
         latitude: toNumber(h.latitude),
         longitude: toNumber(h.longitude),
-        rating: null,
+        rating: ratings.get(h.hotelId)?.rating ?? null,
+        reviewCount: ratings.get(h.hotelId)?.reviewCount ?? 0,
         nights: daysBetween(query.checkIn, query.checkOut),
         fromTotal: cheapest.total,
+        fromTotalBeforeDiscount: null,
+        bestPromotion: null,
         freeCancellation: cheapest.freeCancellationUntil !== null,
+        styles: [],
       });
     }
 
-    const matching = results
+    // The campaign each stay gets by itself, by the booking's own rule (DiscountService.forStay without a code): the
+    // card shows what the booking will cost, and the price filters and sort work on that.
+    const discounts = await this.discounts.automaticForHotels(
+      new Map(results.map((r) => [r.id, new Prisma.Decimal(r.fromTotal)])),
+    );
+    for (const r of results) {
+      const d = discounts.get(r.id);
+      if (!d) continue;
+      r.fromTotalBeforeDiscount = r.fromTotal;
+      r.fromTotal = r.fromTotal - d.amount;
+      r.bestPromotion = {
+        id: d.promotionId,
+        name: d.name,
+        discountType: d.discountType,
+        discountValue: d.discountValue,
+        amount: d.amount,
+      };
+    }
+
+    let matching = results
       .filter(
         (r) => query.priceMin === undefined || r.fromTotal >= query.priceMin,
       )
       .filter(
         (r) => query.priceMax === undefined || r.fromTotal <= query.priceMax,
       )
-      .filter((r) => !query.freeCancellation || r.freeCancellation);
+      .filter((r) => !query.freeCancellation || r.freeCancellation)
+      .filter((r) => !query.hasPromotion || r.bestPromotion !== null);
+    if (query.style) {
+      const styles = await this.styles.of(matching.map((r) => r.id));
+      matching = matching.filter((r) =>
+        styles.get(r.id)?.includes(query.style!),
+      );
+    }
     const scores = personalized
       ? await this.recommendations.personalScores(
           personalized,
@@ -155,11 +220,7 @@ export class StaysService {
       const right = scores?.get(b.id)?.rank ?? Infinity;
       return left === right ? compare(a, b) : left - right;
     });
-    const start = (query.page - 1) * query.pageSize;
-    return Paginated.of(matching.slice(start, start + query.pageSize), {
-      ...query,
-      total: matching.length,
-    });
+    return { matching, scores };
   }
 
   /** Every sellable room type is listed; one that is full or too small shows its offer instead of disappearing. */
@@ -295,6 +356,97 @@ export class StaysService {
       );
     }
     return offers;
+  }
+
+  /**
+   * Each hotel's guest rating, the way its own page and the recommendations show it: the average overall rating of
+   * the visible reviews to one decimal, and how many there are. A hotel with no review is left out of the map.
+   */
+  private async ratingsOf(
+    hotelIds: string[],
+  ): Promise<Map<string, { rating: number; reviewCount: number }>> {
+    if (!hotelIds.length) return new Map();
+    const rows = await this.prisma.review.groupBy({
+      by: ['hotelId'],
+      where: { hotelId: { in: hotelIds }, isVisible: true },
+      _avg: { overallRating: true },
+      _count: { _all: true },
+    });
+    const ratings = new Map<string, { rating: number; reviewCount: number }>();
+    for (const row of rows) {
+      const avg = toNumber(row._avg.overallRating);
+      if (avg === null) continue;
+      ratings.set(row.hotelId, {
+        rating: Math.round(avg * 10) / 10,
+        reviewCount: row._count._all,
+      });
+    }
+    return ratings;
+  }
+
+  /**
+   * The cities with hotels on sale (ACTIVE, partner approved and not suspended, at least one room type on sale), the
+   * most hotels first: the home page's destinations, each linking to the search. Per city, the cover of its
+   * best-rated hotel (then the most reviewed, then by name) and the cheapest base price of a room per night. Nothing
+   * about a hotel itself leaves (no id, no owner).
+   */
+  async destinations(limit: number): Promise<Destination[]> {
+    const hotels = await this.prisma.hotel.findMany({
+      where: { ...bookableHotel, roomTypes: { some: sellableRoomType } },
+      select: {
+        hotelId: true,
+        name: true,
+        city: true,
+        hotelImages: {
+          where: { isCover: true },
+          take: 1,
+          select: { imageUrl: true },
+        },
+        roomTypes: {
+          where: sellableRoomType,
+          select: {
+            prices: { where: basePriceWhere, select: { pricePerNight: true } },
+          },
+        },
+      },
+    });
+    const ratings = await this.ratingsOf(hotels.map((h) => h.hotelId));
+    const byCity = new Map<string, typeof hotels>();
+    for (const h of hotels) {
+      byCity.set(h.city, [...(byCity.get(h.city) ?? []), h]);
+    }
+    return [...byCity]
+      .map(([city, list]) => {
+        const best = list
+          .filter((h) => h.hotelImages.length)
+          .sort(
+            (a, b) =>
+              (ratings.get(b.hotelId)?.rating ?? 0) -
+                (ratings.get(a.hotelId)?.rating ?? 0) ||
+              (ratings.get(b.hotelId)?.reviewCount ?? 0) -
+                (ratings.get(a.hotelId)?.reviewCount ?? 0) ||
+              a.name.localeCompare(b.name, 'vi'),
+          )[0];
+        const prices = list.flatMap((h) =>
+          h.roomTypes.flatMap((rt) =>
+            rt.prices.flatMap((p) => {
+              const value = toNumber(p.pricePerNight);
+              return value === null ? [] : [value];
+            }),
+          ),
+        );
+        return {
+          city,
+          hotelCount: list.length,
+          coverImageUrl: best?.hotelImages[0].imageUrl ?? null,
+          fromPricePerNight: prices.length ? Math.min(...prices) : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.hotelCount - a.hotelCount || a.city.localeCompare(b.city, 'vi'),
+      )
+      .slice(0, limit);
   }
 
   /** City, hotel name or address containing the text, ignoring case and Vietnamese accents (decision P9). */

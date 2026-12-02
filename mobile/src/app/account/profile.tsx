@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation } from '@tanstack/react-query';
 import type { CustomerProfile, Gender, UpdateProfileInput } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
+import { BirthdayInput } from '@/components/ui/birthday-input';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { formatDate } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { deleteAvatar, updateProfile, uploadAvatar } from '@/services/auth.service';
 import { pickImageForm } from '@/lib/pick-image';
@@ -23,13 +23,6 @@ const genders: { key: Gender; label: string }[] = [
   { key: 'FEMALE', label: 'Nữ' },
   { key: 'OTHER', label: 'Khác' },
 ];
-
-/** "dd/MM/yyyy" → "YYYY-MM-DD"; chuỗi rỗng → null (xóa); sai định dạng → undefined. */
-function parseDate(input: string): string | null | undefined {
-  if (!input.trim()) return null;
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.trim());
-  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
-}
 
 function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
@@ -51,7 +44,7 @@ export default function EditProfileScreen() {
 
   const [fullName, setFullName] = useState(account?.fullName ?? '');
   const [phone, setPhone] = useState(account?.phone ?? '');
-  const [birthday, setBirthday] = useState(profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : '');
+  const [birthday, setBirthday] = useState(profile?.dateOfBirth ?? '');
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
   const [nationality, setNationality] = useState(profile?.nationality ?? '');
   const [error, setError] = useState('');
@@ -84,11 +77,11 @@ export default function EditProfileScreen() {
 
   const submit = () => {
     if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.');
-    const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.trim() || null };
+    const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.replace(/\s/g, '') || null };
     if (isCustomer) {
-      const dateOfBirth = parseDate(birthday);
-      if (dateOfBirth === undefined) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');
-      Object.assign(payload, { dateOfBirth, gender, nationality: nationality.trim() || null });
+      // Chỉ web còn gõ tay được nên mới có chuỗi sai dạng.
+      if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');
+      Object.assign(payload, { dateOfBirth: birthday || null, gender, nationality: nationality.trim() || null });
     }
     setError('');
     save.mutate(payload);
@@ -146,7 +139,7 @@ export default function EditProfileScreen() {
             <Text variant="label" weight="semibold">
               Email
             </Text>
-            <View className="min-h-[52px] flex-row items-center gap-2.5 rounded-md bg-surface-container-low px-3.5">
+            <View className="min-h-[44px] flex-row items-center gap-2.5 rounded-md bg-surface-container-low px-3.5">
               <Icon name="mail" size={18} color={colors.outline} />
               <Text variant="body" numberOfLines={1} className="flex-1">
                 {account.email}
@@ -160,14 +153,7 @@ export default function EditProfileScreen() {
           <>
             <SectionTitle icon="hotel" title="THÔNG TIN BỔ SUNG" />
             <View className="gap-4 rounded-lg bg-surface-container-lowest p-4 shadow-card">
-              <Input
-                label="Ngày sinh"
-                icon="cake"
-                placeholder="DD/MM/YYYY"
-                keyboardType="numbers-and-punctuation"
-                value={birthday}
-                onChangeText={setBirthday}
-              />
+              <BirthdayInput label="Ngày sinh" value={birthday} onChange={setBirthday} />
               <View className="gap-1.5">
                 <Text variant="label" weight="semibold">
                   Giới tính

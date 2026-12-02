@@ -33,6 +33,7 @@ entity "hotel" as hotel {
   check_in_time : time
   check_out_time : time
   * status : HotelStatus
+  * alert_rating_threshold : decimal
   * created_at : datetime
   * updated_at : datetime
 }
@@ -162,21 +163,40 @@ entity "price" as price {
   * is_active : boolean
   * created_at : datetime
 }
-entity "booking" as booking #EEEEEE {
-  * booking_id : uuid <<PK>>
+entity "hotel_add_on" as hotel_add_on {
+  * hotel_add_on_id : uuid <<PK>>
+  --
+  * hotel_id : uuid <<FK>>
+  * name : string
+  description : string
+  * price : decimal
+  * timing : AddOnTiming
+  * prebookable : boolean
+  * is_active : boolean
+  * created_at : datetime
+  * updated_at : datetime
 }
 entity "hotel_partner" as hotel_partner #EEEEEE {
   * hotel_partner_id : uuid <<PK, FK>>
+}
+entity "booking" as booking #EEEEEE {
+  * booking_id : uuid <<PK>>
+}
+entity "hotel_staff" as hotel_staff #EEEEEE {
+  * hotel_staff_id : uuid <<PK, FK>>
 }
 
 amenity ||--o{ hotel_amenity
 amenity ||--o{ room_type_amenity
 bed_type ||--o{ room_type_bed
 booking |o--o{ room_calendars
+hotel ||--o{ booking
+hotel ||--o{ hotel_add_on
 hotel ||--o{ hotel_amenity
 hotel ||--o{ hotel_image
+hotel ||--o{ hotel_staff
 hotel ||--o{ room_type
-hotel ||--|| hotel_room_config
+hotel ||--o| hotel_room_config
 hotel_partner ||--o{ hotel
 room |o--o{ price
 room ||--o{ room_calendars

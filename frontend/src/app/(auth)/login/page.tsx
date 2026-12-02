@@ -2,17 +2,17 @@
 
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Header from '@/components/layout/Header';
-import Footer from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck, Star } from 'lucide-react';
-import { getSafeNextPath, roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
+import { postLoginPath, useAuthStore } from '@/lib/auth-store';
 
 function LoginPageContent() {
+  const { t } = useTranslation('auth');
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,11 +46,7 @@ function LoginPageContent() {
         return;
       }
 
-      router.replace(
-        result.user.role === 'customer'
-          ? getSafeNextPath(next)
-          : roleDashboardPaths[result.user.role],
-      );
+      router.replace(postLoginPath(result.user.role, next));
     } finally {
       setIsLoading(false);
     }
@@ -58,8 +54,6 @@ function LoginPageContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <Header />
-
       <main className="flex-1 flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
           
@@ -68,13 +62,13 @@ function LoginPageContent() {
             <div className="max-w-md mx-auto w-full">
               <div className="mb-8">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
-                  <ShieldCheck className="size-3.5" /> Chốn nghỉ an tâm & hợp gu
+                  <ShieldCheck className="size-3.5" /> {t('login.badge')}
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-                  Chào mừng trở lại!
+                  {t('login.title')}
                 </h1>
                 <p className="text-muted-foreground text-sm mt-1.5">
-                  Đăng nhập để khám phá các ưu đãi độc quyền và quản lý chuyến đi của bạn.
+                  {t('login.subtitle')}
                 </p>
               </div>
 
@@ -82,14 +76,14 @@ function LoginPageContent() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="email" className="text-xs sm:text-sm font-semibold">
-                    Email hoặc Số điện thoại
+                    {t('login.emailLabel')}
                   </Label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="email"
                       type="text"
-                      placeholder="vidu@email.com"
+                      placeholder={t('login.emailPlaceholder')}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
@@ -101,13 +95,13 @@ function LoginPageContent() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password" className="text-xs sm:text-sm font-semibold">
-                      Mật khẩu
+                      {t('login.password')}
                     </Label>
                     <Link
                       href={forgotPasswordHref}
                       className="text-xs text-primary hover:underline font-medium"
                     >
-                      Quên mật khẩu?
+                      {t('login.forgot')}
                     </Link>
                   </div>
                   <div className="relative">
@@ -125,7 +119,7 @@ function LoginPageContent() {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      aria-label={showPassword ? t('hidePassword') : t('showPassword')}
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
@@ -139,15 +133,15 @@ function LoginPageContent() {
                   disabled={isLoading}
                   className="w-full h-10 sm:h-11 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm transition-all shadow-sm gap-2 mt-2 disabled:opacity-70"
                 >
-                  <span>{isLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}</span>
+                  <span>{isLoading ? t('login.submitting') : t('login.submit')}</span>
                   {!isLoading && <ArrowRight className="size-4" />}
                 </Button>
               </form>
 
               <div className="mt-8 text-center text-xs sm:text-sm text-muted-foreground">
-                Chưa có tài khoản?{' '}
+                {t('login.noAccount')}{' '}
                 <Link href={registerHref} className="font-semibold text-primary hover:underline">
-                  Đăng ký ngay
+                  {t('login.registerNow')}
                 </Link>
               </div>
             </div>
@@ -159,6 +153,7 @@ function LoginPageContent() {
               src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80"
               alt="Hero Resort Background"
               fill
+              sizes="(min-width: 1024px) 40vw, 100vw"
               className="object-cover opacity-30 mix-blend-overlay pointer-events-none"
               priority
             />
@@ -170,14 +165,14 @@ function LoginPageContent() {
                   alt="StayReco Logo"
                   width={120}
                   height={40}
-                  className="brightness-0 invert"
+                  className="h-auto w-[120px] brightness-0 invert"
                 />
               </div>
               <h2 className="text-2xl font-bold leading-tight">
-                Tìm chốn nghỉ hợp gu, chuẩn trải nghiệm cùng AI.
+                {t('hero.title')}
               </h2>
               <p className="text-white/80 text-xs sm:text-sm mt-3 leading-relaxed">
-                Hệ thống đề xuất thông minh giúp bạn khám phá khách sạn, resort & homestay hoàn hảo cho mọi hành trình.
+                {t('hero.body')}
               </p>
             </div>
 
@@ -188,7 +183,7 @@ function LoginPageContent() {
                 ))}
               </div>
               <p className="text-xs text-white/90 italic leading-relaxed">
-                &ldquo;Nhờ StayReco gợi ý, gia đình tôi đã tìm được resort Đà Lạt cực kỳ yên tĩnh với view rừng thông tuyệt đẹp.&rdquo;
+                &ldquo;{t('login.quote')}&rdquo;
               </p>
               <div className="mt-3 flex items-center gap-2">
                 <div className="size-7 rounded-full bg-amber-400 text-primary font-bold text-xs flex items-center justify-center">
@@ -196,7 +191,7 @@ function LoginPageContent() {
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-white">Minh Nhật</div>
-                  <div className="text-[10px] text-white/70">Khách hàng thân thiết</div>
+                  <div className="text-[10px] text-white/70">{t('login.quoteRole')}</div>
                 </div>
               </div>
             </div>
@@ -205,7 +200,6 @@ function LoginPageContent() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

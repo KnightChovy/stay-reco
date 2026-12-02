@@ -1,6 +1,9 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 
 export type HotelCardProps = {
   id?: string;
@@ -21,6 +24,8 @@ export type HotelCardProps = {
   cancellationPolicy?: string;
   paymentPolicy?: string;
   originalPrice?: string;
+  /** Corner label on the photo, e.g. "-15%" from the campaign that applies by itself. */
+  discountLabel?: string;
   price: string;
   totalPrice?: string;
   nights?: number;
@@ -28,34 +33,41 @@ export type HotelCardProps = {
   priceNote?: string;
   detailsHref?: string;
   layout?: 'grid' | 'horizontal';
+  /** Extra row under the tags, e.g. the hotel's travel styles. */
+  badges?: ReactNode;
 };
 
 export default function HotelCard({
+  id,
   name,
   image,
-  starBadge = 'Khách sạn 4 sao',
+  starBadge = i18n.t('common:hotelCard.starBadge'),
   verified = false,
   serviceBadge,
   location,
   distanceInfo,
   rating,
   reviewCount,
-  reviewText = 'đánh giá thực',
+  reviewText = i18n.t('common:hotelCard.reviews'),
   tags = [],
   vibeTag,
   specialOfferTag,
   roomTypeName,
-  cancellationPolicy = 'Miễn phí hủy phòng',
-  paymentPolicy = 'Đã gồm thuế, phí',
+  cancellationPolicy = i18n.t('common:hotelCard.freeCancellation'),
+  paymentPolicy = i18n.t('common:hotelCard.taxesIncluded'),
   originalPrice,
+  discountLabel,
   price,
   totalPrice,
   nights,
-  pricePeriod = '/ đêm',
-  priceNote = 'Đã gồm thuế, phí',
-  detailsHref = '/hotels/an-nhien-riverside',
+  pricePeriod = i18n.t('common:hotelCard.perNight'),
+  priceNote = i18n.t('common:hotelCard.taxesIncluded'),
+  detailsHref,
   layout = 'grid',
+  badges,
 }: HotelCardProps) {
+  const { t } = useTranslation('common');
+  const href = detailsHref ?? (id ? `/hotels/${id}` : '/search');
   if (layout === 'horizontal') {
     return (
       <article className="bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition flex flex-col md:flex-row">
@@ -66,6 +78,9 @@ export default function HotelCard({
             alt={name}
             className="w-full h-full object-cover"
           />
+          {discountLabel && (
+            <span className="absolute right-3 top-3 rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-sm">{discountLabel}</span>
+          )}
           {starBadge && (
             <span className="absolute top-3 left-3 bg-[#1b4360] text-white text-[11px] font-medium px-2.5 py-1 rounded-md shadow-xs">
               {starBadge}
@@ -76,7 +91,7 @@ export default function HotelCard({
               <svg className="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
               </svg>
-              Xác minh thực địa
+              {t('hotelCard.verified')}
             </span>
           )}
           {serviceBadge && !verified && (
@@ -94,7 +109,7 @@ export default function HotelCard({
           <div>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <Link href={detailsHref}>
+                <Link href={href}>
                   <h2 className="text-base font-bold text-gray-900 leading-snug hover:text-[#1b4360] transition-colors cursor-pointer">
                     {name}
                   </h2>
@@ -115,10 +130,19 @@ export default function HotelCard({
 
               {/* Rating Badge */}
               <div className="text-right shrink-0">
-                <div className="inline-flex items-center bg-emerald-50 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded border border-emerald-200">
-                  ★ {rating} <span className="text-gray-400 font-normal ml-1">/ 5</span>
-                </div>
-                <div className="text-[10px] text-gray-400 mt-0.5">{reviewCount} {reviewText}</div>
+                {reviewCount > 0 ? (
+                  <>
+                    <div className="inline-flex items-center bg-emerald-50 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded border border-emerald-200">
+                      ★ {rating} <span className="text-gray-400 font-normal ml-1">/ 5</span>
+                    </div>
+                    <div className="text-[10px] text-gray-400 mt-0.5">{reviewCount} {reviewText}</div>
+                  </>
+                ) : (
+                  // No review yet: "★ 0 / 5" would read as a bad score.
+                  <div className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">
+                    {t('hotelCard.newNoReviews')}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -142,6 +166,7 @@ export default function HotelCard({
                 ))}
               </div>
             )}
+            {badges && <div className="mt-2">{badges}</div>}
 
             {/* Room Details & Policies */}
             {roomTypeName && (
@@ -164,7 +189,7 @@ export default function HotelCard({
                     <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
                     </svg>
-                    Thanh toán tại chỗ nghỉ
+                    {t('hotelCard.payAtProperty')}
                   </span>
                 </div>
               </div>
@@ -178,7 +203,7 @@ export default function HotelCard({
               {totalPrice ? (
                 <div className="flex items-baseline gap-1">
                   <span className="text-[11px] text-gray-500 font-medium">
-                    {nights ? `Tổng ${nights} đêm:` : 'Tổng:'}
+                    {nights ? t('hotelCard.totalNights', { count: nights }) : t('hotelCard.total')}
                   </span>
                   <span className="text-xl font-extrabold text-[#1b4360]">{totalPrice}</span>
                 </div>
@@ -189,10 +214,10 @@ export default function HotelCard({
             </div>
 
             <Link
-              href={detailsHref}
+              href={href}
               className="bg-[#1b4360] hover:bg-[#15344d] text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
             >
-              <span>Xem phòng</span>
+              <span>{t('hotelCard.viewRooms')}</span>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path d="M9 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
               </svg>
@@ -212,6 +237,9 @@ export default function HotelCard({
           alt={name}
           className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-400"
         />
+        {discountLabel && (
+          <span className="absolute right-3 top-3 rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-sm">{discountLabel}</span>
+        )}
         {starBadge && (
           <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-xs font-semibold px-2.5 py-1 rounded-md text-gray-800">
             {starBadge}
@@ -227,15 +255,22 @@ export default function HotelCard({
             </svg>
             {location}
           </span>
+          {reviewCount === 0 ? (
+            // No review yet: "★ 0 (0)" would read as a bad score.
+            <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-800">
+              {t('hotelCard.new')}
+            </span>
+          ) : (
           <span className="flex items-center font-bold text-gray-800">
             <svg className="w-3 h-3 text-amber-500 fill-amber-400 mr-0.5" viewBox="0 0 20 20">
               <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
             </svg>
             ★ {rating} <span className="text-gray-400 font-normal ml-0.5">({reviewCount})</span>
           </span>
+          )}
         </div>
 
-        <Link href={detailsHref}>
+        <Link href={href}>
           <h3 className="font-bold text-base text-gray-900 line-clamp-1 mb-2 hover:text-[#1b4360] transition-colors cursor-pointer">
             {name}
           </h3>
@@ -251,22 +286,23 @@ export default function HotelCard({
           </div>
         )}
 
-        <div className="mt-auto pt-3 border-t border-gray-100 flex items-end justify-between">
-          <div>
+        <div className="mt-auto pt-3 border-t border-gray-100 flex items-end justify-between gap-3">
+          <div className="min-w-0">
             <span className="text-[11px] text-gray-500 block">{cancellationPolicy}</span>
             <span className="text-[10px] text-gray-400 block">{paymentPolicy}</span>
           </div>
-          <div className="text-right">
+          <div className="shrink-0 whitespace-nowrap text-right">
+            {originalPrice && <span className="block text-xs text-gray-400 line-through">{originalPrice}</span>}
             <span className="text-lg font-bold text-[#1b4360]">{price}</span>
-            <span className="text-[11px] text-gray-500 block">{pricePeriod}</span>
+            <span className="ml-1 text-[11px] text-gray-500">{pricePeriod}</span>
           </div>
         </div>
 
         <Link
-          href={detailsHref}
+          href={href}
           className="mt-3 block text-center py-2 px-3 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
         >
-          Xem chi tiết
+          {t('hotelCard.viewDetails')}
         </Link>
       </div>
     </div>

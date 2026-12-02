@@ -123,8 +123,8 @@ def load_customers(conn):
     prefs = _frame(conn, """
         SELECT customer_id::text AS user_id, preference_key, preference_value
         FROM customer_preference
-        WHERE preference_key IN ('likedHotels', 'favouriteCity', 'roomAmenities', 'preferredViews',
-                                 'travelStyles', 'budgetPerNight')
+        WHERE preference_key IN ('likedHotels', 'favouriteCity', 'preferredCities', 'roomAmenities',
+                                 'preferredViews', 'travelStyles', 'budgetPerNight')
     """)
     by_user = {u: dict(zip(g["preference_key"], g["preference_value"])) for u, g in prefs.groupby("user_id")}
 
@@ -171,11 +171,11 @@ def finish_run(conn, run_id, algorithm, rows, metrics=None, hyperparameters=None
 
     with conn.cursor() as cur:
         with cur.copy("""
-            COPY recommendation (model_run_id, customer_id, hotel_id, score, rank, reason)
+            COPY recommendation (model_run_id, customer_id, hotel_id, score, rank, reason, explanation)
             FROM STDIN
         """) as copy:
             for row in rows:
-                copy.write_row((run_id, *row))
+                copy.write_row((run_id, *row[:5], _explanation(row)))
         cur.execute("""
             UPDATE model_run SET status = 'COMPLETED', finished_at = now(),
                    rmse = %s, mae = %s, k = %s, relevance_threshold = %s,
@@ -202,6 +202,64 @@ def finish_run(conn, run_id, algorithm, rows, metrics=None, hyperparameters=None
     conn.commit()
 
 
+def served_rerank_lambda(conn, algorithm):
+    """The long-tail λ (longtail.py) the served run was re-ranked with; 0 before any run chose one."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT hyperparameters #>> '{rerank,lambda}' FROM model_run
+            WHERE algorithm = %s AND status = 'COMPLETED' AND finished_at IS NOT NULL
+            ORDER BY started_at DESC, model_run_id DESC LIMIT 1
+        """, (algorithm,))
+        row = cur.fetchone()
+    return float(row[0]) if row and row[0] is not None else 0.0
+
+
+def latest_completed_run(conn, algorithm):
+    """The run the API serves (RecommendationsService.latestRun): the newest COMPLETED one, or None."""
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT model_run_id::text FROM model_run
+            WHERE algorithm = %s AND status = 'COMPLETED' AND finished_at IS NOT NULL
+            ORDER BY started_at DESC, model_run_id DESC LIMIT 1
+        """, (algorithm,))
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
+def write_customer(conn, run_id, customer_id, rows):
+    """Replace one customer's list inside a published run, leaving everyone else's alone (train.py --customer).
+
+    Upserted on (run, customer, hotel) so a booking already pointing at a row keeps it. A hotel that has dropped out of
+    the list is deleted, unless a booking points at it: that one is kept with no rank, after the rest.
+    """
+    rows = list(rows)
+    with conn.cursor() as cur:
+        cur.executemany("""
+            INSERT INTO recommendation (model_run_id, customer_id, hotel_id, score, rank, reason, explanation)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (model_run_id, customer_id, hotel_id)
+            DO UPDATE SET score = EXCLUDED.score, rank = EXCLUDED.rank, reason = EXCLUDED.reason,
+                          explanation = EXCLUDED.explanation
+        """, [(run_id, *row[:5], _explanation(row)) for row in rows])
+        kept = [row[1] for row in rows]
+        cur.execute("""
+            DELETE FROM recommendation r
+            WHERE r.model_run_id = %s AND r.customer_id = %s AND NOT (r.hotel_id = ANY(%s::uuid[]))
+              AND NOT EXISTS (SELECT 1 FROM booking b WHERE b.recommendation_id = r.recommendation_id)
+        """, (run_id, customer_id, kept))
+        cur.execute("""
+            UPDATE recommendation SET rank = NULL
+            WHERE model_run_id = %s AND customer_id = %s AND NOT (hotel_id = ANY(%s::uuid[]))
+        """, (run_id, customer_id, kept))
+    conn.commit()
+    return len(rows)
+
+
+def _explanation(row):
+    """The sixth field of a recommendation row as JSON text; rows from before it existed have none."""
+    return json.dumps(row[5], ensure_ascii=False, default=_json_default) if len(row) > 5 and row[5] else None
+
+
 def _json_default(value):
     """numpy numbers in the comparison; NaN (nothing to measure) as null."""
     value = float(value)
@@ -209,10 +267,12 @@ def _json_default(value):
 
 
 def load_booked(conn):
+    """Hotels each customer has a stay coming up or under way at: suggesting the place they are about to sleep in
+    helps nobody. Stays that are over are not here; a hotel the guest liked may be suggested again (recommend)."""
     with conn.cursor() as cur:
         cur.execute("""
             SELECT DISTINCT customer_id::text, hotel_id::text FROM booking
-            WHERE status NOT IN ('CANCELLED', 'EXPIRED')
+            WHERE status IN ('PENDING', 'CONFIRMED', 'CHECKED_IN')
         """)
         booked = {}
         for customer, hotel in cur:

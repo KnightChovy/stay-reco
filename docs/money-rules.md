@@ -17,6 +17,7 @@ Sources: the SRS business rules (Report 3, section 5.1, BR-01 to BR-29), the pre
 | Refund amount | Paid − cancellation fee − already refunded, never more than paid | BR-08 |
 | Refund approver | The partner (hotel owner), after staff with the Refund permission check it | Slide 08 |
 | Refund destination | The customer's StayReco wallet | Slide 08 |
+| Disputes | The customer reports a hotel's fault (no room, wrong no-show, refused refund); the money is held, StayReco decides and refunds from the hotel wallet | Decision 2026-11-28 (§7.4) |
 | Commission | Rate at booking time, default 8%, admin can set 8–15%; a platform discount (at most 8 % of the rooms) is paid out of it | BR-13, decision 2026-11-22 |
 | Hotel share on payment | The **full** amount goes to the hotel wallet's pending balance; the commission is taken at check-out | BR-22, team decision |
 | Platform revenue | Kept in the **platform wallet**; the sum of all wallets reconciles with the platform's bank account | Team decision |
@@ -80,8 +81,10 @@ When the customer clicks "Continue to payment", the backend prices the stay agai
 - SePay calls the StayReco webhook for every incoming transfer. The backend checks the API key, then matches the **booking code in the content** and the **exact amount**:
   - match while the booking is still `PENDING` → the booking is confirmed, a confirmation email is sent, an e-voucher QR is created. A transfer that arrives just after the 15 minutes but before the expiry job has run (at most about a minute) still counts;
   - a repeated notification for the same transaction → ignored; a booking is never confirmed twice;
-  - no booking code, wrong amount, or no matching booking → not confirmed; logged for manual checking (SRS 3.5.5);
-  - money arriving after the booking expired → logged and refunded to the customer (SRS 3.5.4).
+  - **less** than the total, with the booking code → a **wallet top-up** (decision W4, 2026-11-30): the amount is credited to the customer's wallet (`TOPUP`). If the booking is still `PENDING` and the wallet now covers the whole total, the wallet pays it in full in the same step, exactly as "pay from wallet" would (§5.2), and the booking is confirmed. Otherwise the customer is told the balance and the shortfall, and may transfer the rest with the same code. A top-up that arrives after the booking expired or was cancelled stays in the wallet for another booking, and the customer is told;
+  - no booking code, **more** than the total, or no matching booking → not confirmed; logged for manual checking (SRS 3.5.5);
+  - the full amount arriving after the booking expired → logged and refunded to the customer (SRS 3.5.4).
+- The payment page of a customer whose wallet holds part of the total shows that choice: transfer the whole total, or transfer only the **shortfall** (total − balance) with the same booking code and let the wallet pay the whole booking (`payment.walletTopUp`). There is no separate top-up code.
 - While waiting, the payment page shows MSG15; success shows MSG17 and opens the booking voucher; an expired hold shows the expired state.
 
 ## 5. Money flow and wallets
@@ -102,6 +105,7 @@ There is **no** payment-transaction table and no refund-request table.
 | Customer holds rooms | `PENDING` | `UNPAID` | none |
 | SePay reports a matching transfer | `CONFIRMED` | `PAID`, with the SePay transaction id and payment time | booking payment into the hotel wallet's **pending** balance (BR-22) |
 | Customer pays from their wallet (W1) | `CONFIRMED` | `PAID`, method `WALLET` | customer wallet available −total; booking payment into the hotel wallet's **pending** balance, as a transfer would |
+| SePay reports a transfer **below** the total (W4) | stays `PENDING`; `CONFIRMED` once the wallet covers the total | `UNPAID`; then `PAID`, method `WALLET` | customer wallet available +amount (`TOPUP`, key `sepay:<transaction>`); once it covers the total, the row above in the same step |
 | 15 minutes without payment | `EXPIRED` | `FAILED` | none (rooms released) |
 | Customer cancels, nothing to refund | `CANCELLED` | stays `PAID` | none (rooms released; the hotel keeps the money as the cancellation fee, settled after the holding period) |
 | Customer cancels, money to refund | stays `CONFIRMED` | `REFUND_PENDING` | none (waiting for the decision, section 7) |
@@ -120,7 +124,7 @@ StayReco's own money is tracked like a party of its own, so revenue is managed p
 - At check-out (or no-show) the commission moves as a pair of transactions: hotel wallet pending −commission, platform wallet available +commission.
 - Costs or compensations the platform bears (goodwill credits to a customer, bank fees) are debited from the platform wallet. A platform-funded discount is not a debit: it is taken out of the commission of the booking that used it (§5.4), so the platform wallet simply receives less.
 - Platform revenue for a period = the platform wallet's commission transactions minus its debits; its balance is always at hand.
-- Reconciliation: money in the platform's bank account = money received through SePay for bookings − withdrawals paid = sum of all wallet balances (hotels, customers, platform), each counted as **available + pending + reserved** (an amount waiting to be paid out is still in the bank). SePay transfers that confirmed nothing, or came late, are in the bank but in no wallet until they are refunded by hand, so they are shown apart.
+- Reconciliation: money in the platform's bank account = money received through SePay for bookings + wallet top-ups (W4) − withdrawals paid = sum of all wallet balances (hotels, customers, platform), each counted as **available + pending + reserved** (an amount waiting to be paid out is still in the bank). SePay transfers that confirmed nothing, or came late, are in the bank but in no wallet until they are refunded by hand, so they are shown apart.
 
 ### 5.4 Commission and payouts
 
@@ -157,6 +161,24 @@ Example. Last night 1,200,000 ₫, one room, check-out time 12:00, 30 minutes fr
 - Leaves at 19:00: 1,200,000 ₫.
 - Leaves the next day at 10:00: 1,200,000 + 600,000 = 1,800,000 ₫.
 
+### 5.6 Revenue statement: when a booking counts as the hotel's revenue
+
+The partner's revenue statement ([partner-dashboard.md §4.9](api/partner-dashboard.md)) **recognises** each booking once, in full, on the day its outcome is known. This is a reporting rule: it moves no money and changes no balance.
+
+| Outcome | Recognised as | On | Commission |
+|---|---|---|---|
+| Checked out (early check-out included) | `STAY` | when the commission was charged at check-out | yes |
+| Marked no-show (by staff or the job) | `NO_SHOW` | when the commission was charged at the no-show | yes |
+| Cancelled, the hotel keeps money (nothing refunded, or the fee of a partial refund) | `CANCELLATION_FEE` | `cancelled_at`: at the cancellation when nothing is refunded, at the partner's approval otherwise | no |
+| Cancelled with everything refunded | not recognised | | |
+| `CONFIRMED`, `CHECKED_IN` | not yet: shown as expected | | expected |
+
+- The **first** outcome decides, and it is never reclassified. A no-show the customer wins in a dispute (§7.4) stays a `NO_SHOW`, recognised when its commission was charged, even when the booking becomes `COMPLETED` (stayed) or `CANCELLED` (turned away).
+- **Past periods do not change.** A dispute refund decided **after** the recognition is an `ADJUSTMENT` of the period of the decision, never a change to the booking's line. A dispute refund decided before or at the recognition (during the stay, or the "no room" refund that cancels the booking) is part of it.
+- Amounts come from what was fixed on the booking and invoice and from the hotel wallet: gross = rooms + prepaid add-ons (`invoice.subtotal`); the hotel's discounts, the platform's discounts (§2.1, paid by the platform out of its commission) and the points (paid by the hotel for now, §9) come off it to give what the customer paid (`invoice.total_amount`); **net = paid − refunded − commission + adjustments**. Every booking's net equals the sum of its hotel wallet rows (payment, refunds, commission), which the statement checks and shows as a reconciliation.
+- Late check-out fees (§5.5) and add-ons paid at the desk are shown beside the statement for reference, never in it.
+- This is not the dashboard's **room revenue**, which spreads each night over the period it falls in: a stay from 30/11 to 02/12 is 1 night of room revenue in November and 1 in December, but recognised in full on 02/12.
+
 ## 6. Cancellation policy
 
 ### 6.1 Set by the partner
@@ -188,6 +210,8 @@ When the customer books, the booking stores the **free-cancellation deadline** (
 
 The fee and the refund are **fixed when the customer cancels**: the hotel later approves exactly that amount, even if the free-cancellation deadline passes while the request waits. The reason, fee and refund are recorded with the request (`audit_log`, no extra table).
 
+The customer is only ever charged the fee they were shown. The website and the assistant send the refund of the quote the customer confirmed; if cancelling at that moment would give back a different amount (the free-cancellation deadline passed between the quote and the click), nothing is cancelled and the customer is shown the new quote to confirm again.
+
 Example. Booking of 5,000,000 ₫, free cancellation until 14:00 on 15/11, fee 30%.
 
 - Cancelled on 10/11: fee 0 → refund 5,000,000 ₫.
@@ -212,6 +236,31 @@ A suspended partner can still approve a refund (the money goes back to the custo
 
 Per BR-20, only when: the booking was already refunded or the request is a duplicate; the booking status no longer allows a refund (checked in or no-show); or fraud is suspected with evidence. The reason is logged and sent to the customer.
 
+Since 2026-11-28 the owner picks the reason from a fixed list (`DUPLICATE`, `FRAUD_SUSPECTED`) and writes the details; free text is no longer accepted. "The status no longer allows it" is not offered: a request only waits on a `CONFIRMED` booking. A customer who thinks the rejection is wrong opens a dispute (§7.4).
+
+### 7.4 Disputes (decision 2026-11-28)
+
+Without this, a hotel that sold rooms it does not have could turn a guest away and mark a no-show the next day: it kept the payment, and the guest had no way to complain and could not even review the stay. A dispute is the customer's way to the platform, modelled on how Booking.com and Airbnb customer service step in.
+
+- **Who and when**: the customer of a paid booking (`PAID` or `PARTIALLY_REFUNDED`) that is `CONFIRMED`, `CHECKED_IN`, `COMPLETED` or `NO_SHOW`, until **7 days after the check-out date**. Before the check-in date only after a refused refund (before the stay the customer cancels). Not while a refund request waits for the hotel. One per booking.
+- **Reasons**: no room on arrival (`NO_ROOM`), marked as a no-show although the guest came (`WRONG_NO_SHOW`), a refund refused without a BR-20 reason (`REFUND_REFUSED`), other (`OTHER`), with the customer's account of what happened.
+- **Money held**: while a dispute is open the booking is **not settled** (§5.4), so its net amount stays in the hotel's pending balance and cannot be withdrawn.
+- **The hotel's side**: the owner or staff with the Refund permission answer once; the partner is notified in the app.
+- **Facts from the records**: the manager sees what the platform's own data says, each fact marked with the side it supports: rooms sold that night of the room type the guest booked (not the whole hotel) and the room StayReco still holds for the booking, every front-desk lookup of the booking (recorded since 2026-11-28), check-in and who marked the no-show, the cancellation against the fixed policy, and both sides' past disputes. The rule is that **whoever holds the records proves**: the hotel keeps the desk and the rooms, so a hotel that has not answered within **48 hours** counts for the customer. The facts suggest a side; the manager decides.
+- **Evidence files** (2026-11-29): both sides attach photos or PDFs (JPG, PNG, PDF, 10 MB each; 5 at a time, 10 per side) when the customer reports, when the hotel answers, and when StayReco asks for more. Files are private: each side sees only its own, the manager sees both, through 5-minute links; each keeps its upload time and SHA-256 so the file opened is the file sent. The screens list what helps for each reason (desk photos and messages for the customer; registration, shift log and lobby camera stills for the hotel), as card disputes ask for proof that matches the claim. A hotel answer without a file counts as words only and points to the customer, except on a no-show, where the desk's own record is the hotel's evidence.
+- **Asking for more** (as Shopee and PayPal do): the manager asks one side, saying what is missing; that side is notified and has **48 hours** to send a note and files. Past that the facts count the silence for the other side.
+- **Deadline** (2026-11-29): StayReco decides within **5 working days** of the report (Monday to Friday, Vietnam time), the way PayPal and Shopee publish theirs. Both sides read the date; past it the manager's queue marks the dispute overdue in red and the overview counts it. Nothing is decided automatically.
+- **Points follow the money** (2026-11-29): a stay earns StayMiles on what it was paid minus what was refunded by check-out, and a dispute that refunds a completed stay takes back the same share of the points it earned (the balance never goes below zero; lifetime points and the tier follow). The history shows it as "Thu lại điểm do đơn được hoàn tiền".
+- **Desk lookups** count only before the no-show was marked (or, without one, before the complaint), and lookups minutes apart are one visit: a lookup afterwards shows nothing about the guest being there in time.
+- **Decision** by a platform manager, with a note both sides receive:
+  - **For the customer**: a refund of up to what is still refundable (paid − refunded so far) moves from the hotel wallet to the customer wallet's available balance. It comes first out of what the booking still holds in the hotel's pending balance, then out of the available balance, which **may go below zero**: the hotel then cannot withdraw until later stays bring it back up, the way large platforms take it from the next payout. A booking still `CONFIRMED` (no room on arrival) is cancelled and its nights released. A commission already taken stays taken: the hotel at fault does not get it back. A compliance case `BOOKING_DISPUTE` is opened on the partner (severity HIGH for no room), so repeated faults lead to a suspension through the existing process.
+  - **A no-show the customer wins** (2026-11-29): by the time StayReco decides, the stay is over, so the decision rewrites the record. For a wrong no-show the manager says what happened:
+    - **The guest stayed** (`STAYED`: the desk never checked them in): nothing is refunded unless the manager adds an amount, because the guest had the room. The booking becomes `COMPLETED`, earns its points on what is still paid, can be reviewed, and no longer counts as a no-show. The commission taken at the no-show stays.
+    - **The guest was turned away** (`TURNED_AWAY`: the room had been released or sold): refunded (the whole stay by default), the booking becomes `CANCELLED`, the points and voucher it used come back, and it no longer counts as a no-show. A "no room" dispute on a booking marked no-show is read this way without asking.
+  - **For the hotel**: nothing moves.
+  - Either way the booking is settled as usual afterwards.
+- The reconciliation of §5.3 is unchanged: every movement is a pair of wallet transactions.
+
 ## 8. Differences from the SRS (to update the report)
 
 - UC28, UC29, UC34, UC35, screens 3.6.4, 3.8.2, 3.8.3, BR-20: the partner approves (staff check and forward); the booking is only cancelled after approval; refunds go to the customer wallet instead of a bank transfer; a zero refund cancels at once; automatic approval at check-in time for requests made before it.
@@ -227,7 +276,7 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 ## 9. Not built yet, or still open
 
 - Promotions, vouchers and loyalty points (BR-06, BR-11) are built; see §2.1.
-- Paying a booking **from the customer wallet** is built (decision W1): all or nothing, the hotel still credited into pending exactly as a transfer would. See [api/customer-wallet.md](./api/customer-wallet.md).
+- Paying a booking **from the customer wallet** is built (decision W1): all or nothing, the hotel still credited into pending exactly as a transfer would. A wallet that is short is topped up by transferring the shortfall with the booking code (W4, §4). See [api/customer-wallet.md](./api/customer-wallet.md).
 - **Withdrawing** the customer wallet to a bank account: open. Customers have no bank details in the schema; storing them needs a decision first. Partner withdrawals do not need this, the beneficiary comes from the hotel's verification.
 - Partner withdrawals (BR-22): built, §5.4. The holding period and the gateway settings stay environment settings, shown read-only to the admin (decision M10).
 - **Who pays for discounts** (decision M4, 2026-11-12): a hotel's own promotions and vouchers are paid by the hotel (it is credited the total after the discount, as now). The platform's own campaigns are paid by the platform out of its commission (§2.1, §5.4, 2026-11-22). The platform-wide loyalty points are to be paid by the platform: the platform wallet will make up the value of the points to the hotel. Until that is built in the loyalty flow, the hotel is credited the total after points; a hotel's redemption conditions (L10: not taking points, or a share below 100 %) are how it limits that cost. Bonus points a hotel gives (L9) would be spent at other hotels, which would then pay for them: a hotel could run a cash-back on other hotels' money, or book itself and spend the points elsewhere at a profit. So the earning rate is held at the platform rate (since 2026-11-18) until the hotel that gives a bonus also pays for it, for example by charging it the value of the extra points at check-out; that is decided with M4.
@@ -256,3 +305,10 @@ Per BR-20, only when: the booking was already refunded or the request is a dupli
 | 2026-11-16 | A hotel's own loyalty rules (§2.1, §9, L8–L11): earning rate 1–3× the platform rate, `acceptsPoints`, `maxRedeemPercent` of the stay after the discount (rounded down to whole dong); one balance and one point value unchanged. The stale duplicate line of §2.1 removed |
 | 2026-11-18 | Hotel earning rate held at the platform rate (§2.1, §9, L9) until the hotel that gives bonus points also pays for them: otherwise the hotel where they are spent pays, which a hotel could turn into a cash-back on other hotels' money |
 | 2026-11-22 | Platform campaigns (§2.1, §5.4, §9): at most 8 % of the room subtotal, always code-only, and paid by the platform out of its commission: commission = (total + platform discount) × rate − platform discount, so the hotel nets the same as without it. The welcome voucher for finishing onboarding (5 %, at most 200,000 ₫, from 500,000 ₫, 30 days). Code-only campaigns are marked by `requires_code` |
+| 2026-11-29 | Refunds (§7.1): a cancel goes through only for the refund the customer was shown; if the free-cancellation deadline passed in between, nothing is cancelled and the new quote is shown (`CANCELLATION_QUOTE_CHANGED`) |
+| 2026-11-30 | Wallet top-up (§4, §5.2, §5.3, decision W4): a transfer **below** the total with the booking code is credited to the customer's wallet (`TOPUP`); once the wallet covers the total and the booking is still `PENDING`, the wallet pays the whole booking in the same step (W1 unchanged: a booking is never paid in parts). A top-up after the booking expired stays in the wallet. Only a transfer **above** the total is still unmatched. Reconciliation counts top-ups as money received |
+| 2026-11-29 | Disputes: a no-show the customer wins says whether the guest stayed (the booking becomes `COMPLETED` and earns its points, no refund) or was turned away (refunded, `CANCELLED`, no longer a no-show) (§7.4) |
+| 2026-11-29 | Disputes: a 5-working-day deadline to decide, shown to both sides and on the manager overview; points earned only on money not refunded, taken back in proportion when a dispute refunds a completed stay (§7.4) |
+| 2026-11-29 | Disputes take evidence files from both sides (private, SHA-256), a manager can ask one side for more within 48 hours, and desk lookups count only before the no-show, by visit (§7.4) |
+| 2026-11-28 | Refund rejection reasons fixed to the BR-20 list (`DUPLICATE`, `FRAUD_SUSPECTED`) with details (§7.3). Disputes (§7.4): the customer reports a hotel's fault, the booking is not settled meanwhile, a platform manager decides; for the customer the refund comes from the hotel wallet (pending first, then available, possibly below zero) and a compliance case is opened |
+| 2026-12-01 | Revenue statement (§5.6): each booking recognised once, in full, on its first outcome (commission at check-out or no-show, or the cancellation that left the hotel a fee); a dispute refund decided later is an adjustment of the period of the decision, past periods never change; net = paid − refunded − commission + adjustments, checked against the hotel wallet. A reporting rule: no money moves differently |

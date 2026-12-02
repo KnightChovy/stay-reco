@@ -11,7 +11,7 @@
 3. `GET /amenities`, `GET /bed-types` to build the pickers; `PUT /hotels/:id/amenities`, `PUT /hotels/:id/policies`.
 4. `POST /hotels/:id/images` (the first image becomes the cover; change it with `PATCH /hotel-images/:id { isCover: true }`).
 5. `PUT /hotels/:id/room-config` (**required before creating rooms**).
-6. `POST /hotels/:id/room-types`, room type images with `POST /room-types/:id/images`, then `POST /hotels/:id/rooms` for each room.
+6. `POST /hotels/:id/room-types`, room type images with `POST /room-types/:id/images`, then the rooms: `POST /hotels/:id/rooms/bulk` for a range of one room type ("101-120"), or `POST /hotels/:id/rooms` one by one.
 7. Verification wizard: for **each** document call `POST /uploads/verification-documents` → get a `fileId`; step 4 sends `POST /hotels/:id/verification-requests` with those `fileId`s → the hotel is `PENDING_VERIFICATION`.
 8. Follow the result: `GET /hotels/:id/verification-requests` (history, reasons). When rejected or asked for changes the hotel goes back to `DRAFT`: edit it and submit again (a new request). Every result is also emailed.
 
@@ -65,12 +65,14 @@ const { data } = await api.post(`/hotels/${hotelId}/images`, form);
 | DELETE | `/room-type-images/:id` | owner | | 204 |
 | GET | `/hotels/:hotelId/rooms` | member | `?roomTypeId=&status=&search=&sort=&page=&pageSize=` (`roomListQuerySchema`) | `Room[]` + `meta` |
 | POST | `/hotels/:hotelId/rooms` | owner | `createRoomSchema` | `Room` (201) |
+| POST | `/hotels/:hotelId/rooms/bulk` | owner | `{ roomTypeId, rooms, floor?, notes? }` (`createRoomsBulkSchema`) | `Room[]` (201) |
 | PATCH | `/rooms/:id` | owner | `updateRoomSchema` | `Room` |
 | POST | `/rooms/:id/lock` | owner | `{ reason? }` (`lockRoomSchema`) | `Room` (`MAINTENANCE`) |
 | POST | `/rooms/:id/unlock` | owner | | `Room` (`AVAILABLE`) |
 
 - **Room types**: `basePrice` is the nightly price before seasonal price rules. In `PATCH`, sending `beds` / `amenityIds` **replaces the whole list**, leaving them out keeps them; `description: null` clears it. Unknown bed types or amenities return `VALIDATION_ERROR` (field `beds` / `amenityIds`). `areaSqm` has at most 2 decimals. Room type images work like hotel images but have no cover (shown by `sortOrder`), at most 30 images. `basePrice` is `null` only for room types created outside the API; `PATCH basePrice` recreates the base price.
 - **Rooms**: the room config must exist first; the room count cannot exceed `totalRooms` (`ROOM_LIMIT_REACHED`). Room numbers are unique within a hotel, case-insensitive (`ROOM_NUMBER_TAKEN`). `roomTypeId` must belong to the same hotel (`ROOM_TYPE_NOT_FOUND`). The status cannot be changed with `PATCH`.
+- **Many rooms at once** (`POST /hotels/:hotelId/rooms/bulk`, added 2026-11-29): one room type, `rooms` naming them with ranges allowed, separated by commas, semicolons or new lines: `"101-120, 125"`, `"A01-A05"` (a prefix is kept, and a leading 0 keeps the width: `01-10` → 01…10), `"B-12"` (a hyphen that is not a range of numbers is part of the number). At most 500 (`ROOMS_BULK_MAX`); `floor` and `notes` go on every room. The same rules as one at a time and **all of them or none**: a range going down, a prefix that changes, a number written twice (case-insensitive) or longer than 20 characters is `400 VALIDATION_ERROR` on `rooms`; more rooms than `totalRooms` allows is `ROOM_LIMIT_REACHED` (the message says how many more fit); numbers the hotel already has are `ROOM_NUMBER_TAKEN`, every one of them in `details[0].message`. The answer is the rooms created, in room-number order. `expandRoomNumbers(text)` from `@stayreco/shared` gives the same list (or the same `problem`) in the browser, to preview what will be created before sending.
 - **Room list**: `search` matches the room number literally; `sort` is one of `ROOM_SORTS`: `room-number-asc` (default), `room-number-desc`, `floor-asc`, `floor-desc`. Room numbers sort in natural number order: `9`, `101`, `1001`.
 - **Lock / unlock**: only `AVAILABLE` rooms can be booked. Locking sets `MAINTENANCE` (an `OCCUPIED` room cannot be locked); unlocking only applies to a locked room. Invalid cases return `ROOM_NOT_LOCKABLE`. Both are written to the audit log (with the lock reason).
 
@@ -231,7 +233,7 @@ UC57: the partner sees the bookings of the selected hotel, read-only.
 | GET | `/hotels/:hotelId/bookings` | owner (also while suspended); staff with `BOOKING`, `REFUND` or `FRONT_DESK` | `?status=&paymentStatus=&changeRequest=&checkInFrom=&checkInTo=&search=&sort=&page=&pageSize=` (`hotelBookingsQuerySchema`) | `BookingSummary[]` + `meta` |
 | GET | `/bookings/:id` | owner; staff with `BOOKING`, `REFUND` or `FRONT_DESK`; the customer who booked | | `Booking` ([customer.md](./customer.md#types)) |
 
-- `search` matches the booking code or the guest name. `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.
+- `search` matches the booking code, the guest name or a phone number: the booking's contact phone or the customer's account phone, compared on digits from 4 digits, `+84` = `0` (`0905 123 456`, `+84905123456` and `3456` all find `0905123456`). The check-in screen searches the guest's phone with `status=CONFIRMED&status=CHECKED_IN` and the stay dates around today, then opens the chosen booking with `GET .../bookings/lookup?code=`, which records the desk lookup. `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.
 - `changeRequest=PENDING` (phase 3): bookings with a change request waiting for the hotel.
 - Phase 3: the owner can also check guests in and out, mark no-shows, mark rooms cleaned and decide change requests ([staff.md](./staff.md#front-desk-phase-3)); `FRONT_DESK` was added to the staff who can read bookings.
 
@@ -244,13 +246,24 @@ Slide "08. Cancellation And Refund": when a customer cancels a paid booking with
 | GET | `/hotels/:hotelId/bookings?paymentStatus=REFUND_PENDING` | owner; staff with `REFUND` | | the refund queue |
 | POST | `/bookings/:id/forward-refund` | staff with `REFUND` | `{ note }` | `Booking` |
 | POST | `/bookings/:id/approve-refund` | owner | | `Booking` |
-| POST | `/bookings/:id/reject-refund` | owner | `{ reason }` | `Booking` |
+| POST | `/bookings/:id/reject-refund` | owner | `{ code, note }` (`rejectRefundSchema`) | `Booking` |
+| GET | `/bookings/:id/dispute` | owner; any staff of the hotel | | `BookingDispute` (`404 DISPUTE_NOT_FOUND` when none) |
+| POST | `/disputes/evidence` | owner; staff | multipart `file` (JPG, PNG, PDF, 10 MB) | `DisputeEvidence` (201): send its `id` within a day, from the same account |
+| POST | `/bookings/:id/dispute/respond` | owner; staff with `REFUND` | `{ response, evidence? }` (10–1000; up to 5 ids) | `BookingDispute` |
+| GET | `/bookings/:id/dispute/evidence/:evidenceId` | owner; any staff of the hotel | | `EvidenceLink` (5 minutes), the hotel's own files only |
+| POST | `/bookings/:id/dispute/evidence` | owner; staff with `REFUND`, when `evidenceRequest.from` is `HOTEL` | `{ note, evidence? }` | `BookingDispute`; `409 DISPUTE_STATUS_CONFLICT` when nothing was asked |
 
 - **Staff** with `REFUND` check the request against the fixed policy and forward it with a note (written to the booking history, shown as `REFUND_FORWARDED` in the timeline). Forwarding is optional: the owner can decide at any time; the owner and staff without `REFUND` get `403 FORBIDDEN` on this route.
 - **Approve**: the booking becomes `CANCELLED`, its nights are released, the refund fixed when the customer cancelled (amount paid − cancellation fee) moves from the hotel wallet's pending balance to the customer wallet's available balance (two `REFUND` wallet transactions, keys `refund:<bookingId>:hotel` and `refund:<bookingId>:customer`), the invoice becomes `REFUNDED` or `PARTIALLY_REFUNDED`, and the customer is emailed.
-- **Reject**: only for the reasons in BR-20 (already refunded or duplicate, booking status no longer allows it, suspected fraud with evidence); `reason` required. The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
+- **Reject**: only for a BR-20 reason, sent as `code`: `DUPLICATE` (already refunded, or a repeated request) or `FRAUD_SUSPECTED` (with the evidence), plus `note` (10–500 characters) with the details. "The booking no longer allows a refund" cannot occur, since a request only waits on a `CONFIRMED` booking. The customer reads the reason and the note (`Booking.refundRejection.reason`), and may take a rejection to StayReco with a dispute (below). The invoice goes back to `PAID`, the booking stays `CONFIRMED`, `Booking.refundRejection` shows `{ reason, at }`, and the customer is emailed the reason. The customer may cancel again, which creates a new request.
 - A request made **before** the hotel's check-in time on the check-in date and still undecided at that time is approved automatically; a request made after it waits for the partner.
 - Deciding a booking that is not `REFUND_PENDING` returns `409 REFUND_STATUS_CONFLICT`. A suspended partner can still approve (money goes back to the customer) but not reject.
+
+### Disputes (money-rules §7.4)
+
+A customer who says the hotel did wrong (no room on arrival, a no-show marked on a guest who came, a refund refused) opens a dispute; StayReco decides it. While it is open **the booking is not settled**, so its money stays in the hotel's pending balance. The partner is notified in the app and answers once (`dispute/respond`); a platform manager reads both sides and decides. If StayReco finds for the customer, the refund leaves the hotel wallet (what the booking still holds in pending first, then the available balance, which may go below zero and then holds back withdrawals until later stays cover it), and a compliance case `BOOKING_DISPUTE` is opened on the partner.
+
+The hotel holds the desk and the rooms, so it is the side that proves: attach files to the answer (registration or check-in record, the shift log, a lobby camera still for the time the guest says they came). An answer without a file counts as words only. Each side sees only its own files. When StayReco asks the hotel for more (`evidenceRequest`, notified in the app), the hotel has 48 hours to send a note and files; past that the silence counts for the customer.
 
 ## Wallet
 
@@ -286,6 +299,29 @@ The "Rút tiền" pop-up of the revenue page (UC59, SRS 3.13.5). Status: `BE Don
 - **Cancel**: only a `PENDING` request (`409 PAYOUT_STATUS_CONFLICT` otherwise, for example when the manager has just paid it). A suspended partner can cancel but not request (`403 PARTNER_SUSPENDED`).
 - **List**: newest first; `status` may be repeated (`PENDING`, `PAID`, `REJECTED`, `CANCELLED`). `PAYOUT_NOT_FOUND` for a withdrawal of another hotel.
 - Staff get `403 FORBIDDEN`; another partner gets `404 HOTEL_NOT_FOUND`.
+
+## Alerts
+
+SRS 3.8.4-3.8.5, UC42. The detection job runs after each new booking, each hold that expired unpaid, each new review and each dispute refund taken from the hotel wallet, and raises one alert per thing found (`dedupe_key`; a growing burst updates its alert):
+
+| Type | When | Severity |
+|---|---|---|
+| `BOOKING_BURST` | 3 bookings by one account at the hotel within an hour (`ALERT_RULES`) | MEDIUM, HIGH from 5 |
+| `PAYMENT_FAILURES` | 3 holds by one account at the hotel expired unpaid within 24 hours | MEDIUM |
+| `LOW_RATING` | A review rated strictly below the hotel's threshold (3.0 until the owner changes it) | MEDIUM, HIGH at 2 or less |
+| `NEGATIVE_BALANCE` | The wallet's available balance below zero | HIGH |
+
+The owner and staff with `BOOKING` or `CUSTOMER_CARE` are notified (type `ALERT`) and handle them; others get 403.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/hotels/:hotelId/alerts?status=ACTIVE\|OPEN\|IN_PROGRESS\|RESOLVED` | - | `HotelAlert[]` paginated; `ACTIVE` (default) puts the severe first |
+| GET | `/hotels/:hotelId/alert-settings` | - | `{ ratingThreshold, open, inProgress }` |
+| PUT | `/hotels/:hotelId/alert-settings` | `{ ratingThreshold }` (1-5, halves), owner only | The same |
+| POST | `/alerts/:id/take` | - | OPEN → IN_PROGRESS; else `409 ALERT_STATUS_CONFLICT` |
+| POST | `/alerts/:id/resolve` | `{ note }` | Closed with the note; an open one is taken and closed at once, one someone else took is theirs (409) |
+
+Audited: `ALERT_RAISED`, `ALERT_TAKEN`, `ALERT_RESOLVED`, `ALERT_SETTINGS_UPDATED`.
 
 ## Types
 

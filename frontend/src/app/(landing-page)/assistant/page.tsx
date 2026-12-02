@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import Header from '@/components/layout/Header';
@@ -13,14 +14,15 @@ function AssistantPageContent() {
 }
 
 export default function AssistantPage() {
+  const { t } = useTranslation('assistant');
   return (
     <div className="flex h-dvh flex-col bg-background font-sans text-foreground antialiased">
       <Header />
-      <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-3 py-3 sm:px-6 sm:py-5">
+      <main className="mx-auto flex min-h-0 w-full max-w-marketplace flex-1 flex-col px-3 py-3 sm:px-6 sm:py-5">
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Đang mở trợ lý…
+              <Loader2 className="size-4 animate-spin" aria-hidden /> {t('page.opening')}
             </div>
           }
         >

@@ -1,6 +1,8 @@
 import { api } from "@/lib/axios";
 import type {
   Amenity,
+  Destination,
+  FilterSuggestion,
   HotelListing,
   HotelSearchQuery,
   HotelSearchResult,
@@ -23,6 +25,15 @@ export async function searchHotels(query: HotelSearchQuery) {
   return { hotels: data.data, meta: data.meta as PageMeta };
 }
 
+/** Customer only: up to 4 filters suggested for this search, best first (`GET /me/filter-suggestions`). */
+export async function getFilterSuggestions(query: HotelSearchQuery) {
+  const { data } = await api.get<APIResponse<FilterSuggestion[]>>("/me/filter-suggestions", {
+    params: query,
+    paramsSerializer: { indexes: null },
+  });
+  return data.data;
+}
+
 export async function getHotelListing(hotelId: string, query: StayQuery = { guests: 2, rooms: 1 }) {
   const { data } = await api.get<APIResponse<HotelListing>>(`/hotels/${hotelId}/listing`, { params: query });
   return data.data;
@@ -38,5 +49,11 @@ export async function getRoomTypeListing(roomTypeId: string, query: StayQuery = 
 /** Amenities of the search filter; the public catalog does not need a hotel. */
 export async function getAmenities() {
   const { data } = await api.get<APIResponse<Amenity[]>>("/amenities");
+  return data.data;
+}
+
+/** Cities with hotels on sale, most hotels first (`GET /destinations`, public). */
+export async function getDestinations(limit = 8) {
+  const { data } = await api.get<APIResponse<Destination[]>>("/destinations", { params: { limit } });
   return data.data;
 }

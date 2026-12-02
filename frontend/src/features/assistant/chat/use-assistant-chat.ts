@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
 import { getApiErrorCode } from "@/lib/api-error";
 import { useAuthStore } from "@/lib/auth-store";
 import {
+  useConfirmCancellation,
   useConfirmProposal,
   useConversation,
   useConversations,
+  useEscalateConversation,
+  useRateMessage,
   useSendAssistantMessage,
 } from "../api/assistant-queries";
 import { chatErrorMessage, isAssistantOff } from "../lib/chat-errors";
@@ -41,10 +43,9 @@ function writeActive(id: string | null) {
 
 /**
  * Everything one chat window needs: which conversation is open, its messages, the message being sent (shown at
- * once, before the reply arrives), errors, and the booking confirmation. Shared by the floating bubble and /assistant.
+ * once, before the reply arrives), errors, and the customer's clicks on a booking or a cancellation proposal. Shared by the floating bubble and /assistant.
  */
 export function useAssistantChat(initialId?: string | null) {
-  const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const isCustomer = user?.role === "customer";
 
@@ -53,6 +54,9 @@ export function useAssistantChat(initialId?: string | null) {
   const storedId = useSyncExternalStore(subscribeActive, readActive, () => null);
   const [draft, setDraft] = useState("");
   const [pendingText, setPendingText] = useState<string | null>(null);
+  // The reply while it is written, and what the assistant is doing before the first word.
+  const [streamText, setStreamText] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [assistantOff, setAssistantOff] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -77,6 +81,9 @@ export function useAssistantChat(initialId?: string | null) {
   const activeId = notFound ? null : candidateId;
   const send = useSendAssistantMessage();
   const confirm = useConfirmProposal();
+  const cancel = useConfirmCancellation();
+  const rate = useRateMessage();
+  const escalate = useEscalateConversation();
 
   // Forget it in storage too, so the next visit starts clean (an external store, not React state).
   useEffect(() => {
@@ -90,23 +97,70 @@ export function useAssistantChat(initialId?: string | null) {
     return latest ? { checkIn: latest.checkIn, checkOut: latest.checkOut, guests: latest.guests, rooms: latest.rooms } : null;
   }, [messages]);
 
+  const conversationStatus = conversation.data?.status ?? "OPEN";
+
+  // Staff take or close it on their side: when the polled thread changes state, the list's badge follows.
+  const refetchList = conversations.refetch;
+  useEffect(() => {
+    if (conversation.data) void refetchList();
+  }, [conversationStatus, conversation.data?.handledBy, refetchList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Hotels whose staff the customer can ask for: the one the conversation already has, else every hotel it showed or
+   * proposed to book, newest first.
+   */
+  const staffHotels = useMemo(() => {
+    const own = conversation.data?.hotel;
+    if (own) return [own];
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const message of [...messages].reverse()) {
+      if (message.proposal) seen.set(message.proposal.hotelId, { id: message.proposal.hotelId, name: message.proposal.hotelName });
+      for (const hotel of message.hotels) if (!seen.has(hotel.id)) seen.set(hotel.id, { id: hotel.id, name: hotel.name });
+    }
+    return [...seen.values()];
+  }, [conversation.data?.hotel, messages]);
+
+  const requestStaff = useCallback(
+    (hotelId?: string) => {
+      if (!activeId || escalate.isPending) return;
+      setError(null);
+      escalate.mutate(
+        { conversationId: activeId, input: hotelId ? { hotelId } : {} },
+        { onError: (escalateError) => setError(chatErrorMessage(escalateError)) },
+      );
+    },
+    [activeId, escalate],
+  );
+
   const sendText = useCallback(
     (raw: string) => {
       const content = raw.trim();
       if (!content || send.isPending) return;
       setError(null);
       setPendingText(content);
+      setStreamText("");
+      setStatus(null);
       setDraft("");
+      const handlers = {
+        onStatus: (text: string) => setStatus(text),
+        onDelta: (text: string) => setStreamText((shown) => shown + text),
+        onReset: () => setStreamText(""),
+      };
+      const settle = () => {
+        setPendingText(null);
+        setStreamText("");
+        setStatus(null);
+      };
       send.mutate(
-        { conversationId: activeId, content },
+        { conversationId: activeId, content, handlers },
         {
           onSuccess: (reply) => {
-            setPendingText(null);
+            settle();
             if (reply.conversationId !== activeId) setActiveId(reply.conversationId);
           },
           onError: (sendError) => {
             // Nothing was stored: give the words back so the customer can resend them.
-            setPendingText(null);
+            settle();
             setDraft(content);
             if (isAssistantOff(sendError)) setAssistantOff(true);
             setError(chatErrorMessage(sendError));
@@ -123,13 +177,30 @@ export function useAssistantChat(initialId?: string | null) {
       setError(null);
       confirm.mutate(
         { conversationId: activeId, proposalId },
-        {
-          onSuccess: (booking) => router.push(`/booking/payment?id=${booking.id}`),
-          onError: (confirmError) => setError(chatErrorMessage(confirmError)),
-        },
+        // The booking stays in the chat: its proposal card now shows the transfer QR and the wallet button.
+        { onError: (confirmError) => setError(chatErrorMessage(confirmError)) },
       );
     },
-    [activeId, confirm, router],
+    [activeId, confirm],
+  );
+
+  const confirmCancellation = useCallback(
+    (proposalId: string) => {
+      if (!activeId || cancel.isPending) return;
+      setError(null);
+      cancel.mutate(
+        { conversationId: activeId, proposalId },
+        { onError: (cancelError) => setError(chatErrorMessage(cancelError)) },
+      );
+    },
+    [activeId, cancel],
+  );
+
+  const rateMessage = useCallback(
+    (messageId: string, value: "UP" | "DOWN" | null, previous: "UP" | "DOWN" | null) => {
+      if (activeId) rate.mutate({ conversationId: activeId, messageId, value, previous });
+    },
+    [activeId, rate],
   );
 
   return {
@@ -142,6 +213,9 @@ export function useAssistantChat(initialId?: string | null) {
     conversation,
     messages,
     pendingText,
+    streamText,
+    status,
+    rateMessage,
     sending: send.isPending,
     draft,
     setDraft,
@@ -153,5 +227,14 @@ export function useAssistantChat(initialId?: string | null) {
     now,
     confirmingId: confirm.isPending ? (confirm.variables?.proposalId ?? null) : null,
     confirmProposal,
+    cancellingId: cancel.isPending ? (cancel.variables?.proposalId ?? null) : null,
+    confirmCancellation,
+    /** `OPEN` with the assistant, `ESCALATED` with the hotel's staff, `CLOSED` ended by them. */
+    conversationStatus,
+    hotel: conversation.data?.hotel ?? null,
+    handledBy: conversation.data?.handledBy ?? null,
+    staffHotels,
+    requestStaff,
+    requestingStaff: escalate.isPending,
   };
 }

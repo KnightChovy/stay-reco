@@ -3,16 +3,19 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HOTEL_SORTS } from '@stayreco/shared';
+import { HOTEL_SORTS, type FilterSuggestion, type HotelSearchQuery, type TravelStyle } from '@stayreco/shared';
 import { HotelCard, HotelCardSkeleton } from '@/components/common/card/HotelCard';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
+import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { formatDate, nightsBetween, stayFromParams } from '@/lib/stay';
-import { searchHotels } from '@/services/stays.service';
+import { alert } from '@/lib/alert';
+import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { STYLES } from '@/features/recommendations/preference-options';
+import { getAmenities, getFilterSuggestions, searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
 
 type Sort = (typeof HOTEL_SORTS)[number];
@@ -28,6 +31,7 @@ const STARS = [5, 4, 3];
 
 export default function SearchScreen() {
   const accountId = useAuthStore((state) => state.account?.id);
+  const isCustomer = useAuthStore((state) => state.account?.role === 'CUSTOMER');
   const hydrating = useAuthStore((state) => state.hydrating);
   const insets = useSafeAreaInsets();
   const stay = stayFromParams(useLocalSearchParams());
@@ -36,15 +40,46 @@ export default function SearchScreen() {
   const [sort, setSort] = useState<Sort>('recommended');
   const [freeCancellation, setFreeCancellation] = useState(false);
   const [starRating, setStarRating] = useState<number[]>([]);
+  const [amenityIds, setAmenityIds] = useState<string[]>([]);
+  const [style, setStyle] = useState<TravelStyle | undefined>(undefined);
+  // Giá gõ trong ô chỉ áp dụng khi rời ô hoặc bấm Done, để không gọi API sau mỗi phím.
+  const [priceMinInput, setPriceMinInput] = useState('');
+  const [priceMaxInput, setPriceMaxInput] = useState('');
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  // Danh mục tiện nghi ít đổi: chỉ tải khi mở bộ lọc.
+  const amenities = useQuery({ queryKey: ['stays', 'amenities'], queryFn: getAmenities, staleTime: 60 * 60_000, enabled: filterOpen || amenityIds.length > 0 });
+  // Ô giá là giá mỗi đêm, còn `GET /hotels` lọc theo tổng tiền cả kỳ ở (`fromTotal`), nên nhân với số đêm.
+  const toInt = (v: string) => (/^\d+$/.test(v) ? Number(v) * (nights || 1) : undefined);
+  const closeFilter = () => {
+    setPriceMin(priceMinInput);
+    setPriceMax(priceMaxInput);
+    setFilterOpen(false);
+  };
 
-  const query = {
+  const base = {
     ...stay,
+    ...(toInt(priceMin) !== undefined ? { priceMin: toInt(priceMin) } : {}),
+    ...(toInt(priceMax) !== undefined ? { priceMax: toInt(priceMax) } : {}),
+  };
+  const query: HotelSearchQuery = {
+    ...base,
     sort,
     page: 1,
     pageSize: 20,
+    ...(style ? { style } : {}),
     ...(freeCancellation ? { freeCancellation: true } : {}),
     ...(starRating.length ? { starRating } : {}),
+    ...(amenityIds.length ? { amenityIds } : {}),
   };
+  // Hỏi gợi ý không kèm các bộ lọc mà gợi ý tự bật/tắt, để chip giữ nguyên chỗ khi khách bấm (như web).
+  const suggestQuery: HotelSearchQuery = { ...base, sort: 'recommended', page: 1, pageSize: 10 };
+  const suggestions = useQuery({
+    enabled: !hydrating && isCustomer,
+    queryKey: ['stays', 'filter-suggestions', accountId, suggestQuery],
+    queryFn: () => getFilterSuggestions(suggestQuery),
+    staleTime: 60_000,
+  });
   // shortcut: chỉ lấy trang đầu 20 kết quả, thêm tải tiếp khi điểm đến có nhiều khách sạn hơn.
   const { data, isPending, isPlaceholderData, isError, refetch } = useQuery({
     enabled: !hydrating,
@@ -58,7 +93,57 @@ export default function SearchScreen() {
   const toggleStar = (star: number) =>
     setStarRating((s) => (s.includes(star) ? s.filter((x) => x !== star) : [...s, star]));
   const nextSort = () => setSort((s) => HOTEL_SORTS[(HOTEL_SORTS.indexOf(s) + 1) % HOTEL_SORTS.length]);
-  const filterCount = starRating.length + (freeCancellation ? 1 : 0);
+  const toggleAmenity = (id: string) => setAmenityIds((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
+  const filterCount = (style ? 1 : 0) + starRating.length + amenityIds.length + (freeCancellation ? 1 : 0) + (priceMin || priceMax ? 1 : 0);
+
+  const isApplied = (s: FilterSuggestion) =>
+    s.kind === 'style'
+      ? style === s.value
+      : s.kind === 'amenity'
+        ? amenityIds.includes(s.value)
+        : s.kind === 'star'
+          ? starRating.includes(Number(s.value))
+          : freeCancellation;
+  // Chỉ gợi ý, không tự áp dụng: bấm chip thì bật/tắt đúng bộ lọc đó.
+  const toggleSuggestion = (s: FilterSuggestion) => {
+    if (s.kind === 'style') setStyle(isApplied(s) ? undefined : (s.value as TravelStyle));
+    else if (s.kind === 'amenity') toggleAmenity(s.value);
+    else if (s.kind === 'star') toggleStar(Number(s.value));
+    else setFreeCancellation((v) => !v);
+  };
+  const suggestionKey = (s: FilterSuggestion) => (s.kind === 'style' ? 'style' : s.kind === 'freeCancellation' ? 'free' : `${s.kind}-${s.value}`);
+
+  const clearFilters = () => {
+    setStyle(undefined);
+    setStarRating([]);
+    setAmenityIds([]);
+    setPriceMin('');
+    setPriceMax('');
+    setPriceMinInput('');
+    setPriceMaxInput('');
+    setFreeCancellation(false);
+  };
+  // Mỗi bộ lọc đang bật kèm cách bỏ riêng nó (huỷ miễn phí đã có chip bật/tắt ở hàng trên).
+  const activeFilters: { key: string; label: string; remove: () => void }[] = [
+    ...(style ? [{ key: 'style', label: STYLES.find((st) => st.id === style)?.title ?? style, remove: () => setStyle(undefined) }] : []),
+    ...starRating.map((star) => ({ key: `star-${star}`, label: `${star} sao`, remove: () => toggleStar(star) })),
+    ...amenityIds.map((id) => ({
+      key: `amenity-${id}`,
+      label: amenities.data?.find((a) => a.id === id)?.name ?? 'Tiện nghi',
+      remove: () => toggleAmenity(id),
+    })),
+    ...(priceMin
+      ? [{ key: 'priceMin', label: `Từ ${formatVnd(Number(priceMin))}/đêm`, remove: () => (setPriceMin(''), setPriceMinInput('')) }]
+      : []),
+    ...(priceMax
+      ? [{ key: 'priceMax', label: `Đến ${formatVnd(Number(priceMax))}/đêm`, remove: () => (setPriceMax(''), setPriceMaxInput('')) }]
+      : []),
+  ];
+  const suggested = suggestions.data ?? [];
+  // Bộ lọc đang bật mà đã có chip gợi ý thì chỉ hiện một lần, trên chip gợi ý.
+  const shownOnChips = new Set(suggested.filter(isApplied).map(suggestionKey));
+  const otherFilters = activeFilters.filter((f) => !shownOnChips.has(f.key));
+  const showReason = (s: FilterSuggestion) => alert(s.label, `${s.reason}\n\n${s.count} chỗ nghỉ phù hợp khi bật bộ lọc này.`);
 
   return (
     <View className="flex-1 bg-surface">
@@ -101,6 +186,34 @@ export default function SearchScreen() {
         />
       </ScrollView>
 
+      {(suggested.length > 0 || otherFilters.length > 0) && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-2 px-4 pb-3.5" className="shrink-0 grow-0">
+          {suggested.length > 0 && (
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              Gợi ý cho bạn (số chỗ nghỉ):
+            </Text>
+          )}
+          {suggested.map((s) => {
+            const on = isApplied(s);
+            return (
+              <Chip
+                key={`${s.kind}-${s.value}`}
+                label={`${s.label} · ${s.count}`}
+                icon={on ? 'check' : 'add'}
+                tone={on ? 'selected' : 'outline'}
+                accessibilityHint={`${s.reason} · ${s.count} chỗ nghỉ`}
+                onPress={() => toggleSuggestion(s)}
+                onLongPress={() => showReason(s)}
+              />
+            );
+          })}
+          {otherFilters.map((f) => (
+            <Chip key={f.key} label={f.label} icon="close" tone="selected" accessibilityHint={`Bỏ bộ lọc ${f.label}`} onPress={f.remove} />
+          ))}
+          {activeFilters.length > 1 && <Chip label="Xoá tất cả" tone="neutral" onPress={clearFilters} />}
+        </ScrollView>
+      )}
+
       <ScrollView contentContainerClassName="gap-5 px-4 pb-[120px]" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text variant="label" weight="bold">
@@ -130,8 +243,8 @@ export default function SearchScreen() {
           ))}
       </ScrollView>
 
-      <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
-        <Pressable className="flex-1 bg-scrim" onPress={() => setFilterOpen(false)} />
+      <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={closeFilter}>
+        <Pressable className="flex-1 bg-scrim" onPress={closeFilter} />
         <View className="max-h-[85%] rounded-t-xl bg-surface" style={{ paddingBottom: insets.bottom + 16 }}>
           <View className="flex-row items-start gap-3 p-5 pb-2">
             <View className="flex-1">
@@ -140,11 +253,27 @@ export default function SearchScreen() {
                 Tùy chỉnh theo phong cách nghỉ dưỡng của bạn
               </Text>
             </View>
-            <Pressable accessibilityLabel="Đóng" onPress={() => setFilterOpen(false)} className="h-10 w-10 items-center justify-center">
+            <Pressable accessibilityLabel="Đóng" onPress={closeFilter} className="h-10 w-10 items-center justify-center">
               <Icon name="close" color={colors.onSurface} />
             </Pressable>
           </View>
-          <ScrollView contentContainerClassName="gap-6 p-5">
+          <ScrollView contentContainerClassName="gap-6 p-5" keyboardShouldPersistTaps="handled">
+            <View className="gap-2.5">
+              <Text variant="label" weight="bold">
+                Phong cách
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {STYLES.map((st) => (
+                  <Chip
+                    key={st.id}
+                    label={st.title}
+                    icon={st.icon}
+                    tone={style === st.id ? 'selected' : 'outline'}
+                    onPress={() => setStyle(style === st.id ? undefined : (st.id as TravelStyle))}
+                  />
+                ))}
+              </View>
+            </View>
             <View className="gap-2.5">
               <Text variant="label" weight="bold">
                 Hạng sao
@@ -159,6 +288,37 @@ export default function SearchScreen() {
                   />
                 ))}
               </View>
+            </View>
+            <View className="gap-2.5">
+              <Text variant="label" weight="bold">
+                Giá mỗi đêm (₫)
+              </Text>
+              <View className="flex-row gap-2">
+                <View className="flex-1">
+                  <Input placeholder="Từ" keyboardType="number-pad" value={priceMinInput} onChangeText={(v) => setPriceMinInput(v.replace(/\D/g, ''))} onBlur={() => setPriceMin(priceMinInput)} onSubmitEditing={() => setPriceMin(priceMinInput)} returnKeyType="done" accessibilityLabel="Giá thấp nhất" />
+                </View>
+                <View className="flex-1">
+                  <Input placeholder="Đến" keyboardType="number-pad" value={priceMaxInput} onChangeText={(v) => setPriceMaxInput(v.replace(/\D/g, ''))} onBlur={() => setPriceMax(priceMaxInput)} onSubmitEditing={() => setPriceMax(priceMaxInput)} returnKeyType="done" accessibilityLabel="Giá cao nhất" />
+                </View>
+              </View>
+            </View>
+            <View className="gap-2.5">
+              <Text variant="label" weight="bold">
+                Tiện nghi
+              </Text>
+              {amenities.isPending ? (
+                <Text variant="caption" color={colors.onSurfaceVariant}>
+                  Đang tải tiện nghi…
+                </Text>
+              ) : amenities.isError ? (
+                <Button label="Tải lại tiện nghi" leadingIcon="refresh" variant="secondary" size="sm" onPress={() => void amenities.refetch()} />
+              ) : (
+                <View className="flex-row flex-wrap gap-2">
+                  {amenities.data.map((a) => (
+                    <Chip key={a.id} label={a.name} tone={amenityIds.includes(a.id) ? 'selected' : 'outline'} onPress={() => toggleAmenity(a.id)} />
+                  ))}
+                </View>
+              )}
             </View>
             <View className="gap-2.5">
               <Text variant="label" weight="bold">
@@ -190,15 +350,14 @@ export default function SearchScreen() {
               variant="secondary"
               className="flex-1"
               onPress={() => {
-                setStarRating([]);
-                setFreeCancellation(false);
+                clearFilters();
                 setSort('recommended');
               }}
             />
             <Button
               label={data ? `Xem ${data.meta.total} chỗ nghỉ` : 'Áp dụng'}
               className="flex-[2]"
-              onPress={() => setFilterOpen(false)}
+              onPress={closeFilter}
             />
           </View>
         </View>

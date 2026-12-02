@@ -10,6 +10,8 @@ import {
   type IssueVouchersInput,
   type Promotion,
   type PromotionListQuery,
+  type PublicPromotion,
+  type PublicPromotionListQuery,
   type UpdatePromotionInput,
   type Voucher,
 } from '@stayreco/shared';
@@ -34,7 +36,8 @@ import { pageArgs } from '../../common/http/pagination';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
-import { campaignUsable } from './discount';
+import { bookableHotel } from '../stays/bookable';
+import { campaignUsable, PLATFORM_DISCOUNT_CAP_PERCENT } from './discount';
 import { toPromotion, toVoucher } from './promotions.mapper';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -227,16 +230,23 @@ export class PromotionsService {
         message: 'The campaign is switched off, out of dates or out of uses',
       });
     }
-    const customers = await this.prisma.customer.findMany({
-      where: { customerId: { in: input.customerIds } },
-      select: { customerId: true },
-    });
-    if (customers.length !== new Set(input.customerIds).size) {
+    const customers = input.audience
+      ? await this.pastGuests(promotion, input.stayedSince)
+      : await this.prisma.customer.findMany({
+          where: { customerId: { in: input.customerIds } },
+          select: { customerId: true },
+        });
+    if (
+      !input.audience &&
+      customers.length !== new Set(input.customerIds).size
+    ) {
       throw new NotFoundException({
         code: ErrorCode.NOT_FOUND,
         message: 'One of the customers does not exist',
       });
     }
+    // Every past guest already holds a code of this campaign: nothing to hand out, and the campaign stays as it is.
+    if (!customers.length) return [];
 
     // One INSERT for every code: all or none, and a single round trip however many customers (up to 100) there are,
     // so it neither holds a transaction open nor sends queries to one connection at once. The campaign was just read.
@@ -323,6 +333,122 @@ export class PromotionsService {
   }
 
   /** The campaign, checked to belong to a hotel the caller may change. */
+  /**
+   * The campaigns a stay gets by itself today, for anyone (`GET /promotions`): switched on, inside their dates, with
+   * uses left, not code-only, at a hotel that is on sale (or the platform's own, which apply at every hotel). Few
+   * enough to filter and sort in memory, which also lets the "uses left" check compare two columns.
+   */
+  async listPublic(
+    query: PublicPromotionListQuery,
+  ): Promise<Paginated<PublicPromotion>> {
+    const today = todayInVietnam();
+    if (query.hotelId) {
+      const onSale = await this.prisma.hotel.count({
+        where: { ...bookableHotel, hotelId: query.hotelId },
+      });
+      if (!onSale)
+        return Paginated.of<PublicPromotion>([], { ...query, total: 0 });
+    }
+    const ofHotels: Prisma.HotelWhereInput = {
+      ...bookableHotel,
+      ...(query.hotelId && { hotelId: query.hotelId }),
+      ...(query.city && {
+        city: { equals: query.city, mode: 'insensitive' as const },
+      }),
+    };
+    const campaigns = (
+      await this.prisma.promotion.findMany({
+        where: {
+          isActive: true,
+          requiresCode: false,
+          OR: [{ hotel: ofHotels }, { hotelId: null }],
+        },
+        include: {
+          hotel: {
+            select: {
+              hotelId: true,
+              name: true,
+              city: true,
+              starRating: true,
+              hotelImages: {
+                where: { isCover: true },
+                take: 1,
+                select: { imageUrl: true },
+              },
+            },
+          },
+        },
+      })
+    ).filter((p) => campaignUsable(p, today));
+
+    const sorted = campaigns.sort(publicOrder(query.sort));
+    const start = (query.page - 1) * query.pageSize;
+    const page = sorted.slice(start, start + query.pageSize);
+    const hotelIds = [
+      ...new Set(page.flatMap((p) => (p.hotelId ? [p.hotelId] : []))),
+    ];
+    const ratings = hotelIds.length
+      ? await this.prisma.review.groupBy({
+          by: ['hotelId'],
+          where: { hotelId: { in: hotelIds }, isVisible: true },
+          _avg: { overallRating: true },
+        })
+      : [];
+    const rating = new Map(
+      ratings.map((r) => [r.hotelId, toNumber(r._avg.overallRating ?? null)]),
+    );
+    return Paginated.of(
+      page.map((p) => ({
+        id: p.promotionId,
+        name: p.name,
+        description: p.description,
+        discountType: p.discountType,
+        discountValue: toNumber(p.discountValue),
+        maxDiscountPercent:
+          p.hotelId === null ? PLATFORM_DISCOUNT_CAP_PERCENT : null,
+        minBookingAmount: toNumber(p.minBookingAmount),
+        validFrom: p.validFrom ? toCalendarDate(p.validFrom) : null,
+        validTo: p.validTo ? toCalendarDate(p.validTo) : null,
+        usesLeft: p.maxUses === null ? null : p.maxUses - p.currentUses,
+        hotel: p.hotel && {
+          id: p.hotel.hotelId,
+          name: p.hotel.name,
+          city: p.hotel.city,
+          starRating: p.hotel.starRating,
+          coverImageUrl: p.hotel.hotelImages[0]?.imageUrl ?? null,
+          rating: roundRating(rating.get(p.hotel.hotelId) ?? null),
+        },
+      })),
+      { ...query, total: sorted.length },
+    );
+  }
+
+  /**
+   * The guests a campaign's codes go to with `audience: "PAST_GUESTS"`: everyone who completed a stay at its hotel
+   * (since `stayedSince` when given) and holds no code of it yet, so sending again reaches only the new ones.
+   */
+  private async pastGuests(
+    promotion: { promotionId: string; hotelId: string | null },
+    stayedSince?: string,
+  ) {
+    if (!promotion.hotelId) return [];
+    return this.prisma.customer.findMany({
+      where: {
+        bookings: {
+          some: {
+            hotelId: promotion.hotelId,
+            status: 'COMPLETED',
+            ...(stayedSince && {
+              checkOutDate: { gte: fromCalendarDate(stayedSince) },
+            }),
+          },
+        },
+        vouchers: { none: { promotionId: promotion.promotionId } },
+      },
+      select: { customerId: true },
+    });
+  }
+
   private async ownedPromotion(user: AuthUser, promotionId: string) {
     const promotion = isUuid(promotionId)
       ? await this.prisma.promotion.findUnique({ where: { promotionId } })
@@ -352,4 +478,36 @@ export function voucherCode(): string {
 function pageOf<T>(rows: T[], query: { page: number; pageSize: number }): T[] {
   const { skip, take } = pageArgs(query);
   return rows.slice(skip, skip + take);
+}
+
+const roundRating = (value: number | null) =>
+  value === null ? null : Math.round(value * 10) / 10;
+
+/**
+ * The order of the public list. `ending_soon`: the last day first, open-ended last. `biggest`: percentages before
+ * fixed amounts (a percent of a stay is usually the larger), each the largest first. `newest`: the latest started.
+ * Ties go to the newest, then the id, so the pages never shuffle.
+ */
+function publicOrder(sort: PublicPromotionListQuery['sort']) {
+  type Row = {
+    promotionId: string;
+    discountType: string;
+    discountValue: Prisma.Decimal;
+    validTo: Date | null;
+    createdAt: Date;
+  };
+  const newest = (a: Row, b: Row) =>
+    b.createdAt.getTime() - a.createdAt.getTime() ||
+    a.promotionId.localeCompare(b.promotionId);
+  if (sort === 'newest') return newest;
+  if (sort === 'biggest') {
+    return (a: Row, b: Row) =>
+      (a.discountType === 'PERCENTAGE' ? 0 : 1) -
+        (b.discountType === 'PERCENTAGE' ? 0 : 1) ||
+      b.discountValue.comparedTo(a.discountValue) ||
+      newest(a, b);
+  }
+  return (a: Row, b: Row) =>
+    (a.validTo?.getTime() ?? Infinity) - (b.validTo?.getTime() ?? Infinity) ||
+    newest(a, b);
 }

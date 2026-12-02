@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, CalendarClock, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
 import type { ContentSchedule, MarketingContent, SocialAccount } from "@stayreco/shared";
 import { ActionMenu } from "@/components/common/ActionBar";
@@ -38,6 +39,7 @@ function AccountOption({
   disabledReason: string | null;
   onSelect: () => void;
 }) {
+  const { t } = useTranslation("staffOps");
   return (
     <button
       type="button"
@@ -57,7 +59,7 @@ function AccountOption({
           <span className="truncate font-mono text-xs text-foreground">{account.accountName}</span>
         </span>
         <span className="block text-xs text-muted-foreground">
-          {disabledReason ?? (account.expiresAt ? `Token hết hạn ${formatDateTime(account.expiresAt)}` : "Đang kết nối")}
+          {disabledReason ?? (account.expiresAt ? t("schedule.tokenExpires", { time: formatDateTime(account.expiresAt) }) : t("schedule.connected"))}
         </span>
       </span>
       <span
@@ -72,6 +74,7 @@ function AccountOption({
 }
 
 function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
+  const { t } = useTranslation("staffOps");
   const cancel = useCancelSchedule();
   const [confirm, setConfirm] = useState(false);
   return (
@@ -84,11 +87,11 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
         {schedule.status === "SCHEDULED" && (
           <ActionMenu
             variant="icon"
-            label="Thao tác với lịch đăng"
+            label={t("schedule.actions")}
             items={[
               {
-                label: "Huỷ lịch",
-                description: "Bài sẽ không được đăng lên trang này nữa.",
+                label: t("schedule.cancel"),
+                description: t("schedule.cancelDescription"),
                 icon: XCircle,
                 destructive: true,
                 onSelect: () => setConfirm(true),
@@ -99,28 +102,30 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
       </div>
       <p className="text-xs text-muted-foreground">
         {schedule.publishedAt
-          ? `Đã đăng lúc ${formatDateTime(schedule.publishedAt)}`
+          ? t("schedule.publishedAt", { time: formatDateTime(schedule.publishedAt) })
           : schedule.scheduledAt
-            ? `Hẹn đăng ${formatDateTime(schedule.scheduledAt)}`
-            : schedule.status === "SCHEDULED" || schedule.status === "PUBLISHING"
-              ? "Đăng ở lượt chạy kế tiếp (trong vòng 1 phút)"
-              : "Đăng ngay (không hẹn giờ)"}
+            ? t("schedule.scheduledAt", { time: formatDateTime(schedule.scheduledAt) })
+            : schedule.status === "PUBLISHING"
+              ? t("schedule.publishing")
+              : schedule.status === "SCHEDULED"
+                ? t("schedule.waiting")
+                : t("schedule.publishNowNoTime")}
       </p>
       {schedule.failureReason && (
-        <p className="rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">Lý do: {schedule.failureReason}</p>
+        <p className="rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">{t("schedule.reason", { reason: schedule.failureReason })}</p>
       )}
       {schedule.status === "PUBLISHED" && (
         <Link href={`/staff/marketing/analytics?schedule=${schedule.id}`} className="inline-flex h-10 items-center text-xs font-semibold text-primary hover:underline">
-          Xem hiệu quả bài đăng
+          {t("schedule.viewPerformance")}
         </Link>
       )}
       {cancel.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(cancel.error)}</p>}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="Huỷ lịch đăng này?"
-        description={`Bài sẽ không được đăng lên ${platformLabels[schedule.platform]} (${schedule.accountName}). Bạn có thể lên lịch lại sau.`}
-        confirmLabel="Huỷ lịch"
+        title={t("schedule.cancelTitle")}
+        description={t("schedule.cancelConfirm", { platform: platformLabels[schedule.platform], account: schedule.accountName })}
+        confirmLabel={t("schedule.cancel")}
         pending={cancel.isPending}
         onConfirm={() => cancel.mutate(schedule.id, { onSettled: () => setConfirm(false) })}
       />
@@ -130,10 +135,11 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
 
 /**
  * Puts approved content on the calendar (`POST /marketing-content/:id/schedule`) and lists where it already goes.
- * Pages are connected by the owner; staff only pick one. There is no publish-now endpoint: "Đăng ngay" schedules for
- * the next run of the publisher (M14).
+ * Pages are connected by the owner; staff only pick one. "Đăng ngay" schedules with no time, sent with `publishNow`,
+ * which the backend posts during the request: the answer already says whether it went out (M14, revised 2026-11-28).
  */
 export function SchedulePanel({ hotelId, content }: { hotelId: string; content: MarketingContent }) {
+  const { t } = useTranslation("staffOps");
   const accountsQuery = useSocialAccounts(hotelId);
   const schedulesQuery = useSchedules(hotelId, { contentId: content.id, pageSize: 100 }, { poll: true });
   const scheduleContent = useScheduleContent();
@@ -142,7 +148,8 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
   const [date, setDate] = useState(todayInVietnam());
   const [time, setTime] = useState("09:00");
   const [formError, setFormError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  /** What the last submit led to: put on the calendar, posted now, or refused by the platform (with its words). */
+  const [done, setDone] = useState<{ kind: "scheduled" | "published" | "failed"; text: string } | null>(null);
 
   const schedules = schedulesQuery.data?.schedules ?? [];
 
@@ -161,39 +168,46 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
   const canSchedule = SCHEDULABLE_STATUSES.includes(content.status);
 
   const reasonFor = (account: SocialAccount) => {
-    if (!account.usable) return "Token đã hết hạn, nhờ chủ khách sạn kết nối lại";
-    if (account.platform === "TIKTOK") return "TikTok chỉ nhận video, chưa hỗ trợ đăng";
-    if (account.platform === "INSTAGRAM" && !content.mediaUrl) return "Instagram cần bài có ảnh";
+    if (!account.usable) return t("schedule.tokenExpired");
+    if (account.platform === "TIKTOK") return t("schedule.tiktok");
+    if (account.platform === "INSTAGRAM" && !content.mediaUrl) return t("schedule.instagram");
     return null;
   };
 
   const submit = () => {
     setFormError(null);
-    setDone(false);
+    setDone(null);
     if (!accountId) {
-      setFormError("Chọn trang sẽ đăng bài.");
+      setFormError(t("schedule.pickPage"));
       return;
     }
     let scheduledAt: string | null = null;
     if (mode === "later") {
       if (!date || !time) {
-        setFormError("Chọn ngày và giờ đăng.");
+        setFormError(t("schedule.pickTime"));
         return;
       }
       scheduledAt = toInstant(date, time);
       if (new Date(scheduledAt).getTime() <= Date.now()) {
-        setFormError("Thời điểm đăng phải ở tương lai. Chọn “Đăng ngay” nếu muốn đăng luôn.");
+        setFormError(t("schedule.future"));
         return;
       }
     }
     scheduleContent.mutate(
-      { contentId: content.id, input: { socialAccountId: accountId, scheduledAt } },
+      { contentId: content.id, input: mode === "now" ? { socialAccountId: accountId, publishNow: true } : { socialAccountId: accountId, scheduledAt } },
       {
-        onSuccess: () => {
-          setDone(true);
+        onSuccess: (schedule) => {
+          const page = `${platformLabels[schedule.platform]} (${schedule.accountName})`;
+          setDone(
+            schedule.status === "PUBLISHED"
+              ? { kind: "published", text: t("schedule.donePublished", { page }) }
+              : schedule.status === "FAILED"
+                ? { kind: "failed", text: t("schedule.doneFailed", { page, reason: schedule.failureReason ?? t("schedule.platformRefused") }) }
+                : { kind: "scheduled", text: t("schedule.doneScheduled") },
+          );
           setAccountId(null);
         },
-        onError: (error) => setFormError(getMarketingErrorMessage(error, "Không lên lịch được. Vui lòng thử lại.")),
+        onError: (error) => setFormError(getMarketingErrorMessage(error, t("schedule.failed"))),
       },
     );
   };
@@ -201,29 +215,29 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
   return (
     <section className="space-y-4 rounded-xl border border-border bg-white p-4 shadow-2xs">
       <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-        <CalendarClock className="size-4 text-primary" aria-hidden /> Lên lịch đăng
+        <CalendarClock className="size-4 text-primary" aria-hidden /> {t("schedule.title")}
       </h2>
 
       {!canSchedule ? (
         <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
           {content.status === "PUBLISHED"
-            ? "Bài đã được đăng."
-            : "Chỉ bài đã được chủ khách sạn duyệt mới lên lịch được. Gửi duyệt sau khi chỉnh sửa xong."}
+            ? t("schedule.alreadyPublished")
+            : t("schedule.onlyApproved")}
         </p>
       ) : accountsQuery.isLoading ? (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> Đang tải các trang đã kết nối…
+          <Loader2 className="size-3.5 animate-spin" /> {t("schedule.loadingPages")}
         </p>
       ) : accountsQuery.error ? (
         <p className="text-xs text-destructive">{getMarketingErrorMessage(accountsQuery.error)}</p>
       ) : accounts.length === 0 ? (
         <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          Khách sạn chưa kết nối trang Facebook / Instagram nào. Chủ khách sạn cần kết nối trang trước khi lên lịch.
+          {t("schedule.noPages")}
         </p>
       ) : (
         <div className="space-y-3">
-          <div className="space-y-2" role="radiogroup" aria-label="Trang sẽ đăng">
+          <div className="space-y-2" role="radiogroup" aria-label={t("schedule.page")}>
             {accounts.map((account) => (
               <AccountOption
                 key={account.id}
@@ -235,11 +249,11 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
             ))}
           </div>
 
-          <div className="flex gap-1 rounded-lg bg-muted p-1 text-xs font-semibold" role="radiogroup" aria-label="Thời điểm đăng">
+          <div className="flex gap-1 rounded-lg bg-muted p-1 text-xs font-semibold" role="radiogroup" aria-label={t("schedule.when")}>
             {(
               [
-                ["later", "Hẹn giờ"],
-                ["now", "Đăng ngay"],
+                ["later", "schedule.later"],
+                ["now", "schedule.now"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -253,18 +267,18 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
                   mode === value ? "bg-card text-foreground shadow-xs" : "text-muted-foreground",
                 )}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
 
           {mode === "later" ? (
             <div className="grid grid-cols-2 gap-2">
-              <DateInput value={date} onChange={setDate} min={todayInVietnam()} aria-label="Ngày đăng" />
-              <TimeSelect value={time} onChange={(event) => setTime(event.target.value)} aria-label="Giờ đăng" />
+              <DateInput value={date} onChange={setDate} min={todayInVietnam()} aria-label={t("schedule.date")} />
+              <TimeSelect value={time} onChange={(event) => setTime(event.target.value)} aria-label={t("schedule.time")} />
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Bài sẽ được đăng ở lượt chạy kế tiếp, trong vòng khoảng 1 phút.</p>
+            <p className="text-xs text-muted-foreground">{t("schedule.nextRun")}</p>
           )}
 
           {formError && (
@@ -272,11 +286,16 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
               {formError}
             </p>
           )}
-          {done && (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700" role="status">
-              <CheckCircle2 className="size-4" /> Đã lên lịch. Có thể đăng thêm lên trang khác.
-            </p>
-          )}
+          {done &&
+            (done.kind === "failed" ? (
+              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
+                {done.text}
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700" role="status">
+                <CheckCircle2 className="size-4" /> {done.text}
+              </p>
+            ))}
 
           <Button
             onClick={submit}
@@ -284,14 +303,14 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
             className="h-10 w-full gap-1.5"
           >
             {scheduleContent.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            {mode === "now" ? "Đăng ngay" : "Lên lịch đăng"}
+            {mode === "now" ? (scheduleContent.isPending ? t("schedule.publishing") : t("schedule.now")) : t("schedule.title")}
           </Button>
         </div>
       )}
 
       {schedules.length > 0 && (
         <div className="space-y-2 border-t border-border pt-3">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">Lịch đăng của bài này</p>
+          <p className="text-xs font-semibold uppercase text-muted-foreground">{t("schedule.list")}</p>
           <ul className="space-y-2">
             {schedules.map((schedule) => (
               <ScheduleRow key={schedule.id} schedule={schedule} />
@@ -300,7 +319,7 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Đăng lên: {Object.values(platformLabels).slice(0, 2).join(", ")}. TikTok chỉ nhận video nên chưa hỗ trợ.
+        {t("schedule.postsTo", { platform: platformLabels.FACEBOOK })}
       </p>
     </section>
   );

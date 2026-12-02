@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, SearchX } from 'lucide-react';
 import AppBreadcrumb, { type BreadcrumbItem } from '@/components/common/breadcrumb/AppBreadcrumb';
 import { buttonVariants } from '@/components/ui/button';
@@ -38,10 +39,11 @@ export function BookingBreadcrumb({ items }: { items: BreadcrumbItem[] }) {
   );
 }
 
-export function BookingPageLoading({ label = 'Đang tải đặt phòng…' }: { label?: string }) {
+export function BookingPageLoading({ label }: { label?: string }) {
+  const { t } = useTranslation('account');
   return (
     <div className="mx-auto w-full max-w-marketplace px-4 py-8 sm:px-6">
-      <LoadingState rows={3} label={label} />
+      <LoadingState rows={3} label={label ?? t('bookingDetail.page.loading')} />
     </div>
   );
 }
@@ -50,10 +52,11 @@ const NOT_FOUND_CODES = new Set(['BOOKING_NOT_FOUND', 'NOT_FOUND', 'FORBIDDEN'])
 
 /** A booking that does not exist (or is not yours) reads differently from a request that failed and may work again. */
 export function BookingPageError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation('account');
   const code = getApiErrorCode(error);
   const tripsLink = (
     <Link href="/account/bookings" className={linkButton('default')}>
-      Chuyến đi của tôi
+      {t('bookingDetail.breadcrumb.trips')}
     </Link>
   );
   return (
@@ -61,12 +64,12 @@ export function BookingPageError({ error, onRetry }: { error: unknown; onRetry: 
       {!error || (code && NOT_FOUND_CODES.has(code)) ? (
         <EmptyState
           icon={SearchX}
-          title="Không tìm thấy đặt phòng"
-          description="Đơn không tồn tại hoặc không thuộc tài khoản của bạn."
+          title={t('bookingDetail.page.notFound')}
+          description={t('bookingDetail.page.notFoundHint')}
           action={tripsLink}
         />
       ) : (
-        <ErrorState title="Không tải được đặt phòng" error={error} onRetry={onRetry} action={tripsLink} />
+        <ErrorState title={t('bookingDetail.page.loadError')} error={error} onRetry={onRetry} action={tripsLink} />
       )}
     </div>
   );

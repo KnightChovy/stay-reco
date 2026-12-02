@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   defaultGranularity,
   STATS_GRANULARITIES,
-  STATS_LIMITS,
-  statsBucketCount,
-  statsRangeQuerySchema,
   type HotelStatsOverview,
   type Metric,
   type RateMetric,
@@ -14,63 +12,30 @@ import {
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { StatsRangeParams } from "@/services/partner.service";
 import { useStatsOverview, useStatsSeries } from "../api/partner-queries";
-import { DateInput, ErrorPanel, PartnerPanel } from "../components";
-import { addDays, todayInVietnam } from "../lib/dates";
+import {
+  CustomRangeFields,
+  ErrorPanel,
+  fitsSeries,
+  PartnerPanel,
+  PeriodPresetButtons,
+  usePeriod,
+  type PeriodPreset,
+} from "../components";
 import { formatDate, formatMoney } from "../lib/labels";
 import { ExportExcelButton } from "./ExportExcelButton";
 import { Delta, formatNumber, formatPercent } from "./format";
+import { PortfolioStats } from "./PortfolioStats";
 import { barMetrics, StatsChart, type BarMetric } from "./StatsChart";
+import { StatsBreakdown } from "./StatsBreakdown";
 
-type Preset = "today" | "7d" | "30d" | "month" | "custom";
-
-const presetLabels: Record<Preset, string> = {
-  today: "Hôm nay",
-  "7d": "7 ngày",
-  "30d": "30 ngày",
-  month: "Tháng này",
-  custom: "Tuỳ chọn",
-};
+const presets: PeriodPreset[] = ["today", "7d", "30d", "month", "custom"];
 
 const granularityLabels: Record<StatsGranularity, string> = {
   day: "Ngày",
   week: "Tuần",
   month: "Tháng",
 };
-
-function presetRange(
-  preset: Exclude<Preset, "custom">,
-  today: string,
-): Required<StatsRangeParams> {
-  switch (preset) {
-    case "today":
-      return { from: today, to: today };
-    case "7d":
-      return { from: addDays(today, -6), to: today };
-    case "30d":
-      return { from: addDays(today, -29), to: today };
-    case "month":
-      return { from: `${today.slice(0, 7)}-01`, to: today };
-  }
-}
-
-/** Checked before sending, so an invalid range is a message next to the inputs instead of a VALIDATION_ERROR. */
-function customRangeError(from: string, to: string) {
-  if (!from || !to) return "Chọn ngày bắt đầu và ngày kết thúc.";
-  if (to < from) return "Ngày kết thúc phải sau ngày bắt đầu.";
-  if (!statsRangeQuerySchema.safeParse({ from, to }).success) {
-    return `Chọn khoảng tối đa ${STATS_LIMITS.rangeMaxDays} ngày.`;
-  }
-  return undefined;
-}
-
-const fitsSeries = (
-  range: Required<StatsRangeParams>,
-  granularity: StatsGranularity,
-) =>
-  statsBucketCount(range.from, range.to, granularity) <=
-  STATS_LIMITS.seriesMaxBuckets[granularity];
 
 /** ③ KPIs of the period against the previous one, ④ the chart, the wallet, and the Excel export of the period. Owner only. */
 export function PeriodStats({
@@ -80,25 +45,10 @@ export function PeriodStats({
   hotelId: string;
   hotelName: string;
 }) {
-  const today = todayInVietnam();
-  const [preset, setPreset] = useState<Preset>("month");
-  const [custom, setCustom] = useState<StatsRangeParams>({
-    from: presetRange("month", today).from,
-    to: today,
-  });
+  const { today, preset, setPreset, custom, setCustom, range, rangeError } = usePeriod("month");
   const [granularity, setGranularity] = useState<StatsGranularity>();
   const [chartMetric, setChartMetric] = useState<BarMetric>("roomRevenue");
 
-  const rangeError =
-    preset === "custom"
-      ? customRangeError(custom.from ?? "", custom.to ?? "")
-      : undefined;
-  const range =
-    preset === "custom"
-      ? rangeError
-        ? undefined
-        : (custom as Required<StatsRangeParams>)
-      : presetRange(preset, today);
   // A granularity picked for a shorter period falls back to the default when it no longer fits.
   const effectiveGranularity = range
     ? granularity && fitsSeries(range, granularity)
@@ -129,23 +79,7 @@ export function PeriodStats({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div
-            role="group"
-            aria-label="Chọn kỳ thống kê"
-            className="flex flex-wrap gap-1.5"
-          >
-            {(Object.keys(presetLabels) as Preset[]).map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={preset === value ? "default" : "outline"}
-                aria-pressed={preset === value}
-                onClick={() => setPreset(value)}
-              >
-                {presetLabels[value]}
-              </Button>
-            ))}
-          </div>
+          <PeriodPresetButtons presets={presets} value={preset} onChange={setPreset} />
           <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
           {/* Exports the period picked here, so the file has the same figures as the screen. */}
           <ExportExcelButton
@@ -157,32 +91,7 @@ export function PeriodStats({
       </div>
 
       {preset === "custom" && (
-        <PartnerPanel className="flex flex-wrap items-end gap-3 p-4">
-          <label className="grid gap-1.5 text-xs font-semibold ">
-            Từ ngày
-            <DateInput
-              value={custom.from ?? ""}
-              max={today}
-              onChange={(from) => setCustom((value) => ({ ...value, from }))}
-              className="min-w-40"
-            />
-          </label>
-          <label className="grid gap-1.5 text-xs font-semibold">
-            Đến ngày
-            <DateInput
-              value={custom.to ?? ""}
-              min={custom.from || undefined}
-              max={today}
-              onChange={(to) => setCustom((value) => ({ ...value, to }))}
-              className="min-w-40"
-            />
-          </label>
-          {rangeError && (
-            <p role="alert" className="pb-2 text-xs text-danger">
-              {rangeError}
-            </p>
-          )}
-        </PartnerPanel>
+        <CustomRangeFields value={custom} onChange={setCustom} today={today} error={rangeError} />
       )}
 
       {overview.error ? (
@@ -253,6 +162,9 @@ export function PeriodStats({
           )}
         </PartnerPanel>
       )}
+
+      {range && <StatsBreakdown hotelId={hotelId} range={range} />}
+      {range && <PortfolioStats range={range} />}
     </section>
   );
 }
@@ -404,6 +316,14 @@ function Kpis({ overview }: { overview: HotelStatsOverview }) {
               Khách sạn chưa có ví.
             </p>
           )}
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-sm">
+            <Link href="/partner/revenue" className="font-semibold text-primary hover:underline">
+              Sao kê doanh thu
+            </Link>
+            <Link href="/partner/wallet" className="font-semibold text-primary hover:underline">
+              Ví & rút tiền
+            </Link>
+          </div>
         </PartnerPanel>
       </div>
     </div>

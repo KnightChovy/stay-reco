@@ -13,20 +13,29 @@ import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList, toggle } from '@/feat
 import { apiErrorMessage } from '@/services/ApiService';
 import { getMyPreferences, getOnboarding, updateMyPreferences, type PreferenceMap } from '@/services/recommendations.service';
 
-type Form = { styles: string[]; amenities: string[]; city: string; budget: string };
+type Form = { styles: string[]; amenities: string[]; cities: string[]; budget: string };
 
-const toForm = (p: PreferenceMap): Form => ({
-  styles: splitList(p[PREF_KEYS.styles]),
-  amenities: splitList(p[PREF_KEYS.amenities]),
-  city: p[PREF_KEYS.city] ?? '',
-  budget: p[PREF_KEYS.budget] ?? '',
-});
+const MAX_CITIES = 5;
 
-/** Giá trị rỗng gửi `null` để xoá key thay vì lưu chuỗi rỗng. */
+const toForm = (p: PreferenceMap): Form => {
+  const cities = splitList(p[PREF_KEYS.cities]);
+  return {
+    styles: splitList(p[PREF_KEYS.styles]),
+    amenities: splitList(p[PREF_KEYS.amenities]),
+    cities: cities.length ? cities : p[PREF_KEYS.city] ? [p[PREF_KEYS.city]] : [],
+    budget: p[PREF_KEYS.budget] ?? '',
+  };
+};
+
+/**
+ * Giá trị rỗng gửi `null` để xoá key thay vì lưu chuỗi rỗng. Recommender đọc `preferredCities` trước, nên chỉ sửa
+ * `favouriteCity` sẽ bị bỏ qua sau onboarding: lưu cả danh sách, thành phố đầu cũng là `favouriteCity` (như web).
+ */
 const toPayload = (f: Form): Record<string, string | null> => ({
   [PREF_KEYS.styles]: f.styles.length ? f.styles.join(',') : null,
   [PREF_KEYS.amenities]: f.amenities.length ? f.amenities.join(',') : null,
-  [PREF_KEYS.city]: f.city.trim() || null,
+  [PREF_KEYS.cities]: f.cities.length ? f.cities.join(',') : null,
+  [PREF_KEYS.city]: f.cities[0] ?? null,
   [PREF_KEYS.budget]: f.budget || null,
 });
 
@@ -35,6 +44,7 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 function PreferencesForm({ initial }: { initial: Form }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(initial);
+  const [cityInput, setCityInput] = useState('');
   const save = useMutation({
     mutationFn: () => updateMyPreferences(toPayload(form)),
     onSuccess: (prefs) => {
@@ -43,10 +53,20 @@ function PreferencesForm({ initial }: { initial: Form }) {
     },
   });
   const dirty =
-    !sameList(form.styles, initial.styles) || !sameList(form.amenities, initial.amenities) || form.city.trim() !== initial.city || form.budget !== initial.budget;
+    !sameList(form.styles, initial.styles) ||
+    !sameList(form.amenities, initial.amenities) ||
+    form.cities.join(',') !== initial.cities.join(',') ||
+    form.budget !== initial.budget;
   const edit = (next: Form) => {
     save.reset();
     setForm(next);
+  };
+  const addCity = () => {
+    // Dấu phẩy là ký tự ngăn cách trong chuỗi lưu nên bỏ đi.
+    const city = cityInput.replace(/,/g, ' ').trim();
+    setCityInput('');
+    if (!city || form.cities.length >= MAX_CITIES || form.cities.some((c) => c.toLowerCase() === city.toLowerCase())) return;
+    edit({ ...form, cities: [...form.cities, city] });
   };
 
   return (
@@ -75,7 +95,24 @@ function PreferencesForm({ initial }: { initial: Form }) {
         </View>
       </View>
       <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
-        <Input label="Thành phố yêu thích" value={form.city} onChangeText={(city) => edit({ ...form, city })} maxLength={100} placeholder="Ví dụ: Đà Nẵng" />
+        <Text variant="label" weight="semibold">
+          Thành phố muốn đến (tối đa {MAX_CITIES})
+        </Text>
+        {form.cities.length > 0 && (
+          <View className="flex-row flex-wrap gap-2">
+            {form.cities.map((c) => (
+              <Chip key={c} label={c} icon="close" tone="selected" accessibilityHint={`Bỏ ${c}`} onPress={() => edit({ ...form, cities: form.cities.filter((x) => x !== c) })} />
+            ))}
+          </View>
+        )}
+        {form.cities.length < MAX_CITIES && (
+          <View className="flex-row items-end gap-2">
+            <View className="flex-1">
+              <Input value={cityInput} onChangeText={setCityInput} onSubmitEditing={addCity} returnKeyType="done" maxLength={100} placeholder="Ví dụ: Đà Nẵng" accessibilityLabel="Thêm thành phố" />
+            </View>
+            <Button label="Thêm" variant="secondary" style={{ minHeight: 52 }} disabled={!cityInput.trim()} onPress={addCity} />
+          </View>
+        )}
         <Text variant="label" weight="semibold">
           Ngân sách mỗi đêm
         </Text>

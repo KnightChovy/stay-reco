@@ -1,0 +1,675 @@
+{
+  "profile": {
+    "gender": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other"
+    },
+    "statusNotice": {
+      "pendingVerification": "Your account is waiting for email verification.",
+      "invited": "Your account has not been activated yet.",
+      "suspended": "Your account is temporarily suspended. Contact support to learn more.",
+      "deactivated": "Your account has been deactivated.",
+      "deleted": "Your account has been deleted."
+    },
+    "title": "Personal profile",
+    "description": "Contact details hotels use to recognise and reach you during your stay.",
+    "loading": "Loading profile…",
+    "loadError": "Couldn't load your profile",
+    "supportNote": "Need to change your sign-in email or having trouble with your account? Contact us.",
+    "toast": {
+      "saved": "Profile saved",
+      "avatarUpdated": "Profile photo updated",
+      "avatarRemoved": "Profile photo removed"
+    },
+    "avatar": {
+      "invalidType": "Profile photo must be JPG, PNG or WebP.",
+      "tooLarge": "Profile photo can be at most {{size}} MB.",
+      "alt": "Profile photo of {{name}}",
+      "processing": "Processing photo",
+      "rules": "JPG, PNG or WebP, up to {{size}} MB.",
+      "choose": "Choose profile photo",
+      "change": "Change photo",
+      "upload": "Upload photo",
+      "remove": "Remove photo"
+    },
+    "fields": {
+      "fullName": "Full name",
+      "fullNameHint": "As shown on your ID card or passport.",
+      "email": "Sign-in email",
+      "emailHint": "Receives vouchers and invoices. Cannot be changed.",
+      "verified": "Verified",
+      "unverified": "Not verified",
+      "phone": "Phone number",
+      "phoneHint": "Hotels call this number if you need help checking in.",
+      "dateOfBirth": "Date of birth",
+      "gender": "Gender",
+      "nationality": "Nationality",
+      "nationalityHint": "Used for guest registration.",
+      "nationalityPlaceholder": "Vietnam"
+    },
+    "actions": {
+      "saving": "Saving…",
+      "save": "Save changes",
+      "discard": "Discard changes"
+    },
+    "summary": {
+      "tier": "{{program}} · {{tier}} tier",
+      "points": "StayMiles points",
+      "endedTrips": "Completed trips",
+      "tripCount_one": "{{count}} trip",
+      "tripCount_other": "{{count}} trips",
+      "usableVouchers": "Usable vouchers",
+      "voucherCount_one": "{{count}} voucher",
+      "voucherCount_other": "{{count}} vouchers",
+      "ariaLabel": "Account summary"
+    }
+  },
+  "security": {
+    "device": {
+      "unknown": "Unknown device",
+      "app": "StayReco app",
+      "browser": "Browser",
+      "browserOnOs": "{{browser}} on {{os}}"
+    },
+    "strength": {
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "medium": "Medium",
+      "fair": "Good",
+      "strong": "Strong",
+      "empty": "Not entered",
+      "label": "Password strength"
+    },
+    "status": {
+      "emailUnverified": "Email not verified",
+      "otherDevices_one": "{{count}} other device signed in",
+      "otherDevices_other": "{{count}} other devices signed in",
+      "onlyThisDevice": "Only this device is signed in"
+    },
+    "title": "Password & security",
+    "description": "Change your password and control the devices signed in to your account.",
+    "contact": {
+      "title": "Email and phone number",
+      "noPhone": "no phone number yet",
+      "manage": "Manage in Personal profile"
+    },
+    "password": {
+      "hide": "Hide password",
+      "show": "Show password",
+      "confirmMismatch": "Passwords do not match.",
+      "sameAsCurrent": "New password must differ from your current password.",
+      "changedToast": "Password changed",
+      "changedToastDetail": "Other devices have been signed out.",
+      "heading": "Change password",
+      "headingHint": "After changing it, other devices will be signed out.",
+      "current": "Current password",
+      "currentPlaceholder": "The password you use now",
+      "forgot": "Forgot password?",
+      "new": "New password",
+      "newPlaceholder": "At least 8 characters",
+      "confirm": "Re-enter new password",
+      "matched": "Matches",
+      "notMatched": "Doesn't match",
+      "updating": "Updating…",
+      "submit": "Change password"
+    },
+    "rules": {
+      "minLength": "At least 8 characters",
+      "letterAndNumber": "Letters and digits",
+      "special": "Special character (recommended)",
+      "long": "12+ characters (recommended)",
+      "met": ": met",
+      "notMet": ": not met"
+    },
+    "sessions": {
+      "revokedToast": "Device signed out",
+      "heading": "Signed-in devices",
+      "headingHint": "Sign out any device you don't recognise.",
+      "loading": "Loading devices…",
+      "loadError": "Couldn't load devices",
+      "noOthers": "No other devices are signed in.",
+      "menuLabel": "Actions for {{device}}",
+      "revoke": "Sign out this device",
+      "revokeDescription": "{{device}} will need to sign in again to use the account.",
+      "collapse": "Show less",
+      "showAll_one": "Show all {{count}} other device",
+      "showAll_other": "Show all {{count}} other devices",
+      "logoutAll": "Sign out all devices",
+      "confirmTitle": "Sign out all devices?",
+      "confirmDescription": "Every device, including the one you're using, will be signed out. You'll need to sign in again to continue.",
+      "back": "Go back",
+      "confirmAction": "Sign out all",
+      "thisDevice": "This device",
+      "active": "Active",
+      "loggingOut": "Signing out"
+    }
+  },
+  "shell": {
+    "navLabel": "Account",
+    "breadcrumbAccount": "Account",
+    "unread": "unread",
+    "tabs": {
+      "trips": "My trips",
+      "profile": "Profile",
+      "rewards": "Vouchers & Rewards",
+      "wallet": "Wallet & Refunds",
+      "notifications": "Notifications",
+      "preferences": "Travel preferences",
+      "security": "Password & security"
+    },
+    "needSupport": "Need help?",
+    "supportHours": "8:00 – 22:00 daily"
+  },
+  "preferences": {
+    "styles": {
+      "resort": {
+        "title": "Resort & relaxation",
+        "desc": "Quiet resorts with sea or river views"
+      },
+      "nature": {
+        "title": "Nature & eco",
+        "desc": "Wooden cabins in pine forests, eco-lodges"
+      },
+      "foodie": {
+        "title": "Food & culture",
+        "desc": "Small hotels near old quarters and great eateries"
+      },
+      "business": {
+        "title": "Business",
+        "desc": "Central hotels with a work desk"
+      },
+      "family": {
+        "title": "Family & kids",
+        "desc": "Spacious rooms, a pool and play areas"
+      },
+      "chill": {
+        "title": "Cafés & photos",
+        "desc": "Beautifully designed homestays with lots of photo spots"
+      }
+    },
+    "amenities": {
+      "pool": "Pool",
+      "view": "River / sea view",
+      "breakfast": "Breakfast included",
+      "spa": "Spa & massage",
+      "quiet": "Quiet room, high floor",
+      "tub": "Bathtub",
+      "shuttle": "Airport shuttle",
+      "parking": "Parking"
+    },
+    "budgets": {
+      "none": "No limit",
+      "under150k": "Under 150,000 ₫",
+      "under200k": "Under 200,000 ₫",
+      "under250k": "Under 250,000 ₫",
+      "under350k": "Under 350,000 ₫"
+    },
+    "savedToast": "Travel preferences saved",
+    "savedToastHint": "Hotel suggestions will follow your new choices.",
+    "savedBanner": "Saved. Your suggestions now follow your new preferences.",
+    "viewRecommendations": "See your suggestions",
+    "stylesTitle": "Favourite travel styles",
+    "multiSelect": "Pick as many as you like.",
+    "amenitiesTitle": "Preferred amenities",
+    "citiesTitle": "Favourite destinations",
+    "citiesSelected": "Selected destinations",
+    "removeCity": "Remove {{city}}",
+    "addAnotherCity": "Add another destination",
+    "cityExample": "E.g. Da Nang",
+    "add": "Add",
+    "citiesHint": "Pick up to {{max}} places, e.g. “Da Nang”, “Hanoi”. The first one gets top priority.",
+    "budgetTitle": "Budget per night",
+    "unsaved": "You have unsaved changes.",
+    "discard": "Discard changes",
+    "save": "Save preferences",
+    "title": "Travel preferences",
+    "eyebrow": "Personalised suggestions",
+    "description": "StayReco uses these choices to suggest hotels and rooms that suit your taste. You can change them any time.",
+    "loading": "Loading preferences…",
+    "loadError": "Couldn't load preferences"
+  },
+  "notifications": {
+    "filters": {
+      "all": "All",
+      "booking": "Bookings",
+      "promo": "Deals & vouchers",
+      "system": "Security & system"
+    },
+    "unreadPrefix": "Unread: ",
+    "viewDetails": "View details →",
+    "actionsLabel": "Actions for notification \"{{title}}\"",
+    "markRead": "Mark as read",
+    "markReadHint": "Without opening it",
+    "title": "Notifications",
+    "description": "Updates on your bookings, payments, refunds and changes from hotels.",
+    "markAllSuccess": "All marked as read",
+    "markAllError": "Couldn't mark as read",
+    "markAll": "Mark all as read ({{count}})",
+    "filterLabel": "Filter by notification type",
+    "unreadOnly": "Unread only",
+    "loading": "Loading notifications…",
+    "loadError": "Couldn't load notifications",
+    "emptyFiltered": "No notifications match this filter",
+    "empty": "No notifications yet",
+    "emptyUnreadHint": "You've read everything in this section.",
+    "emptyFilteredHint": "Try viewing all your notifications.",
+    "emptyHint": "Notifications about bookings, payments and deals will appear here.",
+    "showAll": "View all notifications",
+    "updating": "Updating…"
+  },
+  "rewards": {
+    "tiers": {
+      "MEMBER": "Member",
+      "SILVER": "Silver",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum"
+    },
+    "entryKinds": {
+      "EARNED": "Points earned after a stay",
+      "SPENT": "Points used on a booking",
+      "REFUNDED": "Points returned, booking didn't go ahead",
+      "REVOKED": "Points revoked, booking was refunded"
+    },
+    "points_one": "{{formatted}} point",
+    "points_other": "{{formatted}} points",
+    "discountCap": ", up to {{amount}}",
+    "discountPercent": "{{value}}% off{{cap}}",
+    "discountAmount": "{{amount}} off",
+    "copy": {
+      "copiedAria": "Copied code {{code}}",
+      "copyAria": "Copy code {{code}}",
+      "copied": "Copied",
+      "failed": "Couldn't copy, please copy it manually"
+    },
+    "pointsLabel": "StayMiles points",
+    "tier": "{{tier}} tier",
+    "worth": "Worth <strong>{{value}}</strong> towards your next stay (1 point = {{pointValue}}).",
+    "progressLabel": "Tier progress",
+    "nextTier": "Earn {{points}} more to reach {{tier}}.",
+    "topTier": "You're at the top tier.",
+    "lifetime": "Lifetime points earned",
+    "lifetimeHint": "Using points never lowers your tier",
+    "expiresToday": "Expires today",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "voucher": {
+      "used": "Used",
+      "invalid": "No longer valid",
+      "minBooking": "Bookings from {{amount}}",
+      "hotelOnly": "Only at the issuing hotel",
+      "anyHotel": "Valid at any hotel",
+      "usedAt": "Used on {{date}}",
+      "expiresAt": "Expires: {{date}}",
+      "noExpiry": "No expiry",
+      "bookHere": "Book at this hotel",
+      "useNow": "Use now"
+    },
+    "vouchersTitle": "My vouchers",
+    "vouchersFilter": "Filter vouchers",
+    "filters": {
+      "usable": "Usable",
+      "all": "All (incl. used, expired)"
+    },
+    "vouchersIntro": "Personal discount codes sent by hotels. At checkout, the best deal for you is picked automatically.",
+    "loadingVouchers": "Loading vouchers…",
+    "loadVouchersError": "Couldn't load vouchers",
+    "emptyUsable": "You have no usable vouchers",
+    "emptyAll": "You haven't received any vouchers yet",
+    "emptyHint": "Hotels often send deal codes to returning guests. A hotel's general promotions are applied automatically when you book.",
+    "findStay": "Find a stay",
+    "historyTitle": "StayMiles points history",
+    "loadingHistory": "Loading points history…",
+    "loadHistoryError": "Couldn't load points history",
+    "emptyHistory": "No points activity yet",
+    "emptyHistoryHint": "Points are added after you check out.",
+    "viewBooking": "View booking",
+    "how": {
+      "title": "How does StayMiles work?",
+      "show": "Show",
+      "hide": "Hide",
+      "earnTitle": "Earn points",
+      "earnBody": "Every 1,000 ₫ you actually pay earns 1 point, added at check-out.",
+      "spendTitle": "Use points",
+      "spendBody": "Enter the points at checkout; {{deduction}}, stacking with promotions.",
+      "perPoint": "each point takes off {{amount}}",
+      "direct": "points come straight off the room price",
+      "refundTitle": "Points returned",
+      "refundBody": "If a hold expires or a booking is cancelled with a refund, the points you used are returned."
+    },
+    "title": "Vouchers & Rewards",
+    "description": "StayMiles points earned from your stays and discount codes hotels send just for you.",
+    "loadingPoints": "Loading StayMiles points…",
+    "loadPointsError": "Couldn't load StayMiles points"
+  },
+  "wallet": {
+    "txnTypes": {
+      "BOOKING_PAYMENT": "Booking payment",
+      "COMMISSION": "Commission",
+      "PAYOUT": "Payout",
+      "REFUND": "Cancellation refund",
+      "TOPUP": "Top-up",
+      "SETTLEMENT": "Settlement",
+      "ADJUSTMENT": "Adjustment"
+    },
+    "pendingRefunds": {
+      "title": "Waiting for the hotel to approve the refund",
+      "description": "Refunds don't reach your balance until the hotel approves them. If the hotel hasn't approved by check-in time, it's approved automatically.",
+      "checkIn": "check-in {{date}}",
+      "viewAmount": "View refund amount"
+    },
+    "payHint": {
+      "title": "Booking #{{code}} is awaiting payment",
+      "shortfall": "Your wallet is {{amount}} short: top up this amount with the booking code and the wallet pays the whole booking.",
+      "enough": "Your wallet balance covers this whole booking.",
+      "topUpAndPay": "Top up and pay",
+      "payWithWallet": "Pay with wallet"
+    },
+    "filters": {
+      "all": "All",
+      "refund": "Refunds",
+      "topup": "Top-ups",
+      "payment": "Payments"
+    },
+    "historyTitle": "Wallet transactions",
+    "updating": "Updating",
+    "filterLabel": "Filter transactions",
+    "loadingTxns": "Loading transactions…",
+    "loadTxnsError": "Couldn't load transactions",
+    "emptyTxns": "No transactions yet",
+    "emptyTxnsFiltered": "No transactions of this type",
+    "emptyTxnsHint": "Refunds from cancelled bookings, top-ups for a booking and wallet payments will appear here.",
+    "balanceAfter": "Balance after: {{amount}}",
+    "title": "Wallet & Refunds",
+    "description": "Refunds from cancelled bookings and money you top up for a booking go into your wallet, to pay for whole bookings.",
+    "loadingBalance": "Loading balance…",
+    "loadBalanceError": "Couldn't load wallet balance",
+    "balanceLabel": "Wallet balance",
+    "available": "Available balance",
+    "balanceSource": "From refunds and top-ups for bookings",
+    "updatedAt": " · updated {{date}}",
+    "bookAndPay": "Book and pay with wallet",
+    "info": {
+      "payWithWallet": "<strong>Paying with your wallet:</strong> the balance must cover the <strong>whole</strong> booking; choose “Pay with wallet” on the payment page. If it falls short, just transfer the <strong>remaining amount</strong> with the booking code as the reference: it goes into your wallet, and the wallet then pays the whole booking.",
+      "noWithdraw": "Withdrawing your balance to a bank account isn't supported yet."
+    }
+  },
+  "bookings": {
+    "tabs": {
+      "upcoming": {
+        "label": "Upcoming",
+        "empty": "You have no upcoming trips",
+        "hint": "Find a place and book; your trip will show here with its check-in voucher."
+      },
+      "staying": {
+        "label": "Staying",
+        "empty": "No trips in progress",
+        "hint": "A booking moves here once the front desk checks you in."
+      },
+      "completed": {
+        "label": "Completed",
+        "empty": "No completed trips yet",
+        "hint": "After check-out, you can review your stay from here."
+      },
+      "cancelled": {
+        "label": "Cancelled / expired",
+        "empty": "No cancelled or expired bookings",
+        "hint": "Bookings you cancel and holds that expire show here."
+      }
+    },
+    "loyalty": {
+      "points": "{{program}} points",
+      "tier": "{{tier}} tier"
+    },
+    "nextTrip": {
+      "title": "Next trip",
+      "openVoucher": "Open check-in voucher",
+      "none": "You have no confirmed trips yet."
+    },
+    "nights_one": "{{count}} night",
+    "nights_other": "{{count}} nights",
+    "findStay": "Find a stay",
+    "breadcrumbAccount": "Account",
+    "title": "My trips",
+    "description": "Track bookings, open check-in vouchers and manage them in one place.",
+    "search": {
+      "ariaLabel": "Search bookings by code",
+      "placeholder": "Search by booking code, e.g. SR-261020-0842",
+      "clear": "Clear search"
+    },
+    "filterByStatus": "Filter by status",
+    "loadError": "Could not load your trips",
+    "loading": "Loading trips…",
+    "noMatch": {
+      "title": "No booking matches “{{query}}”",
+      "description": "In “{{tab}}”. Check the code or look in the other tabs."
+    },
+    "supportNote": "Need to change guest details or ask about a refund? Contact StayReco.",
+    "trip": {
+      "payNow": "Pay now",
+      "viewVoucher": "View voucher",
+      "review": "Review",
+      "rebook": "Book again",
+      "viewDetail": "View booking details",
+      "viewDetailHint": "Invoice, history and cancellation policy",
+      "copyCode": "Copy booking code",
+      "copied": "Booking code copied",
+      "copyFailed": "Could not copy",
+      "copyFailedHint": "Please copy the code manually.",
+      "change": "Change guest details",
+      "changeHint": "Name, phone, arrival time, requests",
+      "cancel": "Cancel booking",
+      "cancelHint": "See the fee and refund before confirming",
+      "bookedOn": "Booked on {{date}}",
+      "moreActions": "More actions for booking {{code}}",
+      "guests_one": "{{count}} guest",
+      "guests_other": "{{count}} guests"
+    }
+  },
+  "bookingDetail": {
+    "qr": {
+      "title": "Check-in QR code",
+      "hintCheckedIn": "Show this code to the front desk at check-out",
+      "hint": "Tap the code to enlarge it for the front desk to scan",
+      "loading": "Generating QR code…",
+      "error": "Could not load the QR code. Please try again later."
+    },
+    "pending": {
+      "title": "Complete payment to get your QR code",
+      "body": "The check-in QR code appears as soon as payment is confirmed.",
+      "heldUntil": "The room is held until <strong>{{time}}</strong>."
+    },
+    "payNow": "Pay now",
+    "viewVoucher": "View voucher",
+    "review": {
+      "write": "Write a review",
+      "view": "See your review"
+    },
+    "reviewed": {
+      "visible": "Thank you! Your review is saved and shown on the hotel page.",
+      "hidden": "Thank you! Your review is saved. It is hidden after being reported, so it does not show on the hotel page yet."
+    },
+    "menu": {
+      "change": "Change guest details",
+      "changeHint": "Name, phone, arrival time, requests",
+      "cancel": "Cancel booking",
+      "dispute": "Report a problem",
+      "disputeHint": "No room, wrongly marked no-show, refund refused"
+    },
+    "breadcrumb": {
+      "account": "Account",
+      "trips": "My trips",
+      "detail": "Details #{{code}}"
+    },
+    "eyebrow": "Booking details",
+    "manage": "Manage booking",
+    "assignedRooms": "Rooms:",
+    "checkIn": "Check-in",
+    "checkOut": "Check-out",
+    "guest": {
+      "title": "Guest details",
+      "name": "Guest checking in",
+      "phone": "Phone number",
+      "arrival": "Expected arrival",
+      "notChosen": "Not set",
+      "requests": "Special requests",
+      "none": "None"
+    },
+    "history": "Booking history",
+    "policy": {
+      "title": "Cancellation policy",
+      "freeUntil": "Free cancellation before {{time}}. After that the fee is {{percent}}% of the room price.",
+      "noFree": "This booking has no free cancellation. The fee is {{percent}}% of the room price.",
+      "addOnsRefunded": "Add-on services are always refunded in full."
+    },
+    "cancelReason": "Cancellation reason: {{reason}}",
+    "refundRejected": "The hotel refused the refund ({{time}}): {{reason}}",
+    "refund": {
+      "title": "Refund {{amount}}",
+      "pending": "Waiting for the hotel to approve. The money goes to your StayReco Wallet once approved.",
+      "done": "{{status}}, the money is in your StayReco Wallet.",
+      "viewWallet": "View wallet"
+    },
+    "invoice": "Invoice & payment",
+    "supportNote": "Change the guest name or arrival time from the Manage booking menu.",
+    "page": {
+      "loading": "Loading booking…",
+      "notFound": "Booking not found",
+      "notFoundHint": "The booking does not exist or does not belong to your account.",
+      "loadError": "Could not load the booking"
+    },
+    "nights_one": "{{count}} night",
+    "nights_other": "{{count}} nights",
+    "rooms_one": "{{count}} room",
+    "rooms_other": "{{count}} rooms",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests"
+  },
+  "cancel": {
+    "reasons": {
+      "schedule_change": "Change of plans",
+      "found_other": "Found a better place to stay",
+      "health": "Health issues",
+      "weather": "Bad weather",
+      "other": "Other reason"
+    },
+    "notCancellable": {
+      "refundPending": "You have already asked to cancel this booking. The hotel is reviewing it; you will hear back by email and notification.",
+      "pending": "This booking is unpaid, so there is no need to cancel: if you do not pay, the room is released when the hold expires.",
+      "payThis": "Pay for this booking",
+      "checkedIn": "You are currently staying, so it cannot be cancelled online. Please contact the hotel front desk.",
+      "ended": "This stay has ended, so it cannot be cancelled.",
+      "cancelled": "This booking was already cancelled.",
+      "expired": "The hold on this booking expired; there is nothing to cancel.",
+      "other": "This booking is \"{{status}}\", so it cannot be cancelled.",
+      "title": "This booking cannot be cancelled",
+      "backToDetail": "Back to booking details"
+    },
+    "figures": {
+      "paid": "Paid",
+      "feePercent": "Cancellation fee ({{percent}}%)",
+      "fee": "Cancellation fee",
+      "free": "Free",
+      "refund": "Your refund"
+    },
+    "errors": {
+      "noQuote": "The refund could not be calculated yet. Please reload the page.",
+      "notAllowed": "Check-in time has passed, so this booking cannot be cancelled.",
+      "conflict": "The booking status just changed. The page has been reloaded; please check it.",
+      "generic": "Could not cancel the booking. Please try again."
+    },
+    "loading": "Loading booking…",
+    "title": "Cancel booking",
+    "done": {
+      "requestedTitle": "Cancellation request sent",
+      "cancelledTitle": "Booking cancelled",
+      "requested": "The hotel will review your request. Once approved, {{amount}} is refunded to your StayReco Wallet; you will get an email and a notification. The room stays held meanwhile.",
+      "refunded": "{{amount}} has been refunded to your StayReco Wallet.",
+      "noRefund": "The booking is cancelled and the room released to the hotel. There is no refund for this booking.",
+      "viewBooking": "View booking",
+      "viewWallet": "View wallet"
+    },
+    "confirm": {
+      "request": "Send cancellation request",
+      "now": "Cancel booking now",
+      "sending": "Sending…"
+    },
+    "irreversible": "This cannot be undone",
+    "subtitle": "Check your refund, pick a reason, then send it to the hotel.",
+    "freeDeadline": "Free cancellation until",
+    "none": "None",
+    "refundTitle": "Refund amount",
+    "quoteLoading": "Calculating refund…",
+    "quoteNote": {
+      "needsApproval": "The hotel approves the request before the money reaches your StayReco Wallet. The room stays held meanwhile; if the hotel has not decided by check-in time, it is approved automatically.",
+      "noRefund": "No refund for this booking: it is cancelled right away and the room released to the hotel.",
+      "addOns": "The fee applies to the room price only; add-on services ({{amount}}) are refunded in full."
+    },
+    "quoteError": "Could not calculate the refund",
+    "reasonTitle": "Cancellation reason",
+    "feedbackLabel": "Additional notes (optional)",
+    "feedbackPlaceholder": "Tell the hotel more about why…",
+    "errorTitle": "Cannot cancel",
+    "confirmTitle": "Confirm cancellation",
+    "keep": "Keep booking, go back"
+  },
+  "change": {
+    "summary": {
+      "name": "Name:",
+      "phone": "Phone:",
+      "arrival": "Arrival:",
+      "requests": "Requests:",
+      "cleared": "Cleared"
+    },
+    "loading": "Loading booking…",
+    "title": "Change guest details",
+    "subtitle": "Change the name, phone number, arrival time and special requests. The hotel approves before the details are updated.",
+    "sent": {
+      "title": "Change request sent",
+      "body": "The hotel will review and respond. You will get an email and a notification when it is approved or rejected."
+    },
+    "backToDetail": "Back to booking details",
+    "pending": {
+      "title": "Waiting for hotel approval",
+      "body": "Request sent at {{time}}. You cannot send a new request until the hotel responds."
+    },
+    "unavailable": {
+      "title": "Details cannot be changed",
+      "refundPending": "The hotel is still handling the cancellation and refund for this booking.",
+      "checkedIn": "You are currently staying: please tell the front desk directly.",
+      "other": "Guest details can only be changed on confirmed, paid bookings before check-in."
+    },
+    "last": {
+      "label": "Latest request: {{status}}",
+      "accepted": "Approved",
+      "rejected": "Rejected",
+      "reason": "Reason: {{reason}}"
+    },
+    "aside": {
+      "title": "Booking",
+      "note": "The hotel gets an email and approves the request. Details change only once approved."
+    },
+    "errors": {
+      "nameRequired": "Please enter the guest name.",
+      "noChange": "You have not changed anything.",
+      "phoneInvalid": "Invalid phone number (8–20 digits).",
+      "pending": "This booking already has a request waiting for hotel approval.",
+      "refundPending": "A refund is pending on this booking, so details cannot be changed yet.",
+      "conflict": "The booking status has changed. Please reload the page.",
+      "generic": "Could not send the request. Please try again."
+    },
+    "form": {
+      "title": "New details",
+      "subtitle": "Edit what needs changing and leave the rest.",
+      "guestName": "Full name of the guest checking in",
+      "phone": "Phone number",
+      "arrival": "Expected arrival time",
+      "requests": "Special requests",
+      "requestsPlaceholder": "Leave empty to remove the previous request…",
+      "note": "Dates, room type and number of guests cannot be changed here. If needed, cancel and book again.",
+      "errorTitle": "Could not send the request",
+      "submit": "Send request",
+      "back": "Back"
+    }
+  }
+}

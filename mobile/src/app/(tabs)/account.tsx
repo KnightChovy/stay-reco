@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { LoyaltyTier } from '@stayreco/shared';
+import { LoyaltyTier, type CustomerProfile, type Gender } from '@stayreco/shared';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -12,13 +12,14 @@ import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { tierLabel, tierThreshold } from '@/features/rewards/tier';
 import { images } from '@/lib/mock-data';
-import { formatVnd } from '@/lib/stay';
+import { formatDate, formatVnd } from '@/lib/stay';
 import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
 import { getMyPreferences } from '@/services/recommendations.service';
 import { getMyLoyalty, getMyVouchers, getMyWallet } from '@/services/rewards.service';
 import { useAuthStore } from '@/stores/auth.store';
 
 const tiers = Object.values(LoyaltyTier);
+const genderLabel: Record<Gender, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
 
 
 type MenuItem = {
@@ -27,7 +28,7 @@ type MenuItem = {
   icon: IconName;
   bg: string;
   fg: string;
-  href?: '/notifications' | '/account/password' | '/account/sessions' | '/account/rewards' | '/account/wallet' | '/account/reviews';
+  href?: '/notifications' | '/account/password' | '/account/sessions' | '/account/rewards' | '/account/wallet' | '/account/reviews' | '/assistant';
 };
 
 const baseMenu: MenuItem[] = [
@@ -76,7 +77,12 @@ export default function AccountScreen() {
     ? [
         ...STYLES.filter((st) => splitList(preferences[PREF_KEYS.styles]).includes(st.id)).map((st) => ({ label: st.title, icon: st.icon })),
         ...AMENITIES.filter((a) => splitList(preferences[PREF_KEYS.amenities]).includes(a.id)).map((a) => ({ label: a.label, icon: 'check' as IconName })),
-        ...(preferences[PREF_KEYS.city] ? [{ label: preferences[PREF_KEYS.city], icon: 'location_on' as IconName }] : []),
+        ...(splitList(preferences[PREF_KEYS.cities]).length
+          ? splitList(preferences[PREF_KEYS.cities])
+          : preferences[PREF_KEYS.city]
+            ? [preferences[PREF_KEYS.city]]
+            : []
+        ).map((city) => ({ label: city, icon: 'location_on' as IconName })),
         ...BUDGETS.filter((b) => b.id && b.id === preferences[PREF_KEYS.budget]).map((b) => ({ label: b.label + ' / đêm', icon: 'payments' as IconName })),
       ]
     : [];
@@ -84,11 +90,12 @@ export default function AccountScreen() {
   const voucherCount = vouchers.data?.meta.total;
   const tierIndex = l ? tiers.indexOf(l.tier) : 0;
   // Tiến độ trong hạng hiện tại, theo điểm tích lũy (dùng điểm không làm tụt hạng).
+  // Kẹp 0..1: ngưỡng hạng của chương trình khách sạn có thể khác bảng `tierThreshold`, thanh không được tràn/âm.
   const progress = !l
     ? 0
     : !l.nextTier
       ? 1
-      : (l.lifetimePoints - tierThreshold[l.tier]) / (tierThreshold[l.nextTier.tier] - tierThreshold[l.tier]);
+      : Math.min(1, Math.max(0, (l.lifetimePoints - tierThreshold[l.tier]) / (tierThreshold[l.nextTier.tier] - tierThreshold[l.tier]) || 0));
   const stats: { value: string; label: string; icon: IconName; bg: string; fg: string; href?: MenuItem['href'] }[] = [
     {
       value: voucherCount?.toString() ?? '–',
@@ -106,7 +113,7 @@ export default function AccountScreen() {
       fg: colors.primaryContainer,
       href: '/account/wallet',
     },
-    { value: '24/7', label: 'Trợ lý riêng', icon: 'support_agent', bg: colors.tertiaryFixed, fg: colors.tertiaryContainer },
+    { value: '24/7', label: 'Trợ lý riêng', icon: 'support_agent', bg: colors.tertiaryFixed, fg: colors.tertiaryContainer, href: '/assistant' },
   ];
   const menu: MenuItem[] = [
     baseMenu[0],
@@ -143,11 +150,15 @@ export default function AccountScreen() {
     setSigningOut(false);
     router.replace('/login');
   };
+  const profile = account?.role === 'CUSTOMER' ? (account.profile as CustomerProfile | null) : null;
   const identity: { label: string; value: string; badge?: string }[] = account
     ? [
         { label: 'Họ và tên đầy đủ', value: account.fullName },
         { label: 'Email liên hệ', value: account.email, badge: account.emailVerified ? 'Đã xác thực' : undefined },
         { label: 'Số điện thoại', value: account.phone ?? 'Chưa cập nhật' },
+        { label: 'Ngày sinh', value: profile?.dateOfBirth ? formatDate(profile.dateOfBirth) : 'Chưa cập nhật' },
+        { label: 'Giới tính', value: profile?.gender ? genderLabel[profile.gender] : 'Chưa cập nhật' },
+        { label: 'Quốc tịch', value: profile?.nationality ?? 'Chưa cập nhật' },
       ]
     : [];
 
@@ -181,9 +192,11 @@ export default function AccountScreen() {
           <View className="flex-row items-center gap-2">
             <View>
               <Image source={account.avatarUrl ?? images.avatar} className="h-[76px] w-[76px] rounded-full" contentFit="cover" />
-              <View className="absolute -bottom-0.5 -right-0.5 h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-white bg-tertiary-container">
-                <Icon name="verified" size={14} color={colors.white} />
-              </View>
+              {account.emailVerified && (
+                <View className="absolute -bottom-0.5 -right-0.5 h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-white bg-tertiary-container">
+                  <Icon name="verified" size={14} color={colors.white} />
+                </View>
+              )}
             </View>
             <View className="flex-1 gap-1">
               <View className="flex-row flex-wrap items-center gap-2">
@@ -297,7 +310,6 @@ export default function AccountScreen() {
                 Hồ sơ định danh cá nhân
               </Text>
             </View>
-            <Chip label="Khớp CCCD" tone="tertiary" />
           </View>
           {identity.map((f) => (
             <View key={f.label} className="flex-row items-center justify-between gap-3">
@@ -382,7 +394,7 @@ export default function AccountScreen() {
           accessibilityState={{ disabled: signingOut }}
           disabled={signingOut}
           onPress={signOut}
-          className="min-h-[52px] flex-row items-center justify-center gap-2 rounded-md bg-secondary-fixed" style={signingOut && { opacity: 0.5 }}
+          className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-md bg-secondary-fixed" style={signingOut && { opacity: 0.5 }}
         >
           <Icon name="logout" size={18} color={colors.secondary} />
           <Text variant="label" weight="bold" color={colors.secondary}>

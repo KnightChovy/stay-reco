@@ -30,7 +30,6 @@ function EyeToggle({ visible, onToggle }: { visible: boolean; onToggle: () => vo
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -64,7 +63,6 @@ export default function RegisterScreen() {
     }
     setError('');
     setLoading(true);
-    // Backend chưa nhận số điện thoại khi đăng ký khách hàng nên không gửi phone.
     const result = await register({ fullName: fullName.trim(), email: email.trim(), password });
     setLoading(false);
     if (result.success) setPendingEmail(result.email);
@@ -189,20 +187,6 @@ export default function RegisterScreen() {
           </View>
         </View>
         <Input
-          label="Số điện thoại liên lạc"
-          icon="phone_iphone"
-          left={
-            <Text variant="label" color={colors.onSurfaceVariant}>
-              +84
-            </Text>
-          }
-          placeholder="091 234 5678"
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          value={phone}
-          onChangeText={setPhone}
-        />
-        <Input
           label="Mật khẩu"
           icon="lock"
           placeholder="Tối thiểu 8 ký tự"
@@ -282,21 +266,6 @@ export default function RegisterScreen() {
               Đăng nhập ngay
             </Text>
           </Pressable>
-        </View>
-
-        <View className="flex-row items-center gap-3 rounded-lg bg-surface-container-low p-3.5">
-          <View className="h-11 w-11 items-center justify-center rounded-md bg-surface-container-high">
-            <Icon name="corporate_fare" size={22} color={colors.primaryContainer} />
-          </View>
-          <View className="flex-1">
-            <Text variant="small" weight="bold">
-              Chủ khách sạn & resort boutique?
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
-              Tiếp cận du khách tinh hoa qua nền tảng chọn lọc
-            </Text>
-          </View>
-          <Button label="StayReco Partner" variant="secondary" size="sm" />
         </View>
 
         <View className="flex-row items-center gap-1.5 justify-center">

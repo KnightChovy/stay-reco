@@ -30,6 +30,7 @@ import {
 } from '../../common/hotel-access/hotel-access.service';
 import type { Env } from '../../config/env';
 import { type BookingStatus, Prisma } from '../../generated/prisma/client';
+import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AvailabilityService } from '../availability/availability.service';
 import {
@@ -117,6 +118,7 @@ export class BookingsService {
     private readonly addOns: AddOnsService,
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
+    private readonly alerts: AlertDetectionService,
   ) {}
 
   async create(user: AuthUser, input: CreateBookingInput): Promise<Booking> {
@@ -396,6 +398,8 @@ export class BookingsService {
         },
       );
     }
+    // Many bookings by one account at the hotel in a short time (3.8.5).
+    await this.alerts.afterBooking(bookingId);
     return this.load(bookingId);
   }
 
@@ -516,7 +520,22 @@ export class BookingsService {
       : forHotel
         ? await this.heldRooms(bookingId)
         : [];
-    return toBooking(booking, this.sepay.details, history, rooms, invoiceParts);
+    // While it waits for payment, the customer is shown how to top up a wallet that is short (W4).
+    const wallet =
+      !forHotel && booking.status === 'PENDING'
+        ? await this.prisma.wallet.findUnique({
+            where: { customerId: booking.customerId },
+            select: { balanceAvailable: true },
+          })
+        : null;
+    const walletBalance = wallet ? toNumber(wallet.balanceAvailable) : 0;
+    return toBooking(
+      booking,
+      (input) => this.sepay.details({ ...input, walletBalance }),
+      history,
+      rooms,
+      invoiceParts,
+    );
   }
 
   /** Every room the booking has a night on, in room number order. */

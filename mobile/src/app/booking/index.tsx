@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { alert } from '@/lib/alert';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AxiosError } from 'axios';
-import { createBookingSchema, type ErrorDetail } from '@stayreco/shared';
+import { ADD_ON_LIMITS, createBookingSchema, type ErrorDetail } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,7 +18,7 @@ import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
-import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { bookingItemsFromParams, bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
 import { createBooking } from '@/services/bookings.service';
 import { getDiscountQuote, getMyVouchers } from '@/services/rewards.service';
 import { hotelListingQuery } from '@/services/stays.service';
@@ -28,10 +28,25 @@ function CardTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
     <View className="flex-row items-center gap-2">
       <Icon name={icon} size={20} color={colors.primaryContainer} />
-      <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+      <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
         {title}
       </Text>
     </View>
+  );
+}
+
+function QtyButton({ icon, label, disabled, onPress }: { icon: IconName; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      className={`h-10 w-10 items-center justify-center rounded-md border border-primary ${disabled ? 'opacity-40' : ''}`}
+    >
+      <Icon name={icon} size={18} color={colors.primary} />
+    </Pressable>
   );
 }
 
@@ -46,16 +61,28 @@ const codeErrors: Record<string, string> = {
 
 export default function BookingInfoScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ hotelId: string; roomTypeId: string }>();
-  const stay = stayFromParams(params);
+  const params = useLocalSearchParams<{ hotelId: string; roomTypeId?: string; items?: string }>();
+  // Một hoặc nhiều hạng phòng của khách sạn, đặt và trả tiền chung một đơn (docs/design/booking-items.md).
+  const items = bookingItemsFromParams(params);
+  const itemsKey = bookingItemsParam(items);
+  const totalRooms = items.reduce((n, i) => n + i.rooms, 0);
+  const stay = { ...stayFromParams(params), rooms: totalRooms || 1 };
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const account = useAuthStore((s) => s.account);
   const hydrating = useAuthStore((s) => s.hydrating);
   const queryClient = useQueryClient();
-  const missing = !params.hotelId || !params.roomTypeId;
+  const missing = !params.hotelId || items.length === 0;
   const { data, isError, refetch } = useQuery({ ...hotelListingQuery(params.hotelId, stay), enabled: !missing });
-  const room = data?.roomTypes.find((r) => r.roomType.id === params.roomTypeId);
-  const offer = room?.offer;
+  // Mỗi hạng đã đặt kèm listing và giá; hạng không thuộc khách sạn này thì không tìm thấy.
+  const lines = items.map((item) => {
+    const listing = data?.roomTypes.find((r) => r.roomType.id === item.roomTypeId);
+    return { ...item, roomType: listing?.roomType, offer: listing?.offer ?? null };
+  });
+  const allFound = items.length > 0 && lines.every((l) => l.roomType && l.offer);
+  const offerTotal = lines.reduce((n, l) => n + (l.offer?.perRoomTotal ?? 0) * l.rooms, 0);
+  // Điều kiện huỷ chặt nhất trong các hạng: một đơn bị huỷ cả đơn.
+  const freeUntil = lines.some((l) => !l.offer?.freeCancellationUntil) ? null : (lines.map((l) => l.offer!.freeCancellationUntil!).sort()[0] ?? null);
+  const feePercent = Math.max(0, ...lines.map((l) => l.offer?.cancellationFeePercent ?? 0));
 
   // Chưa sửa thì lấy theo tài khoản, kể cả khi khách đăng nhập sau khi đã mở màn này.
   const [nameInput, setName] = useState<string>();
@@ -71,21 +98,27 @@ export default function BookingInfoScreen() {
   const [codeError, setCodeError] = useState('');
   const [applying, setApplying] = useState(false);
   const [usePoints, setUsePoints] = useState(false);
+  // Dịch vụ đặt kèm (docs/api/add-ons.md): trả cùng tiền phòng, không giảm giá, hoàn đủ khi huỷ.
+  const [addOnQty, setAddOnQty] = useState<Record<string, number>>({});
+  const bookableAddOns = data?.hotel.addOns.filter((a) => a.prebookable) ?? [];
+  const addOnLines = bookableAddOns.filter((a) => (addOnQty[a.id] ?? 0) > 0).map((a) => ({ addOnId: a.id, quantity: addOnQty[a.id] }));
+  const addOns = addOnLines.length > 0 ? addOnLines : undefined;
+  const setQty = (id: string, q: number) => setAddOnQty((prev) => ({ ...prev, [id]: Math.max(0, Math.min(ADD_ON_LIMITS.maxQuantity, q)) }));
 
   // Backend tính giảm giá và điểm (BR-06, BR-11); app chỉ hiển thị và gửi lại đúng expectedTotal.
   const quoteQuery = (pointsToUse: number, withCode = code) => ({
-    queryKey: ['discount-quote', params.roomTypeId, stay.checkIn, stay.checkOut, stay.rooms, withCode ?? null, pointsToUse],
+    queryKey: ['discount-quote', itemsKey, stay.checkIn, stay.checkOut, withCode ?? null, pointsToUse, addOns ?? null],
     queryFn: () =>
       getDiscountQuote({
-        roomTypeId: params.roomTypeId,
+        items,
         checkIn: stay.checkIn,
         checkOut: stay.checkOut,
-        rooms: stay.rooms,
         ...(withCode ? { code: withCode } : {}),
         ...(pointsToUse ? { pointsToUse } : {}),
+        ...(addOns ? { addOns } : {}),
       }),
   });
-  const baseQuote = useQuery({ ...quoteQuery(0), enabled: !!account && !!offer });
+  const baseQuote = useQuery({ ...quoteQuery(0), enabled: !!account && allFound });
   const maxPoints = baseQuote.data?.points?.maxPointsUsable ?? 0;
   // Mặc định dùng tối đa; khách gõ số khác thì giữ số đó nhưng không vượt mức tối đa của báo giá hiện tại.
   const [chosenPoints, setChosenPoints] = useState<number>();
@@ -93,7 +126,7 @@ export default function BookingInfoScreen() {
   const pointsToUse = usePoints ? Math.min(chosenPoints ?? maxPoints, maxPoints) : 0;
   const pointsQuote = useQuery({ ...quoteQuery(pointsToUse), enabled: !!account && pointsToUse > 0 });
   const quote = pointsToUse > 0 ? pointsQuote.data : baseQuote.data;
-  const total = quote?.expectedTotal ?? offer?.total ?? 0;
+  const total = quote?.expectedTotal ?? offerTotal;
   const commitPoints = () => {
     if (pointsInput === undefined) return;
     const n = Number.parseInt(pointsInput.replace(/\D/g, ''), 10);
@@ -133,16 +166,16 @@ export default function BookingInfoScreen() {
 
   const submit = async (expectedTotal: number) => {
     const input = createBookingSchema.safeParse({
-      roomTypeId: params.roomTypeId,
+      items,
       checkIn: stay.checkIn,
       checkOut: stay.checkOut,
       guests: stay.guests,
-      rooms: stay.rooms,
       guestName: name,
       contactPhone: phone,
       ...(requests.trim() ? { specialRequests: requests } : {}),
       ...(code ? { code } : {}),
       ...(usePoints && quote?.points?.pointsUsed ? { pointsToUse: quote.points.pointsUsed } : {}),
+      ...(addOns ? { addOns } : {}),
       expectedTotal,
     });
     if (!input.success) {
@@ -176,7 +209,10 @@ export default function BookingInfoScreen() {
         void queryClient.invalidateQueries({ queryKey: ['discount-quote'] });
         setError('Số điểm StayMiles không còn đủ. Vui lòng kiểm tra lại tổng tiền.');
       } else if (body?.code === 'ROOM_SOLD_OUT') {
-        setError('Rất tiếc, hạng phòng này vừa hết phòng cho ngày bạn chọn. Vui lòng chọn phòng khác.');
+        // Backend chỉ ra hạng nào hết (`items.1.rooms`); chưa giữ phòng nào.
+        const index = body.details?.map((d) => /^items\.(\d+)/.exec(d.field ?? '')?.[1]).find((v) => v !== undefined);
+        const soldName = index !== undefined ? lines[Number(index)]?.roomType?.name : undefined;
+        setError(`Rất tiếc, ${soldName ?? 'hạng phòng này'} vừa hết phòng cho ngày bạn chọn. Vui lòng bớt phòng hoặc chọn hạng khác.`);
         void queryClient.invalidateQueries({ queryKey: ['stays', 'hotel', params.hotelId] });
       } else {
         setError(body?.message || 'Không đặt được phòng. Vui lòng kiểm tra kết nối và thử lại.');
@@ -194,13 +230,13 @@ export default function BookingInfoScreen() {
           <Text variant="small" color={colors.onSurfaceVariant} center>
             {hydrating ? 'Đang tải...' : 'Vui lòng đăng nhập để đặt phòng.'}
           </Text>
-          {!hydrating && <Button label="Đăng nhập" leadingIcon="login" onPress={() => router.push('/login')} />}
+          {!hydrating && <Button label="Đăng nhập" leadingIcon="login" onPress={() => router.push({ pathname: '/login', params: { back: '1' } })} />}
         </View>
       </View>
     );
   }
 
-  if (!data || !room || !offer) {
+  if (!data || !allFound) {
     return (
       <View className="flex-1 bg-surface">
         <ScreenHeader title="Thông Tin Đặt Phòng" />
@@ -225,16 +261,17 @@ export default function BookingInfoScreen() {
   const { hotel } = data;
 
   return (
-    <View className="flex-1 bg-surface">
+    // Ô mã giảm giá và số điểm nằm cuối màn: không đẩy lên thì bàn phím iOS che mất.
+    <KeyboardAvoidingView className="flex-1 bg-surface" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Thông Tin Đặt Phòng" />
       <BookingProgress current={1} />
 
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center gap-2">
             <View>
               <Image
-                source={room.roomType.images[0]?.url ?? hotel.images[0]?.url ?? images.bookingThumb}
+                source={lines[0].roomType!.images[0]?.url ?? hotel.images[0]?.url ?? images.bookingThumb}
                 className="h-[84px] w-[84px] rounded-md"
                 contentFit="cover"
               />
@@ -256,8 +293,8 @@ export default function BookingInfoScreen() {
               <Text variant="h3">{hotel.name}</Text>
               <View className="flex-row items-center gap-2">
                 <Icon name="bed" size={14} color={colors.onSurfaceVariant} />
-                <Text variant="caption" color={colors.onSurfaceVariant}>
-                  {room.roomType.name}
+                <Text variant="caption" color={colors.onSurfaceVariant} className="flex-1">
+                  {lines.map((l) => `${l.rooms} × ${l.roomType!.name}`).join(', ')}
                 </Text>
               </View>
             </View>
@@ -327,16 +364,66 @@ export default function BookingInfoScreen() {
           />
         </View>
 
+        {bookableAddOns.length > 0 && (
+          <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
+            <CardTitle icon="add" title="Dịch vụ đặt kèm" />
+            {bookableAddOns.map((a) => {
+              const q = addOnQty[a.id] ?? 0;
+              const atLineLimit = addOnLines.length >= ADD_ON_LIMITS.maxLines;
+              return (
+                <View key={a.id} className={`flex-row items-center gap-3 rounded-md border p-3 ${q > 0 ? 'border-primary' : 'border-surface-container-high'}`}>
+                  <View className="flex-1">
+                    <Text variant="small" weight="bold">
+                      {a.name}
+                    </Text>
+                    {!!a.description && (
+                      <Text variant="caption" color={colors.onSurfaceVariant}>
+                        {a.description}
+                      </Text>
+                    )}
+                    <Text variant="caption" color={colors.primary} weight="semibold">
+                      {formatVnd(a.price)} / lần
+                    </Text>
+                  </View>
+                  <QtyButton icon="remove" label={`Bớt ${a.name}`} disabled={q === 0} onPress={() => setQty(a.id, q - 1)} />
+                  <Text variant="label" weight="bold" style={{ minWidth: 20, textAlign: 'center' }}>
+                    {q}
+                  </Text>
+                  <QtyButton
+                    icon="add"
+                    label={`Thêm ${a.name}`}
+                    disabled={q >= ADD_ON_LIMITS.maxQuantity || (q === 0 && atLineLimit)}
+                    onPress={() => setQty(a.id, q + 1)}
+                  />
+                </View>
+              );
+            })}
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              Dịch vụ được trả cùng tiền phòng, không áp dụng voucher hay điểm, và được hoàn đủ nếu bạn huỷ đơn. Dịch vụ khác có thể gọi tại khách sạn và trả khi trả phòng.
+            </Text>
+          </View>
+        )}
+
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <Text variant="h3">Chi tiết giá</Text>
-          {offer.nightlyPrices.map((n) => (
-            <PriceLine
-              key={n.date}
-              label={`Đêm ${formatDate(n.date)}${stay.rooms > 1 ? ` × ${stay.rooms} phòng` : ''}`}
-              value={formatVnd(n.price * stay.rooms)}
-            />
+          {lines.map((l) => (
+            <View key={l.roomTypeId} className="gap-1.5">
+              {lines.length > 1 && (
+                <Text variant="small" weight="semibold">
+                  {l.rooms} × {l.roomType!.name}
+                </Text>
+              )}
+              {l.offer!.nightlyPrices.map((n) => (
+                <PriceLine
+                  key={n.date}
+                  label={`Đêm ${formatDate(n.date)}${l.rooms > 1 ? ` × ${l.rooms} phòng` : ''}`}
+                  value={formatVnd(n.price * l.rooms)}
+                />
+              ))}
+            </View>
           ))}
           <PriceLine label="Thuế VAT & Phí phục vụ" value="Đã bao gồm" />
+          {addOns && <PriceLine label="Dịch vụ thêm" value={quote ? `+${formatVnd(quote.addOnsTotal)}` : '—'} />}
           {quote?.discount && (
             <PriceLine
               icon="sell"
@@ -457,9 +544,9 @@ export default function BookingInfoScreen() {
               Chính sách hủy
             </Text>
             <Text variant="caption" color={colors.tertiary}>
-              {offer.freeCancellationUntil
-                ? `Miễn phí hủy phòng trước ${new Date(offer.freeCancellationUntil).toLocaleString('vi-VN')}. Sau đó phí hủy ${offer.cancellationFeePercent}%.`
-                : `Phí hủy ${offer.cancellationFeePercent}% tổng tiền.`}
+              {freeUntil
+                ? `Miễn phí hủy phòng trước ${new Date(freeUntil).toLocaleString('vi-VN')}. Sau đó phí hủy ${feePercent}%.`
+                : `Phí hủy ${feePercent}% tổng tiền.`}
             </Text>
           </View>
         </View>
@@ -492,10 +579,10 @@ export default function BookingInfoScreen() {
           size="sm"
           className="flex-1" style={{ minHeight: 52 }}
           // Chờ báo giá để không gửi tổng chưa trừ khuyến mãi tự áp dụng.
-          disabled={!agreed || submitting || baseQuote.isPending || (pointsToUse > 0 && pointsQuote.isPending) || pointsInput !== undefined}
+          disabled={!agreed || submitting || baseQuote.isPending || (!!addOns && !quote) || (pointsToUse > 0 && pointsQuote.isPending) || pointsInput !== undefined}
           onPress={() => void submit(total)}
         />
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

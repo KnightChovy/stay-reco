@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import i18n from "@/i18n";
 
 /** Nothing to show yet: what is missing and, when there is one, the next step. */
 export function EmptyState({
@@ -40,9 +41,9 @@ export function EmptyState({
 
 /** A request failed: the server's own words when it sent any, and a retry. */
 export function ErrorState({
-  title = "Không tải được dữ liệu",
+  title = i18n.t("common:states.loadFailed"),
   error,
-  fallback = "Kiểm tra kết nối mạng rồi thử lại.",
+  fallback = i18n.t("common:states.checkConnection"),
   onRetry,
   action,
   className,
@@ -69,7 +70,7 @@ export function ErrorState({
       <div className="flex flex-wrap items-center justify-center gap-2">
         {onRetry && (
           <Button variant="outline" onClick={onRetry} className="h-10 gap-1.5">
-            <RefreshCw className="size-4" /> Thử lại
+            <RefreshCw className="size-4" /> {i18n.t("common:states.retry")}
           </Button>
         )}
         {action}
@@ -79,7 +80,7 @@ export function ErrorState({
 }
 
 /** Placeholder rows shaped like the content that is coming. */
-export function LoadingState({ rows = 3, className, label = "Đang tải…" }: { rows?: number; className?: string; label?: string }) {
+export function LoadingState({ rows = 3, className, label = i18n.t("common:states.loading") }: { rows?: number; className?: string; label?: string }) {
   return (
     <div className={cn("space-y-3", className)} aria-busy="true" aria-live="polite">
       <span className="sr-only">{label}</span>

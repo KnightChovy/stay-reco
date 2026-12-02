@@ -36,7 +36,7 @@ UC77, SRS 3.16.1. Each block links to its list.
 
 UC82, SRS 3.16.2–3.16.3, decision M9.
 
-- **List**: `search` matches the name or email; `role` and `status` may be repeated; `sort`: `created-desc` (default), `created-asc`, `name-asc`. `organization` is the partner's company for a partner, the hotel for a staff member, `null` otherwise.
+- **List**: `search` matches the name, the email or the phone (account phone or a partner's contact phone, compared on digits from 4 digits, `+84` = `0`); `role` and `status` may be repeated; `sort`: `created-desc` (default), `created-asc`, `name-asc`. `organization` is the partner's company for a partner, the hotel for a staff member, `null` otherwise.
 - **Detail**: the summary, the role's details (partner: status, commission rate, hotels; staff: hotel, position, permissions), the number of signed-in devices, the 50 latest audit events done by or about the account, and for a partner its suspension requests.
 - **Suspend** (lock the account): `ACTIVE` or `INVITED` → `SUSPENDED`, every session revoked at once; the person cannot sign in (`AUTH_ACCOUNT_SUSPENDED`) and is emailed with the reason. Not for an admin account, the admin's own included (`403 FORBIDDEN`).
 - **Activate**: `SUSPENDED` → `ACTIVE` (an invited person who never set a password goes back to `INVITED`), emailed. Staff turned off by their hotel (`DEACTIVATED`) are the partner's to turn back on.
@@ -124,7 +124,7 @@ UC80, SRS 3.16.7, 3.16.9. Read-only: nothing can be changed or deleted.
 
 UC79, SRS 3.16.5–3.16.6. A transaction is the payment of a booking and its refunds: one invoice ([money-rules.md §5.1](../money-rules.md#51-model-lecturer-feedback)).
 
-- **List**: period on the invoice's creation; `status` is the invoice's payment status (repeatable), `method` the payment method; `search` matches the booking code or the SePay transaction id; `mismatch=true` keeps the invoices whose confirmed amount differs from the expected one. Newest first.
+- **List**: period on the invoice's creation; `status` is the invoice's payment status (repeatable), `method` the payment method; `search` matches the booking code, the SePay transaction id or the customer's phone (the booking's contact phone or the account phone, compared on digits from 4 digits); `mismatch=true` keeps the invoices whose confirmed amount differs from the expected one. Newest first.
 - **List**: period default the last 30 days, at most 366; `paidAt` is `null` while unpaid; `refunded` sums the refunds credited to the customer wallet.
 - **Detail**: the booking (code, hotel, customer, status), the expected amount (`invoice.totalAmount`) and the amount the payment confirmation reported (from the `BOOKING_CONFIRMED` event: the SePay transfer, or the customer wallet), with `mismatch` when they differ; the event history of the booking (details masked like the logs); and every wallet movement of the booking in every wallet (hotel, customer, platform), oldest first. Unknown invoice: `404 NOT_FOUND`.
 - Route order: `transactions/unmatched` and `transactions/export` are matched before `transactions/:invoiceId`.
@@ -165,10 +165,52 @@ UC78, SRS 3.16.4, decision M10: **read-only**. The values are server environment
     { "name": "WEBHOOK_RECEIVED", "ok": false, "message": "No webhook in the last 7 days" } ] }
 ```
 
+## System AI settings (UC81)
+
+SRS 3.16.8. Until the admin saves anything the server environment decides (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`, `AI_MONTHLY_BUDGET_USD`, `AI_ASSISTANT_MONTHLY_BUDGET_USD`). Saved settings are one `ai_config` row (`platform.ai`, JSON), the key another (`platform.apiKey`, AES-256-GCM with `BENEFICIARY_ENCRYPTION_KEY`); every server reads them again within 15 seconds.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/admin/ai-settings` | - | `AiSettings`: switches, models (`modelOptions` are the priced ones), the key (`configured`, `source` ADMIN or ENVIRONMENT, `masked`: last 4 only), limits, safety, this month's `usage` (cost, calls, tokens, average latency, assistant messages today, 👍 of answers), the `knowledge` index |
+| PATCH | `/admin/ai-settings` | any subset of `updateAiSettingsSchema` | `AiSettings`; audited `AI_SETTINGS_UPDATED` with before and after |
+| PUT | `/admin/ai-settings/api-key` | `{ apiKey }` | `AiSettings`; audited `AI_API_KEY_CHANGED` with the last 4 characters only |
+| DELETE | `/admin/ai-settings/api-key` | - | Back to `GEMINI_API_KEY` |
+| POST | `/admin/ai-settings/sandbox` | `{ prompt, useKnowledge }` | `AiSandboxResult`: the text, model, latency, cost, the knowledge given to the model, or `blockedTerm` when a banned word stopped it |
+
+What each setting does:
+
+| Setting | Effect |
+|---|---|
+| `assistantEnabled` / `marketingEnabled` | Off: `503 AI_UNAVAILABLE` for the assistant / the AI writer and pictures |
+| `handoffEnabled` | Off: the assistant is not offered `escalate_to_staff`, and `POST /conversations/:id/escalate` answers `409 CONVERSATION_STATUS_CONFLICT` |
+| `groundedAnswers` | On: the assistant must answer policy questions from `search_knowledge` only |
+| `models.assistant`, `.marketing`, `.image` | The Gemini model of each function; a name with no known price is billed at the dearest rate |
+| `limits.assistantMessagesPerDay` | Per customer, Vietnam day; over it `429 AI_LIMIT_REACHED` (MSG24) until midnight |
+| `limits.assistantMonthlyUsd`, `limits.marketingMonthlyUsd` | Monthly caps per customer and per hotel; over them `403 AI_BUDGET_EXCEEDED` |
+| `safety.level` | `STRICT`, `BALANCED`, `RELAXED`: Gemini's block threshold on harassment, hate, sexual and dangerous content |
+| `safety.blockedTerms` | Words refused before the model (`400 AI_BLOCKED_CONTENT`), ignoring case and accents |
+
+## Knowledge base (3.4.5)
+
+Articles the assistant answers policy questions from; 8 are seeded by the migration (booking and payment, wallet, cancellation, refunds, StayMiles, vouchers, stays and no-shows, disputes and reviews).
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/admin/knowledge-categories` | - | `KnowledgeCategory[]` |
+| GET | `/admin/knowledge-articles` | - | `KnowledgeArticle[]` with `chunks`, `embeddedChunks`, `indexedAt` |
+| POST | `/admin/knowledge-articles` | `{ categoryId, title, content, isPublished }` | Indexed at once |
+| PATCH | `/admin/knowledge-articles/:id` | any subset | Chunks replaced; unpublishing removes them |
+| DELETE | `/admin/knowledge-articles/:id` | - | 204; chunks go with it |
+| GET | `/admin/knowledge/search?q=&hotelId=` | - | `KnowledgeHit[]`, what `search_knowledge` returns, with `method` VECTOR or KEYWORD |
+| POST | `/admin/knowledge/reindex` | - | Everything stale indexed now |
+
+The pipeline: a source (an article, an active hotel, a room type of an active hotel) is split into chunks of whole paragraphs (about 800 characters), each embedded by `gemini-embedding-001` at 768 dimensions and stored in `content_embedding` (pgvector, HNSW cosine index) with a link to its source and the source's `updated_at`. A minute job (`KnowledgeIndexJob`, 40 sources a run) indexes what changed since and removes what is no longer published or active; deleting a source cascades. Without a key chunks are stored without vectors and searched by words; the job adds vectors once a key is set.
+
 ## Common error codes
 
 | Group | Codes |
 |---|---|
+| AI settings, knowledge | `KNOWLEDGE_ARTICLE_NOT_FOUND`, `AI_UNAVAILABLE`, `AI_REFUSED` |
 | Users, partners | `USER_NOT_FOUND`, `ACCOUNT_STATUS_CONFLICT`, `PARTNER_NOT_FOUND`, `PARTNER_STATUS_CONFLICT` |
 | Suspension requests | `SUSPENSION_REQUEST_NOT_FOUND`, `SUSPENSION_STATUS_CONFLICT` |
 | Every route | `VALIDATION_ERROR` (missing reason, bad period, rate outside 8–15), `FORBIDDEN` |

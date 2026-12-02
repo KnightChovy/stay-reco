@@ -98,6 +98,26 @@ describe('Administration (e2e)', () => {
           organization: 'An Nhiên Riverside',
         },
       ]);
+      // A phone: the account phone, or the contact phone a partner registered with, typed any way.
+      await t.prisma.userAccount.update({
+        where: { email: 'khach@mail.test' },
+        data: { phone: '+84 977 888 999' },
+      });
+      await t.prisma.hotelPartner.update({
+        where: { hotelPartnerId: owner.id },
+        data: { contactPhone: '0933-111-222' },
+      });
+      const byPhone = async (search: string) =>
+        (
+          (
+            await api()
+              .get(`/admin/users?search=${encodeURIComponent(search)}`)
+              .expect(200)
+          ).body.data as { email: string }[]
+        ).map((u) => u.email);
+      expect(await byPhone('0977888999')).toEqual(['khach@mail.test']);
+      expect(await byPhone('+84 933 111 222')).toEqual(['owner@hotel.test']);
+      expect(await byPhone('0999999999')).toEqual([]);
       const partners = (
         await api()
           .get('/admin/users?role=HOTEL_PARTNER&role=CUSTOMER&sort=name-asc')

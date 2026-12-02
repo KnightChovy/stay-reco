@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import {
   CONTENT_VARIANTS,
@@ -25,8 +26,8 @@ import { contentTypeLabels, platformLabels } from "../lib/marketing-labels";
 import { getMarketingErrorMessage } from "../lib/marketing-errors";
 
 const TYPES: ContentType[] = ["POST", "PROMOTION", "CAPTION", "BLOG"];
-// TikTok takes video only, so the writer is not offered for it (M12).
-const PLATFORMS: Array<SocialPlatform | undefined> = ["FACEBOOK", "INSTAGRAM", undefined];
+// TikTok takes video only, so the writer is not offered for it (M12); Instagram is not offered on screen (2026-11-28).
+const PLATFORMS: Array<SocialPlatform | undefined> = ["FACEBOOK", undefined];
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -64,6 +65,7 @@ export function GenerateContentDialog({
   const router = useRouter();
   const variants = useGenerateVariants();
   const create = useCreateContent();
+  const { t } = useTranslation("staffOps");
   const [brief, setBrief] = useState(initialBrief);
   const [contentType, setContentType] = useState<ContentType>("POST");
   const [platform, setPlatform] = useState<SocialPlatform | undefined>("FACEBOOK");
@@ -146,18 +148,18 @@ export function GenerateContentDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" />
-            {choosing ? `Chọn 1 trong ${versions.length} phương án` : "Viết nội dung bằng AI"}
+            {choosing ? t("generate.pickTitle", { count: versions.length }) : t("generate.title")}
           </DialogTitle>
           <DialogDescription>
             {choosing
-              ? "Chưa phương án nào được lưu. Chọn bản ưng ý nhất, sửa nếu cần, rồi lưu thành bản nháp. Các bản còn lại sẽ bị bỏ."
-              : `AI viết ${CONTENT_VARIANTS} phương án theo giọng thương hiệu của khách sạn và không tự bịa giá, ngày hay ưu đãi. Bản nháp cần chủ khách sạn duyệt trước khi đăng.`}
+              ? t("generate.pickDescription")
+              : t("generate.description", { count: CONTENT_VARIANTS })}
           </DialogDescription>
         </DialogHeader>
 
         {choosing ? (
           <div className="space-y-4">
-            <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label="Phương án">
+            <div className="grid gap-3 md:grid-cols-3" role="radiogroup" aria-label={t("generate.versions")}>
               {versions.map((version, index) => (
                 <button
                   key={index}
@@ -174,10 +176,10 @@ export function GenerateContentDialog({
                   )}
                 >
                   <span className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                    Phương án {index + 1}
+                    {t("generate.version", { number: index + 1 })}
                     {picked === index && (
                       <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground normal-case">
-                        <Check className="size-3" /> Đã chọn
+                        <Check className="size-3" /> {t("generate.picked")}
                       </span>
                     )}
                   </span>
@@ -191,10 +193,10 @@ export function GenerateContentDialog({
 
             {picked !== undefined && (
               <div className="space-y-3 rounded-xl border border-border bg-muted/50 p-3">
-                <p className="text-xs font-semibold text-foreground">Sửa phương án {picked + 1} trước khi lưu (không bắt buộc)</p>
+                <p className="text-xs font-semibold text-foreground">{t("generate.editVersion", { number: picked + 1 })}</p>
                 <div className="space-y-1.5">
                   <Label htmlFor="variant-title" className="text-xs font-semibold">
-                    Tiêu đề
+                    {t("generate.titleField")}
                   </Label>
                   <Input
                     id="variant-title"
@@ -202,7 +204,7 @@ export function GenerateContentDialog({
                     value={title}
                     disabled={busy}
                     onChange={(event) => setTitle(event.target.value)}
-                    placeholder="Không bắt buộc"
+                    placeholder={t("generate.optional")}
                     aria-invalid={!!errors.title}
                     className="bg-card text-sm"
                   />
@@ -210,7 +212,7 @@ export function GenerateContentDialog({
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="variant-body" className="text-xs font-semibold">
-                    Nội dung <span className="text-destructive">*</span>
+                    {t("generate.body")} <span className="text-destructive">*</span>
                   </Label>
                   <Textarea
                     id="variant-body"
@@ -230,17 +232,17 @@ export function GenerateContentDialog({
               <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
                 {getMarketingErrorMessage(
                   variants.error ?? create.error,
-                  variants.error ? "Không viết lại được. Vui lòng thử lại." : "Không lưu được bản nháp. Vui lòng thử lại.",
+                  variants.error ? t("generate.rewriteFailed") : t("generate.saveFailed"),
                 )}
               </p>
             )}
 
-            <AiBudgetNote hotelId={hotelId} cost="$0.0015 (3 bản)" />
+            <AiBudgetNote hotelId={hotelId} cost={t("generate.cost")} />
 
             <DialogFooter className="gap-2 sm:justify-between">
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={back} disabled={busy} className="h-10 gap-1.5">
-                  <ArrowLeft className="size-4" /> Sửa yêu cầu
+                  <ArrowLeft className="size-4" /> {t("generate.editRequest")}
                 </Button>
                 <Button
                   type="button"
@@ -250,7 +252,7 @@ export function GenerateContentDialog({
                   className="h-10 gap-1.5"
                 >
                   {variants.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-                  Viết lại {CONTENT_VARIANTS} bản
+                  {t("generate.rewrite", { count: CONTENT_VARIANTS })}
                 </Button>
               </div>
               <Button
@@ -260,7 +262,7 @@ export function GenerateContentDialog({
                 className="h-10 gap-1.5"
               >
                 {create.isPending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                {picked === undefined ? "Chọn một phương án" : "Lưu thành bản nháp"}
+                {picked === undefined ? t("generate.pickOne") : t("generate.saveDraft")}
               </Button>
             </DialogFooter>
           </div>
@@ -268,7 +270,7 @@ export function GenerateContentDialog({
           <form onSubmit={submit} className="space-y-4" noValidate>
             <div className="space-y-1.5">
               <Label htmlFor="brief" className="text-xs font-semibold">
-                Bài viết nói về điều gì? <span className="text-destructive">*</span>
+                {t("generate.briefLabel")} <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 id="brief"
@@ -277,21 +279,21 @@ export function GenerateContentDialog({
                 value={brief}
                 disabled={busy}
                 onChange={(event) => setBrief(event.target.value)}
-                placeholder="Ví dụ: Cuối tuần này còn phòng hướng biển, mời khách gia đình"
+                placeholder={t("generate.briefPlaceholder")}
                 aria-invalid={!!errors.brief}
                 className="text-sm"
               />
               <div className="flex justify-between text-xs">
                 <span className={errors.brief ? "text-destructive" : "text-muted-foreground"}>
-                  {errors.brief ?? "Một câu là đủ; tối thiểu 5 ký tự."}
+                  {errors.brief ?? t("generate.briefHint")}
                 </span>
                 <span className="text-muted-foreground">{brief.trim().length}/500</span>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold">Loại nội dung</span>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Loại nội dung">
+              <span className="text-xs font-semibold">{t("generate.contentType")}</span>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("generate.contentType")}>
                 {TYPES.map((type) => (
                   <Chip key={type} active={contentType === type} onClick={() => setContentType(type)}>
                     {contentTypeLabels[type]}
@@ -301,37 +303,37 @@ export function GenerateContentDialog({
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-xs font-semibold">Viết cho nền tảng</span>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Nền tảng">
+              <span className="text-xs font-semibold">{t("generate.platformLabel")}</span>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("generate.platform")}>
                 {PLATFORMS.map((item) => (
                   <Chip key={item ?? "any"} active={platform === item} onClick={() => setPlatform(item)}>
-                    {item ? platformLabels[item] : "Chung"}
+                    {item ? platformLabels[item] : t("generate.anyPlatform")}
                   </Chip>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Nền tảng quyết định độ dài và giọng điệu của bài.</p>
+              <p className="text-xs text-muted-foreground">{t("generate.platformHint")}</p>
             </div>
 
             {variants.error && (
               <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
-                {getMarketingErrorMessage(variants.error, "Không viết được nội dung. Vui lòng thử lại.")}
+                {getMarketingErrorMessage(variants.error, t("generate.failed"))}
               </p>
             )}
 
-            <AiBudgetNote hotelId={hotelId} cost="$0.0015 (3 bản)" />
+            <AiBudgetNote hotelId={hotelId} cost={t("generate.cost")} />
 
             <DialogFooter>
               <Button type="button" variant="outline" className="h-10" onClick={() => onOpenChange(false)} disabled={busy}>
-                Huỷ
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={busy || exhausted} className="h-10 gap-1.5">
                 {variants.isPending ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" /> AI đang viết {CONTENT_VARIANTS} phương án…
+                    <Loader2 className="size-4 animate-spin" /> {t("generate.writing", { count: CONTENT_VARIANTS })}
                   </>
                 ) : (
                   <>
-                    <Sparkles className="size-4" /> Viết {CONTENT_VARIANTS} phương án
+                    <Sparkles className="size-4" /> {t("generate.write", { count: CONTENT_VARIANTS })}
                   </>
                 )}
               </Button>

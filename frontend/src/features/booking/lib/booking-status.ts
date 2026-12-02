@@ -1,5 +1,7 @@
 import type { Booking, BookingStatus, BookingSummary, PaymentStatus } from "@stayreco/shared";
 import { formatDateTime } from "@/features/stays/lib/format";
+import i18n from "@/i18n";
+import { translatedLabels } from "./booking-labels";
 import { daysBetween, todayInVietnam } from "./stay-calendar";
 
 /**
@@ -10,24 +12,15 @@ import { daysBetween, todayInVietnam } from "./stay-calendar";
 export const FALLBACK_HOTEL_IMAGE =
   "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
 
-export const bookingStatusLabels: Record<BookingStatus, string> = {
-  PENDING: "Chờ thanh toán",
-  CONFIRMED: "Đã xác nhận",
-  CHECKED_IN: "Đang lưu trú",
-  COMPLETED: "Đã hoàn tất",
-  CANCELLED: "Đã huỷ",
-  EXPIRED: "Hết hạn giữ chỗ",
-  NO_SHOW: "Không đến nhận phòng",
-};
+export const bookingStatusLabels: Record<BookingStatus, string> = translatedLabels(
+  ["PENDING", "CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "EXPIRED", "NO_SHOW"] as const,
+  "labels.bookingStatus",
+);
 
-export const paymentStatusLabels: Record<PaymentStatus, string> = {
-  UNPAID: "Chưa thanh toán",
-  PAID: "Đã thanh toán",
-  REFUND_PENDING: "Chờ hoàn tiền",
-  PARTIALLY_REFUNDED: "Đã hoàn một phần",
-  REFUNDED: "Đã hoàn tiền",
-  FAILED: "Thanh toán thất bại",
-};
+export const paymentStatusLabels: Record<PaymentStatus, string> = translatedLabels(
+  ["UNPAID", "PAID", "REFUND_PENDING", "PARTIALLY_REFUNDED", "REFUNDED", "FAILED"] as const,
+  "labels.paymentStatus",
+);
 
 /** success: all good · warning: something waits on someone · danger: it did not happen · neutral: over · info: in progress. */
 export type StatusTone = "success" | "warning" | "danger" | "neutral" | "info";
@@ -83,27 +76,31 @@ export function bookingActions(booking: StatusFields & { changeRequest?: Booking
 /** Whether cancelling is still free, said in words a customer can act on. `now` comes from the caller (render purity). */
 export function freeCancelState(cancellation: Booking["cancellation"], now: number) {
   if (!cancellation.freeUntil) {
-    return { open: false, label: `Không huỷ miễn phí · phí ${cancellation.feePercent}% tiền phòng` };
+    return { open: false, label: i18n.t("booking:status.noFreeCancel", { percent: cancellation.feePercent }) };
   }
   const until = Date.parse(cancellation.freeUntil);
   if (until <= now) {
-    return { open: false, label: `Đã quá hạn huỷ miễn phí · phí ${cancellation.feePercent}% tiền phòng` };
+    return { open: false, label: i18n.t("booking:status.freeCancelPassed", { percent: cancellation.feePercent }) };
   }
   const days = daysBetween(todayInVietnam(), new Date(until).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }));
-  const left = days <= 0 ? "hôm nay" : `còn ${days} ngày`;
-  return { open: true, label: `Miễn phí huỷ đến ${formatDateTime(cancellation.freeUntil)} (${left})` };
+  const left = days <= 0 ? i18n.t("booking:status.today") : i18n.t("booking:status.daysLeft", { count: days });
+  return { open: true, label: i18n.t("booking:status.freeCancelUntil", { date: formatDateTime(cancellation.freeUntil), left }) };
 }
 
 /** "Còn 3 ngày nhận phòng", "Đang lưu trú, trả phòng ngày mai"… for a booking card; null when there is nothing ahead. */
 export function stayRelativeLabel(booking: StatusFields & { checkIn: string; checkOut: string }, today = todayInVietnam()) {
   if (booking.status === "CHECKED_IN") {
     const left = daysBetween(today, booking.checkOut);
-    return left <= 0 ? "Trả phòng hôm nay" : left === 1 ? "Trả phòng ngày mai" : `Trả phòng sau ${left} ngày`;
+    return left <= 0
+      ? i18n.t("booking:status.checkOutToday")
+      : left === 1
+        ? i18n.t("booking:status.checkOutTomorrow")
+        : i18n.t("booking:status.checkOutIn", { count: left });
   }
   if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") return null;
   const days = daysBetween(today, booking.checkIn);
   if (days < 0) return null;
-  if (days === 0) return "Nhận phòng hôm nay";
-  if (days === 1) return "Nhận phòng ngày mai";
-  return `Còn ${days} ngày nhận phòng`;
+  if (days === 0) return i18n.t("booking:status.checkInToday");
+  if (days === 1) return i18n.t("booking:status.checkInTomorrow");
+  return i18n.t("booking:status.checkInIn", { count: days });
 }

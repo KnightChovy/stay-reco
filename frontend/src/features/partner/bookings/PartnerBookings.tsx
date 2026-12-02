@@ -49,6 +49,7 @@ import {
   type StatusTone,
 } from "../lib/labels";
 import { BookingDetailDialog } from "./BookingDetailDialog";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 const PAGE_SIZE = 10;
 
@@ -196,7 +197,7 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
     {
       id: "roomType",
       header: "Loại phòng",
-      cell: (booking) => booking.roomType.name,
+      cell: (booking) => bookingRoomsLabel(booking.items),
     },
     {
       id: "stay",

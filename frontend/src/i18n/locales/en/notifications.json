@@ -1,0 +1,31 @@
+{
+  "type": {
+    "BOOKING": "Booking",
+    "PAYMENT": "Payment",
+    "PROMOTION": "Deal",
+    "REVIEW": "Review",
+    "ALERT": "Alert",
+    "SYSTEM": "System"
+  },
+  "timeAgo": {
+    "justNow": "Just now",
+    "minutes_one": "{{count}} minute ago",
+    "minutes_other": "{{count}} minutes ago",
+    "hours_one": "{{count}} hour ago",
+    "hours_other": "{{count}} hours ago",
+    "days_one": "{{count}} day ago",
+    "days_other": "{{count}} days ago"
+  },
+  "bell": {
+    "title": "Notifications",
+    "ariaUnread_one": "Notifications, {{count}} unread",
+    "ariaUnread_other": "Notifications, {{count}} unread",
+    "unread_one": "{{count}} unread notification",
+    "unread_other": "{{count}} unread notifications",
+    "allRead": "You're all caught up",
+    "markAllRead": "Mark all read",
+    "emptyTitle": "No notifications yet",
+    "emptyDescription": "New notifications will appear here.",
+    "viewAll": "View all notifications"
+  }
+}

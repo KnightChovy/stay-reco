@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ASSISTANT_MESSAGE_MAX, type AssistantReply, type Conversation } from '@stayreco/shared';
+import { ASSISTANT_MESSAGE_MAX, assistantStarters, type AssistantReply, type Conversation } from '@stayreco/shared';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { AssistantAvatar, MessageRow, STARTERS, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
+import { AssistantAvatar, MessageRow, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
 import { useVoiceInput } from '@/features/assistant/use-voice-input';
 import { Sheet } from '@/features/staff/ui';
 import {
   chatErrorMessage,
+  confirmCancellation,
   confirmProposal,
   getConversation,
   getConversations,
@@ -21,6 +22,7 @@ import {
   sendMessage,
   startConversation,
 } from '@/services/assistant.service';
+import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
 
 const keys = {
@@ -57,7 +59,7 @@ export default function AssistantScreen() {
   const [error, setError] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const voice = useVoiceInput(draft, setDraft);
 
   // Đề xuất hết hạn sau 30 phút: đọc lại đồng hồ thỉnh thoảng thay vì mỗi lần render.
@@ -66,7 +68,22 @@ export default function AssistantScreen() {
     return () => clearInterval(timer);
   }, []);
 
+  // iOS: bàn phím che tab bar nổi, nên bỏ khoảng chừa cho tab bar kẻo ô nhập lơ lửng cách bàn phím ~100px.
+  // Android không có sự kiện "Will" và tab bar vẫn nằm trên bàn phím, nên giữ nguyên khoảng chừa.
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setKeyboardUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   const conversations = useQuery({ queryKey: keys.list, queryFn: getConversations, enabled: isCustomer, staleTime: 30_000 });
+  // Câu mở đầu dựa trên gợi ý của khách (cùng cache với trang chủ); mặc định khi chưa tải xong.
+  const recommendations = useQuery({ ...recommendationsQuery({ limit: 4 }, true), enabled: isCustomer });
+  const starters = assistantStarters(recommendations.data);
   const candidateId = chosenId !== undefined ? chosenId : (conversations.data?.[0]?.id ?? null);
   const conversation = useQuery({
     queryKey: keys.one(candidateId ?? ''),
@@ -95,6 +112,8 @@ export default function AssistantScreen() {
               id: reply.conversationId,
               status: 'OPEN',
               preview: reply.message.content.slice(0, 120),
+              hotel: null,
+              handledBy: null,
               createdAt: reply.message.createdAt,
               updatedAt: reply.reply.createdAt,
               messages: [reply.message, reply.reply],
@@ -108,8 +127,17 @@ export default function AssistantScreen() {
     mutationFn: ({ conversationId, proposalId }: { conversationId: string; proposalId: string }) => confirmProposal(conversationId, proposalId),
     onSuccess: (booking, { conversationId }) => {
       void queryClient.invalidateQueries({ queryKey: keys.one(conversationId) });
+      // QR chuyển khoản hiện ngay dưới đề xuất (ChatPayment), khách ở lại khung chat như bên web.
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      router.push({ pathname: '/booking/payment', params: { id: booking.id } });
+    },
+    onError: (e) => setError(chatErrorMessage(e)),
+  });
+
+  const cancel = useMutation({
+    mutationFn: ({ conversationId, proposalId }: { conversationId: string; proposalId: string }) => confirmCancellation(conversationId, proposalId),
+    onSuccess: (_booking, { conversationId }) => {
+      void queryClient.invalidateQueries({ queryKey: keys.one(conversationId) });
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
     },
     onError: (e) => setError(chatErrorMessage(e)),
   });
@@ -223,7 +251,7 @@ export default function AssistantScreen() {
               </Text>
             </View>
             <View className="w-full gap-2">
-              {STARTERS.map((text) => (
+              {starters.map((text) => (
                 <Pressable
                   key={text}
                   accessibilityRole="button"
@@ -239,14 +267,17 @@ export default function AssistantScreen() {
             </View>
           </View>
         )}
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <MessageRow
+            onReply={i === messages.length - 1 && !send.isPending ? sendText : undefined}
             key={m.id}
             message={m}
             dates={dates}
             now={now}
             confirmingId={confirm.isPending ? (confirm.variables?.proposalId ?? null) : null}
             onConfirm={(proposalId) => activeId && !confirm.isPending && confirm.mutate({ conversationId: activeId, proposalId })}
+            cancellingId={cancel.isPending ? (cancel.variables?.proposalId ?? null) : null}
+            onConfirmCancel={(proposalId) => activeId && !cancel.isPending && cancel.mutate({ conversationId: activeId, proposalId })}
           />
         ))}
         {pendingText && (
@@ -264,7 +295,7 @@ export default function AssistantScreen() {
           </Text>
         </Pressable>
       )}
-      <View className="mx-4 flex-row items-end gap-1.5 rounded-xl bg-surface-container-lowest p-1.5 shadow-floating" style={{ marginBottom: Math.max(insets.bottom, 12) + 84 }}>
+      <View className="mx-4 flex-row items-end gap-1.5 rounded-xl bg-surface-container-lowest p-1.5 shadow-floating" style={{ marginBottom: keyboardUp ? 8 : Math.max(insets.bottom, 12) + 84 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={voice.listening ? 'Dừng nghe' : 'Nói câu hỏi'}
@@ -282,7 +313,7 @@ export default function AssistantScreen() {
           placeholder={voice.listening ? 'Đang nghe, bạn nói đi...' : 'Nhắn cho trợ lý...'}
           placeholderTextColor={colors.outline}
           accessibilityLabel="Tin nhắn cho trợ lý"
-          className="max-h-28 flex-1 py-2.5 font-be-regular text-[15px] text-on-surface"
+          className="max-h-28 flex-1 py-2.5 font-be-regular text-[14px] text-on-surface"
         />
         <Pressable
           accessibilityRole="button"

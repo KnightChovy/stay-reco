@@ -340,8 +340,101 @@ describe('Marketing content and approval (e2e)', () => {
       });
     });
 
-    it('freezes the text once it is approved', async () => {
+    it('freezes the text while the owner is deciding on it', async () => {
       const h = await hotel();
+      const id = idOf(await generate(h.token, h.hotelId).expect(201));
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/submit`)
+        .set(auth(h.token))
+        .expect(200);
+
+      const edit = await t
+        .api()
+        .patch(`/api/v1/marketing-content/${id}`)
+        .set(auth(h.token))
+        .send({ body: 'Sửa khi đang chờ duyệt' });
+      expect(edit.status).toBe(409);
+      expect(edit.body.code).toBe('CONTENT_STATUS_CONFLICT');
+    });
+
+    it('sends an approved piece back for approval when it is edited, and tells the owner', async () => {
+      const h = await hotel();
+      const staff = await t.signInStaff(h.hotelId, 'staff@hotel.test', [
+        'MARKETING',
+      ]);
+      const id = idOf(await generate(staff.token, h.hotelId).expect(201));
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/submit`)
+        .set(auth(staff.token))
+        .expect(200);
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/approve`)
+        .set(auth(h.token))
+        .expect(200);
+
+      // An approved piece is still not deleted: it is the record of what the owner agreed to.
+      await t
+        .api()
+        .delete(`/api/v1/marketing-content/${id}`)
+        .set(auth(staff.token))
+        .expect(409);
+
+      const edit = await t
+        .api()
+        .patch(`/api/v1/marketing-content/${id}`)
+        .set(auth(staff.token))
+        .send({ body: 'Sửa một chữ sau khi duyệt.' })
+        .expect(200);
+      expect(edit.body.data).toMatchObject({
+        status: 'DRAFT',
+        body: 'Sửa một chữ sau khi duyệt.',
+      });
+      const log = await t.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'CONTENT_REOPENED' },
+      });
+      expect(JSON.parse(log.newValue!)).toMatchObject({
+        contentId: id,
+        hotelId: h.hotelId,
+        cancelledSchedules: 0,
+      });
+
+      // Edited back to a draft, it goes the whole way round again, and the owner is told why it is back.
+      expect(await t.prisma.notification.count()).toBe(0);
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/submit`)
+        .set(auth(staff.token))
+        .expect(200);
+      const notice = await t.prisma.notification.findFirstOrThrow();
+      expect(notice.userAccountId).toBe(h.id);
+      expect(notice.message).toContain('đã được sửa sau khi duyệt');
+      const approved = await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/approve`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(approved.body.data.status).toBe('APPROVED');
+    });
+
+    it('does not tell the owner about a piece that was never approved', async () => {
+      const h = await hotel();
+      const id = idOf(await generate(h.token, h.hotelId).expect(201));
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/submit`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(await t.prisma.notification.count()).toBe(0);
+    });
+
+    it('needs the MARKETING permission to edit an approved piece', async () => {
+      const h = await hotel();
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
       const id = idOf(await generate(h.token, h.hotelId).expect(201));
       for (const action of ['submit', 'approve']) {
         await t
@@ -350,20 +443,12 @@ describe('Marketing content and approval (e2e)', () => {
           .set(auth(h.token))
           .expect(200);
       }
-
-      const edit = await t
+      await t
         .api()
         .patch(`/api/v1/marketing-content/${id}`)
-        .set(auth(h.token))
-        .send({ body: 'Sửa sau khi duyệt' });
-      expect(edit.status).toBe(409);
-      expect(edit.body.code).toBe('CONTENT_STATUS_CONFLICT');
-
-      const remove = await t
-        .api()
-        .delete(`/api/v1/marketing-content/${id}`)
-        .set(auth(h.token));
-      expect(remove.status).toBe(409);
+        .set(auth(desk.token))
+        .send({ body: 'x' })
+        .expect(403);
     });
 
     it("keeps one hotel out of another's content", async () => {
@@ -569,6 +654,146 @@ describe('Marketing content and approval (e2e)', () => {
         'Bữa sáng ngon, nhân viên lễ tân rất chu đáo',
       );
       expect(review?.brief.length).toBeLessThanOrEqual(500);
+    });
+  });
+
+  describe('The StayReco blog', () => {
+    /** A draft the owner writes by hand (no model call), sent and approved. */
+    const approved = async (
+      h: { token: string; hotelId: string },
+      body: object,
+    ) => {
+      const created = await t
+        .api()
+        .post(`/api/v1/hotels/${h.hotelId}/marketing-content`)
+        .set(auth(h.token))
+        .send(body)
+        .expect(201);
+      const id = idOf(created);
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/submit`)
+        .set(auth(h.token))
+        .expect(200);
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${id}/approve`)
+        .set(auth(h.token))
+        .expect(200);
+      return id;
+    };
+
+    it('shows only approved articles put on the blog, by slug or id, with nothing of the workflow', async () => {
+      const h = await hotel();
+      const article = await approved(h, {
+        contentType: 'BLOG',
+        title: '48 giờ ở Hội An',
+        body: '## Ngày một\n\nDạo **phố cổ** buổi sáng, ghé [chùa Cầu](https://example.test) rồi ăn cao lầu. '.repeat(
+          30,
+        ),
+      });
+      const post = await approved(h, {
+        contentType: 'POST',
+        body: 'Cuối tuần ở Đà Nẵng',
+      });
+      // Approved but not on the blog yet: nothing public.
+      const before = await t.api().get('/api/v1/blog/posts').expect(200);
+      expect(before.body.data).toEqual([]);
+
+      const put = await t
+        .api()
+        .post(`/api/v1/marketing-content/${article}/publish-blog`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(put.body.data).toMatchObject({ status: 'PUBLISHED' });
+      const slug = put.body.data.slug as string;
+      expect(slug).toMatch(/^48-gio-o-hoi-an-[0-9a-f]{6}$/);
+      expect(put.body.data.blogPublishedAt).not.toBeNull();
+
+      // Twice, a POST, or something not approved: refused.
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${article}/publish-blog`)
+        .set(auth(h.token))
+        .expect(409);
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${post}/publish-blog`)
+        .set(auth(h.token))
+        .expect(409);
+      const draft = idOf(
+        await t
+          .api()
+          .post(`/api/v1/hotels/${h.hotelId}/marketing-content`)
+          .set(auth(h.token))
+          .send({ contentType: 'BLOG', title: 'Nháp', body: 'Chưa duyệt' })
+          .expect(201),
+      );
+      await t
+        .api()
+        .post(`/api/v1/marketing-content/${draft}/publish-blog`)
+        .set(auth(h.token))
+        .expect(409);
+
+      const list = await t.api().get('/api/v1/blog/posts').expect(200);
+      expect(list.body.data).toHaveLength(1);
+      expect(list.body.data[0]).toMatchObject({
+        id: article,
+        slug,
+        title: '48 giờ ở Hội An',
+        readingMinutes: 3,
+        hotel: { id: h.hotelId, name: 'An Nhiên Riverside', city: 'Đà Nẵng' },
+      });
+      // No markdown left in the excerpt, links kept as their words.
+      expect(list.body.data[0].excerpt).toMatch(
+        /^Ngày một Dạo phố cổ buổi sáng, ghé chùa Cầu/,
+      );
+      expect(list.body.data[0].excerpt.length).toBeLessThanOrEqual(201);
+      expect(list.body.meta).toMatchObject({
+        total: 1,
+        cities: [{ city: 'Đà Nẵng', count: 1 }],
+      });
+      for (const field of ['status', 'rejectedReason', 'hotelStaffId']) {
+        expect(list.body.data[0]).not.toHaveProperty(field);
+      }
+
+      const bySlug = await t
+        .api()
+        .get(`/api/v1/blog/posts/${slug}`)
+        .expect(200);
+      expect(bySlug.body.data).toMatchObject({
+        id: article,
+        authorName: null,
+        related: [],
+        hotel: { reviewCount: 0, rating: null, fromPricePerNight: 1000000 },
+      });
+      await t.api().get(`/api/v1/blog/posts/${article}`).expect(200);
+      const hidden = await t
+        .api()
+        .get(`/api/v1/blog/posts/${draft}`)
+        .expect(404);
+      expect(hidden.body.code).toBe('CONTENT_NOT_FOUND');
+
+      // Filters, and a hotel taken off sale hides its articles.
+      const elsewhere = await t
+        .api()
+        .get('/api/v1/blog/posts')
+        .query({ city: 'Hà Nội' })
+        .expect(200);
+      expect(elsewhere.body.data).toEqual([]);
+      const found = await t
+        .api()
+        .get('/api/v1/blog/posts')
+        .query({ search: 'cao lầu' })
+        .expect(200);
+      expect(found.body.data).toHaveLength(1);
+      await t.prisma.hotel.update({
+        where: { hotelId: h.hotelId },
+        data: { status: 'SUSPENDED' },
+      });
+      const gone = await t.api().get('/api/v1/blog/posts').expect(200);
+      expect(gone.body.data).toEqual([]);
+      await t.api().get(`/api/v1/blog/posts/${slug}`).expect(404);
     });
   });
 });

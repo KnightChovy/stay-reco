@@ -81,13 +81,46 @@ export const promotionListQuerySchema = listQuerySchema.omit({ sort: true }).ext
 export type PromotionListQuery = z.infer<typeof promotionListQuerySchema>;
 
 /** `POST /promotions/:id/vouchers`: hands personal codes to customers of a campaign. */
-export const issueVouchersSchema = z.strictObject({
-  customerIds: z.array(z.uuid()).min(1).max(100),
+/**
+ * `POST /promotions/:id/vouchers`: who gets a code. Either `customerIds` (chosen customers) or `audience: "PAST_GUESTS"`
+ * (everyone who completed a stay at the campaign's hotel, since `stayedSince` when given, and has no code of it yet);
+ * the server picks them, so the owner never needs a list of the hotel's guests.
+ */
+export const issueVouchersSchema = z
+  .strictObject({
+  customerIds: z.array(z.uuid()).min(1).max(100).optional(),
+  audience: z.enum(["PAST_GUESTS"]).optional(),
+  /** With `audience`: only guests whose stay ended on or after this day. */
+  stayedSince: dateSchema.optional(),
   /** Caps a percentage discount in dong; no cap when left out. */
   maxDiscount: moneySchema.optional(),
   expiresAt: dateSchema.optional(),
-});
+})
+  .refine((v) => (v.customerIds === undefined) !== (v.audience === undefined), {
+    message: "send either customerIds or audience",
+    path: ["customerIds"],
+  })
+  .refine((v) => v.stayedSince === undefined || v.audience !== undefined, {
+    message: "stayedSince goes with audience",
+    path: ["stayedSince"],
+  });
 export type IssueVouchersInput = z.infer<typeof issueVouchersSchema>;
+
+export const PUBLIC_PROMOTION_SORTS = ["ending_soon", "biggest", "newest"] as const;
+
+/**
+ * `GET /promotions` (public): the campaigns a stay gets by itself today. `city` keeps the hotels there (and the
+ * platform's own campaigns, which apply everywhere); `hotelId` the ones a stay at that hotel would get.
+ */
+export const publicPromotionListQuerySchema = listQuerySchema
+  .omit({ search: true, sort: true })
+  .extend({
+    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+    city: z.string().trim().min(1).max(100).optional(),
+    hotelId: z.uuid().optional(),
+    sort: z.enum(PUBLIC_PROMOTION_SORTS).default("ending_soon"),
+  });
+export type PublicPromotionListQuery = z.infer<typeof publicPromotionListQuerySchema>;
 
 /**
  * `POST /bookings/discount-quote`: what a stay would cost with the discounts applied, before the customer commits.

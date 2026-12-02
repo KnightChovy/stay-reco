@@ -77,7 +77,7 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
   const paidBooking = async (
     token: string,
     roomTypeId: string,
-    { from = 30, guestName = 'Nguyễn Văn A' } = {},
+    { from = 30, guestName = 'Nguyễn Văn A', contactPhone = '0905123456' } = {},
   ) => {
     const res = await t
       .api()
@@ -89,7 +89,7 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         checkOut: day(from + 2),
         guests: 1,
         guestName,
-        contactPhone: '0905123456',
+        contactPhone,
         expectedTotal: 2000000,
       })
       .expect(201);
@@ -192,6 +192,71 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         .set(auth(h.token))
         .expect(200);
       expect(ids(byCode.body)).toEqual([early.id]);
+    });
+
+    it("finds a booking by the guest's phone, typed any way, in this hotel only", async () => {
+      const h = await hotel();
+      const other = await hotel('other@hotel.test');
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      await t.prisma.userAccount.update({
+        where: { userAccountId: me.id },
+        data: { phone: '+84 977 888 999' },
+      });
+      const spaced = await paidBooking(me.token, h.roomTypeId, {
+        from: 20,
+        contactPhone: '0905 123 456',
+      });
+      const international = await paidBooking(me.token, h.roomTypeId, {
+        from: 30,
+        contactPhone: '+84-933-111-222',
+      });
+      // The same number at another hotel never shows in this hotel's search.
+      const elsewhere = await paidBooking(me.token, other.roomTypeId, {
+        from: 20,
+        contactPhone: '0905123456',
+      });
+      const find = async (hotelId: string, token: string, search: string) =>
+        (
+          (
+            await t
+              .api()
+              .get(
+                `/api/v1/hotels/${hotelId}/bookings?search=${encodeURIComponent(search)}`,
+              )
+              .set(auth(token))
+              .expect(200)
+          ).body as { data: { id: string }[] }
+        ).data.map((b) => b.id);
+
+      // Spaces, dashes, +84 and the trunk 0 do not matter; the last 4 digits are enough.
+      for (const search of [
+        '0905123456',
+        '+84 905 123 456',
+        '84905123456',
+        '3456',
+      ]) {
+        expect(await find(h.hotelId, h.token, search)).toEqual([spaced.id]);
+      }
+      expect(await find(h.hotelId, h.token, '0933.111.222')).toEqual([
+        international.id,
+      ]);
+      // The customer's account phone finds every booking they made here.
+      expect(await find(h.hotelId, h.token, '0977888999')).toEqual([
+        spaced.id,
+        international.id,
+      ]);
+      expect(await find(other.hotelId, other.token, '0905123456')).toEqual([
+        elsewhere.id,
+      ]);
+      expect(await find(h.hotelId, h.token, '0999999999')).toEqual([]);
+
+      // Staff at the desk search the same way.
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      expect(await find(h.hotelId, desk.token, '0905 123 456')).toEqual([
+        spaced.id,
+      ]);
     });
 
     it('is for the owner and staff with BOOKING, REFUND or FRONT_DESK', async () => {
@@ -340,20 +405,24 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
       });
     });
 
-    it('rejects with a reason the customer sees, and allows a new request', async () => {
+    it('rejects with a BR-20 reason the customer sees, and allows a new request', async () => {
       const h = await hotel();
       const me = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await paidBooking(me.token, h.roomTypeId);
       await cancel(me.token, booking.id);
 
       const res = await post(h.token, `${booking.id}/reject-refund`, {
-        reason: 'Duplicate request',
+        code: 'DUPLICATE',
+        note: 'Same request as last week',
       }).expect(200);
       expect(res.body.data).toMatchObject({
         status: 'CONFIRMED',
         paymentStatus: 'PAID',
         refund: null,
-        refundRejection: { reason: 'Duplicate request' },
+        refundRejection: {
+          reason:
+            'Đơn đã được hoàn hoặc yêu cầu bị trùng: Same request as last week',
+        },
       });
       expect(events(res.body)).toEqual([
         'CREATED',
@@ -372,8 +441,17 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         paymentStatus: 'REFUND_PENDING',
         refundRejection: null,
       });
+      // Only a BR-20 reason, with its details: "I do not want to" is not one.
       await post(h.token, `${booking.id}/reject-refund`, {
-        reason: '',
+        reason: 'Không thích',
+      }).expect(400);
+      await post(h.token, `${booking.id}/reject-refund`, {
+        code: 'CHANGED_MIND',
+        note: 'Không muốn hoàn tiền',
+      }).expect(400);
+      await post(h.token, `${booking.id}/reject-refund`, {
+        code: 'FRAUD_SUSPECTED',
+        note: 'short',
       }).expect(400);
     });
 
@@ -390,7 +468,8 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
       });
 
       const rejected = await post(h.token, `${first.id}/reject-refund`, {
-        reason: 'Fraud',
+        code: 'FRAUD_SUSPECTED',
+        note: 'Card reported stolen by the bank',
       }).expect(403);
       expect(rejected.body.code).toBe('PARTNER_SUSPENDED');
       await post(h.token, `${second.id}/approve-refund`).expect(200);
@@ -413,7 +492,10 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
 
       const results = await Promise.all([
         post(h.token, `${booking.id}/approve-refund`),
-        post(h.token, `${booking.id}/reject-refund`, { reason: 'Fraud' }),
+        post(h.token, `${booking.id}/reject-refund`, {
+          code: 'FRAUD_SUSPECTED',
+          note: 'Card reported stolen by the bank',
+        }),
       ]);
       expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
       expect(

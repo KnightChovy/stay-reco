@@ -87,6 +87,20 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 404,
     description: "Session doesn't exist",
   },
+  AUTH_SOCIAL_TOKEN_INVALID: {
+    status: 401,
+    description:
+      'Google or Apple token not signed by the provider, expired, for another app, or without a verified email',
+  },
+  AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED: {
+    status: 409,
+    description:
+      'The email belongs to a hotel, staff, manager or admin account; it signs in with its password',
+  },
+  AUTH_SOCIAL_DISABLED: {
+    status: 503,
+    description: 'Google or Apple sign-in is not configured on this server',
+  },
 
   HOTEL_NOT_FOUND: {
     status: 404,
@@ -207,9 +221,32 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: 'The booking is already checked in (BR-09)',
   },
+  CANCELLATION_QUOTE_CHANGED: {
+    status: 409,
+    description:
+      'Cancelling now no longer refunds what the customer was shown (the free period ended in between); `details[0].message` is the refund now. Nothing changed: show the new quote and ask again.',
+  },
   REFUND_STATUS_CONFLICT: {
     status: 409,
     description: 'The refund is not pending',
+  },
+  DISPUTE_NOT_ALLOWED: {
+    status: 409,
+    description:
+      'The booking cannot be disputed now: wrong status, not paid, a refund still waiting, before the check-in date without a refused refund, or more than 7 days after the check-out date',
+  },
+  DISPUTE_EXISTS: {
+    status: 409,
+    description: 'The booking already has a dispute (one per booking)',
+  },
+  DISPUTE_NOT_FOUND: {
+    status: 404,
+    description: 'No such dispute, or the booking has none',
+  },
+  DISPUTE_STATUS_CONFLICT: {
+    status: 409,
+    description:
+      'The dispute is already decided, or the hotel has already answered it',
   },
   VOUCHER_INVALID: {
     status: 400,
@@ -310,6 +347,10 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     description:
       'Onboarding was already completed; the picks are changed with PUT /me/preferences',
   },
+  ONBOARDING_REQUIRED: {
+    status: 403,
+    description: 'Onboarding cannot be skipped: a new customer answers it',
+  },
   LOYALTY_PROGRAM_NOT_FOUND: {
     status: 404,
     description: 'No loyalty programme is running, so points cannot be used',
@@ -341,10 +382,40 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 403,
     description: 'The model declined to write what was asked for',
   },
+  AI_LIMIT_REACHED: {
+    status: 429,
+    description:
+      "The admin's limit on assistant messages per day was reached; it resets at midnight (Vietnam)",
+  },
+  AI_BLOCKED_CONTENT: {
+    status: 400,
+    description: 'The message holds a word the admin blocked for the assistant',
+  },
+  KNOWLEDGE_ARTICLE_NOT_FOUND: {
+    status: 404,
+    description: 'No knowledge article (or category) with this id',
+  },
+  ALERT_NOT_FOUND: {
+    status: 404,
+    description: 'No alert with this id at a hotel you can see',
+  },
+  ALERT_STATUS_CONFLICT: {
+    status: 409,
+    description: 'The alert was taken by someone else, or is already closed',
+  },
   CONVERSATION_NOT_FOUND: {
     status: 404,
     description:
       "The conversation doesn't exist or belongs to another customer",
+  },
+  CONVERSATION_STATUS_CONFLICT: {
+    status: 409,
+    description:
+      'The conversation is not in the state the action needs: already handed to staff, closed, taken by someone else, or not taken by the caller',
+  },
+  MESSAGE_NOT_FOUND: {
+    status: 404,
+    description: 'No answer of the assistant with this id in the conversation',
   },
   BOOKING_PROPOSAL_NOT_FOUND: {
     status: 404,

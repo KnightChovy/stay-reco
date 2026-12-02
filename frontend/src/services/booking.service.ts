@@ -52,9 +52,14 @@ export async function cancelBooking(bookingId: string, input: CancelBookingInput
   return data.data;
 }
 
-/** Development only: confirms a PENDING booking without a bank transfer (`PAYMENT_SIMULATOR=true`). */
-export async function simulatePayment(bookingId: string) {
-  const { data } = await api.post<APIResponse<Booking>>(`/dev/bookings/${bookingId}/simulate-payment`);
+/**
+ * Development only: confirms a PENDING booking without a bank transfer (`PAYMENT_SIMULATOR=true`); `amount` below the
+ * total simulates a wallet top-up instead (W4).
+ */
+export async function simulatePayment(bookingId: string, amount?: number) {
+  const { data } = await api.post<APIResponse<Booking>>(`/dev/bookings/${bookingId}/simulate-payment`, undefined, {
+    params: amount === undefined ? undefined : { amount },
+  });
   return data.data;
 }
 

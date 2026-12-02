@@ -6,6 +6,17 @@ const booleanString = z
   .default('false')
   .transform((v) => v === 'true');
 
+/** "a, b,c" → ["a", "b", "c"]; empty or missing → []. */
+const commaList = z
+  .string()
+  .default('')
+  .transform((v) =>
+    v
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  );
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -27,6 +38,16 @@ const envSchema = z
     /** Signs the e-voucher QR tokens (`GET /bookings/:id/voucher`). Changing it invalidates the vouchers already shown. */
     VOUCHER_SIGNING_SECRET: z.string().min(32),
     JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    /**
+     * OAuth client ids whose Google ID tokens `POST /auth/google` accepts (the `aud` claim), comma-separated: the iOS,
+     * Android and web clients of the Google Cloud project. Empty: the endpoint answers 503 AUTH_SOCIAL_DISABLED.
+     */
+    GOOGLE_CLIENT_IDS: commaList,
+    /**
+     * Audiences of Sign in with Apple identity tokens `POST /auth/apple` accepts, comma-separated: the iOS bundle id
+     * (and a Services ID for the web, if one is added). Empty: the endpoint answers 503 AUTH_SOCIAL_DISABLED.
+     */
+    APPLE_CLIENT_IDS: commaList,
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
     /** Email verification code mailed after registration. */
     EMAIL_OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
@@ -90,15 +111,36 @@ const envSchema = z
      * route: a redirect carries no Authorization header, so that page posts the code back inside the owner's session.
      */
     META_OAUTH_REDIRECT_URI: z.string().url().optional(),
+    /**
+     * Ask Facebook for the Instagram scopes too. Only an app with the Instagram use case added may: without it the
+     * login dialog stops on "Invalid Scopes: instagram_basic, instagram_content_publish". Off: Facebook pages only.
+     */
+    META_INSTAGRAM: booleanString,
+    /**
+     * Python of the recommender (`recommender/`), e.g. the conda env's python.exe. Set, a customer who finishes
+     * onboarding or changes preferences gets the model's own list in seconds (`train.py --customer`); empty, they keep
+     * the list ranked from their preferences until the nightly run.
+     */
+    RECOMMENDER_PYTHON: z.string().optional(),
+    /**
+     * Access token of the Expo account, only needed when "enhanced push security" is turned on for the project in
+     * Expo. Empty: pushes are sent without it, which Expo accepts by default.
+     */
+    EXPO_ACCESS_TOKEN: z.string().optional(),
+    /** `train.py` of the recommender; defaults to ../recommender/train.py from where the API runs. */
+    RECOMMENDER_SCRIPT: z.string().optional(),
     /** Spend cap per hotel per calendar month, in US dollars (phase 5 Definition of Done). */
     AI_MONTHLY_BUDGET_USD: z.preprocess(
       (v) => (v === '' ? undefined : v),
       z.coerce.number().positive().default(5),
     ),
-    /** Spend cap of the assistant chat per customer per calendar month, in US dollars. */
+    /**
+     * Spend cap of the assistant chat per customer per calendar month, in US dollars. Unset (the default) means no cap,
+     * for demos; set it (e.g. 0.5, about 70 messages) once real customers use the chat.
+     */
     AI_ASSISTANT_MONTHLY_BUDGET_USD: z.preprocess(
       (v) => (v === '' ? undefined : v),
-      z.coerce.number().positive().default(0.5),
+      z.coerce.number().positive().optional(),
     ),
     /** SMTP for real emails. Leave SMTP_HOST empty to print emails to the console instead (dev, tests). */
     SMTP_HOST: z.string().optional(),

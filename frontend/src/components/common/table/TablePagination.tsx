@@ -1,4 +1,5 @@
 import Pagination from '@/components/common/pagination/Pagination';
+import i18n from '@/i18n';
 
 
 type TablePaginationProps = {
@@ -17,8 +18,8 @@ export function TablePagination({ page, pageSize, total, onPageChange }: TablePa
   return (
     <div className="flex flex-col gap-3 border-t bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-xs text-muted-foreground">
-        Hiển thị <strong className="text-foreground">{start}–{end}</strong> trong tổng số{' '}
-        <strong className="text-foreground">{total}</strong> bản ghi
+        {i18n.t('common:table.showing')} <strong className="text-foreground">{start}–{end}</strong> {i18n.t('common:table.ofTotal')}{' '}
+        <strong className="text-foreground">{total}</strong> {i18n.t('common:table.records')}
       </p>
       <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={onPageChange} className="w-auto" />
     </div>

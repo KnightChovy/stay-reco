@@ -49,7 +49,7 @@ export class HotelBookingsController {
   @ApiOperation({
     summary: "List the hotel's bookings",
     description:
-      'Read-only (UC57). `status` and `paymentStatus` may be repeated; `?paymentStatus=REFUND_PENDING` is the refund queue, `?changeRequest=PENDING` the confirmed bookings with a change request waiting. `search` matches the booking code or the guest name. `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.',
+      'Read-only (UC57). `status` and `paymentStatus` may be repeated; `?paymentStatus=REFUND_PENDING` is the refund queue, `?changeRequest=PENDING` the confirmed bookings with a change request waiting. `search` matches the booking code, the guest name or a phone number: the contact phone of the booking or the account phone of the customer, compared on digits from 4 digits (`0905 123 456`, `+84905123456` and `3456` all find `0905123456`). `sort`: `check-in-asc` (default), `check-in-desc`, `created-desc`.',
   })
   @HotelAccessRequired('member')
   @ApiAccess(

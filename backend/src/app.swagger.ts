@@ -27,6 +27,10 @@ const TAGS: [name: string, description: string][] = [
     'Bookings with a 15-minute hold, payment details and the booking page. Guide: docs/api/customer.md#bookings',
   ],
   [
+    'disputes',
+    'Booking disputes: the customer reports a hotel fault, the hotel answers, a platform manager decides and may refund from the hotel wallet. Guide: docs/api/manager.md#disputes, rules: docs/money-rules.md (7.4)',
+  ],
+  [
     'front-desk',
     'Booking lookup, room assignment and check-in by the front desk. Guide: docs/api/staff.md#front-desk-phase-3',
   ],
@@ -87,6 +91,10 @@ const TAGS: [name: string, description: string][] = [
     'The customer chat assistant: searches, recommends and proposes bookings the customer confirms with one click. Guide: docs/api/assistant.md',
   ],
   [
+    'alerts',
+    'Unusual bookings, repeated unpaid holds, low reviews and negative wallets raised by the detection job (SRS 3.8.4-3.8.5), taken and closed with a note by staff. Guide: docs/api/partner.md#alerts',
+  ],
+  [
     'onboarding',
     "First-login preferences (destinations, hotels, views, styles, budget) saved as the customer's preferences, and the platform's welcome voucher for finishing. Guide: docs/api/onboarding.md, rules: docs/money-rules.md",
   ],
@@ -109,6 +117,10 @@ const TAGS: [name: string, description: string][] = [
   [
     'marketing',
     'AI marketing: the brand voice, drafts the owner approves, the picture, connecting a page, the posting calendar and how a post did. Guide: docs/api/marketing.md, Facebook setup: docs/social-setup.md',
+  ],
+  [
+    'blog',
+    'The public StayReco blog: BLOG articles hotels wrote, their owner approved and they put on the blog (`POST /marketing-content/:id/publish-blog`).',
   ],
 ];
 

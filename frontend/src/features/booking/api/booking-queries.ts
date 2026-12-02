@@ -86,7 +86,8 @@ export function useCancellationQuote(bookingId: string | undefined, enabled = tr
 export function useSimulatePayment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (bookingId: string) => bookingService.simulatePayment(bookingId),
+    mutationFn: ({ bookingId, amount }: { bookingId: string; amount?: number }) =>
+      bookingService.simulatePayment(bookingId, amount),
     onSuccess: (booking) => {
       queryClient.setQueryData(bookingKeys.detail(booking.id), booking);
       void queryClient.invalidateQueries({ queryKey: [...bookingKeys.all, "my-trips"] });

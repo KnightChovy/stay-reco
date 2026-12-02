@@ -37,6 +37,12 @@ export const ErrorCode = {
   AUTH_REFRESH_TOKEN_INVALID: 'AUTH_REFRESH_TOKEN_INVALID',
   AUTH_INVITATION_ACCEPTED: 'AUTH_INVITATION_ACCEPTED',
   AUTH_SESSION_NOT_FOUND: 'AUTH_SESSION_NOT_FOUND',
+  /** Google or Apple sign-in: the token is not signed by the provider, is expired, is for another app or has no verified email. */
+  AUTH_SOCIAL_TOKEN_INVALID: 'AUTH_SOCIAL_TOKEN_INVALID',
+  /** Google or Apple sign-in with the email of a hotel, staff, manager or admin account: those sign in with their password. */
+  AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED: 'AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED',
+  /** Google or Apple sign-in is not set up on this server (no client id configured). */
+  AUTH_SOCIAL_DISABLED: 'AUTH_SOCIAL_DISABLED',
 
   // Hotel (resources the caller cannot access are reported as not found, so existence is not revealed)
   /** Hotel does not exist or does not belong to the caller (the two cases are not distinguished). */
@@ -96,10 +102,20 @@ export const ErrorCode = {
   BOOKING_STATUS_CONFLICT: 'BOOKING_STATUS_CONFLICT',
   /** Cancelling after check-in (BR-09). */
   CANCELLATION_NOT_ALLOWED: 'CANCELLATION_NOT_ALLOWED',
+  /** The refund the customer was shown is no longer what cancelling now gives back (e.g. the free period ended). */
+  CANCELLATION_QUOTE_CHANGED: 'CANCELLATION_QUOTE_CHANGED',
   /** Add-on does not exist, belongs to another hotel, is off sale or (for a customer) not prebookable. */
   ADD_ON_NOT_FOUND: 'ADD_ON_NOT_FOUND',
   /** Deciding a refund that is not pending. */
   REFUND_STATUS_CONFLICT: 'REFUND_STATUS_CONFLICT',
+  /** The booking cannot be disputed now: wrong status, nothing paid, a refund still waiting, or the window closed. */
+  DISPUTE_NOT_ALLOWED: 'DISPUTE_NOT_ALLOWED',
+  /** The booking already has a dispute (one per booking). */
+  DISPUTE_EXISTS: 'DISPUTE_EXISTS',
+  /** No dispute with that id, or none on that booking. */
+  DISPUTE_NOT_FOUND: 'DISPUTE_NOT_FOUND',
+  /** The dispute was decided already, or the hotel has answered it already. */
+  DISPUTE_STATUS_CONFLICT: 'DISPUTE_STATUS_CONFLICT',
 
   // Front desk and change requests
   /** The voucher QR token was edited or is not a StayReco voucher (MSG20). */
@@ -160,6 +176,8 @@ export const ErrorCode = {
   // First-login preferences and the welcome voucher
   /** Onboarding was already completed; change the picks with PUT /me/preferences instead. */
   ONBOARDING_ALREADY_COMPLETED: 'ONBOARDING_ALREADY_COMPLETED',
+  /** Onboarding cannot be skipped: a new customer must answer it (decided 2026-11-26). */
+  ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
 
   // Loyalty (BR-11)
   /** No loyalty programme is running, so points cannot be earned or spent. */
@@ -214,10 +232,27 @@ export const ErrorCode = {
   AI_BUDGET_EXCEEDED: 'AI_BUDGET_EXCEEDED',
   /** The model declined to write what was asked for. */
   AI_REFUSED: 'AI_REFUSED',
+  /** The admin's limit on AI use was reached (messages per day); it resets with the next period (MSG24). */
+  AI_LIMIT_REACHED: 'AI_LIMIT_REACHED',
+  /** The message holds a word the admin blocked for the assistant. */
+  AI_BLOCKED_CONTENT: 'AI_BLOCKED_CONTENT',
+  /** No knowledge article with this id. */
+  KNOWLEDGE_ARTICLE_NOT_FOUND: 'KNOWLEDGE_ARTICLE_NOT_FOUND',
 
   // Assistant (phase 5)
   /** The conversation doesn't exist, or belongs to another customer. */
   CONVERSATION_NOT_FOUND: 'CONVERSATION_NOT_FOUND',
+  /**
+   * The conversation is not in the state the action needs: already handed over, closed, taken by someone else, or
+   * not taken by the caller.
+   */
+  CONVERSATION_STATUS_CONFLICT: 'CONVERSATION_STATUS_CONFLICT',
+  /** No answer of the assistant with this id in the conversation. */
+  MESSAGE_NOT_FOUND: 'MESSAGE_NOT_FOUND',
+  /** No alert with this id at a hotel the caller can see. */
+  ALERT_NOT_FOUND: 'ALERT_NOT_FOUND',
+  /** Taking an alert someone took, or closing one already closed. */
+  ALERT_STATUS_CONFLICT: 'ALERT_STATUS_CONFLICT',
   /** No booking proposal with this id in the conversation. */
   BOOKING_PROPOSAL_NOT_FOUND: 'BOOKING_PROPOSAL_NOT_FOUND',
   /** The proposal was already confirmed, or has expired; ask the assistant for a new one. */

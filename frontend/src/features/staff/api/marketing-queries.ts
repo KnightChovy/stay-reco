@@ -186,6 +186,14 @@ export function useSubmitContent() {
   });
 }
 
+export function usePublishToBlog() {
+  const changed = useContentChanged();
+  return useMutation({
+    mutationFn: (contentId: string) => marketingService.publishToBlog(contentId),
+    onSuccess: changed,
+  });
+}
+
 export function useDeleteContent() {
   const queryClient = useQueryClient();
   return useMutation({

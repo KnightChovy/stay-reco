@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImageUp, Loader2, ScanLine } from "lucide-react";
 import jsQR from "jsqr";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,12 +28,12 @@ function decode(source: CanvasImageSource, width: number, height: number, canvas
 
 function cameraErrorMessage(error: unknown) {
   const name = error instanceof DOMException ? error.name : "";
-  if (name === "NotAllowedError") return "Trình duyệt chưa được cấp quyền dùng camera. Hãy cho phép rồi thử lại.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "Không tìm thấy camera trên thiết bị này.";
+  if (name === "NotAllowedError") return i18n.t("staffOps:qr.notAllowed");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return i18n.t("staffOps:qr.notFound");
   if (typeof navigator !== "undefined" && !navigator.mediaDevices) {
-    return "Camera chỉ dùng được trên HTTPS hoặc localhost.";
+    return i18n.t("staffOps:qr.insecure");
   }
-  return "Không mở được camera. Bạn có thể chọn ảnh chụp mã QR thay thế.";
+  return i18n.t("staffOps:qr.failed");
 }
 
 /** Reads the voucher QR with the device camera (or a photo of it) and hands back the token it contains. */
@@ -44,14 +46,15 @@ export function QrScannerDialog({
   onOpenChange: (open: boolean) => void;
   onResult: (token: string) => void;
 }) {
+  const { t } = useTranslation("staffOps");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ScanLine className="size-5 text-[#934a33]" /> Quét mã QR voucher
+            <ScanLine className="size-5 text-[#934a33]" /> {t("qr.title")}
           </DialogTitle>
-          <DialogDescription>Đưa mã QR trên voucher của khách vào khung hình.</DialogDescription>
+          <DialogDescription>{t("qr.description")}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so closing the dialog stops the camera. */}
         {open && (
@@ -68,6 +71,7 @@ export function QrScannerDialog({
 }
 
 function Scanner({ onResult }: { onResult: (token: string) => void }) {
+  const { t } = useTranslation("staffOps");
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -136,9 +140,9 @@ function Scanner({ onResult }: { onResult: (token: string) => void }) {
       const token = decode(bitmap, bitmap.width, bitmap.height, canvasRef.current);
       bitmap.close();
       if (token) onResult(token);
-      else setFileError("Không tìm thấy mã QR trong ảnh. Hãy chụp rõ và thẳng hơn.");
+      else setFileError(t("qr.notInImage"));
     } catch {
-      setFileError("Không đọc được ảnh này.");
+      setFileError(t("qr.unreadable"));
     }
   };
 
@@ -151,7 +155,7 @@ function Scanner({ onResult }: { onResult: (token: string) => void }) {
         )}
         {state === "starting" && (
           <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-white/80">
-            <Loader2 className="size-4 animate-spin" /> Đang mở camera…
+            <Loader2 className="size-4 animate-spin" /> {t("qr.opening")}
           </div>
         )}
         {state === "error" && (
@@ -174,7 +178,7 @@ function Scanner({ onResult }: { onResult: (token: string) => void }) {
         }}
       />
       <Button variant="outline" className="w-full gap-1.5 text-xs" onClick={() => fileRef.current?.click()}>
-        <ImageUp className="size-4" /> Chọn ảnh có mã QR
+        <ImageUp className="size-4" /> {t("qr.pickImage")}
       </Button>
       {fileError && (
         <p className="text-xs text-red-600" role="alert">

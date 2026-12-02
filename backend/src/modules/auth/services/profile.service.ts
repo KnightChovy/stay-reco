@@ -8,6 +8,7 @@ import { fromCalendarDate } from '../../../common/http/calendar-date';
 import { UserRole } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../../audit/audit.service';
+import { ModelRefreshService } from '../../recommendations/model-refresh.service';
 import { StorageService } from '../../storage/storage.service';
 import { type AccountResponse, AuthService } from './auth.service';
 
@@ -40,6 +41,7 @@ export class ProfileService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly auth: AuthService,
+    private readonly model: ModelRefreshService,
   ) {}
 
   /** A partner's phone is also its contact phone, so both change together and it cannot be cleared. */
@@ -90,6 +92,11 @@ export class ProfileService {
     await this.audit.log(AuditAction.PROFILE_UPDATED, user.accountId, meta, {
       fields: Object.keys(input),
     });
+    // Age, gender and nationality are the customer's group, which carries the list of a customer with no stays and
+    // no preferences: the model's own list again in seconds, as after saving preferences.
+    if (user.role === UserRole.CUSTOMER && hasValue(customer)) {
+      this.model.refresh(user.accountId);
+    }
     return this.auth.me(user.accountId);
   }
 

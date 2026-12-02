@@ -62,6 +62,10 @@ export const MODEL_PRICES: Record<string, PriceSchedule> = {
   'gemini-3.1-flash-image': {
     price: { input: 0.5, output: 60, cacheRead: 0.05 },
   },
+  /** Vectors for the knowledge index (3.4.5): input only. */
+  'gemini-embedding-001': {
+    price: { input: 0.15, output: 0, cacheRead: 0 },
+  },
 };
 
 /**

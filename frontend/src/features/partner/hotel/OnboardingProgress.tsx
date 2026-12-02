@@ -30,14 +30,14 @@ export function useOnboardingSteps(hotel: Hotel): OnboardingStep[] {
       label: "Chính sách",
       short: "chính sách",
       done: Object.keys(hotel.policies).length > 0,
-      href: "/partner/hotel?tab=policies",
+      href: "/partner/hotel?tab=policies&section=policy-rules",
     },
     { label: "Hình ảnh", short: "hình ảnh", done: hotel.images.length > 0, href: "/partner/hotel?tab=images" },
     {
       label: "Cấu hình phòng",
       short: "cấu hình phòng",
       done: !!hotel.roomConfig,
-      href: "/partner/hotel?tab=room-config",
+      href: "/partner/rooms?focus=room-config",
     },
     { label: "Loại phòng & phòng", short: "loại phòng & phòng", done: roomCount > 0, href: "/partner/rooms" },
     {

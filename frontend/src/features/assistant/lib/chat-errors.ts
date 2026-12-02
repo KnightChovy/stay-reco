@@ -1,4 +1,5 @@
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
+import i18n from "@/i18n";
 
 /**
  * The assistant's errors in the words a customer needs; the shared messages for these codes are written for the
@@ -7,26 +8,32 @@ import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 export function chatErrorMessage(error: unknown): string {
   switch (getApiErrorCode(error)) {
     case "AI_UNAVAILABLE":
-      return "Trợ lý AI đang tạm nghỉ. Bạn vẫn có thể tìm và đặt phòng như bình thường.";
+      return i18n.t("assistant:errors.aiUnavailable");
     case "AI_BUDGET_EXCEEDED":
-      return "Bạn đã dùng hết lượt trò chuyện với trợ lý trong tháng này. Lượt mới có vào đầu tháng sau.";
+      return i18n.t("assistant:errors.budgetExceeded");
     case "AI_REFUSED":
-      return "Trợ lý không trả lời được câu này. Bạn thử hỏi theo cách khác nhé.";
+      return i18n.t("assistant:errors.refused");
     case "CONVERSATION_NOT_FOUND":
-      return "Không tìm thấy cuộc trò chuyện này. Hãy bắt đầu cuộc trò chuyện mới.";
+      return i18n.t("assistant:errors.conversationNotFound");
     case "BOOKING_PROPOSAL_INVALID":
-      return "Đề xuất này đã được đặt hoặc đã hết hạn (30 phút). Nhắn trợ lý báo giá lại nhé.";
+      return i18n.t("assistant:errors.proposalInvalid");
     case "BOOKING_PROPOSAL_NOT_FOUND":
-      return "Không tìm thấy đề xuất đặt phòng này.";
+      return i18n.t("assistant:errors.proposalNotFound");
     case "BOOKING_PRICE_CHANGED":
-      return "Giá phòng vừa thay đổi. Nhắn trợ lý báo giá lại để xem giá mới.";
+      return i18n.t("assistant:errors.priceChanged");
+    case "CONVERSATION_STATUS_CONFLICT":
+      return i18n.t("assistant:errors.statusConflict");
+    case "VALIDATION_ERROR":
+      if (/hotelId/.test(JSON.stringify((error as { response?: { data?: unknown } })?.response?.data ?? "")))
+        return i18n.t("assistant:errors.needHotel");
+      return getApiErrorMessage(error, i18n.t("assistant:errors.invalid"));
     case "ROOM_SOLD_OUT":
-      return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
+      return i18n.t("assistant:errors.soldOut");
     default:
       if (error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "ECONNABORTED") {
-        return "Trợ lý trả lời quá lâu. Tin nhắn chưa được lưu, bạn gửi lại nhé.";
+        return i18n.t("assistant:errors.timeout");
       }
-      return getApiErrorMessage(error, "Không gửi được tin nhắn. Tin nhắn chưa được lưu, bạn gửi lại nhé.");
+      return getApiErrorMessage(error, i18n.t("assistant:errors.sendFailed"));
   }
 }
 

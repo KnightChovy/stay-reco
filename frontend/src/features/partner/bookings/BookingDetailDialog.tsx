@@ -1,18 +1,39 @@
 "use client";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 import { useState, type ReactNode } from "react";
 import { Check, LogOut, X } from "lucide-react";
-import { BOOKING_LIMITS, rejectChangeSchema, rejectRefundSchema, type Booking } from "@stayreco/shared";
+import {
+  BOOKING_LIMITS,
+  DISPUTE_LIMITS,
+  rejectChangeSchema,
+  rejectRefundSchema,
+  type Booking,
+  type RefundRejectReason,
+} from "@stayreco/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  DisputeSummary,
+  EvidenceHints,
+  EvidencePicker,
+  disputeKeys,
+  useBookingDispute,
+  type PickedFile,
+} from "@/features/disputes";
+import * as disputesService from "@/services/disputes.service";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
+import { BookingTimeline } from "@/features/booking/components/BookingTimeline";
+import { FrontDeskAddOns } from "@/features/booking/components/FrontDeskAddOns";
 import { validateWith } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
 import { partnerKeys, useBooking, useCheckOutQuote, usePartnerMutation } from "../api/partner-queries";
 import { ConfirmDialog, ErrorPanel, FormField, StatusBadge, usePartnerHotel } from "../components";
+import { CheckInPanel, frontDeskQueries } from "./CheckInPanel";
 import {
-  bookingEventLabels,
   bookingStatusLabels,
   formatDate,
   formatDateTime,
@@ -20,11 +41,21 @@ import {
   paymentStatusLabels,
 } from "../lib/labels";
 
-/** Rejecting is only allowed for the BR-20 reasons; these fill the text box, which the partner can still edit. */
-const rejectReasons = [
-  "Booking đã được hoàn tiền hoặc yêu cầu bị trùng.",
-  "Trạng thái booking không còn cho phép hoàn tiền.",
-  "Nghi ngờ gian lận (đã có bằng chứng).",
+/**
+ * Rejecting is only allowed for the BR-20 reasons (money-rules §7.3); the details go to the customer with it. A
+ * customer refused without one can take it to StayReco ("Báo sự cố").
+ */
+const rejectReasons: { code: RefundRejectReason; label: string; placeholder: string }[] = [
+  {
+    code: "DUPLICATE",
+    label: "Đơn đã được hoàn hoặc yêu cầu bị trùng",
+    placeholder: "Ví dụ: Đã hoàn ngày 12/11 qua yêu cầu trước đó.",
+  },
+  {
+    code: "FRAUD_SUSPECTED",
+    label: "Nghi ngờ gian lận (có bằng chứng)",
+    placeholder: "Ghi rõ bằng chứng: ví dụ ngân hàng báo thẻ bị đánh cắp.",
+  },
 ];
 
 export function BookingDetailDialog({
@@ -45,7 +76,7 @@ export function BookingDetailDialog({
         <DialogHeader>
           <DialogTitle>Booking {booking?.code ?? ""}</DialogTitle>
           <DialogDescription>
-            {booking ? `${booking.roomType.name} · ${booking.rooms} phòng · ${booking.guests} khách` : "Đang tải..."}
+            {booking ? `${bookingRoomsLabel(booking.items)} · ${booking.guests} khách` : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
         {bookingQuery.isLoading ? (
@@ -76,6 +107,7 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
   const { canEdit, isSuspended, hotel } = usePartnerHotel();
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [reasonCode, setReasonCode] = useState<RefundRejectReason | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string>();
   const status = bookingStatusLabels[booking.status];
@@ -94,20 +126,27 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
     successMessage: (result) => `Đã duyệt hoàn ${formatMoney(result.refund?.amount)} cho booking ${result.code}.`,
     onSuccess: onDecided,
   });
-  const reject = usePartnerMutation((text: string) => partnerService.rejectRefund(booking.id, text), {
+  const reject = usePartnerMutation(
+    (input: { code: RefundRejectReason; note: string }) => partnerService.rejectRefund(booking.id, input),
+    {
     invalidate,
-    successMessage: (result) => `Đã từ chối hoàn tiền booking ${result.code}. Khách nhận được lý do qua email.`,
-    onSuccess: onDecided,
-  });
+      successMessage: (result) => `Đã từ chối hoàn tiền booking ${result.code}. Khách nhận được lý do qua email.`,
+      onSuccess: onDecided,
+    },
+  );
 
   function submitReject() {
-    const result = validateWith(rejectRefundSchema, { reason });
+    if (!reasonCode) {
+      setReasonError("Chọn một lý do được phép từ chối.");
+      return;
+    }
+    const result = validateWith(rejectRefundSchema, { code: reasonCode, note: reason });
     if (result.errors) {
-      setReasonError(result.errors.reason);
+      setReasonError("Ghi rõ chi tiết, ít nhất 10 ký tự: khách sẽ đọc phần này.");
       return;
     }
     setReasonError(undefined);
-    reject.mutate(result.data.reason);
+    reject.mutate(result.data);
   }
 
   return (
@@ -146,24 +185,34 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
           )}
           {rejecting && (
             <div className="space-y-2 rounded-lg bg-card p-3">
-              <div className="flex flex-wrap gap-1.5">
-                {rejectReasons.map((text) => (
+              <p className="text-xs text-muted-foreground">
+                Chỉ được từ chối vì một trong các lý do dưới đây. Khách bị từ chối có thể báo sự cố để StayReco phân xử.
+              </p>
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Lý do từ chối">
+                {rejectReasons.map((item) => (
                   <button
-                    key={text}
+                    key={item.code}
                     type="button"
-                    onClick={() => setReason(text)}
-                    className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
+                    role="radio"
+                    aria-checked={reasonCode === item.code}
+                    onClick={() => setReasonCode(item.code)}
+                    className={
+                      reasonCode === item.code
+                        ? "rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                        : "rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
+                    }
                   >
-                    {text}
+                    {item.label}
                   </button>
                 ))}
               </div>
-              <FormField label="Lý do từ chối (gửi cho khách)" required error={reasonError}>
+              <FormField label="Chi tiết (gửi cho khách)" required error={reasonError}>
                 <Textarea
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={BOOKING_LIMITS.refundNoteMax}
                   rows={3}
+                  placeholder={rejectReasons.find((item) => item.code === reasonCode)?.placeholder}
                 />
               </FormField>
               <div className="flex justify-end gap-2">
@@ -179,6 +228,10 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
         </div>
       )}
 
+      {booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && isOwner && canEdit && (
+        <CheckInPanel booking={booking} hotelId={hotelId} onDone={onDecided} />
+      )}
+
       {booking.status === "CHECKED_IN" && isOwner && (
         <CheckOutPanel booking={booking} hotelId={hotelId} canEdit={canEdit} onDone={onDecided} />
       )}
@@ -191,6 +244,8 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
           onDone={onDecided}
         />
       )}
+
+      <DisputePanel bookingId={booking.id} canAnswer={isOwner} />
 
       {booking.refundRejection && !refundPending && (
         <p className="rounded-xl bg-muted p-3 text-sm">
@@ -220,40 +275,26 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
       </section>
 
       <section>
-        <h3 className="mb-1 text-sm font-bold text-primary">Giá & thanh toán</h3>
-        <div className="divide-y rounded-xl border px-3">
-          {booking.nightlyPrices.map((night) => (
-            <Row key={night.date} label={`Đêm ${formatDate(night.date)}`}>
-              {formatMoney(night.price)}
-              {booking.rooms > 1 ? ` × ${booking.rooms}` : ""}
-            </Row>
-          ))}
-          <Row label="Tổng tiền">
-            <strong className="text-primary">{formatMoney(booking.totalAmount)}</strong>
-          </Row>
-          <Row label="Thanh toán lúc">{formatDateTime(booking.paidAt)}</Row>
+        <h3 className="mb-2 text-sm font-bold text-primary">Hoá đơn</h3>
+        <BookingInvoice booking={booking} />
+        <div className="mt-2 divide-y rounded-xl border px-3">
           <Row label="Huỷ miễn phí đến">
             {booking.cancellation.freeUntil ? formatDateTime(booking.cancellation.freeUntil) : "Không có"}
           </Row>
           <Row label="Phí huỷ sau hạn">{booking.cancellation.feePercent}%</Row>
-          {booking.refund && (
-            <Row label="Hoàn tiền">
-              {formatMoney(booking.refund.amount)} · {paymentStatusLabels[booking.refund.status].label}
-            </Row>
-          )}
         </div>
       </section>
 
+      {isOwner && canEdit && (
+        <section>
+          <h3 className="mb-2 text-sm font-bold text-primary">Dịch vụ thêm</h3>
+          <FrontDeskAddOns booking={booking} />
+        </section>
+      )}
+
       <section>
         <h3 className="mb-2 text-sm font-bold text-primary">Lịch sử</h3>
-        <ol className="space-y-2 border-l-2 pl-4">
-          {booking.timeline.map((entry) => (
-            <li key={`${entry.event}-${entry.at}`} className="text-sm">
-              <strong>{bookingEventLabels[entry.event] ?? entry.event}</strong>
-              <span className="ml-2 text-xs text-muted-foreground">{formatDateTime(entry.at)}</span>
-            </li>
-          ))}
-        </ol>
+        <BookingTimeline timeline={booking.timeline} />
       </section>
 
       <ConfirmDialog
@@ -275,17 +316,6 @@ function formatMinutes(minutes: number) {
   const rest = minutes % 60;
   if (hours === 0) return `${rest} phút`;
   return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest} phút`;
-}
-
-/** Bookings, rooms, calendar and the dashboard figures (action items, today) all move with a check-out or a change. */
-function frontDeskQueries(hotelId: string, bookingId: string) {
-  return [
-    partnerKeys.bookingsOf(hotelId),
-    partnerKeys.booking(bookingId),
-    partnerKeys.availabilityOf(hotelId),
-    partnerKeys.roomsOf(hotelId),
-    partnerKeys.statsOf(hotelId),
-  ];
 }
 
 /**
@@ -476,6 +506,64 @@ function ChangeRequestPanel({
             </Button>
             <Button variant="destructive" onClick={submitReject} disabled={reject.isPending}>
               Xác nhận từ chối
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The customer's dispute on this booking, if any, and the hotel's answer to it (money-rules §7.4). */
+function DisputePanel({ bookingId, canAnswer }: { bookingId: string; canAnswer: boolean }) {
+  const dispute = useBookingDispute(bookingId).data;
+  const queryClient = useQueryClient();
+  const [response, setResponse] = useState("");
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [error, setError] = useState<string>();
+  const answer = usePartnerMutation(
+    (text: string) =>
+      disputesService.respondDispute(bookingId, {
+        response: text,
+        ...(files.length ? { evidence: files.map((f) => f.id) } : {}),
+      }),
+    {
+    invalidate: () => [disputeKeys.ofBooking(bookingId)],
+    successMessage: "Đã gửi giải trình tới StayReco.",
+    onSuccess: (updated) => queryClient.setQueryData(disputeKeys.ofBooking(bookingId), updated),
+    },
+  );
+  if (!dispute) return null;
+  const waiting = dispute.status === "OPEN" && dispute.hotelResponse === null;
+  return (
+    <div className="space-y-3">
+      <DisputeSummary dispute={dispute} viewer="hotel" canSupplement={canAnswer} />
+      {waiting && canAnswer && (
+        <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+          <FormField label="Giải trình của khách sạn (gửi một lần)" required error={error}>
+            <Textarea
+              value={response}
+              onChange={(event) => setResponse(event.target.value)}
+              maxLength={DISPUTE_LIMITS.textMax}
+              rows={3}
+              placeholder="Chuyện gì đã xảy ra từ phía khách sạn, kèm thời gian và người xử lý."
+            />
+          </FormField>
+          <EvidenceHints reason={dispute.reason} side="HOTEL" />
+          <EvidencePicker value={files} onChange={setFiles} />
+          <div className="flex justify-end">
+            <Button
+              disabled={answer.isPending}
+              onClick={() => {
+                if (response.trim().length < 10) {
+                  setError("Ít nhất 10 ký tự.");
+                  return;
+                }
+                setError(undefined);
+                answer.mutate(response.trim());
+              }}
+            >
+              Gửi giải trình
             </Button>
           </div>
         </div>

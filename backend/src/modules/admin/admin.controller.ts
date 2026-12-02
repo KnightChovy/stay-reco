@@ -78,7 +78,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'Find any account',
     description:
-      '`search` matches the name or the email; `role` and `status` may be repeated (deleted accounts only when asked for).',
+      '`search` matches the name, the email or the phone (account phone or the contact phone of a partner, digits only, from 4 digits); `role` and `status` may be repeated (deleted accounts only when asked for).',
   })
   @ApiPage(adminUserSummaryResponseSchema)
   @Get('users')

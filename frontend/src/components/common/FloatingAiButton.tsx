@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { AssistantChat } from '@/features/assistant/chat/AssistantChat';
 
@@ -12,6 +13,7 @@ import { AssistantChat } from '@/features/assistant/chat/AssistantChat';
  * and can expand to /assistant. Hidden on /assistant itself, where the chat is the page.
  */
 export default function FloatingAiButton() {
+  const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   if (pathname === '/assistant') return null;
@@ -25,10 +27,10 @@ export default function FloatingAiButton() {
           </div>
           <div className="space-y-1 pr-1">
             <span className="flex items-center gap-1 font-bold text-foreground">
-              Trợ lý AI StayReco <Sparkles className="size-3 text-amber-500" />
+              {t('aiButton.title')} <Sparkles className="size-3 text-amber-500" />
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Hỏi phòng trống, so giá và chuẩn bị đơn đặt ngay trong khung chat.
+              {t('aiButton.hint')}
             </p>
           </div>
         </div>
@@ -41,7 +43,7 @@ export default function FloatingAiButton() {
         variant="outline"
         size="icon"
         onClick={() => setOpen((value) => !value)}
-        aria-label={open ? 'Đóng chat với Trợ lý AI' : 'Mở chat với Trợ lý AI'}
+        aria-label={open ? t('aiButton.close') : t('aiButton.open')}
         aria-expanded={open}
         className="group/button relative size-14 cursor-pointer rounded-full bg-card shadow-xl ring-4 ring-primary/20 transition-all duration-300 hover:scale-105 hover:bg-primary/5 hover:shadow-2xl"
       >

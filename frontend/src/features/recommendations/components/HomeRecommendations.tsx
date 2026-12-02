@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/lib/auth-store";
 import { useRecommendations } from "../api/recommendation-queries";
+import { useWaitingForOwnList } from "../lib/pending-list";
 import { RecommendedHotelCard, RecommendedHotelSkeleton } from "./RecommendedHotelCard";
 
 /**
@@ -11,7 +13,10 @@ import { RecommendedHotelCard, RecommendedHotelSkeleton } from "./RecommendedHot
  */
 export function HomeRecommendations() {
   const isCustomer = useAuthStore((state) => state.user?.role === "customer");
+  const { t } = useTranslation("recommendations");
   const query = useRecommendations({ limit: 4 });
+  // Just after onboarding the model's own list is seconds away: placeholders until it comes.
+  const waiting = useWaitingForOwnList(query.data?.source, isCustomer);
   const items = query.data?.items ?? [];
   if (query.error || (query.data && items.length === 0)) return null;
 
@@ -19,35 +24,43 @@ export function HomeRecommendations() {
 
   return (
     <section className="bg-background py-12">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[100rem] px-4 sm:px-6 lg:px-7">
         <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <span className="mb-1 block text-xs font-bold tracking-wider text-[#d96a43] uppercase">
-              {personalized ? "Dành riêng cho bạn" : "Gợi ý từ StayReco"}
+              {personalized ? t("home.eyebrowPersonal") : t("home.eyebrowGeneral")}
             </span>
             <h2 className="text-2xl font-bold text-[#16364f] sm:text-3xl">
-              {personalized ? "Chốn nghỉ hợp gu của bạn" : "Được khách yêu thích"}
+              {personalized ? t("home.titlePersonal") : t("home.titleGeneral")}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {personalized
-                ? "Xếp hạng theo những lần lưu trú, đánh giá và sở thích của bạn."
-                : isCustomer
-                  ? "Danh sách riêng của bạn sẽ có sau lần cập nhật gợi ý tới."
-                  : "Đăng nhập để nhận gợi ý theo sở thích của riêng bạn."}
+              {query.data?.source === "PREFERENCES"
+                ? t("home.subtitlePreferences")
+                : personalized
+                  ? t("home.subtitlePersonal")
+                  : isCustomer
+                    ? t("home.subtitleCustomer")
+                    : t("home.subtitleGuest")}
             </p>
           </div>
           <Link
             href="/recommendations"
             className="inline-flex min-h-10 shrink-0 items-center text-sm font-semibold text-[#1b4360] hover:underline"
           >
-            Xem tất cả gợi ý →
+            {t("home.viewAll")}
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {query.isLoading
+          {query.isLoading || waiting
             ? [0, 1, 2, 3].map((item) => <RecommendedHotelSkeleton key={item} />)
-            : items.map((hotel) => <RecommendedHotelCard key={hotel.id} hotel={hotel} />)}
+            : items.map((hotel) => (
+                <RecommendedHotelCard
+                  key={hotel.id}
+                  hotel={hotel}
+                  chosenStyles={query.data?.profile?.preferences.travelStyles}
+                />
+              ))}
         </div>
       </div>
     </section>

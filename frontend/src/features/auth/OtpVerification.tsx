@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import {
   InputOTP,
@@ -22,6 +23,7 @@ type OtpVerificationProps = {
  * Verifying the code activates the account and signs the user in (same result as login).
  */
 export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
+  const { t } = useTranslation('auth');
   const verifyEmail = useAuthStore((state) => state.verifyEmail);
 
   const [code, setCode] = useState('');
@@ -43,7 +45,7 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
     setInfo('');
 
     if (!/^\d{6}$/.test(code)) {
-      setError('Vui lòng nhập đủ 6 chữ số của mã xác thực.');
+      setError(t('otp.incomplete'));
       return;
     }
 
@@ -67,10 +69,10 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
     setIsResending(true);
     try {
       await resendVerification({ email });
-      setInfo('Đã gửi lại mã xác thực. Vui lòng kiểm tra hộp thư của bạn.');
+      setInfo(t('otp.resent'));
       setCountdown(60);
     } catch {
-      setError('Không thể gửi lại mã xác thực lúc này. Vui lòng thử lại sau.');
+      setError(t('otp.resendFailed'));
     } finally {
       setIsResending(false);
     }
@@ -82,16 +84,16 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
         <MailCheck className="size-8" />
       </div>
       <h1 className="text-2xl font-bold text-foreground tracking-tight">
-        Nhập mã xác thực
+        {t('otp.title')}
       </h1>
       <p className="text-muted-foreground text-sm mt-3 leading-relaxed">
-        Chúng tôi đã gửi mã xác thực gồm 6 chữ số đến địa chỉ email:
+        {t('otp.sentTo')}
       </p>
       <p className="font-semibold text-foreground text-base mt-2 bg-slate-50 py-2 px-3 rounded-lg border border-border inline-block break-all">
         {email}
       </p>
       <p className="text-xs text-muted-foreground mt-3">
-        Vui lòng nhập mã để kích hoạt tài khoản (mã có hiệu lực trong 10 phút).
+        {t('otp.hint')}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -103,7 +105,7 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
             pattern="^[0-9]+$"
             inputMode="numeric"
             autoFocus
-            aria-label="Mã xác thực gồm 6 chữ số"
+            aria-label={t('otp.inputLabel')}
           >
             <InputOTPGroup>
               {Array.from({ length: 6 }).map((_, index) => (
@@ -140,7 +142,7 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
           className="w-full h-11 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm transition-all shadow-sm gap-2 disabled:opacity-70"
         >
           <ShieldCheck className="size-4" />
-          <span>{isVerifying ? 'Đang xác thực...' : 'Xác thực tài khoản'}</span>
+          <span>{isVerifying ? t('otp.verifying') : t('otp.verify')}</span>
           {!isVerifying && <ArrowRight className="size-4" />}
         </Button>
 
@@ -156,8 +158,8 @@ export function OtpVerification({ email, onVerified }: OtpVerificationProps) {
           />
           <span>
             {countdown > 0
-              ? `Gửi lại mã sau (${countdown}s)`
-              : 'Gửi lại mã xác thực'}
+              ? t('otp.resendIn', { seconds: countdown })
+              : t('otp.resend')}
           </span>
         </Button>
       </form>

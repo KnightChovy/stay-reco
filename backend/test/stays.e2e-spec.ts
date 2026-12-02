@@ -82,6 +82,8 @@ describe('Search and listings (e2e)', () => {
 
   const search = (query: string) =>
     t.api().get(`/api/v1/hotels?${query}`).expect(200);
+  const cities = (body: unknown) =>
+    (body as { data: { city: string }[] }).data.map((d) => d.city);
   const names = (body: unknown) =>
     (body as { data: { name: string }[] }).data.map((h) => h.name);
 
@@ -108,6 +110,61 @@ describe('Search and listings (e2e)', () => {
 
   afterAll(async () => {
     await t.app.close();
+  });
+
+  describe('GET /destinations', () => {
+    it('groups the hotels on sale by city, the most first, with a cover and the cheapest room', async () => {
+      const covered = await hotel({ city: 'Đà Nẵng' }, [
+        { basePrice: 1500000, rooms: 1 },
+      ]);
+      await t.prisma.hotelImage.create({
+        data: {
+          hotelId: covered.hotelId,
+          imageUrl: 'https://img.test/da-nang.jpg',
+          storageKey: 'test/da-nang',
+          isCover: true,
+        },
+      });
+      await hotel({ city: 'Đà Nẵng' }, [{ basePrice: 900000, rooms: 1 }]);
+      const hanoi = await hotel({ city: 'Hà Nội' }, [
+        { basePrice: 2000000, rooms: 1 },
+      ]);
+      // Not on sale: a draft, and a hotel with no room type.
+      await hotel({ city: 'Huế' }, [{ basePrice: 500000, rooms: 1 }], 'DRAFT');
+      await hotel({ city: 'Đà Nẵng' }, []);
+
+      const res = await t.api().get('/api/v1/destinations').expect(200);
+      expect(res.body.data).toEqual([
+        {
+          city: 'Đà Nẵng',
+          hotelCount: 2,
+          coverImageUrl: 'https://img.test/da-nang.jpg',
+          fromPricePerNight: 900000,
+        },
+        {
+          city: 'Hà Nội',
+          hotelCount: 1,
+          coverImageUrl: null,
+          fromPricePerNight: 2000000,
+        },
+      ]);
+
+      const one = await t
+        .api()
+        .get('/api/v1/destinations')
+        .query({ limit: 1 })
+        .expect(200);
+      expect(cities(one.body)).toEqual(['Đà Nẵng']);
+      await t.api().get('/api/v1/destinations?limit=21').expect(400);
+
+      // A hotel taken off sale leaves, and a city with none left goes.
+      await t.prisma.hotel.update({
+        where: { hotelId: hanoi.hotelId },
+        data: { status: 'SUSPENDED' },
+      });
+      const after = await t.api().get('/api/v1/destinations').expect(200);
+      expect(cities(after.body)).toEqual(['Đà Nẵng']);
+    });
   });
 
   describe('GET /hotels', () => {
@@ -144,10 +201,16 @@ describe('Search and listings (e2e)', () => {
           latitude: null,
           longitude: null,
           rating: null,
+          reviewCount: 0,
           nights: 2,
           fromTotal: 3000000,
+          // No campaign runs at this hotel.
+          fromTotalBeforeDiscount: null,
+          bestPromotion: null,
           // Default policy: free until the check-in time the day before.
           freeCancellation: true,
+          // "Riverside" says nothing of a style.
+          styles: [],
         },
       ]);
       expect(res.body.meta).toEqual({
@@ -156,6 +219,52 @@ describe('Search and listings (e2e)', () => {
         total: 1,
         totalPages: 1,
       });
+    });
+
+    it('shows each hotel’s guest rating from its visible reviews', async () => {
+      const rated = await hotel({ name: 'Rated' }, [
+        { basePrice: 900000, rooms: 1 },
+      ]);
+      await hotel({ name: 'Unrated' }, [{ basePrice: 900000, rooms: 1 }]);
+      const guest = await t.signIn('CUSTOMER', 'guest@hotel.test');
+      // Two visible reviews averaging 4.25 (shown to one decimal) and a hidden one that must not count.
+      for (const [overallRating, isVisible] of [
+        [4.5, true],
+        [4.0, true],
+        [1.0, false],
+      ] as const) {
+        const booking = await t.prisma.booking.create({
+          data: {
+            customerId: guest.id,
+            hotelId: rated.hotelId,
+            checkInDate: new Date('2026-10-10T00:00:00Z'),
+            checkOutDate: new Date('2026-10-11T00:00:00Z'),
+            totalAmount: 900000,
+            status: 'COMPLETED',
+            guestName: 'Khách',
+            contactPhone: '0905123456',
+            cancelFeePercent: 100,
+            commissionRate: 8,
+          },
+        });
+        await t.prisma.review.create({
+          data: {
+            customerId: guest.id,
+            hotelId: rated.hotelId,
+            bookingId: booking.bookingId,
+            overallRating,
+            content: 'Tốt',
+            isVisible,
+          },
+        });
+      }
+
+      const res = await search(`destination=Đà Nẵng&${stay}&guests=2`);
+      const byName = Object.fromEntries(
+        (res.body.data as { name: string }[]).map((h) => [h.name, h]),
+      );
+      expect(byName.Rated).toMatchObject({ rating: 4.3, reviewCount: 2 });
+      expect(byName.Unrated).toMatchObject({ rating: null, reviewCount: 0 });
     });
 
     it('prices the stay with the pricing rules', async () => {
@@ -253,6 +362,87 @@ describe('Search and listings (e2e)', () => {
       const page2 = await search(`${base}&sort=price-asc&pageSize=2&page=2`);
       expect(names(page2.body)).toEqual(['Lux']);
       expect(page2.body.meta).toMatchObject({ total: 3, totalPages: 2 });
+    });
+
+    it('filters by travel style and suggests filters that fit the customer', async () => {
+      const pool = (
+        await t.prisma.amenity.create({
+          data: { name: 'Hồ bơi', category: 'Khách sạn' },
+        })
+      ).amenityId;
+      const resort = {
+        description: 'Khu nghỉ dưỡng ven biển, spa và hồ bơi vô cực',
+      };
+      const city = {
+        description: 'Khách sạn trung tâm cho doanh nhân, phòng họp',
+      };
+      const resorts: Awaited<ReturnType<typeof hotel>>[] = [];
+      for (const name of ['Resort A', 'Resort B', 'Resort C']) {
+        resorts.push(
+          await hotel({ name, ...resort }, [{ basePrice: 1000000, rooms: 1 }]),
+        );
+      }
+      for (const name of ['City A', 'City B']) {
+        await hotel({ name, ...city }, [{ basePrice: 900000, rooms: 1 }]);
+      }
+      for (const r of resorts) {
+        await t
+          .api()
+          .put(`/api/v1/hotels/${r.hotelId}/amenities`)
+          .set(auth(r.token))
+          .send({ amenityIds: [pool] })
+          .expect(200);
+      }
+      const base = `destination=da nang&${stay}&guests=1`;
+
+      const resortsOnly = await search(`${base}&style=resort&sort=price-asc`);
+      expect(names(resortsOnly.body).sort()).toEqual([
+        'Resort A',
+        'Resort B',
+        'Resort C',
+      ]);
+      expect(resortsOnly.body.meta.total).toBe(3);
+      await t.api().get(`/api/v1/hotels?${base}&style=spa`).expect(400);
+
+      const customer = await t.signIn('CUSTOMER', 'filters@guest.test');
+      await t
+        .api()
+        .put('/api/v1/me/preferences')
+        .set(auth(customer.token))
+        .send({
+          preferences: { travelStyles: 'resort', roomAmenities: 'pool' },
+        })
+        .expect(200);
+
+      const res = await t
+        .api()
+        .get(`/api/v1/me/filter-suggestions?${base}`)
+        .set(auth(customer.token))
+        .expect(200);
+      expect(res.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'style',
+            value: 'resort',
+            label: 'Nghỉ dưỡng & thư giãn',
+            count: 3,
+          }),
+          expect.objectContaining({ kind: 'amenity', value: pool, count: 3 }),
+        ]),
+      );
+      // A filter already applied is not suggested again.
+      const applied = await t
+        .api()
+        .get(`/api/v1/me/filter-suggestions?${base}&style=resort`)
+        .set(auth(customer.token))
+        .expect(200);
+      expect(
+        (applied.body.data as { kind: string }[]).some(
+          (s) => s.kind === 'style',
+        ),
+      ).toBe(false);
+
+      await t.api().get(`/api/v1/me/filter-suggestions?${base}`).expect(401);
     });
 
     it('checks the dates against today in Vietnam', async () => {

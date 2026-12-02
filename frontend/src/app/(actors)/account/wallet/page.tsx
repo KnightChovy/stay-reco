@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownLeft, ArrowUpRight, Info, Loader2, ReceiptText, Wallet } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import type { WalletTxnType } from '@stayreco/shared';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
 import Pagination from '@/components/common/pagination/Pagination';
@@ -20,15 +21,17 @@ import { useMyBookings } from '@/features/booking/api/booking-queries';
 
 const PAGE_SIZE = 10;
 
-type FilterId = 'all' | 'refund' | 'payment';
+type FilterId = 'all' | 'refund' | 'topup' | 'payment';
 
-const FILTERS: Array<{ id: FilterId; label: string; types?: WalletTxnType[] }> = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'refund', label: 'Tiền hoàn', types: ['REFUND'] },
-  { id: 'payment', label: 'Thanh toán', types: ['BOOKING_PAYMENT'] },
+const FILTERS: Array<{ id: FilterId; labelKey: string; types?: WalletTxnType[] }> = [
+  { id: 'all', labelKey: 'all' },
+  { id: 'refund', labelKey: 'refund', types: ['REFUND'] },
+  { id: 'topup', labelKey: 'topup', types: ['TOPUP'] },
+  { id: 'payment', labelKey: 'payment', types: ['BOOKING_PAYMENT'] },
 ];
 
 function TransactionsCard() {
+  const { t } = useTranslation('account');
   const [filter, setFilter] = useState<FilterId>('all');
   const [page, setPage] = useState(1);
   const types = FILTERS.find((item) => item.id === filter)?.types;
@@ -40,14 +43,14 @@ function TransactionsCard() {
     <Card className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-          <ReceiptText className="size-5 text-primary" aria-hidden /> Lịch sử giao dịch ví
+          <ReceiptText className="size-5 text-primary" aria-hidden /> {t('wallet.historyTitle')}
           {query.isFetching && !query.isLoading && (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Đang cập nhật" role="status" />
+            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t('wallet.updating')} role="status" />
           )}
         </h2>
         <SegmentedFilter
-          label="Lọc giao dịch"
-          options={FILTERS.map((item) => ({ value: item.id, label: item.label }))}
+          label={t('wallet.filterLabel')}
+          options={FILTERS.map((item) => ({ value: item.id, label: t(`wallet.filters.${item.labelKey}`) }))}
           value={filter}
           onChange={(value) => {
             setFilter(value);
@@ -57,14 +60,14 @@ function TransactionsCard() {
       </div>
 
       {query.isLoading ? (
-        <LoadingState rows={3} label="Đang tải giao dịch…" />
+        <LoadingState rows={3} label={t('wallet.loadingTxns')} />
       ) : query.error ? (
-        <ErrorState title="Không tải được giao dịch" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t('wallet.loadTxnsError')} error={query.error} onRetry={() => void query.refetch()} />
       ) : transactions.length === 0 ? (
         <EmptyState
           icon={ReceiptText}
-          title={filter === 'all' ? 'Chưa có giao dịch nào' : 'Không có giao dịch loại này'}
-          description="Tiền hoàn từ các đơn huỷ và các lần thanh toán bằng ví sẽ xuất hiện tại đây."
+          title={filter === 'all' ? t('wallet.emptyTxns') : t('wallet.emptyTxnsFiltered')}
+          description={t('wallet.emptyTxnsHint')}
         />
       ) : (
         <ul className="space-y-3">
@@ -108,7 +111,7 @@ function TransactionsCard() {
                     {credit ? '+' : '−'}
                     {formatMoney(Math.abs(tx.amount))}
                   </span>
-                  <span className="text-xs text-muted-foreground">Số dư sau: {formatMoney(tx.balanceAfter)}</span>
+                  <span className="text-xs text-muted-foreground">{t('wallet.balanceAfter', { amount: formatMoney(tx.balanceAfter) })}</span>
                 </div>
               </li>
             );
@@ -124,6 +127,7 @@ function TransactionsCard() {
 }
 
 export default function WalletPage() {
+  const { t } = useTranslation('account');
   const wallet = useMyWallet();
   // Refunds waiting and bookings waiting for payment are both upcoming (PENDING or CONFIRMED); the first 100 are enough.
   const upcoming = useMyBookings({ tab: 'upcoming', pageSize: 100 });
@@ -131,40 +135,41 @@ export default function WalletPage() {
   const waitingRefunds = upcomingBookings.filter((booking) => booking.paymentStatus === 'REFUND_PENDING');
   const balance = wallet.data?.balanceAvailable ?? 0;
   const payable = upcomingBookings.find(
-    (booking) => booking.status === 'PENDING' && balance > 0 && booking.totalAmount <= balance,
+    // A PENDING booking: paid from the wallet at once, or after topping up the shortfall (W4).
+    (booking) => booking.status === 'PENDING' && balance > 0,
   );
 
   return (
     <div className={cn(accountContainer.narrow, 'space-y-6')}>
       <AppBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Ví & Hoàn tiền', active: true },
+          { label: t('shell.breadcrumbAccount'), href: '/account/profile' },
+          { label: t('wallet.title'), active: true },
         ]}
       />
 
       <AccountPageHeader
-        title="Ví & Hoàn tiền"
-        description="Tiền hoàn từ các đơn huỷ được cộng vào ví và dùng để trả đơn đặt phòng tiếp theo."
+        title={t('wallet.title')}
+        description={t('wallet.description')}
       />
 
       {wallet.isLoading ? (
-        <LoadingState rows={1} label="Đang tải số dư…" />
+        <LoadingState rows={1} label={t('wallet.loadingBalance')} />
       ) : wallet.error || !wallet.data ? (
-        <ErrorState title="Không tải được số dư ví" error={wallet.error} onRetry={() => void wallet.refetch()} />
+        <ErrorState title={t('wallet.loadBalanceError')} error={wallet.error} onRetry={() => void wallet.refetch()} />
       ) : (
         <section
-          aria-label="Số dư ví"
+          aria-label={t('wallet.balanceLabel')}
           className="flex w-full flex-col items-start justify-between gap-5 rounded-2xl bg-linear-to-br from-primary to-primary/80 p-6 text-primary-foreground shadow-md sm:p-8 md:flex-row md:items-center"
         >
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold">
-              <Wallet className="size-3.5" aria-hidden /> Số dư khả dụng
+              <Wallet className="size-3.5" aria-hidden /> {t('wallet.available')}
             </span>
             <p className="text-3xl font-bold tracking-tight sm:text-4xl">{formatMoney(wallet.data.balanceAvailable)}</p>
             <p className="text-sm text-white/85">
-              Từ tiền hoàn của các đơn đã huỷ
-              {wallet.data.updatedAt && ` · cập nhật ${formatDateTime(wallet.data.updatedAt)}`}.
+              {t('wallet.balanceSource')}
+              {wallet.data.updatedAt && t('wallet.updatedAt', { date: formatDateTime(wallet.data.updatedAt) })}.
             </p>
           </div>
           {balance > 0 && !payable && (
@@ -175,24 +180,22 @@ export default function WalletPage() {
                 'h-10 w-full shrink-0 px-5 md:w-auto',
               )}
             >
-              Đặt phòng và trả bằng ví
+              {t('wallet.bookAndPay')}
             </Link>
           )}
         </section>
       )}
 
-      {payable && <PayWithWalletHint booking={payable} />}
+      {payable && <PayWithWalletHint booking={payable} balance={balance} />}
       <PendingRefundsCard bookings={waitingRefunds} />
 
       <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <div className="space-y-1">
           <p>
-            <strong className="text-foreground">Thanh toán bằng ví:</strong> số dư phải đủ trả{' '}
-            <strong className="text-foreground">toàn bộ</strong> đơn; chọn &ldquo;Thanh toán bằng ví&rdquo; ở trang thanh
-            toán. Nếu không đủ, bạn chuyển khoản như thường lệ.
+            <Trans t={t} i18nKey="wallet.info.payWithWallet" components={{ strong: <strong className="text-foreground" /> }} />
           </p>
-          <p>Hiện chưa hỗ trợ rút số dư về tài khoản ngân hàng.</p>
+          <p>{t('wallet.info.noWithdraw')}</p>
         </div>
       </div>
 

@@ -70,6 +70,7 @@ entity "recommendation" as recommendation {
   * score : decimal
   rank : int
   reason : string
+  explanation : json
   * created_at : datetime
 }
 entity "model_run" as model_run {
@@ -103,6 +104,9 @@ entity "review" as review #EEEEEE {
 entity "room_type" as room_type #EEEEEE {
   * room_type_id : uuid <<PK>>
 }
+entity "booking" as booking #EEEEEE {
+  * booking_id : uuid <<PK>>
+}
 
 customer |o--o{ recommendation
 customer |o--o{ user_interaction
@@ -117,6 +121,7 @@ model_run ||--o{ rating_prediction
 model_run ||--o{ recommendation
 rating_criterion ||--o{ rating_prediction
 rating_criterion ||--o{ user_item_rating
+recommendation |o--o{ booking
 review |o--o{ user_item_rating
 room_type |o--o{ recommendation
 @enduml

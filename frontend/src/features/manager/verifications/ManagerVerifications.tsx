@@ -1,56 +1,71 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Building2, Eye, Search, X } from "lucide-react";
+import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Building2, Eye, Search, X } from 'lucide-react';
 import {
   VERIFICATION_SORTS,
   VerificationStatus,
   type VerificationRequestSummary,
-} from "@stayreco/shared";
-import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useDebounce } from "@/hooks/use-debounce";
-import type { VerificationQueueParams } from "@/services/manager.service";
-import { usePendingVerificationCount, useVerificationQueue } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, ManagerTitle, StatusBadge } from "../components";
+} from '@stayreco/shared';
+import {
+  TableCommon,
+  TablePagination,
+  type CommonTableColumn,
+} from '@/components/common/table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useDebounce } from '@/hooks/use-debounce';
+import type { VerificationQueueParams } from '@/services/manager.service';
+import {
+  usePendingVerificationCount,
+  useVerificationQueue,
+} from '../api/manager-queries';
+import {
+  ErrorPanel,
+  ManagerPanel,
+  ManagerTitle,
+  StatusBadge,
+} from '../components';
 import {
   formatDateTime,
   formatWaiting,
   verificationStatusLabels,
   verificationTypeLabels,
-} from "../lib/labels";
-import { VerificationDetailDialog } from "./VerificationDetailDialog";
+} from '../lib/labels';
+import { VerificationDetailDialog } from './VerificationDetailDialog';
 
 const PAGE_SIZE = 10;
 
 type VerificationSort = (typeof VERIFICATION_SORTS)[number];
 
 const sortLabels: Record<VerificationSort, string> = {
-  "submitted-asc": "Gửi sớm nhất (theo SLA)",
-  "submitted-desc": "Gửi gần nhất",
+  'submitted-asc': 'Gửi sớm nhất',
+  'submitted-desc': 'Gửi gần nhất',
 };
 
-type QueueTab = "pending" | "all";
+type QueueTab = 'pending' | 'all';
 
 export default function ManagerVerifications() {
   // `?search=` comes from the header search box: a hotel looked up by name is shown with all its requests, and a
   // new header search replaces the box's text.
-  const searchParam = useSearchParams().get("search") ?? "";
-  const [tab, setTab] = useState<QueueTab>(searchParam ? "all" : "pending");
+  const searchParam = useSearchParams().get('search') ?? '';
+  const [tab, setTab] = useState<QueueTab>(searchParam ? 'all' : 'pending');
   const [search, setSearch] = useState(searchParam);
   const [shownSearchParam, setShownSearchParam] = useState(searchParam);
-  const [status, setStatus] = useState("");
-  const [sort, setSort] = useState<VerificationSort>("submitted-asc");
+  const [status, setStatus] = useState('');
+  const [sort, setSort] = useState<VerificationSort>('submitted-asc');
   const [page, setPage] = useState(1);
   if (shownSearchParam !== searchParam) {
     setShownSearchParam(searchParam);
     setSearch(searchParam);
     setPage(1);
-    if (searchParam) setTab("all");
+    if (searchParam) setTab('all');
   }
   const [openId, setOpenId] = useState<string>();
   const debouncedSearch = useDebounce(search.trim());
@@ -61,21 +76,28 @@ export default function ManagerVerifications() {
     pageSize: PAGE_SIZE,
     sort,
     search: debouncedSearch || undefined,
-    status: tab === "pending" ? "PENDING" : status ? (status as VerificationStatus) : undefined,
+    status:
+      tab === 'pending'
+        ? 'PENDING'
+        : status
+          ? (status as VerificationStatus)
+          : undefined,
   };
   const queueQuery = useVerificationQueue(params);
   const meta = queueQuery.data?.meta;
 
   // Every filter change starts again from the first page.
-  const update = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
+  const update =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   const columns: CommonTableColumn<VerificationRequestSummary>[] = [
     {
-      id: "hotel",
-      header: "Khách sạn",
+      id: 'hotel',
+      header: 'Khách sạn',
       cell: (request) => (
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -85,10 +107,14 @@ export default function ManagerVerifications() {
         </div>
       ),
     },
-    { id: "type", header: "Loại hồ sơ", cell: (request) => verificationTypeLabels[request.requestType] },
     {
-      id: "status",
-      header: "Trạng thái",
+      id: 'type',
+      header: 'Loại hồ sơ',
+      cell: (request) => verificationTypeLabels[request.requestType],
+    },
+    {
+      id: 'status',
+      header: 'Trạng thái',
       cell: (request) => (
         <StatusBadge tone={verificationStatusLabels[request.status].tone}>
           {verificationStatusLabels[request.status].label}
@@ -96,13 +122,13 @@ export default function ManagerVerifications() {
       ),
     },
     {
-      id: "submitted",
-      header: "Gửi lúc",
+      id: 'submitted',
+      header: 'Gửi lúc',
       cell: (request) => (
         <div>
           <span className="block">{formatDateTime(request.submittedAt)}</span>
           <span className="text-xs text-muted-foreground">
-            {request.status === "PENDING"
+            {request.status === 'PENDING'
               ? `Đã chờ ${formatWaiting(request.submittedAt)}`
               : `Xử lý ${formatDateTime(request.reviewedAt)}`}
           </span>
@@ -110,27 +136,27 @@ export default function ManagerVerifications() {
       ),
     },
     {
-      id: "actions",
+      id: 'actions',
       header: <span className="sr-only">Thao tác</span>,
-      align: "right",
+      align: 'right',
       cell: (request) => (
         <Button
-          variant={request.status === "PENDING" ? "default" : "outline"}
+          variant={request.status === 'PENDING' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setOpenId(request.id)}
         >
           <Eye />
-          {request.status === "PENDING" ? "Thẩm định" : "Xem"}
+          {request.status === 'PENDING' ? 'Thẩm định' : 'Xem'}
         </Button>
       ),
     },
   ];
 
-  const filtered = !!(debouncedSearch || (tab === "all" && status));
+  const filtered = !!(debouncedSearch || (tab === 'all' && status));
 
   function clearFilters() {
-    setSearch("");
-    setStatus("");
+    setSearch('');
+    setStatus('');
     setPage(1);
   }
 
@@ -143,7 +169,10 @@ export default function ManagerVerifications() {
 
       <ManagerPanel className="overflow-hidden p-0">
         <div className="border-b px-5 pt-4">
-          <Tabs value={tab} onValueChange={(value) => update(setTab)(value as QueueTab)}>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => update(setTab)(value as QueueTab)}
+          >
             <TabsList variant="line">
               <TabsTrigger value="pending">
                 Chờ thẩm định
@@ -174,7 +203,7 @@ export default function ManagerVerifications() {
               maxLength={100}
             />
           </label>
-          {tab === "all" && (
+          {tab === 'all' && (
             <label className="grid gap-1.5 text-xs font-semibold text-foreground sm:w-52">
               <span>Trạng thái</span>
               <NativeSelect
@@ -198,14 +227,20 @@ export default function ManagerVerifications() {
             <span className="text-muted-foreground" aria-live="polite">
               {meta ? (
                 <>
-                  <strong className="text-foreground">{meta.total}</strong> hồ sơ
+                  <strong className="text-foreground">{meta.total}</strong> hồ
+                  sơ
                 </>
               ) : (
-                "Đang tải..."
+                'Đang tải...'
               )}
             </span>
             {filtered && (
-              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+              >
                 <X />
                 Xoá bộ lọc
               </Button>
@@ -215,7 +250,9 @@ export default function ManagerVerifications() {
             Sắp xếp
             <NativeSelect
               value={sort}
-              onChange={(event) => update(setSort)(event.target.value as VerificationSort)}
+              onChange={(event) =>
+                update(setSort)(event.target.value as VerificationSort)
+              }
               className="min-w-56"
             >
               {VERIFICATION_SORTS.map((value) => (
@@ -229,7 +266,10 @@ export default function ManagerVerifications() {
 
         {queueQuery.error ? (
           <div className="p-5">
-            <ErrorPanel error={queueQuery.error} onRetry={() => void queueQuery.refetch()} />
+            <ErrorPanel
+              error={queueQuery.error}
+              onRetry={() => void queueQuery.refetch()}
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -240,10 +280,10 @@ export default function ManagerVerifications() {
               isLoading={queueQuery.isLoading}
               emptyMessage={
                 filtered
-                  ? "Không có hồ sơ nào khớp bộ lọc."
-                  : tab === "pending"
-                    ? "Không có hồ sơ nào đang chờ thẩm định."
-                    : "Chưa có hồ sơ xác minh nào."
+                  ? 'Không có hồ sơ nào khớp bộ lọc.'
+                  : tab === 'pending'
+                    ? 'Không có hồ sơ nào đang chờ thẩm định.'
+                    : 'Chưa có hồ sơ xác minh nào.'
               }
               className="rounded-none border-0"
               tableClassName="min-w-[760px]"
@@ -251,11 +291,19 @@ export default function ManagerVerifications() {
           </div>
         )}
         {meta && meta.total > 0 && (
-          <TablePagination page={meta.page} pageSize={meta.pageSize} total={meta.total} onPageChange={setPage} />
+          <TablePagination
+            page={meta.page}
+            pageSize={meta.pageSize}
+            total={meta.total}
+            onPageChange={setPage}
+          />
         )}
       </ManagerPanel>
 
-      <VerificationDetailDialog requestId={openId} onOpenChange={(open) => !open && setOpenId(undefined)} />
+      <VerificationDetailDialog
+        requestId={openId}
+        onOpenChange={(open) => !open && setOpenId(undefined)}
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import {
   acceptInvitationSchema,
+  appleSignInSchema,
   changePasswordSchema,
   emailBodySchema,
+  googleSignInSchema,
   inviteAccountSchema,
   inviteStaffSchema,
   loginSchema,
@@ -28,3 +30,5 @@ export class InviteAccountDto extends zodDto(inviteAccountSchema) {}
 export class InviteStaffDto extends zodDto(inviteStaffSchema) {}
 export class AcceptInvitationDto extends zodDto(acceptInvitationSchema) {}
 export class UpdateProfileDto extends zodDto(updateProfileSchema) {}
+export class GoogleSignInDto extends zodDto(googleSignInSchema) {}
+export class AppleSignInDto extends zodDto(appleSignInSchema) {}

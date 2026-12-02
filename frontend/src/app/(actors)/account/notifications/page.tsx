@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Check, CheckCheck, Clock, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { Notification, NotificationType } from '@stayreco/shared';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
 import Pagination from '@/components/common/pagination/Pagination';
@@ -29,11 +30,11 @@ import {
 
 type FilterId = 'all' | 'booking' | 'promo' | 'system';
 
-const FILTERS: { id: FilterId; label: string; types?: NotificationType[] }[] = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'booking', label: 'Đặt phòng', types: ['BOOKING', 'PAYMENT'] },
-  { id: 'promo', label: 'Ưu đãi & voucher', types: ['PROMOTION'] },
-  { id: 'system', label: 'Bảo mật & hệ thống', types: ['REVIEW', 'ALERT', 'SYSTEM'] },
+const FILTERS: { id: FilterId; labelKey: string; types?: NotificationType[] }[] = [
+  { id: 'all', labelKey: 'all' },
+  { id: 'booking', labelKey: 'booking', types: ['BOOKING', 'PAYMENT'] },
+  { id: 'promo', labelKey: 'promo', types: ['PROMOTION'] },
+  { id: 'system', labelKey: 'system', types: ['REVIEW', 'ALERT', 'SYSTEM'] },
 ];
 
 /**
@@ -49,6 +50,7 @@ function NotificationCard({
   onRead: (id: string) => void;
   pending: boolean;
 }) {
+  const { t } = useTranslation('account');
   const Icon = TYPE_ICON[notification.type];
   const typeLabel = TYPE_LABEL[notification.type];
   const title = notification.title ?? typeLabel;
@@ -70,7 +72,7 @@ function NotificationCard({
             {!notification.isRead && (
               <>
                 <span className="inline-block size-2 shrink-0 rounded-full bg-primary" aria-hidden />
-                <span className="sr-only">Chưa đọc: </span>
+                <span className="sr-only">{t('notifications.unreadPrefix')}</span>
               </>
             )}
             {title}
@@ -81,7 +83,7 @@ function NotificationCard({
         </div>
         {showType && <p className="text-xs font-semibold text-muted-foreground">{typeLabel}</p>}
         <p className="text-sm leading-relaxed text-muted-foreground">{notification.message}</p>
-        {notification.link && <span className="inline-block pt-1 text-sm font-semibold text-primary">Xem chi tiết →</span>}
+        {notification.link && <span className="inline-block pt-1 text-sm font-semibold text-primary">{t('notifications.viewDetails')}</span>}
       </div>
     </>
   );
@@ -115,11 +117,11 @@ function NotificationCard({
         <div className="p-2">
           <ActionMenu
             variant="icon"
-            label={`Thao tác với thông báo "${title}"`}
+            label={t('notifications.actionsLabel', { title })}
             items={[
               {
-                label: 'Đánh dấu đã đọc',
-                description: 'Không mở thông báo',
+                label: t('notifications.markRead'),
+                description: t('notifications.markReadHint'),
                 icon: Check,
                 disabled: pending,
                 onSelect: () => onRead(notification.id),
@@ -133,6 +135,7 @@ function NotificationCard({
 }
 
 export default function NotificationsPage() {
+  const { t } = useTranslation('account');
   const [filter, setFilter] = useState<FilterId>('all');
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -173,29 +176,29 @@ export default function NotificationsPage() {
     <div className={cn(accountContainer.narrow, 'space-y-6')}>
       <AppBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Thông báo', active: true },
+          { label: t('shell.breadcrumbAccount'), href: '/account/profile' },
+          { label: t('notifications.title'), active: true },
         ]}
       />
 
       <AccountPageHeader
-        title="Thông báo"
-        description="Cập nhật đơn đặt phòng, thanh toán, hoàn tiền và các thay đổi từ khách sạn."
+        title={t('notifications.title')}
+        description={t('notifications.description')}
         actions={
           unreadCount > 0 && (
             <Button
               variant="ghost"
               onClick={() =>
                 markAllRead.mutate(undefined, {
-                  onSuccess: () => notify.success('Đã đánh dấu tất cả là đã đọc'),
-                  onError: (error) => notify.error('Không đánh dấu được', getApiErrorMessage(error)),
+                  onSuccess: () => notify.success(t('notifications.markAllSuccess')),
+                  onError: (error) => notify.error(t('notifications.markAllError'), getApiErrorMessage(error)),
                 })
               }
               disabled={markAllRead.isPending}
               className="h-10 shrink-0 gap-1.5 self-start px-3 whitespace-nowrap md:self-auto"
             >
               {markAllRead.isPending ? <Loader2 className="size-4 animate-spin" /> : <CheckCheck className="size-4" />}
-              Đánh dấu tất cả đã đọc ({unreadCount})
+              {t('notifications.markAll', { count: unreadCount })}
             </Button>
           )
         }
@@ -204,8 +207,8 @@ export default function NotificationsPage() {
       <Card className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
         <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
           <SegmentedFilter
-            label="Lọc theo loại thông báo"
-            options={FILTERS.map((item) => ({ value: item.id, label: item.label }))}
+            label={t('notifications.filterLabel')}
+            options={FILTERS.map((item) => ({ value: item.id, label: t(`notifications.filters.${item.labelKey}`) }))}
             value={filter}
             onChange={changeFilter}
           />
@@ -224,33 +227,33 @@ export default function NotificationsPage() {
             )}
           >
             <span className={cn('size-2 rounded-full', unreadOnly ? 'bg-primary' : 'bg-muted-foreground/40')} aria-hidden />
-            Chỉ chưa đọc
+            {t('notifications.unreadOnly')}
           </button>
         </div>
 
         {notificationsQuery.isLoading ? (
-          <LoadingState rows={3} label="Đang tải thông báo…" />
+          <LoadingState rows={3} label={t('notifications.loading')} />
         ) : notificationsQuery.error ? (
           <ErrorState
-            title="Không tải được thông báo"
+            title={t('notifications.loadError')}
             error={notificationsQuery.error}
             onRetry={() => void notificationsQuery.refetch()}
           />
         ) : notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
-            title={filtered ? 'Không có thông báo nào khớp bộ lọc' : 'Chưa có thông báo nào'}
+            title={filtered ? t('notifications.emptyFiltered') : t('notifications.empty')}
             description={
               unreadOnly
-                ? 'Bạn đã đọc hết thông báo trong mục này.'
+                ? t('notifications.emptyUnreadHint')
                 : filtered
-                  ? 'Thử xem tất cả thông báo của bạn.'
-                  : 'Thông báo về đơn đặt phòng, thanh toán và ưu đãi sẽ xuất hiện ở đây.'
+                  ? t('notifications.emptyFilteredHint')
+                  : t('notifications.emptyHint')
             }
             action={
               filtered && (
                 <Button variant="outline" onClick={showAll} className="h-10 px-4">
-                  Xem tất cả thông báo
+                  {t('notifications.showAll')}
                 </Button>
               )
             }
@@ -276,7 +279,7 @@ export default function NotificationsPage() {
 
         {notificationsQuery.isFetching && !notificationsQuery.isLoading && (
           <p role="status" className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Đang cập nhật…
+            <Loader2 className="size-3.5 animate-spin" aria-hidden /> {t('notifications.updating')}
           </p>
         )}
       </Card>

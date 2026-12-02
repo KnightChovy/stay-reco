@@ -1,0 +1,31 @@
+{
+  "type": {
+    "BOOKING": "Đặt phòng",
+    "PAYMENT": "Thanh toán",
+    "PROMOTION": "Ưu đãi",
+    "REVIEW": "Đánh giá",
+    "ALERT": "Cảnh báo",
+    "SYSTEM": "Hệ thống"
+  },
+  "timeAgo": {
+    "justNow": "Vừa xong",
+    "minutes_one": "{{count}} phút trước",
+    "minutes_other": "{{count}} phút trước",
+    "hours_one": "{{count}} giờ trước",
+    "hours_other": "{{count}} giờ trước",
+    "days_one": "{{count}} ngày trước",
+    "days_other": "{{count}} ngày trước"
+  },
+  "bell": {
+    "title": "Thông báo",
+    "ariaUnread_one": "Thông báo, {{count}} chưa đọc",
+    "ariaUnread_other": "Thông báo, {{count}} chưa đọc",
+    "unread_one": "{{count}} thông báo chưa đọc",
+    "unread_other": "{{count}} thông báo chưa đọc",
+    "allRead": "Bạn đã đọc hết thông báo",
+    "markAllRead": "Đọc tất cả",
+    "emptyTitle": "Chưa có thông báo nào",
+    "emptyDescription": "Thông báo mới sẽ xuất hiện ở đây.",
+    "viewAll": "Xem tất cả thông báo"
+  }
+}

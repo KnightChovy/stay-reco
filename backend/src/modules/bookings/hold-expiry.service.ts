@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PeriodicJob } from '../../common/jobs/periodic-job';
 import type { Env } from '../../config/env';
 import type { Prisma } from '../../generated/prisma/client';
+import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -23,6 +24,7 @@ export class HoldExpiryService extends PeriodicJob {
     config: ConfigService<Env, true>,
     private readonly discounts: DiscountService,
     private readonly loyalty: LoyaltyService,
+    private readonly alerts: AlertDetectionService,
   ) {
     super('HoldExpiry', EVERY_MINUTE, config);
   }
@@ -57,7 +59,11 @@ export class HoldExpiryService extends PeriodicJob {
       const done = tx
         ? await this.expire(tx, bookingId)
         : await this.prisma.$transaction((t) => this.expire(t, bookingId));
-      if (done) expired++;
+      if (done) {
+        expired++;
+        // Holds expiring unpaid again and again (3.8.5); inside a caller's transaction, after it commits instead.
+        if (!tx) await this.alerts.afterExpiry(bookingId);
+      }
     }
     if (expired) this.logger.log(`Expired ${expired} unpaid holds`);
     return expired;

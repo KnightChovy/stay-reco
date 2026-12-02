@@ -13,7 +13,7 @@ import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
-import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getBooking, simulatePayment } from '@/services/bookings.service';
 import { getMyWallet, payWithWallet } from '@/services/rewards.service';
@@ -116,7 +116,9 @@ export default function PaymentScreen() {
     );
   }
 
-  const subtotal = booking.items.reduce((sum, i) => sum + i.subtotal, 0);
+  // Tách theo hoá đơn của backend: dịch vụ đặt kèm không được giảm giá nên không suy ra từ tổng.
+  const { invoice } = booking;
+  const savings = (invoice.discount?.amount ?? 0) + (invoice.points?.amount ?? 0);
   // W1: ví chỉ trả được cả đơn, không trả một phần.
   const walletCovers = (wallet.data?.balanceAvailable ?? 0) >= payment.amount;
   const mm = `${Math.floor(secondsLeft / 60)}`.padStart(2, '0');
@@ -135,7 +137,7 @@ export default function PaymentScreen() {
               Phòng đang được giữ cho bạn
             </Text>
             <Text variant="small" weight="bold" color={colors.secondary}>
-              Còn {mm}:{ss} để chuyển khoản
+              {secondsLeft > 0 ? `Còn ${mm}:${ss} để chuyển khoản` : 'Đã hết thời gian giữ phòng, đừng chuyển khoản nữa'}
             </Text>
           </View>
         </View>
@@ -146,7 +148,7 @@ export default function PaymentScreen() {
             <View className="flex-1 gap-1">
               <Text variant="h3">{booking.hotel.name}</Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                {booking.roomType.name} • {booking.rooms} phòng • {booking.guests} khách
+                {itemsLabel(booking.items)} • {booking.guests} khách
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
                 {booking.nights} đêm • {formatDate(booking.checkIn)} - {formatDate(booking.checkOut)}
@@ -160,13 +162,14 @@ export default function PaymentScreen() {
             </View>
           </View>
           <View className="gap-2 rounded-md bg-surface-container-low p-3">
-            <PriceLine label={`Tiền phòng (${booking.nights} đêm)`} value={formatVnd(subtotal)} />
-            {subtotal > booking.totalAmount && (
+            <PriceLine label={`Tiền phòng (${booking.nights} đêm)`} value={formatVnd(invoice.subtotal - invoice.addOnsTotal)} />
+            {invoice.addOnsTotal > 0 && <PriceLine label="Dịch vụ đặt kèm" value={`+${formatVnd(invoice.addOnsTotal)}`} />}
+            {savings > 0 && (
               <PriceLine
                 label="Ưu đãi & điểm StayMiles"
                 icon="sell"
                 tone={colors.tertiary}
-                value={`-${formatVnd(subtotal - booking.totalAmount)}`}
+                value={`-${formatVnd(savings)}`}
               />
             )}
             <PriceLine label="Thuế VAT & Phí dịch vụ" value="Đã bao gồm" />
@@ -186,7 +189,7 @@ export default function PaymentScreen() {
           <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
             <View className="flex-row items-center gap-2">
               <Icon name="account_balance_wallet" size={20} color={colors.primaryContainer} />
-              <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+              <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
                 Thanh toán bằng ví StayReco
               </Text>
             </View>
@@ -210,7 +213,7 @@ export default function PaymentScreen() {
 
         <View className="rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center justify-between gap-2">
-            <Text variant="label" weight="bold" style={{ fontSize: 16, flexShrink: 1 }}>
+            <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
               Chuyển khoản qua VietQR
             </Text>
             <Chip label="SePay" tone="neutral" />

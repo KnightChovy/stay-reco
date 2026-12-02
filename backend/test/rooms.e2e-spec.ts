@@ -469,6 +469,117 @@ describe('Room types and rooms (e2e)', () => {
       expect(await t.prisma.room.count()).toBe(2);
     });
 
+    describe('many at once', () => {
+      const bulk = (token: string, hotelId: string, body: object) =>
+        t
+          .api()
+          .post(`/api/v1/hotels/${hotelId}/rooms/bulk`)
+          .set(auth(token))
+          .send(body);
+
+      it('creates a range of rooms with the same floor and notes, in order', async () => {
+        const { token, hotelId } = await partnerWithHotel();
+        await setRoomConfig(token, hotelId, 20);
+        const { id: roomTypeId } = await createRoomType(token, hotelId);
+
+        const res = await bulk(token, hotelId, {
+          roomTypeId,
+          rooms: '108-110, 101; 102',
+          floor: 1,
+          notes: 'Hướng vườn',
+        }).expect(201);
+        const rooms = res.body.data as {
+          roomNumber: string;
+          floor: number;
+          notes: string;
+          status: string;
+          roomTypeId: string;
+        }[];
+        expect(rooms.map((r) => r.roomNumber)).toEqual([
+          '101',
+          '102',
+          '108',
+          '109',
+          '110',
+        ]);
+        expect(
+          rooms.every(
+            (r) =>
+              r.floor === 1 &&
+              r.notes === 'Hướng vườn' &&
+              r.status === 'AVAILABLE' &&
+              r.roomTypeId === roomTypeId,
+          ),
+        ).toBe(true);
+        expect(await t.prisma.room.count()).toBe(5);
+      });
+
+      it('creates all of them or none', async () => {
+        const { token, hotelId } = await partnerWithHotel();
+        await setRoomConfig(token, hotelId, 6);
+        const { id: roomTypeId } = await createRoomType(token, hotelId);
+        await createRoom(token, hotelId, {
+          roomTypeId,
+          roomNumber: '103A',
+        }).expect(201);
+
+        // The hotel has 103A: nothing of the range is created, and every taken number is named.
+        const taken = await bulk(token, hotelId, {
+          roomTypeId,
+          rooms: '101-102, 103a',
+        }).expect(409);
+        expect(taken.body).toMatchObject({
+          code: 'ROOM_NUMBER_TAKEN',
+          details: [{ field: 'rooms', message: '103a' }],
+        });
+        // 1 room + 6 would be 7 of 6.
+        const full = await bulk(token, hotelId, {
+          roomTypeId,
+          rooms: '201-206',
+        }).expect(409);
+        expect(full.body.code).toBe('ROOM_LIMIT_REACHED');
+        expect(full.body.message).toContain('5 more at most');
+        expect(await t.prisma.room.count()).toBe(1);
+
+        for (const rooms of ['120-101', '101, 101', '1-501']) {
+          const bad = await bulk(token, hotelId, { roomTypeId, rooms }).expect(
+            400,
+          );
+          expect(bad.body.code).toBe('VALIDATION_ERROR');
+          expect(fields(bad.body.details)).toEqual(['rooms']);
+        }
+      });
+
+      it('is for the owner, with a room type of the hotel', async () => {
+        const owner = await partnerWithHotel('a@hotel.test');
+        const other = await partnerWithHotel('b@hotel.test');
+        const staff = await t.signInStaff(owner.hotelId, 'staff@hotel.test', [
+          'FRONT_DESK',
+        ]);
+        await setRoomConfig(owner.token, owner.hotelId, 10);
+        const { id: roomTypeId } = await createRoomType(
+          owner.token,
+          owner.hotelId,
+        );
+        const foreign = await createRoomType(other.token, other.hotelId);
+
+        await bulk(staff.token, owner.hotelId, {
+          roomTypeId,
+          rooms: '101-102',
+        }).expect(403);
+        await bulk(other.token, owner.hotelId, {
+          roomTypeId,
+          rooms: '101-102',
+        }).expect(404);
+        const wrongType = await bulk(owner.token, owner.hotelId, {
+          roomTypeId: foreign.id,
+          rooms: '101-102',
+        }).expect(404);
+        expect(wrongType.body.code).toBe('ROOM_TYPE_NOT_FOUND');
+        expect(await t.prisma.room.count()).toBe(0);
+      });
+    });
+
     it('lists with pagination, filters, search and named sorts', async () => {
       const { token, hotelId } = await partnerWithHotel();
       await setRoomConfig(token, hotelId, 10);

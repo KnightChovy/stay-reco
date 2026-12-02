@@ -1,5 +1,6 @@
 import { format } from "date-fns";
-import { vi } from "date-fns/locale";
+import { enUS, vi } from "date-fns/locale";
+import i18n from "@/i18n";
 import type {
   BookingStatus,
   DayOfWeek,
@@ -22,38 +23,60 @@ export const toneClasses: Record<StatusTone, string> = {
 
 type Labelled = { label: string; tone: StatusTone };
 
+/** Read at access time so the label follows the current language. */
+function labelled(key: string, tone: StatusTone): Labelled {
+  return {
+    get label() {
+      return i18n.t(`staffOps:${key}`);
+    },
+    tone,
+  };
+}
+
+function translatedMap<K extends string>(prefix: string, keys: readonly K[]): Record<K, string> {
+  const map = {} as Record<K, string>;
+  for (const key of keys) {
+    Object.defineProperty(map, key, { enumerable: true, get: () => i18n.t(`staffOps:${prefix}.${key}`) });
+  }
+  return map;
+}
+
+function dateLocale() {
+  return i18n.language?.startsWith("en") ? enUS : vi;
+}
+
 export const hotelStatusLabels: Record<HotelStatus, Labelled> = {
-  DRAFT: { label: "Bản nháp", tone: "muted" },
-  PENDING_VERIFICATION: { label: "Chờ thẩm định", tone: "warning" },
-  ACTIVE: { label: "Đang hoạt động", tone: "success" },
-  SUSPENDED: { label: "Tạm ngưng", tone: "danger" },
-  INACTIVE: { label: "Ngừng hoạt động", tone: "muted" },
+  DRAFT: labelled("hotelStatus.DRAFT", "muted"),
+  PENDING_VERIFICATION: labelled("hotelStatus.PENDING_VERIFICATION", "warning"),
+  ACTIVE: labelled("hotelStatus.ACTIVE", "success"),
+  SUSPENDED: labelled("hotelStatus.SUSPENDED", "danger"),
+  INACTIVE: labelled("hotelStatus.INACTIVE", "muted"),
 };
 
 export const roomStatusLabels: Record<RoomStatus, Labelled> = {
-  AVAILABLE: { label: "Sẵn sàng", tone: "success" },
-  OCCUPIED: { label: "Có khách", tone: "info" },
-  CLEANING: { label: "Đang dọn", tone: "warning" },
-  MAINTENANCE: { label: "Đang khoá", tone: "danger" },
+  AVAILABLE: labelled("roomStatus.AVAILABLE", "success"),
+  OCCUPIED: labelled("roomStatus.OCCUPIED", "info"),
+  CLEANING: labelled("roomStatus.CLEANING", "warning"),
+  MAINTENANCE: labelled("roomStatus.MAINTENANCE", "danger"),
 };
 
 export const bookingStatusLabels: Record<BookingStatus, Labelled> = {
-  PENDING: { label: "Chờ thanh toán", tone: "warning" },
-  CONFIRMED: { label: "Đã xác nhận", tone: "info" },
-  CHECKED_IN: { label: "Đang lưu trú", tone: "success" },
-  COMPLETED: { label: "Đã trả phòng", tone: "muted" },
-  CANCELLED: { label: "Đã huỷ", tone: "danger" },
-  NO_SHOW: { label: "Khách không đến", tone: "danger" },
-  EXPIRED: { label: "Hết hạn giữ phòng", tone: "muted" },
+  PENDING: labelled("bookingStatus.PENDING", "warning"),
+  CONFIRMED: labelled("bookingStatus.CONFIRMED", "info"),
+  CHECKED_IN: labelled("bookingStatus.CHECKED_IN", "success"),
+  COMPLETED: labelled("bookingStatus.COMPLETED", "muted"),
+  CANCELLED: labelled("bookingStatus.CANCELLED", "danger"),
+  NO_SHOW: labelled("bookingStatus.NO_SHOW", "danger"),
+  EXPIRED: labelled("bookingStatus.EXPIRED", "muted"),
 };
 
 export const paymentStatusLabels: Record<PaymentStatus, Labelled> = {
-  UNPAID: { label: "Chưa thanh toán", tone: "warning" },
-  PAID: { label: "Đã thanh toán", tone: "success" },
-  REFUND_PENDING: { label: "Chờ hoàn tiền", tone: "info" },
-  PARTIALLY_REFUNDED: { label: "Đã hoàn một phần", tone: "info" },
-  REFUNDED: { label: "Đã hoàn tiền", tone: "muted" },
-  FAILED: { label: "Thanh toán thất bại", tone: "danger" },
+  UNPAID: labelled("paymentStatus.UNPAID", "warning"),
+  PAID: labelled("paymentStatus.PAID", "success"),
+  REFUND_PENDING: labelled("paymentStatus.REFUND_PENDING", "info"),
+  PARTIALLY_REFUNDED: labelled("paymentStatus.PARTIALLY_REFUNDED", "info"),
+  REFUNDED: labelled("paymentStatus.REFUNDED", "muted"),
+  FAILED: labelled("paymentStatus.FAILED", "danger"),
 };
 
 const moneyFormat = new Intl.NumberFormat("vi-VN", {
@@ -74,29 +97,29 @@ export function formatCalendarDate(date: string) {
 
 /** ISO instant → "dd/MM/yyyy HH:mm" in the viewer's time zone. */
 export function formatDateTime(iso: string | null | undefined) {
-  return iso ? format(new Date(iso), "dd/MM/yyyy HH:mm", { locale: vi }) : "—";
+  return iso ? format(new Date(iso), "dd/MM/yyyy HH:mm", { locale: dateLocale() }) : "—";
 }
 
 export function weekdayLabel(date: string) {
-  return format(new Date(`${date}T00:00:00`), "EEEE", { locale: vi });
+  return format(new Date(`${date}T00:00:00`), "EEEE", { locale: dateLocale() });
 }
 
-export const priceRuleTypeLabels: Record<PriceRuleType, string> = {
-  BASE: "Giá gốc",
-  SEASON: "Theo mùa / ngày",
-  EARLY_BIRD: "Đặt sớm",
-  LAST_MINUTE: "Phút chót",
-};
+export const priceRuleTypeLabels: Record<PriceRuleType, string> = translatedMap<PriceRuleType>("priceRuleType", [
+  "BASE",
+  "SEASON",
+  "EARLY_BIRD",
+  "LAST_MINUTE",
+]);
 
-export const dayOfWeekLabels: Record<DayOfWeek, string> = {
-  MON: "Thứ 2",
-  TUE: "Thứ 3",
-  WED: "Thứ 4",
-  THU: "Thứ 5",
-  FRI: "Thứ 6",
-  SAT: "Thứ 7",
-  SUN: "Chủ nhật",
-};
+export const dayOfWeekLabels: Record<DayOfWeek, string> = translatedMap<DayOfWeek>("dayOfWeek", [
+  "MON",
+  "TUE",
+  "WED",
+  "THU",
+  "FRI",
+  "SAT",
+  "SUN",
+]);
 
 /** "-15%", "+200.000 ₫" or "= 5.500.000 ₫": how the rule changes the base price. */
 export function adjustmentLabel(rule: Pick<PricingRule, "adjustmentType" | "adjustmentValue">) {

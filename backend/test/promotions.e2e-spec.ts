@@ -732,4 +732,178 @@ describe('Promotions, vouchers and discounts (e2e)', () => {
       expect(second.body.data[0].code).not.toBe(first.body.data[0].code);
     });
   });
+
+  describe('Public campaigns (GET /promotions) and the search price', () => {
+    it('lists the campaigns a stay gets by itself, and the search shows the same price the booking takes', async () => {
+      const h = await hotel();
+      const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const running = idOf(
+        await campaign(h.token, h.hotelId, {
+          name: 'Giảm 20%',
+          discountType: 'PERCENTAGE',
+          discountValue: 20,
+          validTo: day(30),
+        }).expect(201),
+      );
+      // Not listed: code-only, switched off, or not started yet.
+      await campaign(h.token, h.hotelId, {
+        name: 'Chỉ theo mã',
+        discountType: 'PERCENTAGE',
+        discountValue: 30,
+        requiresCode: true,
+      }).expect(201);
+      await campaign(h.token, h.hotelId, {
+        name: 'Đã tắt',
+        discountType: 'PERCENTAGE',
+        discountValue: 40,
+        isActive: false,
+      }).expect(201);
+      await campaign(h.token, h.hotelId, {
+        name: 'Sắp có',
+        discountType: 'PERCENTAGE',
+        discountValue: 50,
+        validFrom: day(10),
+      }).expect(201);
+
+      const pub = await t.api().get('/api/v1/promotions').expect(200);
+      expect(pub.body.data).toEqual([
+        {
+          id: running,
+          name: 'Giảm 20%',
+          description: null,
+          discountType: 'PERCENTAGE',
+          discountValue: 20,
+          maxDiscountPercent: null,
+          minBookingAmount: null,
+          validFrom: null,
+          validTo: day(30),
+          usesLeft: null,
+          hotel: {
+            id: h.hotelId,
+            name: 'Riverside',
+            city: 'Đà Nẵng',
+            starRating: null,
+            coverImageUrl: null,
+            rating: null,
+          },
+        },
+      ]);
+      // Filters: the hotel's city, the hotel, and another city.
+      const inCity = await t
+        .api()
+        .get('/api/v1/promotions')
+        .query({ city: 'đà nẵng' })
+        .expect(200);
+      expect(inCity.body.data).toHaveLength(1);
+      const ofHotel = await t
+        .api()
+        .get('/api/v1/promotions')
+        .query({ hotelId: h.hotelId })
+        .expect(200);
+      expect(ofHotel.body.data).toHaveLength(1);
+      const elsewhere = await t
+        .api()
+        .get('/api/v1/promotions')
+        .query({ city: 'Hà Nội' })
+        .expect(200);
+      expect(elsewhere.body.data).toEqual([]);
+
+      // The search card: 2,000,000 before, 1,600,000 after, and the same total the booking quote gives.
+      const search = await t
+        .api()
+        .get('/api/v1/hotels')
+        .query({
+          destination: 'Đà Nẵng',
+          checkIn: day(0),
+          checkOut: day(2),
+          guests: 1,
+          hasPromotion: 'true',
+        })
+        .expect(200);
+      expect(search.body.data).toHaveLength(1);
+      expect(search.body.data[0]).toMatchObject({
+        fromTotal: 1600000,
+        fromTotalBeforeDiscount: 2000000,
+        bestPromotion: {
+          id: running,
+          name: 'Giảm 20%',
+          discountType: 'PERCENTAGE',
+          discountValue: 20,
+          amount: 400000,
+        },
+      });
+      const quoted = await quote(guest.token, h.roomTypeId).expect(200);
+      expect(quoted.body.data.expectedTotal).toBe(1600000);
+
+      // Switched off: gone from the list, the price and the "on sale" filter.
+      await t
+        .api()
+        .delete(`/api/v1/promotions/${running}`)
+        .set(auth(h.token))
+        .expect(200);
+      const after = await t.api().get('/api/v1/promotions').expect(200);
+      expect(after.body.data).toEqual([]);
+      const none = await t
+        .api()
+        .get('/api/v1/hotels')
+        .query({
+          destination: 'Đà Nẵng',
+          checkIn: day(0),
+          checkOut: day(2),
+          guests: 1,
+          hasPromotion: 'true',
+        })
+        .expect(200);
+      expect(none.body.data).toEqual([]);
+    });
+  });
+
+  describe('POST /promotions/:id/vouchers with audience', () => {
+    it('hands one code to each past guest, never twice, and never to someone who has not stayed', async () => {
+      const h = await hotel();
+      const stayed = await t.signIn('CUSTOMER', 'stayed@mail.test');
+      await t.signIn('CUSTOMER', 'never@mail.test');
+      const booked = await book(stayed.token, h.roomTypeId, 2000000).expect(
+        201,
+      );
+      await t.prisma.booking.update({
+        where: { bookingId: idOf(booked) },
+        data: { status: 'COMPLETED' },
+      });
+      const promotionId = idOf(
+        await campaign(h.token, h.hotelId, {
+          name: 'Tri ân khách cũ',
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+        }).expect(201),
+      );
+      const send = (body: object) =>
+        t
+          .api()
+          .post(`/api/v1/promotions/${promotionId}/vouchers`)
+          .set(auth(h.token))
+          .send(body);
+
+      const first = await send({ audience: 'PAST_GUESTS' }).expect(201);
+      expect(first.body.data).toHaveLength(1);
+      const mine = await t
+        .api()
+        .get('/api/v1/me/vouchers')
+        .set(auth(stayed.token))
+        .expect(200);
+      expect(mine.body.data[0].code).toBe(first.body.data[0].code);
+
+      const again = await send({ audience: 'PAST_GUESTS' }).expect(201);
+      expect(again.body.data).toEqual([]);
+
+      // One way to choose at a time; `stayedSince` only with the audience.
+      await send({ audience: 'PAST_GUESTS', customerIds: [stayed.id] }).expect(
+        400,
+      );
+      await send({ customerIds: [stayed.id], stayedSince: day(-30) }).expect(
+        400,
+      );
+      await send({}).expect(400);
+    });
+  });
 });

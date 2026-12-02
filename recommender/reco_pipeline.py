@@ -13,9 +13,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import longtail
 from components import CollaborativeFilter, ContentBasedFilter, DemographicFilter
 from reco_db import fold
-from weights import weights
+from styles import hotel_styles
+from weights import K_USER, weights
 
 HERE = Path(__file__).resolve().parent
 # The paper's protocol: next to this file in the Docker image, a sibling folder in the repository.
@@ -34,6 +36,24 @@ BUDGET_SLACK = 1.2
 # The paper's split: 20% of hotels lose every rating, 30% of guests keep only their first 0-19 stays.
 SPLIT = dict(test_ratio=0.2, cold_user_ratio=0.3, max_cold_n=19, cold_item_ratio=0.2)
 K = 10
+# How much the stated preferences still count for a guest with stays: PREF_GAIN * PREF_K / (n + PREF_K) after n rated
+# stays (a guest with none gets them in full). The tuned pipeline of 2026-11-23 picked gain 0.5 with K = 3.
+PREF_GAIN = 0.5
+PREF_K = 3
+# A hotel the guest stayed at and rated at least LIKED_AGAIN is suggested again ("Bạn đã ở đây…"); one rated below
+# DISLIKED is never suggested to them.
+# The random baseline of the evaluation is the mean of this many draws.
+RANDOM_DRAWS = 30
+LIKED_AGAIN = 4.0
+DISLIKED = 3.0
+# Order of the "Gợi ý cho bạn" list once a guest has stays: their predicted rating, nudged by what they chose, the
+# nudge (in stars) shrinking as the history grows, by (1 - n/(n + K_USER)), the history's own weight. A new guest's
+# list is ordered by what they chose (budget, then style, then city), since that is all there is to go on; a regular's
+# by what their stays say, as feeds of the large platforms do. Search filters are where a guest asks for something
+# else. Not tuned on the evaluation: it scores (guest, hotel) pairs, which this order does not change.
+NUDGE_STYLE = 0.5
+NUDGE_CITY = 0.25
+NUDGE_OVER_BUDGET = 0.5
 
 AMENITY_WORDS = {
     "pool": "hồ bơi", "view": "view biển view sông ban công", "breakfast": "bữa sáng",
@@ -58,6 +78,12 @@ PREFERENCE_KEYS = ("likedHotels", "favouriteCity", "roomAmenities", "preferredVi
 
 def _split(value):
     return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def cities_of(prefs):
+    """The cities the customer picked (onboarding keeps them all; the preferences page keeps one), folded."""
+    picked = _split(prefs.get("preferredCities")) or _split(prefs.get("favouriteCity"))
+    return {fold(city) for city in picked}
 
 
 def budget_of(prefs):
@@ -91,11 +117,26 @@ class Scorer:
         self.texts = hotels.set_index("item_id")["text"].to_dict()
         self.names = dict(zip(hotels["item_id"], hotels["name"]))
         self.cities = dict(zip(hotels["item_id"], hotels["city"]))
+        # The styles each hotel is (styles.py), the same reading the onboarding hotel step uses.
+        self.styles = {item: hotel_styles(text) for item, text in self.texts.items()}
         self.prefs = dict(zip(customers["user_id"], customers["preferences"]))
         liked = ratings[(ratings["rating"] >= 4) & ratings["item_id"].isin(self.content.index)]
         self.liked = {user: list(zip(group["item_id"], group["rating"])) for user, group in liked.groupby("user_id")}
+        # What each guest gave each hotel they stayed at: a liked one may be suggested again, a disliked one not.
+        self.own = {(u, i): float(r) for u, i, r in ratings[["user_id", "item_id", "rating"]].itertuples(index=False)}
+        self.disliked = {}
+        for (u, i), r in self.own.items():
+            if r < DISLIKED:
+                self.disliked.setdefault(u, set()).add(i)
         self.item_mean = ratings.groupby("item_id")["rating"].mean()
         self.global_mean = float(ratings["rating"].mean()) if len(ratings) else 3.0
+        # Long tail (longtail.py): which hotels are the short head, how much each guest goes for the rest, and the λ the
+        # lists are re-ranked with (0 = the model's order; train.py sets the one chosen on the validation split).
+        catalog = hotels["item_id"].to_numpy()
+        self.head = longtail.head_items(ratings[ratings["item_id"].isin(catalog)], catalog)
+        self.tendency, self.default_tendency = longtail.tail_tendency(
+            ratings[ratings["item_id"].isin(catalog)], self.head)
+        self.rerank_lambda = 0.0
 
     def profile(self, prefs):
         """The preferences as a query in the hotel text's vocabulary."""
@@ -115,7 +156,7 @@ class Scorer:
         a, b, g = weights(self.user_n.get(user, 0), self.item_n.reindex(items, fill_value=0).to_numpy(),
                           has_prefs, use_cf=self.cf is not None)
         cf = self.cf.predict_many(users, items) if self.cf is not None else np.zeros(len(items))
-        content = self.content.predict(user, items, self.profile(prefs))
+        content = self.content.predict(user, items, self.profile(prefs), pref_gain=PREF_GAIN, pref_k=PREF_K)
         demo = self.demographic.predict_many(users, items)
         served = np.round(np.clip(a * cf + b * content + g * demo, 1, 5), 3)
         return dict(cf=cf, content=content, demo=demo, served=served,
@@ -125,56 +166,160 @@ class Scorer:
     def popularity(self, items):
         return self.item_mean.reindex(items).fillna(self.global_mean).to_numpy()
 
-    def reason(self, user, item, a, b, g):
-        """One line the guest can read: which part of the score carried this hotel."""
+    def similar_liked(self, user, item):
+        """(hotel, rating) of the hotel this guest rated highly that this one reads most like, or None."""
+        liked = self.liked.get(user)
+        if not liked or item not in self.content.index:
+            return None
+        index = self.content.index
+        sims = (self.content.vectors[index[item]] @ self.content.vectors[[index[i] for i, _ in liked]].T)
+        best, rating = liked[int(np.argmax(sims.toarray().ravel()))]
+        return None if best == item else (best, float(rating))
+
+    def similar_picked(self, user, item):
+        """The hotel ticked at onboarding (`likedHotels`) this one reads most like, or None; itself if it was ticked."""
+        index = self.content.index
+        picks = [h for h in _split(self.prefs.get(user, {}).get("likedHotels")) if h in index]
+        if not picks or item not in index:
+            return None
+        if item in picks:
+            return item
+        sims = self.content.vectors[index[item]] @ self.content.vectors[[index[h] for h in picks]].T
+        return picks[int(np.argmax(sims.toarray().ravel()))]
+
+    def matched_styles(self, user, item):
+        """Labels of the travel styles the guest chose that this hotel is (a homestay is not "nghỉ dưỡng" because the
+        guest chose it)."""
+        prefs = self.prefs.get(user, {})
+        return [STYLE_LABELS[s] for s in _split(prefs.get("travelStyles"))
+                if s in STYLE_LABELS and s in self.styles.get(item, ())]
+
+    def explain(self, user, item, c, i, *, away, over):
+        """What the "Vì sao?" view shows: the weight and predicted rating of each part, and what matched.
+
+        `c` is `components(user, items)` and `i` the position of `item` in it. Weights are the formula's own
+        (weights.py), so they add up to 1; a part with no weight has no rating to show.
+        """
+        def part(weight, value):
+            return round(float(value), 3) if weight > 0 else None
+
+        a, b, g = float(c["a"][i]), float(c["b"][i]), float(c["g"][i])
+        similar = self.similar_liked(user, item) if user is not None else None
+        picked = self.similar_picked(user, item) if user is not None and not similar else None
+        own = self.own.get((user, item))
+        return {
+            "weights": {"history": round(a, 3), "content": round(b, 3), "group": round(g, 3)},
+            "scores": {"history": part(a, c["cf"][i]), "content": part(b, c["content"][i]),
+                       "group": part(g, c["demo"][i])},
+            "stays": int(self.user_n.get(user, 0)) if user is not None else 0,
+            "hotelRatings": int(self.item_n.get(item, 0)),
+            "own": round(own, 1) if own is not None else None,
+            "similar": {"hotelId": similar[0], "name": self.names.get(similar[0]), "rating": round(similar[1], 1)}
+            if similar else None,
+            # No stay to compare with: the hotel it reads most like among those ticked at onboarding.
+            "picked": {"hotelId": picked, "name": self.names.get(picked)} if picked else None,
+            "styles": self.matched_styles(user, item) if user is not None else [],
+            "inCity": None if user is None or not cities_of(self.prefs.get(user, {})) else not away,
+            "overBudget": bool(over),
+        }
+
+    def reason(self, user, item, a, b, g, *, away=False):
+        """One line the guest can read: which part of the score carried this hotel.
+
+        `away`: the hotel is outside the cities the guest picked, so it is listed after them and the line says why it
+        is there at all.
+        """
         new = "Khách sạn mới trên StayReco. " if self.item_n.get(item, 0) == 0 else ""
+        if away:
+            new = "Ngoài điểm đến bạn chọn. " + new
         if user is None:
             return new.strip() or "Được khách StayReco đánh giá cao."
+        mine = self.own.get((user, item))
+        if mine is not None and mine >= LIKED_AGAIN:
+            return new + f"Bạn đã ở đây và chấm {mine:.1f}★."
         if a >= max(b, g) and a > 0:
             return new + "Khách có gu giống bạn đánh giá cao nơi này."
         if b >= g:
-            liked = self.liked.get(user)
-            if liked:
-                index = self.content.index
-                sims = (self.content.vectors[index[item]] @ self.content.vectors[[index[i] for i, _ in liked]].T)
-                best, rating = liked[int(np.argmax(sims.toarray().ravel()))]
-                if best != item:
-                    return new + f"Giống {self.names.get(best, 'nơi')} mà bạn đã chấm {rating:.1f}★."
+            similar = self.similar_liked(user, item)
+            if similar:
+                best, rating = similar
+                return new + f"Giống {self.names.get(best, 'nơi')} mà bạn đã chấm {rating:.1f}★."
             prefs = self.prefs.get(user, {})
             parts = []
-            styles = [STYLE_LABELS[s] for s in _split(prefs.get("travelStyles")) if s in STYLE_LABELS]
+            styles = self.matched_styles(user, item)
             if styles:
                 parts.append("phong cách " + ", ".join(styles))
-            city = (prefs.get("favouriteCity") or "").strip()
-            if city and fold(city) in fold(self.cities.get(item, "")):
+            city = self.cities.get(item, "")
+            if city and fold(city) in cities_of(prefs):
                 parts.append(f"ở {city}")
             if parts:
                 return new + "Hợp sở thích của bạn: " + "; ".join(parts) + "."
             return new + "Mô tả khớp với những gì bạn tìm."
+        if user not in self.demographic.user_demo:
+            # No age, gender or nationality on the profile: the "group" part is every guest's mean for the hotel.
+            return new + "Được nhiều khách StayReco đánh giá cao."
         return new + "Được khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
 
 
-def recommend(scorer, customers, booked, top_k=TOP_K):
-    """Yields (customer, hotel, score, rank, reason): the top-K per customer, then the signed-out list.
+def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, before=None):
+    """Yields (customer, hotel, score, rank, reason, explanation): the signed-out list (unless `include_public` is off), then the
+    top-K per customer.
 
-    A hotel the customer booked (not cancelled or expired) is left out of their list; search still shows it. A hotel
-    well over the customer's budget per night is ranked after the others rather than removed.
+    Each list is then re-ranked for the long tail with `scorer.rerank_lambda` (longtail.py), within each tier of the
+    order below. `before`, a Counter when given, counts the hotels of every customer's top 10 as the model ordered
+    them, so the admin page can show the long tail before and after.
+
+    `booked` holds the hotels each customer has a stay coming up or under way at (reco_db.load_booked): those are left
+    out, as are hotels they rated below DISLIKED. A hotel they stayed at and liked stays in the list and may come back
+    ("Bạn đã ở đây…"); the score decides its place, as for any other hotel. Search shows every hotel anyway. Nothing is
+    removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels of none
+    of the travel styles chosen after the ones that are, hotels outside the cities picked after the ones in them, and a
+    hotel well over the budget per night after all of those. A customer with stays is ordered by the score, what they
+    chose only nudging it (NUDGE_*), less the more stays there are.
     """
     hotels = scorer.hotels
     if hotels.empty:
         return
     min_price = hotels.set_index("item_id")["min_price"]
-    for user, prefs in [(None, {}), *zip(customers["user_id"], customers["preferences"])]:
-        items = hotels.loc[~hotels["item_id"].isin(booked.get(user, ())), "item_id"].to_numpy()
+    city_of = hotels.set_index("item_id")["city"].map(fold)
+    public = [(None, {})] if include_public else []
+    for user, prefs in [*public, *zip(customers["user_id"], customers["preferences"])]:
+        skip = set(booked.get(user, ())) | scorer.disliked.get(user, set())
+        items = hotels.loc[~hotels["item_id"].isin(skip), "item_id"].to_numpy()
         if not len(items):
             continue
         c = scorer.components(user, items)
         budget = budget_of(prefs)
         over = (min_price.reindex(items).fillna(0).to_numpy() > budget * BUDGET_SLACK) if budget else np.zeros(len(items))
-        order = np.lexsort((items, -c["served"], over))[:top_k]
+        cities = cities_of(prefs)
+        away = ~city_of.reindex(items).isin(cities).to_numpy() if cities else np.zeros(len(items), dtype=bool)
+        chosen = {s for s in _split(prefs.get("travelStyles")) if s in STYLE_LABELS}
+        off_style = (np.array([not (scorer.styles.get(i, set()) & chosen) for i in items])
+                     if chosen else np.zeros(len(items), dtype=bool))
+        n = scorer.user_n.get(user, 0) if user is not None else 0
+        if n == 0:
+            # No stay: what they chose is all there is. np.lexsort sorts by the last key first: within budget, then of
+            # a chosen style, then in a city picked, then by score. Style before city: a resort lover is better served
+            # by a resort elsewhere than a kids' club nearby.
+            key = c["served"]
+            order = np.lexsort((items, -key, away, off_style, over))
+            tiers = (over.astype(int) * 4 + off_style.astype(int) * 2 + away.astype(int))[order]
+        else:
+            # Stays: the score leads, what they chose nudges it, less as the history grows (n / (n + K_USER)).
+            nudge = (1 - n / (n + K_USER)) * (NUDGE_STYLE * ~off_style + NUDGE_CITY * ~away
+                                              - NUDGE_OVER_BUDGET * over.astype(bool))
+            key = c["served"] + nudge
+            order = np.lexsort((items, -key))
+            tiers = np.zeros(len(order), dtype=int)
+        if before is not None and user is not None:
+            before.update(items[order[:K]].tolist())
+        tail = ~np.isin(items[order], list(scorer.head))
+        tendency = scorer.tendency.get(user, scorer.default_tendency)
+        order = order[longtail.rerank(key[order], tail, tendency, scorer.rerank_lambda, tiers=tiers)][:top_k]
         for rank, i in enumerate(order, 1):
             yield (user, items[i], float(c["served"][i]), rank,
-                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i]))
+                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i])),
+                   scorer.explain(user, items[i], c, i, away=bool(away[i]), over=bool(over[i])))
 
 
 def _predict_pairs(scorer, users, items):
@@ -198,7 +343,8 @@ def evaluate(ratings, hotels, customers, amenities, seed=42, log=print):
     few ratings or nobody in the held-out set liked a hotel.
     """
     from data.preprocessor import simulate_cold_start
-    from evaluation.ranking import RELEVANCE_THRESHOLD, build_candidate_frame, cold_item_share, rank_metrics
+    from evaluation.ranking import (RELEVANCE_THRESHOLD, build_candidate_frame, cold_item_share, rank_metrics,
+                                    rank_metrics_by_group)
 
     catalog = hotels["item_id"].to_numpy()
     ratings = ratings[ratings["item_id"].isin(catalog)]
@@ -214,10 +360,35 @@ def evaluate(ratings, hotels, customers, amenities, seed=42, log=print):
     frame, n_rel = build_candidate_frame(train, test, catalog)
     on_frame = _predict_pairs(scorer, frame["user_id"], frame["item_id"])
 
+    # The floor every method is read against: hotels in an order that knows nothing. One draw is noisy on a group of
+    # a dozen guests, so its figures are the mean of RANDOM_DRAWS draws (fixed seed, so runs compare).
+    rng = np.random.default_rng(seed)
+    draws = [(rng.uniform(1, 5, len(test)), rng.uniform(1, 5, len(frame))) for _ in range(RANDOM_DRAWS)]
+    on_test["random"], on_frame["random"] = draws[0]
+
     cold = frame["item_n"].to_numpy() == 0
     n_cold = len(set(frame.loc[cold, "item_id"]))
-    names = {"served": "StayReco two-sided (served)", "cf": "CF only (SVD++)",
-             "content": "Content only", "pop": "Popularity"}
+    # Long tail: the head is the 20% of hotels with the most ratings in train, the tail everything else.
+    head = longtail.head_items(train, catalog)
+
+    # The long-tail re-ranking (longtail.py): λ chosen on a validation split of the training ratings, never on test,
+    # then the served formula is measured re-ranked with it, and as the model alone ("before re-rank").
+    rerank_info = _choose_rerank_lambda(train, hotels, customers, amenities, catalog, seed, log)
+    lam = rerank_info["lambda"]
+    raw = on_frame["served"]
+    on_frame["served"] = longtail.rerank_frame(frame, raw, scorer.head, scorer.tendency, scorer.default_tendency,
+                                               lam, K)
+    on_frame["before_rerank"] = raw
+    on_test["before_rerank"] = on_test["served"]
+    # Users by how much the model knows about them: the cold-start groups of the paper, with the guests of no stay
+    # split by whether they answered onboarding, since those answers are all the model has for them.
+    stays = frame.groupby("user_id")["n"].first()
+    prefs = dict(zip(customers["user_id"], customers["preferences"]))
+    stated = lambda user: any(prefs.get(user, {}).get(key) for key in PREFERENCE_KEYS)
+    user_groups = pd.Series({user: ("0-prefs" if stated(user) else "0-none") if n == 0 else ("1-4" if n < 5 else "5+")
+                             for user, n in stays.items()})
+    names = {"served": "StayReco two-sided (served)", "before_rerank": "StayReco before long-tail re-rank",
+             "cf": "CF only (SVD++)", "content": "Content only", "pop": "Popularity", "random": "Random"}
     comparison = {}
     for key, name in names.items():
         if np.isnan(on_test[key]).any():
@@ -225,16 +396,84 @@ def evaluate(ratings, hotels, customers, amenities, seed=42, log=print):
         rm = rank_metrics(frame, on_frame[key], n_rel, top_k=(K,), n_catalog=len(catalog))
         ci = cold_item_share(frame, on_frame[key], top_k=(K,))
         error = on_test[key] - test["rating"].to_numpy()
+        by_group = rank_metrics_by_group(frame, on_frame[key], n_rel, user_groups, top_k=(K,),
+                                         n_catalog=len(catalog))
+        if key == "random":
+            comparison[name] = _mean_of_draws(draws, test, frame, n_rel, catalog, head, user_groups, n_cold)
+            continue
         comparison[name] = {
             "rmse": float(np.sqrt(np.mean(error ** 2))), "mae": float(np.mean(np.abs(error))),
             "precision": rm[f"p@{K}"], "recall": rm[f"r@{K}"], "ndcg": rm[f"ndcg@{K}"],
             "new_share": ci[f"newitem@{K}"],
             "coldstart_coverage": _cold_coverage(frame, on_frame[key], n_cold),
+            "coverage": rm[f"cov@{K}"],
+            "tail_share": _tail_share(frame, on_frame[key], head),
+            "by_group": {group: {"users": int(m["n_users"]), "recall": m[f"r@{K}"], "ndcg": m[f"ndcg@{K}"]}
+                         for group, m in by_group.items()},
         }
     metrics = {**comparison[names["served"]], "k": K, "threshold": RELEVANCE_THRESHOLD}
     split = {**SPLIT, "train": len(train), "test": len(test), "ranked_users": int(len(n_rel)),
              "catalog": int(len(catalog)), "hidden_or_new_hotels": n_cold}
-    return metrics, comparison, split
+    return metrics, comparison, split, rerank_info
+
+
+def _choose_rerank_lambda(train, hotels, customers, amenities, catalog, seed, log):
+    """λ for the long-tail re-ranking, tried on a validation split carved out of `train` the way test was carved out.
+
+    Returns {"lambda", "grid": [{"lambda", "ndcg", "tail_share"}]}; λ = 0 when the split leaves nothing to rank.
+    """
+    from data.preprocessor import simulate_cold_start
+    from evaluation.ranking import RELEVANCE_THRESHOLD, build_candidate_frame, rank_metrics
+
+    fit, valid = simulate_cold_start(train, seed=seed + 1, **SPLIT)
+    if len(fit) < MIN_RATINGS or not (valid["rating"] >= RELEVANCE_THRESHOLD).any():
+        log("Long-tail re-ranking: too few ratings for a validation split, λ = 0.")
+        return {"lambda": 0.0, "grid": []}
+    scorer = Scorer(fit, hotels, customers, amenities, seed)
+    frame, n_rel = build_candidate_frame(fit, valid, catalog)
+    pred = _predict_pairs(scorer, frame["user_id"], frame["item_id"])["served"]
+    grid = []
+    for lam in longtail.LAMBDAS:
+        p = longtail.rerank_frame(frame, pred, scorer.head, scorer.tendency, scorer.default_tendency, lam, K)
+        ndcg = rank_metrics(frame, p, n_rel, top_k=(K,), n_catalog=len(catalog))[f"ndcg@{K}"]
+        grid.append({"lambda": float(lam), "ndcg": float(ndcg), "tail_share": _tail_share(frame, p, scorer.head)})
+    lam = longtail.choose_lambda([(g["lambda"], g["ndcg"], g["tail_share"]) for g in grid])
+    tried = ", ".join("{}: NDCG {:.3f} tail {:.2f}".format(g["lambda"], g["ndcg"], g["tail_share"]) for g in grid)
+    log(f"Long-tail re-ranking: λ = {lam} chosen on validation ({tried})")
+    return {"lambda": float(lam), "grid": grid}
+
+
+def _mean_of_draws(draws, test, frame, n_rel, catalog, head, user_groups, n_cold):
+    """The random baseline's figures, each the mean over the draws (by_group too)."""
+    from evaluation.ranking import cold_item_share, rank_metrics, rank_metrics_by_group
+
+    rows = []
+    for on_test, on_frame in draws:
+        rm = rank_metrics(frame, on_frame, n_rel, top_k=(K,), n_catalog=len(catalog))
+        ci = cold_item_share(frame, on_frame, top_k=(K,))
+        error = on_test - test["rating"].to_numpy()
+        groups = rank_metrics_by_group(frame, on_frame, n_rel, user_groups, top_k=(K,), n_catalog=len(catalog))
+        rows.append({
+            "rmse": float(np.sqrt(np.mean(error ** 2))), "mae": float(np.mean(np.abs(error))),
+            "precision": rm[f"p@{K}"], "recall": rm[f"r@{K}"], "ndcg": rm[f"ndcg@{K}"],
+            "new_share": ci[f"newitem@{K}"], "coldstart_coverage": _cold_coverage(frame, on_frame, n_cold),
+            "coverage": rm[f"cov@{K}"], "tail_share": _tail_share(frame, on_frame, head),
+            "by_group": {g: {"users": int(m["n_users"]), "recall": m[f"r@{K}"], "ndcg": m[f"ndcg@{K}"]}
+                         for g, m in groups.items()},
+        })
+    mean = {key: float(np.mean([row[key] for row in rows])) for key in rows[0] if key != "by_group"}
+    mean["by_group"] = {g: {"users": rows[0]["by_group"][g]["users"],
+                            "recall": float(np.mean([row["by_group"][g]["recall"] for row in rows])),
+                            "ndcg": float(np.mean([row["by_group"][g]["ndcg"] for row in rows]))}
+                        for g in rows[0]["by_group"]}
+    return mean
+
+
+def _tail_share(frame, pred, head):
+    """Share of the top-K slots given to hotels outside the most rated 20% (the long tail), new hotels included."""
+    df = pd.DataFrame({"u": frame["user_id"].to_numpy(), "i": frame["item_id"].to_numpy(), "p": pred})
+    top = df.sort_values(["u", "p", "i"], ascending=[True, False, True]).groupby("u").head(K)
+    return float((~top["i"].isin(head)).mean())
 
 
 def _cold_coverage(frame, pred, n_cold):

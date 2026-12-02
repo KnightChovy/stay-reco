@@ -7,6 +7,7 @@ import type {
   LoginInput,
   RegisterCustomerInput,
   RegisterResult,
+  ResetPasswordInput,
   SessionInfo,
   UpdateProfileInput,
   VerifyEmailInput,
@@ -25,6 +26,22 @@ export const deleteAvatar = async (): Promise<void> => {
 
 export const login = async (payload: LoginInput): Promise<APIResponse<AuthResult>> => {
   const { data } = await apiService.post<APIResponse<AuthResult>>("/auth/login", payload);
+  return data;
+};
+
+// shortcut: kiểu payload viết tay vì nhánh này chưa có `GoogleSignInInput`/`AppleSignInInput` của shared (PR #173); đổi sang kiểu shared khi merge develop.
+/** ID token Google; email chưa có tài khoản thì tạo customer mới. Kết quả giống login. */
+export const googleSignIn = async (payload: { idToken: string }): Promise<APIResponse<AuthResult>> => {
+  const { data } = await apiService.post<APIResponse<AuthResult>>("/auth/google", payload);
+  return data;
+};
+
+/** Identity token Apple; `fullName` chỉ Apple trả ở lần đăng nhập đầu tiên. */
+export const appleSignIn = async (payload: {
+  identityToken: string;
+  fullName?: string;
+}): Promise<APIResponse<AuthResult>> => {
+  const { data } = await apiService.post<APIResponse<AuthResult>>("/auth/apple", payload);
   return data;
 };
 
@@ -48,6 +65,11 @@ export const resendVerification = async (payload: EmailInput): Promise<void> => 
 
 export const forgotPassword = async (payload: EmailInput): Promise<void> => {
   await apiService.post("/auth/forgot-password", payload);
+};
+
+/** Token lấy từ liên kết trong email, hiệu lực 30 phút. */
+export const resetPassword = async (payload: ResetPasswordInput): Promise<void> => {
+  await apiService.post("/auth/reset-password", payload);
 };
 
 export const getMe = async (): Promise<APIResponse<Account>> => {

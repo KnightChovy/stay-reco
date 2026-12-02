@@ -143,7 +143,7 @@ export default function ConfirmationScreen() {
                   Hạng phòng đã chọn
                 </Text>
                 <Text variant="label" weight="bold">
-                  {v.roomTypeName}
+                  {v.items.map((i) => `${i.rooms} × ${i.roomTypeName}`).join(", ")}
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant}>
                   Khách: {v.guestName}
@@ -188,6 +188,7 @@ export default function ConfirmationScreen() {
             </View>
           ))}
         </View>
+        <Button label="Về chuyến đi của tôi" leadingIcon="luggage" variant="secondary" onPress={() => router.navigate('/trips')} />
       </ScrollView>
     </View>
   );

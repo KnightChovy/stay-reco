@@ -111,6 +111,8 @@ const auditActionLabels: Record<string, string> = {
   BOOKING_CHECKED_IN: "Nhận phòng",
   BOOKING_CHECKED_OUT: "Trả phòng",
   BOOKING_NO_SHOW: "Khách không đến",
+  BOOKING_STAY_RESTORED: "Khiếu nại: xác nhận khách đã ở",
+  BOOKING_TURNED_AWAY: "Khiếu nại: khách bị từ chối nhận phòng",
   REFUND_FORWARDED: "Chuyển yêu cầu hoàn tiền",
   REFUND_APPROVED: "Duyệt hoàn tiền",
   REFUND_AUTO_APPROVED: "Tự động duyệt hoàn tiền",
@@ -153,6 +155,14 @@ const auditActionLabels: Record<string, string> = {
   LOYALTY_POINTS_EARNED: "Cộng điểm thưởng",
   LOYALTY_POINTS_SPENT: "Dùng điểm thưởng",
   LOYALTY_POINTS_REFUNDED: "Hoàn điểm thưởng",
+  LOYALTY_POINTS_REVOKED: "Thu lại điểm thưởng",
+  AI_SETTINGS_UPDATED: "Đổi cấu hình AI",
+  AI_API_KEY_CHANGED: "Đổi khóa API AI",
+  KNOWLEDGE_ARTICLE_CHANGED: "Sửa kho tri thức AI",
+  ALERT_RAISED: "Hệ thống phát hiện bất thường",
+  ALERT_TAKEN: "Nhân viên nhận xử lý cảnh báo",
+  ALERT_RESOLVED: "Đóng cảnh báo",
+  ALERT_SETTINGS_UPDATED: "Đổi ngưỡng cảnh báo đánh giá",
 };
 
 export const actionLabel = (action: string) => auditActionLabels[action] ?? action;

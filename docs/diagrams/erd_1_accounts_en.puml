@@ -56,11 +56,12 @@ entity "hotel_staff" as hotel_staff {
   --
   * hotel_id : uuid <<FK>>
   * position : string
-  * permissions : StaffPermission
+  * permissions : StaffPermission[]
 }
 entity "admin" as admin {
   * admin_id : uuid <<PK, FK>>
   --
+
 }
 entity "platform_manager" as platform_manager {
   * platform_manager_id : uuid <<PK, FK>>
@@ -79,6 +80,7 @@ entity "auth_session" as auth_session {
   revoked_at : datetime
   * last_used_at : datetime
   * created_at : datetime
+  push_token : string <<U>>
 }
 entity "refresh_token" as refresh_token {
   * refresh_token_id : uuid <<PK>>
@@ -106,22 +108,28 @@ entity "notification" as notification {
   title : string
   * message : string
   * type : NotificationType
-  * is_read : boolean
   link : string
+  * is_read : boolean
   * created_at : datetime
 }
 entity "hotel" as hotel #EEEEEE {
   * hotel_id : uuid <<PK>>
 }
+entity "booking" as booking #EEEEEE {
+  * booking_id : uuid <<PK>>
+}
 
 auth_session ||--o{ refresh_token
+customer ||--o{ booking
 hotel ||--o{ hotel_staff
+hotel_partner ||--o{ hotel
+hotel_staff |o--o{ booking
 user_account ||--o{ auth_session
 user_account ||--o{ notification
 user_account ||--o{ verification_token
-user_account ||--|| admin
-user_account ||--|| customer
-user_account ||--|| hotel_partner
-user_account ||--|| hotel_staff
-user_account ||--|| platform_manager
+user_account ||--o| admin
+user_account ||--o| customer
+user_account ||--o| hotel_partner
+user_account ||--o| hotel_staff
+user_account ||--o| platform_manager
 @enduml

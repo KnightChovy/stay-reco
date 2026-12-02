@@ -1,25 +1,36 @@
 # StayReco recommender
 
-The Python batch reads Postgres, evaluates the served formula, and publishes a new `model_run` with up to 100 ranked hotels per active customer plus one list for signed-out visitors (`recommendation`). NestJS serves the newest completed run: `GET /me/recommendations`, the assistant, and `GET /hotels?sort=recommended` for a signed-in customer, which orders the hotels that pass the search filters by this rank (hotels past the list fall back to stars, price and name). A hotel the customer booked (not `CANCELLED` or `EXPIRED`) is left out of their list, but search still shows it.
+The Python batch reads Postgres, evaluates the served formula, and publishes a new `model_run` with up to 100 ranked hotels per active customer plus one list for signed-out visitors (`recommendation`). NestJS serves the newest completed run: `GET /me/recommendations`, the assistant, and `GET /hotels?sort=recommended` for a signed-in customer, which orders the hotels that pass the search filters by this rank (hotels past the list fall back to stars, price and name). A hotel where the customer has a stay coming up or under way (`PENDING`, `CONFIRMED`, `CHECKED_IN`) is left out of their list, and so is one they rated below 3; a hotel they stayed at and liked may come back, with "Bạn đã ở đây và chấm 4.7★". Search shows every hotel anyway.
 
 ## The formula
 
-Two-sided shrinkage (`weights.py`, `k=40`, `k_item=5`, `k_c=1`) blends SVD++, TF-IDF content and a demographic group mean (`components.py`, ported from `stayreco-experiment/models`). Below 50 ratings, the CF weight goes to content. The content query of a customer is built from their preferences: favourite city, travel styles, room amenities, preferred views and hotels liked at onboarding. A hotel whose cheapest room is more than 20% over `budgetPerNight` is ranked after the others, not removed. Each row carries one reason in Vietnamese saying which part carried it (similar guests, a hotel they rated highly, their preferences, guests of their group), marked "Khách sạn mới" for a hotel nobody has rated.
+Two-sided shrinkage (`weights.py`, `k=5`, `k_item=5`, `k_c=3`: the values the paper's grid search picked on this data, fixed rather than re-tuned on every run) blends SVD++, TF-IDF content and a demographic group mean (`components.py`, ported from `stayreco-experiment/models`). Below 50 ratings, the CF weight goes to content. The content query of a customer is built from their preferences: cities, travel styles, room amenities, preferred views and hotels liked at onboarding. A guest with no stays gets it in full; a guest with n rated stays still gets `PREF_GAIN · 3/(n+3)` of it (0.5), so changing preferences changes the list for regulars too.
+
+The list is then ordered, removing nothing. A customer with no stay (and the signed-out list) is ordered by what they chose, since that is all there is: hotels within the budget (cheapest room at most 20% over `budgetPerNight`) first, among them those of a travel style the customer chose, among those the ones in the cities they picked (`preferredCities`, else `favouriteCity`), and the score last. A customer with stays is ordered by the score, what they chose only nudging it: +0.5★ for a chosen style, +0.25★ for a city picked, −0.5★ over budget (`NUDGE_*`), times `1 − n/(n+5)`, so less the more stays there are (0.17 of it after 25 stays). It is the "for you" page, as on the large platforms: the answers start the list and the stays take over; a guest asking for something else uses search and its filters. The evaluation scores (guest, hotel) pairs, so the order does not change its figures; the nudges were set, not tuned. A hotel's styles are read from its own text by `styles.py`, the same phrases and rule as the onboarding hotel step (`backend/src/modules/onboarding/onboarding-taste.ts`): at least two phrases of the style, and at least 75% of its strongest style, so a business hotel that mentions the beach is not a resort. Keep the two files in step. Each row carries one reason in Vietnamese saying which part carried it (their own stay, similar guests, a hotel they rated highly, their preferences, guests of their group), marked "Khách sạn mới" for a hotel nobody has rated and "Ngoài điểm đến bạn chọn" for one outside the cities picked. A preference reason names a style only when the hotel is of that style.
+
+## Explanations
+
+Every row carries `explanation` (JSONB) beside `reason`: the weight and predicted rating of each part (history, content, group), the guest's stays and the hotel's ratings, the hotel they rated highly this one reads most like (or, with no stay, the one ticked at onboarding), the styles matched, whether it is in a city they picked and over their budget. The web's "Vì sao?" reads it.
+
+## One customer now (`--customer`)
+
+`python train.py --customer <id>` (repeatable) fits the same formula on the same data and writes only that customer's list into the run the API already serves: no evaluation, no new `model_run`, everyone else's list untouched. The backend runs it (`ModelRefreshService`, when `RECOMMENDER_PYTHON` is set) when a customer finishes onboarding or saves preferences, so a new customer has the model's own list about 3 seconds later instead of after the nightly run; until then the API ranks them from their preferences (`PreferenceRanking`). Checked against the nightly list of a regular: the same 59 hotels, order, scores and reasons. Rows are upserted, so a booking that points at one keeps it.
 
 ## Evaluation
 
-Every run first evaluates the served formula with the paper's protocol, imported from `stayreco-experiment/` (`data/preprocessor.py` cold-start split: 20% of hotels hidden, 30% of guests cut to their first 0-19 stays; `evaluation/ranking.py` full-catalogue ranking, K = 10), against CF only, content only and popularity. The served method's numbers go on `model_run` (`rmse`, `mae`, `precision_at_k`, `recall_at_k`, `ndcg_at_k`, `coldstart_coverage`) and the whole comparison in `hyperparameters.comparison`. Below 50 ratings the evaluation is skipped and the list is still published.
+Every run first evaluates the served formula with the paper's protocol (against content only, CF only, popularity and random, the mean of 30 draws; overall, by guest group `0-prefs` / `0-none` / `1-4` / `5+`, catalogue coverage and long-tail share, all stored in `hyperparameters.comparison` and shown on `/admin/recommender`), imported from `stayreco-experiment/` (`data/preprocessor.py` cold-start split: 20% of hotels hidden, 30% of guests cut to their first 0-19 stays; `evaluation/ranking.py` full-catalogue ranking, K = 10), against CF only, content only and popularity. The served method's numbers go on `model_run` (`rmse`, `mae`, `precision_at_k`, `recall_at_k`, `ndcg_at_k`, `coldstart_coverage`) and the whole comparison in `hyperparameters.comparison`. Below 50 ratings the evaluation is skipped and the list is still published.
 
-On the seeded data (`npm run db:seed:reco`, seed 42):
+On the seeded data (`npm run db:seed:reco`, seed 42, measured 2026-11-26):
 
 | Method | RMSE | P@10 | R@10 | NDCG@10 | New@10 | New hotels shown |
 |---|---|---|---|---|---|---|
-| **Two-sided (served)** | **0.782** | **0.094** | **0.485** | **0.290** | 0.174 | **100%** |
-| CF only (SVD++) | 0.786 | 0.076 | 0.374 | 0.252 | 0.099 | 35% |
-| Content only | 0.787 | 0.090 | 0.457 | 0.274 | 0.145 | 100% |
-| Popularity | 0.838 | 0.055 | 0.265 | 0.151 | 0.004 | 13% |
+| **Two-sided (served)** | **0.766** | **0.091** | **0.473** | **0.264** | **0.279** | **97%** |
+| Two-sided before 2026-11-26 (`k=40`, `k_c=1`, no preferences for regulars) | 0.778 | 0.080 | 0.400 | 0.213 | 0.178 | 97% |
+| CF only (SVD++) | 0.789 | 0.060 | 0.282 | 0.188 | 0.090 | 23% |
+| Content only | 0.778 | 0.075 | 0.374 | 0.203 | 0.147 | 87% |
+| Popularity | 0.843 | 0.036 | 0.175 | 0.099 | 0.006 | 10% |
 
-The weights are fixed rather than tuned on a validation split, which is simpler to serve but scores below the earlier tuned pipeline on the same data (RMSE 0.748, NDCG@10 0.348). These are numbers on generated data; they show the pipeline works end to end, not how it will do on real guests.
+The ordering by budget, style and city does not change these figures: the protocol scores pairs, not the published order. `PREF_GAIN` 1.0 scores higher on this split (NDCG@10 0.279) but was not chosen on it, which would tune on the test set; 0.5 is the value the tuned pipeline of 2026-11-23 picked on validation. These are numbers on generated data; they show the pipeline works end to end, not how it will do on real guests.
 
 ## Run locally or deploy
 

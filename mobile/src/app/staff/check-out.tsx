@@ -8,7 +8,9 @@ import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { Banner, Card, CardHead, KV, StaffScreen, SuccessSheet, accent, s, success, useStaffHotel } from '@/features/staff/ui';
+import { QrScanner } from '@/features/staff/QrScanner';
+import { alert } from '@/lib/alert';
+import { Banner, Card, CardHead, CleanRoomButton, KV, StaffScreen, SuccessSheet, accent, s, success, useStaffHotel } from '@/features/staff/ui';
 import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { checkOutBooking, getCheckOutQuote, lookupBooking, toLookup } from '@/services/staff.service';
@@ -21,6 +23,7 @@ export default function StaffCheckOutScreen() {
   const [query, setQuery] = useState(params.code?.trim() || '');
   const [fee, setFee] = useState('');
   const [reason, setReason] = useState('');
+  const [scanning, setScanning] = useState(false);
 
   const lookup = useQuery({
     queryKey: ['staff', 'lookup', hotelId, query],
@@ -45,13 +48,34 @@ export default function StaffCheckOutScreen() {
   const lowered = fee.trim() !== '' && Number(fee) !== computed;
   const feeValid = !lowered || (/^\d+$/.test(fee.trim()) && Number(fee) <= computed && !!reason.trim());
 
-  const search = () => {
-    const value = input.trim();
+  const search = (raw = input) => {
+    const value = raw.trim();
     if (!value) return;
+    setInput(value);
     setFee('');
     setReason('');
     checkOut.reset();
     setQuery(value);
+  };
+
+  // Không hoàn tác được (đơn hoàn tất, phòng sang "Đang dọn", ghi nhận hoa hồng): hỏi lại và nhắc khoản thu tại quầy, như web.
+  const confirmCheckOut = () => {
+    if (!booking || !quote.data) return;
+    const lateFee = lowered ? Number(fee) : computed;
+    const due = [
+      ...(quote.data.lateFee ? [`Phí trả muộn: ${formatVnd(lateFee)}`] : []),
+      ...(quote.data.addOnsDue > 0 ? [`Dịch vụ phát sinh: ${formatVnd(quote.data.addOnsDue)}`] : []),
+    ];
+    const rooms = booking.assignedRooms.map((r) => r.roomNumber).join(', ') || '—';
+    alert(
+      `Trả phòng cho ${booking.guestName}?`,
+      `Đơn ${booking.code} hoàn tất, phòng ${rooms} chuyển sang "Đang dọn". Không hoàn tác được.` +
+        (due.length ? `\n\nĐã thu tại quầy?\n${due.join('\n')}` : ''),
+      [
+        { text: 'Huỷ', style: 'cancel' },
+        { text: 'Trả phòng', onPress: () => checkOut.mutate(lowered ? { lateFee: { amount: Number(fee), reason: reason.trim() } } : {}) },
+      ],
+    );
   };
 
   return (
@@ -70,7 +94,7 @@ export default function StaffCheckOutScreen() {
             size="lg"
             disabled={!quote.data || !feeValid || checkOut.isPending}
             className={s.flex} style={{ backgroundColor: accent }}
-            onPress={() => checkOut.mutate(lowered ? { lateFee: { amount: Number(fee), reason: reason.trim() } } : {})}
+            onPress={confirmCheckOut}
           />
         ) : undefined
       }
@@ -82,11 +106,14 @@ export default function StaffCheckOutScreen() {
           autoCapitalize="characters"
           value={input}
           onChangeText={setInput}
-          onSubmitEditing={search}
+          onSubmitEditing={() => search()}
           returnKeyType="search"
           accessibilityLabel="Mã đơn hoặc token QR"
         />
-        <Button label="Tìm đơn" leadingIcon="search" disabled={!input.trim() || !hotelId} onPress={search} style={{ backgroundColor: accent }} />
+        <View className={s.row}>
+          <Button label="Quét QR" leadingIcon="qr_code_scanner" className={s.flex} disabled={!hotelId} onPress={() => setScanning(true)} style={{ backgroundColor: accent }} />
+          <Button label="Tìm mã" leadingIcon="search" variant="secondary" className={s.flex} disabled={!input.trim() || !hotelId} onPress={() => search()} />
+        </View>
       </Card>
 
       {lookup.isFetching && <ActivityIndicator color={colors.primary} />}
@@ -100,7 +127,7 @@ export default function StaffCheckOutScreen() {
           </Text>
           <View className={s.box}>
             <KV label="Phòng" value={booking.assignedRooms.map((r) => r.roomNumber).join(', ') || '—'} strong color={accent} />
-            <KV label="Hạng phòng" value={booking.roomType.name} />
+            <KV label="Hạng phòng" value={booking.items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(", ")} />
             <KV label="Lưu trú" value={`${formatDate(booking.checkIn)} - ${formatDate(booking.checkOut)} (${booking.nights} đêm)`} />
           </View>
         </Card>
@@ -144,11 +171,21 @@ export default function StaffCheckOutScreen() {
               ) : (
                 <KV label="Phí trả muộn" value="Không có" />
               )}
+              {quote.data.addOnsDue > 0 && <KV label="Dịch vụ phát sinh (thu tại quầy)" value={formatVnd(quote.data.addOnsDue)} strong color={accent} />}
             </>
           )}
           {checkOut.isError && <Text variant="small" color={colors.error}>{apiErrorMessage(checkOut.error, 'Check-out không thành công.')}</Text>}
         </Card>
       )}
+
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onScanned={(value) => {
+          setScanning(false);
+          search(value);
+        }}
+      />
 
       <SuccessSheet
         visible={checkOut.isSuccess}
@@ -160,6 +197,14 @@ export default function StaffCheckOutScreen() {
           <>
             <KV label="Mã đặt phòng" value={`#${booking?.code ?? ''}`} strong />
             <KV label="Phí trả muộn đã thu" value={formatVnd(checkOut.data?.lateCheckout?.fee ?? 0)} strong color={accent} />
+            {checkOut.data?.assignedRooms.map((r) => (
+              <View key={r.id} className={s.between}>
+                <Text variant="small" weight="bold">
+                  Phòng {r.roomNumber}
+                </Text>
+                <CleanRoomButton roomId={r.id} roomNumber={r.roomNumber} />
+              </View>
+            ))}
           </>
         }
       />

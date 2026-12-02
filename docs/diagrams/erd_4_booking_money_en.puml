@@ -19,7 +19,7 @@ entity "booking" as booking {
   * booking_id : uuid <<PK>>
   --
   * customer_id : uuid <<FK>>
-  * room_type_id : uuid <<FK>>
+  * hotel_id : uuid <<FK>>
   hotel_staff_id : uuid <<FK>>
   voucher_id : uuid <<FK, U>>
   promotion_id : uuid <<FK>>
@@ -28,8 +28,6 @@ entity "booking" as booking {
   * check_in_date : date
   * check_out_date : date
   num_guests : int
-  * num_rooms : int
-  * nightly_prices : json
   * total_amount : decimal
   * currency : string
   * status : BookingStatus
@@ -43,6 +41,28 @@ entity "booking" as booking {
   cancelled_at : datetime
   * created_at : datetime
   * updated_at : datetime
+}
+entity "booking_item" as booking_item {
+  * booking_item_id : uuid <<PK>>
+  --
+  * booking_id : uuid <<FK>>
+  * room_type_id : uuid <<FK>>
+  * num_rooms : int
+  * nightly_prices : json
+  * subtotal : decimal
+}
+entity "booking_add_on" as booking_add_on {
+  * booking_add_on_id : uuid <<PK>>
+  --
+  * booking_id : uuid <<FK>>
+  * hotel_add_on_id : uuid <<FK>>
+  * name : string
+  * unit_price : decimal
+  * quantity : int
+  * amount : decimal
+  * payment : AddOnPayment
+  added_by : uuid
+  * created_at : datetime
 }
 entity "invoice" as invoice {
   * invoice_id : uuid <<PK>>
@@ -118,9 +138,12 @@ entity "voucher" as voucher {
 entity "loyalty_program" as loyalty_program {
   * loyalty_program_id : uuid <<PK>>
   --
-  * hotel_id : uuid <<FK>>
+  hotel_id : uuid <<FK>>
   * name : string
   * points_per_currency : decimal
+  * point_value : decimal
+  * accepts_points : boolean
+  * max_redeem_percent : decimal
   * is_active : boolean
   * created_at : datetime
 }
@@ -130,6 +153,7 @@ entity "loyalty_account" as loyalty_account {
   * customer_id : uuid <<FK>>
   * loyalty_program_id : uuid <<FK>>
   * points_balance : int
+  * lifetime_points : int
   tier : LoyaltyTier
   * joined_at : datetime
   * updated_at : datetime
@@ -147,6 +171,18 @@ entity "review" as review {
   * created_at : datetime
   * updated_at : datetime
 }
+entity "review_image" as review_image {
+  * review_image_id : uuid <<PK>>
+  --
+  * review_id : uuid <<FK>>
+  * image_url : string
+  * storage_key : string
+  * width : int
+  * height : int
+  * sort_order : int
+  * is_visible : boolean
+  * created_at : datetime
+}
 entity "customer" as customer #EEEEEE {
   * customer_id : uuid <<PK, FK>>
 }
@@ -156,28 +192,35 @@ entity "hotel" as hotel #EEEEEE {
 entity "hotel_staff" as hotel_staff #EEEEEE {
   * hotel_staff_id : uuid <<PK, FK>>
 }
-entity "platform_manager" as platform_manager #EEEEEE {
-  * platform_manager_id : uuid <<PK, FK>>
-}
 entity "recommendation" as recommendation #EEEEEE {
   * recommendation_id : uuid <<PK>>
 }
 entity "room_type" as room_type #EEEEEE {
   * room_type_id : uuid <<PK>>
 }
+entity "hotel_add_on" as hotel_add_on #EEEEEE {
+  * hotel_add_on_id : uuid <<PK>>
+}
+entity "platform_manager" as platform_manager #EEEEEE {
+  * platform_manager_id : uuid <<PK, FK>>
+}
 
 booking |o--o{ wallet_transaction
-booking ||--|| invoice
-booking ||--|| review
+booking ||--o{ booking_add_on
+booking ||--o{ booking_item
+booking ||--o| invoice
+booking ||--o| review
 customer |o--o| wallet
 customer ||--o{ booking
 customer ||--o{ loyalty_account
 customer ||--o{ review
 customer ||--o{ voucher
 hotel |o--o{ promotion
+hotel |o--o| loyalty_program
 hotel |o--o| wallet
-hotel ||--o{ loyalty_program
+hotel ||--o{ booking
 hotel ||--o{ review
+hotel_add_on ||--o{ booking_add_on
 hotel_staff |o--o{ booking
 loyalty_program |o--o{ booking
 loyalty_program ||--o{ loyalty_account
@@ -185,7 +228,8 @@ platform_manager |o--o{ wallet_transaction
 promotion |o--o{ booking
 promotion ||--o{ voucher
 recommendation |o--o{ booking
-room_type ||--o{ booking
+review ||--o{ review_image
+room_type ||--o{ booking_item
 voucher |o--o| booking
 wallet ||--o{ wallet_transaction
 @enduml

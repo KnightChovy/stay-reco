@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   MoreHorizontalIcon,
 } from 'lucide-react';
+import i18n from '@/i18n';
 
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
@@ -68,12 +69,12 @@ function PaginationLink({
 
 function PaginationPrevious({
   className,
-  text = 'Trước',
+  text = i18n.t('common:ui.previous'),
   ...props
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label="Trang trước"
+      aria-label={i18n.t('common:pagination.previous')}
       size="default"
       className={cn('pl-1.5!', className)}
       {...props}
@@ -117,7 +118,7 @@ function PaginationEllipsis({
       {...props}
     >
       <MoreHorizontalIcon />
-      <span className="sr-only">Các trang khác</span>
+      <span className="sr-only">{i18n.t('common:ui.morePages')}</span>
     </span>
   );
 }

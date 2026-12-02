@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Clock, Coins, Gift, HelpCircle, Percent, Sparkles, Ticket } from 'lucide-react';
+import { Trans, useTranslation } from 'react-i18next';
 import type { LoyaltyAccount, Voucher } from '@stayreco/shared';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
 import Pagination from '@/components/common/pagination/Pagination';
@@ -11,6 +12,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import i18n from '@/i18n';
 import { formatDateTime, formatMoney } from '@/features/stays/lib/format';
 import { AccountPageHeader, accountContainer } from '@/features/account/AccountShell';
 import { SegmentedFilter } from '@/features/account/SegmentedFilter';
@@ -29,6 +31,7 @@ const DAY_MS = 86_400_000;
 
 /** StayMiles balance, tier and how far the next tier is (`GET /me/loyalty`). */
 function PointsBanner({ account }: { account: LoyaltyAccount }) {
+  const { t } = useTranslation('account');
   const next = account.nextTier;
   // The next mark comes from the API; only the start of the current tier is a local constant, capped by what was earned.
   const from = Math.min(TIER_THRESHOLDS[account.tier], account.lifetimePoints);
@@ -37,22 +40,26 @@ function PointsBanner({ account }: { account: LoyaltyAccount }) {
 
   return (
     <section
-      aria-label="Điểm StayMiles"
+      aria-label={t('rewards.pointsLabel')}
       className="relative flex w-full flex-col items-start justify-between gap-6 overflow-hidden rounded-2xl bg-linear-to-br from-primary to-primary/80 p-6 text-primary-foreground shadow-md sm:p-8 md:flex-row md:items-center"
     >
       <div className="z-10 w-full space-y-3 md:max-w-md">
         <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/20 px-3 py-1 text-xs font-semibold">
-          <Sparkles className="size-3.5 text-amber-300" aria-hidden /> Hạng {TIER_LABELS[account.tier]} · {account.programName}
+          <Sparkles className="size-3.5 text-amber-300" aria-hidden /> {t('rewards.tier', { tier: TIER_LABELS[account.tier] })} · {account.programName}
         </span>
         <p className="text-3xl font-bold tracking-tight sm:text-4xl">{formatPoints(account.pointsBalance)}</p>
         <p className="text-sm text-white/90">
-          Trị giá <strong className="text-white">{formatMoney(account.balanceValue)}</strong> khi dùng cho kỳ nghỉ tiếp theo
-          (1 điểm = {formatMoney(account.pointValue)}).
+          <Trans
+            t={t}
+            i18nKey="rewards.worth"
+            values={{ value: formatMoney(account.balanceValue), pointValue: formatMoney(account.pointValue) }}
+            components={{ strong: <strong className="text-white" /> }}
+          />
         </p>
         <div className="space-y-1.5">
           <div
             role="progressbar"
-            aria-label="Tiến độ lên hạng"
+            aria-label={t('rewards.progressLabel')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress}
@@ -62,16 +69,16 @@ function PointsBanner({ account }: { account: LoyaltyAccount }) {
           </div>
           <p className="text-xs text-white/90">
             {next
-              ? `Tích thêm ${formatPoints(next.pointsNeeded)} để lên hạng ${TIER_LABELS[next.tier]}.`
-              : 'Bạn đang ở hạng cao nhất.'}
+              ? t('rewards.nextTier', { points: formatPoints(next.pointsNeeded), tier: TIER_LABELS[next.tier] })
+              : t('rewards.topTier')}
           </p>
         </div>
       </div>
 
       <div className="z-10 w-full shrink-0 rounded-xl border border-white/20 bg-black/20 p-4 text-center md:w-56">
-        <span className="block text-xs text-white/85">Tổng điểm đã tích luỹ</span>
+        <span className="block text-xs text-white/85">{t('rewards.lifetime')}</span>
         <span className="block text-lg font-bold">{formatPoints(account.lifetimePoints)}</span>
-        <span className="mt-0.5 block text-xs text-white/85">Dùng điểm không làm giảm hạng</span>
+        <span className="mt-0.5 block text-xs text-white/85">{t('rewards.lifetimeHint')}</span>
       </div>
     </section>
   );
@@ -82,12 +89,13 @@ function expiryChip(voucher: Voucher, now: number) {
   if (!voucher.usable || !voucher.expiresAt) return null;
   const days = Math.ceil((Date.parse(voucher.expiresAt) - now) / DAY_MS);
   if (days > 7) return null;
-  const label = days <= 0 ? 'Hết hạn hôm nay' : days === 1 ? 'Còn 1 ngày' : `Còn ${days} ngày`;
+  const label = days <= 0 ? i18n.t('account:rewards.expiresToday') : i18n.t('account:rewards.daysLeft', { count: days });
   return { label, tone: days <= 2 ? 'bg-red-50 text-red-700 ring-red-200' : 'bg-amber-50 text-amber-900 ring-amber-200' };
 }
 
 function VoucherRow({ voucher, now }: { voucher: Voucher; now: number }) {
-  const state = voucher.usedAt ? 'Đã dùng' : voucher.usable ? null : 'Hết hiệu lực';
+  const { t } = useTranslation('account');
+  const state = voucher.usedAt ? t('rewards.voucher.used') : voucher.usable ? null : t('rewards.voucher.invalid');
   const chip = expiryChip(voucher, now);
   const useHref = voucher.hotelId ? `/hotels/${voucher.hotelId}` : '/search';
 
@@ -117,16 +125,16 @@ function VoucherRow({ voucher, now }: { voucher: Voucher; now: number }) {
           </div>
           <p className="text-sm text-muted-foreground">
             {describeVoucherDiscount(voucher)}
-            {voucher.minBookingAmount != null && ` · Đơn từ ${formatMoney(voucher.minBookingAmount)}`}
-            {voucher.hotelId ? ' · Chỉ dùng tại khách sạn phát mã' : ' · Dùng ở mọi khách sạn'}
+            {voucher.minBookingAmount != null && ` · ${t('rewards.voucher.minBooking', { amount: formatMoney(voucher.minBookingAmount) })}`}
+            {voucher.hotelId ? ` · ${t('rewards.voucher.hotelOnly')}` : ` · ${t('rewards.voucher.anyHotel')}`}
           </p>
           <p className="flex items-center gap-1 text-xs text-muted-foreground">
             <Clock className="size-3" aria-hidden />
             {voucher.usedAt
-              ? `Đã dùng lúc ${formatDateTime(voucher.usedAt)}`
+              ? t('rewards.voucher.usedAt', { date: formatDateTime(voucher.usedAt) })
               : voucher.expiresAt
-                ? `Hạn dùng: ${formatDateTime(voucher.expiresAt)}`
-                : 'Không giới hạn thời gian'}
+                ? t('rewards.voucher.expiresAt', { date: formatDateTime(voucher.expiresAt) })
+                : t('rewards.voucher.noExpiry')}
           </p>
           <VoucherCodeCopy code={voucher.code} />
         </div>
@@ -137,7 +145,7 @@ function VoucherRow({ voucher, now }: { voucher: Voucher; now: number }) {
           href={useHref}
           className={cn(buttonVariants(), 'h-10 w-full shrink-0 gap-1 px-5 sm:w-auto')}
         >
-          {voucher.hotelId ? 'Đặt tại khách sạn này' : 'Dùng ngay'} <ArrowRight className="size-4" aria-hidden />
+          {voucher.hotelId ? t('rewards.voucher.bookHere') : t('rewards.voucher.useNow')} <ArrowRight className="size-4" aria-hidden />
         </Link>
       )}
     </div>
@@ -145,6 +153,7 @@ function VoucherRow({ voucher, now }: { voucher: Voucher; now: number }) {
 }
 
 function VouchersCard({ now }: { now: number }) {
+  const { t } = useTranslation('account');
   const [filter, setFilter] = useState<'usable' | 'all'>('usable');
   const [page, setPage] = useState(1);
   const onlyUsable = filter === 'usable';
@@ -166,13 +175,13 @@ function VouchersCard({ now }: { now: number }) {
     <Card className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
       <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-          <Ticket className="size-5 text-amber-600" aria-hidden /> Voucher của tôi{meta ? ` (${meta.total})` : ''}
+          <Ticket className="size-5 text-amber-600" aria-hidden /> {t('rewards.vouchersTitle')}{meta ? ` (${meta.total})` : ''}
         </h2>
         <SegmentedFilter
-          label="Lọc voucher"
+          label={t('rewards.vouchersFilter')}
           options={[
-            { value: 'usable', label: 'Còn dùng được' },
-            { value: 'all', label: 'Tất cả (gồm đã dùng, hết hạn)' },
+            { value: 'usable', label: t('rewards.filters.usable') },
+            { value: 'all', label: t('rewards.filters.all') },
           ]}
           value={filter}
           onChange={(value) => {
@@ -183,21 +192,21 @@ function VouchersCard({ now }: { now: number }) {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Mã giảm giá cá nhân do khách sạn gửi tặng. Ở bước đặt phòng, hệ thống tự chọn ưu đãi có lợi nhất cho bạn.
+        {t('rewards.vouchersIntro')}
       </p>
 
       {query.isLoading ? (
-        <LoadingState rows={2} label="Đang tải voucher…" />
+        <LoadingState rows={2} label={t('rewards.loadingVouchers')} />
       ) : query.error ? (
-        <ErrorState title="Không tải được voucher" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t('rewards.loadVouchersError')} error={query.error} onRetry={() => void query.refetch()} />
       ) : vouchers.length === 0 ? (
         <EmptyState
           icon={Gift}
-          title={onlyUsable ? 'Bạn chưa có voucher nào còn dùng được' : 'Bạn chưa nhận voucher nào'}
-          description="Các khách sạn thường gửi mã ưu đãi cho khách quen. Khuyến mãi chung của khách sạn được tự áp dụng khi đặt phòng."
+          title={onlyUsable ? t('rewards.emptyUsable') : t('rewards.emptyAll')}
+          description={t('rewards.emptyHint')}
           action={
             <Link href="/search" className={cn(buttonVariants({ variant: 'outline' }), 'h-10 px-4')}>
-              Tìm chỗ nghỉ
+              {t('rewards.findStay')}
             </Link>
           }
         />
@@ -217,6 +226,7 @@ function VouchersCard({ now }: { now: number }) {
 }
 
 function PointsHistoryCard() {
+  const { t } = useTranslation('account');
   const [page, setPage] = useState(1);
   const query = useMyLoyaltyEntries({ page, pageSize: PAGE_SIZE });
   const entries = query.data?.entries ?? [];
@@ -225,15 +235,15 @@ function PointsHistoryCard() {
   return (
     <Card className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
       <h2 className="flex items-center gap-2 border-b border-border pb-4 text-lg font-bold text-foreground">
-        <Coins className="size-5 text-primary" aria-hidden /> Lịch sử điểm StayMiles
+        <Coins className="size-5 text-primary" aria-hidden /> {t('rewards.historyTitle')}
       </h2>
 
       {query.isLoading ? (
-        <LoadingState rows={2} label="Đang tải lịch sử điểm…" />
+        <LoadingState rows={2} label={t('rewards.loadingHistory')} />
       ) : query.error ? (
-        <ErrorState title="Không tải được lịch sử điểm" error={query.error} onRetry={() => void query.refetch()} />
+        <ErrorState title={t('rewards.loadHistoryError')} error={query.error} onRetry={() => void query.refetch()} />
       ) : entries.length === 0 ? (
-        <EmptyState icon={Coins} title="Chưa có biến động điểm" description="Điểm được cộng sau khi bạn trả phòng." />
+        <EmptyState icon={Coins} title={t('rewards.emptyHistory')} description={t('rewards.emptyHistoryHint')} />
       ) : (
         <ul className="space-y-3">
           {entries.map((entry, index) => {
@@ -264,14 +274,14 @@ function PointsHistoryCard() {
                 <div className="shrink-0 text-right">
                   <span className={cn('block text-sm font-bold', positive ? 'text-emerald-700' : 'text-foreground')}>
                     {positive ? '+' : ''}
-                    {new Intl.NumberFormat('vi-VN').format(entry.points)}
+                    {new Intl.NumberFormat(i18n.language === 'en' ? 'en-US' : 'vi-VN').format(entry.points)}
                   </span>
                   {entry.bookingId && (
                     <Link
                       href={`/account/bookings/${entry.bookingId}`}
                       className="inline-flex min-h-8 items-center text-xs font-semibold text-primary hover:underline"
                     >
-                      Xem đơn
+                      {t('rewards.viewBooking')}
                     </Link>
                   )}
                 </div>
@@ -290,22 +300,25 @@ function PointsHistoryCard() {
 
 /** Opens by itself for a customer with no points yet, who is the one who needs it; folded for everyone else. */
 function HowItWorks({ pointValue, open }: { pointValue?: number; open: boolean }) {
+  const { t } = useTranslation('account');
   const items = [
-    { title: 'Tích điểm', body: 'Mỗi 1.000 ₫ bạn thực trả được 1 điểm, cộng khi trả phòng.' },
+    { title: t('rewards.how.earnTitle'), body: t('rewards.how.earnBody') },
     {
-      title: 'Dùng điểm',
-      body: `Nhập số điểm ở bước đặt phòng; ${pointValue ? `mỗi điểm trừ ${formatMoney(pointValue)}` : 'điểm trừ thẳng vào tiền phòng'}, cộng dồn với khuyến mãi.`,
+      title: t('rewards.how.spendTitle'),
+      body: t('rewards.how.spendBody', {
+        deduction: pointValue ? t('rewards.how.perPoint', { amount: formatMoney(pointValue) }) : t('rewards.how.direct'),
+      }),
     },
-    { title: 'Hoàn điểm', body: 'Đơn hết hạn giữ chỗ hoặc bị huỷ có hoàn tiền: điểm đã dùng được trả lại.' },
+    { title: t('rewards.how.refundTitle'), body: t('rewards.how.refundBody') },
   ];
   return (
     <details open={open} className="group rounded-2xl border border-border bg-card shadow-xs">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-base font-bold text-foreground sm:px-6">
         <span className="flex items-center gap-2">
-          <HelpCircle className="size-5 text-primary" aria-hidden /> StayMiles hoạt động thế nào?
+          <HelpCircle className="size-5 text-primary" aria-hidden /> {t('rewards.how.title')}
         </span>
-        <span className="text-sm font-semibold text-primary group-open:hidden">Xem</span>
-        <span className="hidden text-sm font-semibold text-primary group-open:inline">Thu gọn</span>
+        <span className="text-sm font-semibold text-primary group-open:hidden">{t('rewards.how.show')}</span>
+        <span className="hidden text-sm font-semibold text-primary group-open:inline">{t('rewards.how.hide')}</span>
       </summary>
       <div className="grid grid-cols-1 gap-3 px-4 pb-5 sm:grid-cols-3 sm:px-6">
         {items.map((item) => (
@@ -320,6 +333,7 @@ function HowItWorks({ pointValue, open }: { pointValue?: number; open: boolean }
 }
 
 export default function RewardsPage() {
+  const { t } = useTranslation('account');
   const loyalty = useMyLoyalty();
   // Read once when the page opens: the expiry chips do not need to tick.
   const [now] = useState(() => Date.now());
@@ -328,20 +342,20 @@ export default function RewardsPage() {
     <div className={cn(accountContainer.narrow, 'space-y-6')}>
       <AppBreadcrumb
         items={[
-          { label: 'Tài khoản', href: '/account/profile' },
-          { label: 'Voucher & Điểm thưởng', active: true },
+          { label: t('shell.breadcrumbAccount'), href: '/account/profile' },
+          { label: t('rewards.title'), active: true },
         ]}
       />
 
       <AccountPageHeader
-        title="Voucher & Điểm thưởng"
-        description="Điểm StayMiles tích từ các kỳ nghỉ và mã giảm giá khách sạn gửi riêng cho bạn."
+        title={t('rewards.title')}
+        description={t('rewards.description')}
       />
 
       {loyalty.isLoading ? (
-        <LoadingState rows={1} label="Đang tải điểm StayMiles…" />
+        <LoadingState rows={1} label={t('rewards.loadingPoints')} />
       ) : loyalty.error || !loyalty.data ? (
-        <ErrorState title="Không tải được điểm StayMiles" error={loyalty.error} onRetry={() => void loyalty.refetch()} />
+        <ErrorState title={t('rewards.loadPointsError')} error={loyalty.error} onRetry={() => void loyalty.refetch()} />
       ) : (
         <PointsBanner account={loyalty.data} />
       )}

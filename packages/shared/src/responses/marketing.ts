@@ -42,6 +42,10 @@ export const marketingContentResponseSchema = z
     authorName: z.string().nullable().describe('The staff member who asked for it; null when the owner did.'),
     /** Why it was rejected, from the audit log; null unless the status is REJECTED. */
     rejectedReason: z.string().nullable(),
+    blogPublishedAt: isoDateTime()
+      .nullable()
+      .describe('When it was put on the StayReco blog (a BLOG piece the owner approved); null while it is not there.'),
+    slug: z.string().nullable().describe('Its address on the blog, `/blog/<slug>`; null until it is put there.'),
     createdAt: isoDateTime(),
   })
   .register(responseSchemas, { id: 'MarketingContent' });
@@ -153,3 +157,51 @@ export const contentMetricResponseSchema = z
   })
   .register(responseSchemas, { id: 'ContentMetric' });
 export type ContentMetric = z.infer<typeof contentMetricResponseSchema>;
+
+const blogHotelSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  city: z.string(),
+  starRating: z.number().int().nullable(),
+  coverImageUrl: z.string().nullable(),
+});
+
+/**
+ * One article on the StayReco blog (`GET /blog/posts`): a `BLOG` piece a hotel wrote, its owner approved and it put on
+ * the blog. Nothing of the hotel's own workflow (status, schedules, reach, AI budget, pages) is in it.
+ */
+export const blogPostSummaryResponseSchema = z
+  .object({
+    id: z.uuid(),
+    slug: z.string().describe('Open it with `GET /blog/posts/:slug`; the id works too.'),
+    title: z.string().describe('The title, or the first sentence of the text when it has none.'),
+    excerpt: z.string().describe('The start of the text without markdown, about 200 characters.'),
+    coverImageUrl: z.string().nullable(),
+    publishedAt: isoDateTime().describe('When it was put on the blog.'),
+    readingMinutes: z.number().int().describe('At 200 words a minute, at least 1.'),
+    hotel: blogHotelSchema,
+  })
+  .register(responseSchemas, { id: 'BlogPostSummary' });
+export type BlogPostSummary = z.infer<typeof blogPostSummaryResponseSchema>;
+
+export const blogPostResponseSchema = blogPostSummaryResponseSchema
+  .extend({
+    body: z.string(),
+    authorName: z
+      .string()
+      .nullable()
+      .describe('The staff member who wrote it; null when the owner did (show "Đội ngũ <hotel>").'),
+    hotel: blogHotelSchema.extend({
+      rating: z.number().nullable(),
+      reviewCount: z.number().int(),
+      fromPricePerNight: z
+        .number()
+        .nullable()
+        .describe('The cheapest base price of a room per night; null when none is set.'),
+    }),
+    related: z
+      .array(blogPostSummaryResponseSchema)
+      .describe('Up to 3 other articles of the same city, newest first.'),
+  })
+  .register(responseSchemas, { id: 'BlogPost' });
+export type BlogPost = z.infer<typeof blogPostResponseSchema>;

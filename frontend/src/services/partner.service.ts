@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type {
+  RejectRefundInput,
   ActionItemList,
   Amenity,
   AvailabilityDay,
@@ -8,20 +9,43 @@ import type {
   Booking,
   BookingSummary,
   CancellationPolicyInput,
+  CheckInInput,
   CheckOutInput,
+  RoomOptions,
   CheckOutQuote,
   CreateHotelInput,
+  CreatePayoutInput,
+  HotelBeneficiary,
+  HotelLoyaltyProgram,
+  HotelLoyaltyProgramInput,
+  Payout,
+  PayoutStatus,
+  WalletTransaction,
+  WalletTxnType,
   CreatePricingRuleInput,
+  CreatePromotionInput,
+  CreateRoomsBulkInput,
   HotelBookingsQuery,
+  IssueVouchersInput,
+  LateCheckoutPolicyInput,
   PricePreview,
   PricingRule,
+  Promotion,
   RejectChangeInput,
   UpdateAvailabilityInput,
   UpdatePricingRuleInput,
+  UpdatePromotionInput,
   CreateRoomInput,
   CreateRoomTypeInput,
   Hotel,
   HotelImage,
+  HotelRevenue,
+  HotelRevenueLineQuery,
+  RevenueLine,
+  RevenueLineType,
+  RevenueTotals,
+  SettlementStatus,
+  HotelStatsBreakdown,
   HotelStatsOverview,
   HotelStatsSeries,
   HotelSummary,
@@ -30,6 +54,7 @@ import type {
   InviteStaffInput,
   LockRoomInput,
   OccupancyForecast,
+  PartnerPortfolio,
   Room,
   RoomConfigInput,
   RoomListQuery,
@@ -47,6 +72,7 @@ import type {
   UploadedDocument,
   VerificationFileLink,
   VerificationRequest,
+  Voucher,
 } from "@stayreco/shared";
 import type { APIResponse, PageMeta } from "@/types/response.type";
 
@@ -257,6 +283,18 @@ export async function createRoom(hotelId: string, input: CreateRoomInput) {
   return data.data;
 }
 
+/**
+ * Many rooms of one room type at once (`rooms`: "101-120, 125", see `expandRoomNumbers`). All of them or none; answers
+ * the rooms created, in room-number order.
+ */
+export async function createRooms(hotelId: string, input: CreateRoomsBulkInput) {
+  const { data } = await api.post<APIResponse<Room[]>>(
+    `/hotels/${hotelId}/rooms/bulk`,
+    input,
+  );
+  return data.data;
+}
+
 export async function updateRoom(roomId: string, input: UpdateRoomInput) {
   const { data } = await api.patch<APIResponse<Room>>(
     `/rooms/${roomId}`,
@@ -386,6 +424,140 @@ export async function setCancellationPolicy(
   return data.data;
 }
 
+// ── Late check-out policy ───────────────────────────────────
+
+export async function setLateCheckoutPolicy(
+  hotelId: string,
+  input: LateCheckoutPolicyInput,
+) {
+  const { data } = await api.patch<APIResponse<Hotel>>(
+    `/hotels/${hotelId}/late-checkout-policy`,
+    input,
+  );
+  return data.data;
+}
+
+export async function removeLateCheckoutPolicy(hotelId: string) {
+  const { data } = await api.delete<APIResponse<Hotel>>(
+    `/hotels/${hotelId}/late-checkout-policy`,
+  );
+  return data.data;
+}
+
+// ── Promotions (docs/api/promotions.md) ─────────────────────
+
+export type PromotionListParams = { active?: boolean; page?: number; pageSize?: number };
+
+export async function getPromotions(hotelId: string, params: PromotionListParams) {
+  const { data } = await api.get<APIResponse<Promotion[]>>(`/hotels/${hotelId}/promotions`, { params });
+  return { promotions: data.data, meta: data.meta as PageMeta };
+}
+
+export async function createPromotion(hotelId: string, input: CreatePromotionInput) {
+  const { data } = await api.post<APIResponse<Promotion>>(`/hotels/${hotelId}/promotions`, input);
+  return data.data;
+}
+
+export async function updatePromotion(promotionId: string, input: UpdatePromotionInput) {
+  const { data } = await api.patch<APIResponse<Promotion>>(`/promotions/${promotionId}`, input);
+  return data.data;
+}
+
+export async function deactivatePromotion(promotionId: string) {
+  const { data } = await api.delete<APIResponse<Promotion>>(`/promotions/${promotionId}`);
+  return data.data;
+}
+
+/**
+ * Hands personal codes out under the campaign terms. With `audience: "PAST_GUESTS"` the server picks every guest who
+ * completed a stay at the hotel and holds no code of this campaign yet; an empty list back means they all have one.
+ * The campaign then applies only through codes (`requiresCode`).
+ */
+export async function issueVouchers(promotionId: string, input: IssueVouchersInput) {
+  const { data } = await api.post<APIResponse<Voucher[]>>(`/promotions/${promotionId}/vouchers`, input);
+  return data.data;
+}
+
+// ── Loyalty program (docs/api/loyalty.md) ───────────────────
+
+export async function getLoyaltyProgram(hotelId: string) {
+  const { data } = await api.get<APIResponse<HotelLoyaltyProgram>>(`/hotels/${hotelId}/loyalty-program`);
+  return data.data;
+}
+
+export async function setLoyaltyProgram(hotelId: string, input: HotelLoyaltyProgramInput) {
+  const { data } = await api.put<APIResponse<HotelLoyaltyProgram>>(`/hotels/${hotelId}/loyalty-program`, input);
+  return data.data;
+}
+
+// ── Wallet and payouts (docs/api/partner.md) ────────────────
+
+export type WalletTransactionParams = {
+  type?: WalletTxnType[];
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+export async function getWalletTransactions(hotelId: string, params: WalletTransactionParams) {
+  const { data } = await api.get<APIResponse<WalletTransaction[]>>(`/hotels/${hotelId}/wallet/transactions`, {
+    params,
+    paramsSerializer: { indexes: null },
+  });
+  return { transactions: data.data, meta: data.meta as PageMeta };
+}
+
+export async function getBeneficiary(hotelId: string) {
+  const { data } = await api.get<APIResponse<HotelBeneficiary>>(`/hotels/${hotelId}/beneficiary`);
+  return data.data;
+}
+
+export type PayoutListParams = { status?: PayoutStatus[]; page?: number; pageSize?: number };
+
+export async function getPayouts(hotelId: string, params: PayoutListParams) {
+  const { data } = await api.get<APIResponse<Payout[]>>(`/hotels/${hotelId}/payouts`, {
+    params,
+    paramsSerializer: { indexes: null },
+  });
+  return { payouts: data.data, meta: data.meta as PageMeta };
+}
+
+export async function createPayout(hotelId: string, input: CreatePayoutInput) {
+  const { data } = await api.post<APIResponse<Payout>>(`/hotels/${hotelId}/payouts`, input);
+  return data.data;
+}
+
+export async function cancelPayout(hotelId: string, payoutId: string) {
+  const { data } = await api.post<APIResponse<Payout>>(`/hotels/${hotelId}/payouts/${payoutId}/cancel`);
+  return data.data;
+}
+
+// ── Revenue statement (docs/api/partner-dashboard.md §4.9) ──
+
+export type HotelRevenueParams = StatsRangeParams & { granularity?: StatsGranularity };
+
+/** Owner only. Each booking recognised once, in full, when its outcome is known; amounts include VAT. */
+export async function getHotelRevenue(hotelId: string, params: HotelRevenueParams) {
+  const { data } = await api.get<APIResponse<HotelRevenue>>(`/hotels/${hotelId}/revenue`, { params });
+  return data.data;
+}
+
+export type RevenueLineParams = Partial<Omit<HotelRevenueLineQuery, "recognitionType" | "settlement">> & {
+  recognitionType?: RevenueLineType[];
+  settlement?: SettlementStatus[];
+};
+
+/** One line per recognised booking or adjustment (or per upcoming booking); `totals` sums every matching line. */
+export async function getRevenueLines(hotelId: string, params: RevenueLineParams) {
+  const { data } = await api.get<APIResponse<RevenueLine[]>>(`/hotels/${hotelId}/revenue/bookings`, {
+    params,
+    paramsSerializer: { indexes: null },
+  });
+  const meta = data.meta as PageMeta & { totals: RevenueTotals };
+  return { lines: data.data, meta };
+}
+
 // ── Pricing rules ───────────────────────────────────────────
 
 /** Highest priority first. */
@@ -498,10 +670,10 @@ export async function approveRefund(bookingId: string) {
 }
 
 /** Only for the BR-20 reasons; the reason is emailed to the customer. */
-export async function rejectRefund(bookingId: string, reason: string) {
+export async function rejectRefund(bookingId: string, input: RejectRefundInput) {
   const { data } = await api.post<APIResponse<Booking>>(
     `/bookings/${bookingId}/reject-refund`,
-    { reason },
+    input,
   );
   return data.data;
 }
@@ -517,6 +689,21 @@ export async function getCheckOutQuote(bookingId: string) {
 /** UC39: CHECKED_IN → COMPLETED, rooms to CLEANING. Without `lateFee` the fee of the hotel policy is recorded. */
 export async function checkOutBooking(bookingId: string, input: CheckOutInput = {}) {
   const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/check-out`, input);
+  return data.data;
+}
+
+export async function getRoomOptions(bookingId: string) {
+  const { data } = await api.get<APIResponse<RoomOptions>>(`/bookings/${bookingId}/room-options`);
+  return data.data;
+}
+
+export async function checkInBooking(bookingId: string, input: CheckInInput = {}) {
+  const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/check-in`, input);
+  return data.data;
+}
+
+export async function markNoShow(bookingId: string) {
+  const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/no-show`);
   return data.data;
 }
 
@@ -578,6 +765,16 @@ export async function getStatsSeries(
     `/hotels/${hotelId}/stats/series`,
     { params },
   );
+  return data.data;
+}
+
+export async function getStatsBreakdown(hotelId: string, params: StatsRangeParams) {
+  const { data } = await api.get<APIResponse<HotelStatsBreakdown>>(`/hotels/${hotelId}/stats/breakdown`, { params });
+  return data.data;
+}
+
+export async function getPortfolioStats(params: StatsRangeParams) {
+  const { data } = await api.get<APIResponse<PartnerPortfolio>>("/me/hotels/stats", { params });
   return data.data;
 }
 

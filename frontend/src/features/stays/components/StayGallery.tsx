@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export type GalleryImage = { id: string; url: string; caption: string | null };
  * Any photo opens the lightbox, which pages with the arrow buttons or the keyboard arrows.
  */
 export function StayGallery({ images, alt, className }: { images: GalleryImage[]; alt: string; className?: string }) {
+  const { t } = useTranslation("stays");
   const [open, setOpen] = useState<number | null>(null);
   const count = images.length;
   const thumbs = images.slice(1, 5);
@@ -29,11 +31,11 @@ export function StayGallery({ images, alt, className }: { images: GalleryImage[]
               type="button"
               onClick={() => setOpen(index)}
               className="relative aspect-[4/3] w-full shrink-0 snap-center bg-muted"
-              aria-label={`Xem ảnh ${index + 1} trên ${count}`}
+              aria-label={t("gallery.view", { index: index + 1, count })}
             >
               <Image
                 src={image.url}
-                alt={image.caption ?? `${alt} – ảnh ${index + 1}`}
+                alt={image.caption ?? t("gallery.alt", { alt, index: index + 1 })}
                 fill
                 sizes="100vw"
                 className="object-cover"
@@ -44,7 +46,7 @@ export function StayGallery({ images, alt, className }: { images: GalleryImage[]
         </div>
         {count > 1 && (
           <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs font-semibold text-white">
-            <Images className="size-3.5" aria-hidden /> {count} ảnh · vuốt để xem
+            <Images className="size-3.5" aria-hidden /> {t("gallery.swipe", { count })}
           </span>
         )}
       </div>
@@ -72,11 +74,11 @@ export function StayGallery({ images, alt, className }: { images: GalleryImage[]
                 thumbs.length === 2 && index > 0 && "col-span-2",
                 thumbs.length === 3 && index === 3 && "col-span-2",
               )}
-              aria-label={`Xem ảnh ${index + 1} trên ${count}`}
+              aria-label={t("gallery.view", { index: index + 1, count })}
             >
               <Image
                 src={image.url}
-                alt={image.caption ?? `${alt} – ảnh ${index + 1}`}
+                alt={image.caption ?? t("gallery.alt", { alt, index: index + 1 })}
                 fill
                 sizes={index === 0 ? "(min-width: 1024px) 50vw, 60vw" : "25vw"}
                 className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -84,7 +86,7 @@ export function StayGallery({ images, alt, className }: { images: GalleryImage[]
               />
               {isLast && (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-semibold text-white">
-                  +{count - 5} ảnh
+                  {t("gallery.more", { count: count - 5 })}
                 </span>
               )}
             </button>
@@ -98,7 +100,7 @@ export function StayGallery({ images, alt, className }: { images: GalleryImage[]
           onClick={() => setOpen(0)}
           className="mt-2 hidden h-10 gap-1.5 sm:inline-flex"
         >
-          <Images className="size-4" /> Xem tất cả {count} ảnh
+          <Images className="size-4" /> {t("gallery.viewAll", { count })}
         </Button>
       )}
 
@@ -118,6 +120,7 @@ function Lightbox({
   index: number | null;
   onIndexChange: (index: number | null) => void;
 }) {
+  const { t } = useTranslation("stays");
   const count = images.length;
   const go = (step: number) => {
     if (index === null) return;
@@ -141,13 +144,13 @@ function Lightbox({
       <DialogContent className="max-h-[calc(100dvh-2rem)] gap-3 bg-black p-3 text-white ring-white/10 sm:max-w-5xl">
         <DialogTitle className="sr-only">{alt}</DialogTitle>
         <DialogDescription className="sr-only">
-          Ảnh {index === null ? 0 : index + 1} trên {count}. Dùng phím mũi tên để chuyển ảnh.
+          {t("gallery.position", { index: index === null ? 0 : index + 1, count })}
         </DialogDescription>
         {image && (
           <div className="relative h-[min(70dvh,40rem)] w-full">
             <Image
               src={image.url}
-              alt={image.caption ?? `${alt} – ảnh ${(index ?? 0) + 1}`}
+              alt={image.caption ?? t("gallery.alt", { alt, index: (index ?? 0) + 1 })}
               fill
               sizes="(min-width: 1024px) 64rem, 100vw"
               className="object-contain"
@@ -162,7 +165,7 @@ function Lightbox({
             className="size-10"
             onClick={() => go(-1)}
             disabled={count < 2}
-            aria-label="Ảnh trước"
+            aria-label={t("gallery.previous")}
           >
             <ChevronLeft className="size-5" />
           </Button>
@@ -177,7 +180,7 @@ function Lightbox({
             className="size-10"
             onClick={() => go(1)}
             disabled={count < 2}
-            aria-label="Ảnh sau"
+            aria-label={t("gallery.next")}
           >
             <ChevronRight className="size-5" />
           </Button>

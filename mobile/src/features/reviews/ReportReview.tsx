@@ -48,7 +48,7 @@ export function ReportReview({ reviewId }: { reviewId: string }) {
         accessibilityLabel="Báo cáo đánh giá này"
         hitSlop={8}
         className="flex-row items-center gap-1 self-start py-1"
-        onPress={() => (signedIn ? setOpen(true) : router.push('/login'))}
+        onPress={() => (signedIn ? setOpen(true) : router.push({ pathname: '/login', params: { back: '1' } }))}
       >
         <Icon name="flag" size={14} color={colors.outline} />
         <Text variant="caption" color={colors.outline}>

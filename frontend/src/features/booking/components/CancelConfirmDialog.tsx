@@ -2,6 +2,7 @@
 
 import { AlertTriangle, BadgeCheck, CircleDollarSign, Loader2, type LucideIcon } from "lucide-react";
 import type { Booking, CancellationQuote } from "@stayreco/shared";
+import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,10 +24,10 @@ export function cancelCaseOf(quote: CancellationQuote): CancelCase {
   return quote.fee > 0 ? "PARTIAL" : "FREE";
 }
 
-const CASES: Record<CancelCase, { title: string; icon: LucideIcon; tone: string }> = {
-  FREE: { title: "Bạn được hoàn toàn bộ tiền", icon: BadgeCheck, tone: "border-emerald-200 bg-emerald-50 text-emerald-900" },
-  PARTIAL: { title: "Bạn sẽ mất phí huỷ", icon: CircleDollarSign, tone: "border-amber-200 bg-amber-50 text-amber-900" },
-  NO_REFUND: { title: "Bạn sẽ không được hoàn tiền", icon: AlertTriangle, tone: "border-red-200 bg-red-50 text-red-900" },
+const CASES: Record<CancelCase, { titleKey: string; icon: LucideIcon; tone: string }> = {
+  FREE: { titleKey: "cancel.titleFree", icon: BadgeCheck, tone: "border-emerald-200 bg-emerald-50 text-emerald-900" },
+  PARTIAL: { titleKey: "cancel.titlePartial", icon: CircleDollarSign, tone: "border-amber-200 bg-amber-50 text-amber-900" },
+  NO_REFUND: { titleKey: "cancel.titleNoRefund", icon: AlertTriangle, tone: "border-red-200 bg-red-50 text-red-900" },
 };
 
 /**
@@ -48,51 +49,53 @@ export function CancelConfirmDialog({
   pending: boolean;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation("booking");
   const kind = cancelCaseOf(quote);
-  const { title, icon: Icon, tone } = CASES[kind];
+  const { titleKey, icon: Icon, tone } = CASES[kind];
+  const title = t(titleKey);
   const addOns = booking.invoice.addOnsTotal;
 
   const points: string[] = [];
   if (kind === "FREE") {
     points.push(
       quote.freeUntil
-        ? `Bạn huỷ trước hạn miễn phí (${formatDateTime(quote.freeUntil)}), nên không mất phí.`
-        : "Đơn của bạn không bị tính phí huỷ.",
+        ? t("cancel.freeBefore", { date: formatDateTime(quote.freeUntil) })
+        : t("cancel.noFee"),
     );
   }
   if (kind === "PARTIAL") {
     points.push(
       quote.freeUntil
-        ? `Đã quá hạn huỷ miễn phí (${formatDateTime(quote.freeUntil)}).`
-        : "Đơn này không có thời gian huỷ miễn phí.",
-      `Phí huỷ ${quote.feePercent}%: ${formatMoney(quote.fee)}.`,
+        ? t("cancel.freePassed", { date: formatDateTime(quote.freeUntil) })
+        : t("cancel.noFreeWindow"),
+      t("cancel.feeLine", { percent: quote.feePercent, fee: formatMoney(quote.fee) }),
     );
   }
   if (kind === "NO_REFUND") {
     points.push(
       quote.freeUntil
-        ? `Đã quá hạn huỷ miễn phí (${formatDateTime(quote.freeUntil)}), phí huỷ là ${quote.feePercent}% số tiền đã trả.`
-        : `Đơn này không có thời gian huỷ miễn phí, phí huỷ là ${quote.feePercent}% số tiền đã trả.`,
-      `Toàn bộ ${formatMoney(quote.paid)} sẽ không được hoàn lại.`,
-      "Đơn được huỷ ngay và phòng được trả lại cho khách sạn. Không thể hoàn tác.",
+        ? t("cancel.freePassedFee", { date: formatDateTime(quote.freeUntil), percent: quote.feePercent })
+        : t("cancel.noFreeWindowFee", { percent: quote.feePercent }),
+      t("cancel.nothingBack", { amount: formatMoney(quote.paid) }),
+      t("cancel.immediate"),
     );
   } else {
     points.push(
-      `Số tiền hoàn: ${formatMoney(quote.refund)} vào ví StayReco của bạn.`,
-      "Khách sạn duyệt yêu cầu trước khi tiền về ví. Phòng vẫn được giữ trong lúc chờ duyệt.",
-      "Nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự duyệt.",
+      t("cancel.refundLine", { amount: formatMoney(quote.refund) }),
+      t("cancel.hotelApproves"),
+      t("cancel.autoApprove"),
     );
   }
   if (addOns > 0 && kind !== "FREE") {
-    points.push(`Dịch vụ đặt kèm (${formatMoney(addOns)}) không tính phí huỷ và được hoàn đủ.`);
+    points.push(t("cancel.addOnsRefunded", { amount: formatMoney(addOns) }));
   }
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <AlertDialogContent className="data-[size=default]:sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>Huỷ đặt phòng {booking.code}?</AlertDialogTitle>
-          <AlertDialogDescription>Kiểm tra lại trước khi xác nhận.</AlertDialogDescription>
+          <AlertDialogTitle>{t("cancel.dialogTitle", { code: booking.code })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("cancel.dialogDescription")}</AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className={cn("space-y-2 rounded-lg border p-3 text-xs", tone)}>
@@ -108,24 +111,24 @@ export function CancelConfirmDialog({
 
         <div className="grid grid-cols-3 gap-2 text-center text-xs">
           <div className="rounded-lg bg-muted p-2">
-            <span className="block text-xs text-muted-foreground">Đã trả</span>
+            <span className="block text-xs text-muted-foreground">{t("cancel.paid")}</span>
             <strong>{formatMoney(quote.paid)}</strong>
           </div>
           <div className="rounded-lg bg-muted p-2">
-            <span className="block text-xs text-muted-foreground">Phí huỷ</span>
+            <span className="block text-xs text-muted-foreground">{t("cancel.fee")}</span>
             <strong>{formatMoney(quote.fee)}</strong>
           </div>
           <div className="rounded-lg bg-muted p-2">
-            <span className="block text-xs text-muted-foreground">Được hoàn</span>
+            <span className="block text-xs text-muted-foreground">{t("cancel.refund")}</span>
             <strong>{formatMoney(quote.refund)}</strong>
           </div>
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Quay lại</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>{t("cancel.back")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={onConfirm}>
             {pending && <Loader2 className="size-4 animate-spin" />}
-            {kind === "NO_REFUND" ? "Huỷ, không hoàn tiền" : "Xác nhận huỷ"}
+            {kind === "NO_REFUND" ? t("cancel.confirmNoRefund") : t("cancel.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

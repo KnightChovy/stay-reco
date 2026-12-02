@@ -2,6 +2,8 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { CalendarDays, Copy, Eye, MapPin, QrCode, RotateCcw, Star, UserPen, Wallet, XCircle } from 'lucide-react';
 import type { BookingSummary } from '@stayreco/shared';
 import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionBar';
@@ -16,42 +18,42 @@ import { formatDate, formatMoney } from '@/features/stays/lib/format';
 const primaryButton = cn(buttonVariants({ variant: 'default' }), 'h-10 gap-1.5 px-4 whitespace-nowrap');
 
 /** The one next step a trip offers; everything else goes in the card's "⋯" menu. */
-function primaryAction(booking: BookingSummary) {
+function primaryAction(booking: BookingSummary, t: TFunction<'account'>) {
   const actions = bookingActions(booking);
-  if (actions.canPay) return { label: 'Thanh toán ngay', href: `/booking/payment?id=${booking.id}`, icon: Wallet };
-  if (actions.canVoucher) return { label: 'Xem voucher', href: `/booking/confirmation?id=${booking.id}`, icon: QrCode };
-  if (booking.status === 'COMPLETED') return { label: 'Đánh giá', href: `/account/bookings/${booking.id}/review`, icon: Star };
-  return { label: 'Đặt lại', href: `/hotels/${booking.hotel.id}`, icon: RotateCcw };
+  if (actions.canPay) return { label: t('bookings.trip.payNow'), href: `/booking/payment?id=${booking.id}`, icon: Wallet };
+  if (actions.canVoucher) return { label: t('bookings.trip.viewVoucher'), href: `/booking/confirmation?id=${booking.id}`, icon: QrCode };
+  if (booking.status === 'COMPLETED') return { label: t('bookings.trip.review'), href: `/account/bookings/${booking.id}/review`, icon: Star };
+  return { label: t('bookings.trip.rebook'), href: `/hotels/${booking.hotel.id}`, icon: RotateCcw };
 }
 
-function menuItems(booking: BookingSummary): ActionMenuItem[] {
+function menuItems(booking: BookingSummary, t: TFunction<'account'>): ActionMenuItem[] {
   const actions = bookingActions(booking);
   const items: ActionMenuItem[] = [
-    { label: 'Xem chi tiết đơn', description: 'Hoá đơn, lịch sử và chính sách huỷ', href: `/account/bookings/${booking.id}`, icon: Eye },
+    { label: t('bookings.trip.viewDetail'), description: t('bookings.trip.viewDetailHint'), href: `/account/bookings/${booking.id}`, icon: Eye },
     {
-      label: 'Sao chép mã đặt phòng',
+      label: t('bookings.trip.copyCode'),
       description: booking.code,
       icon: Copy,
       onSelect: () => {
         void navigator.clipboard
           ?.writeText(booking.code)
-          .then(() => notify.success('Đã sao chép mã đặt phòng', booking.code))
-          .catch(() => notify.error('Không sao chép được', 'Hãy chép mã thủ công.'));
+          .then(() => notify.success(t('bookings.trip.copied'), booking.code))
+          .catch(() => notify.error(t('bookings.trip.copyFailed'), t('bookings.trip.copyFailedHint')));
       },
     },
   ];
   if (actions.canChange) {
     items.push({
-      label: 'Đổi thông tin khách',
-      description: 'Tên, số điện thoại, giờ đến, yêu cầu',
+      label: t('bookings.trip.change'),
+      description: t('bookings.trip.changeHint'),
       href: `/account/bookings/${booking.id}/change`,
       icon: UserPen,
     });
   }
   if (actions.canCancel) {
     items.push({
-      label: 'Huỷ đặt phòng',
-      description: 'Xem phí huỷ và số tiền hoàn trước khi xác nhận',
+      label: t('bookings.trip.cancel'),
+      description: t('bookings.trip.cancelHint'),
       href: `/account/bookings/${booking.id}/cancel`,
       icon: XCircle,
       destructive: true,
@@ -62,7 +64,8 @@ function menuItems(booking: BookingSummary): ActionMenuItem[] {
 
 /** One trip in "Chuyến đi của tôi": the hotel, the dates, one status pill, one primary action and a "⋯" menu. */
 export function TripCard({ booking }: { booking: BookingSummary }) {
-  const primary = primaryAction(booking);
+  const { t } = useTranslation('account');
+  const primary = primaryAction(booking, t);
   const PrimaryIcon = primary.icon;
   const relative = stayRelativeLabel(booking);
   const detailHref = `/account/bookings/${booking.id}`;
@@ -105,7 +108,7 @@ export function TripCard({ booking }: { booking: BookingSummary }) {
               </Link>
             </h3>
             <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">{roomNames}</span> · {booking.guests} khách ·{' '}
+              <span className="font-semibold text-foreground">{roomNames}</span> · {t('bookings.trip.guests', { count: booking.guests })} ·{' '}
               {booking.guestName}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-muted p-2.5 text-sm text-foreground">
@@ -113,7 +116,7 @@ export function TripCard({ booking }: { booking: BookingSummary }) {
                 <CalendarDays className="size-4 text-primary" aria-hidden />
                 {formatDate(booking.checkIn)} → {formatDate(booking.checkOut)}
               </span>
-              <span className="text-muted-foreground">{booking.nights} đêm</span>
+              <span className="text-muted-foreground">{t('bookings.nights', { count: booking.nights })}</span>
               {relative && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{relative}</span>
               )}
@@ -123,13 +126,13 @@ export function TripCard({ booking }: { booking: BookingSummary }) {
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <span className="block text-xl font-bold text-primary">{formatMoney(booking.totalAmount)}</span>
-              <span className="text-xs text-muted-foreground">Đặt ngày {formatDate(booking.createdAt.slice(0, 10))}</span>
+              <span className="text-xs text-muted-foreground">{t('bookings.trip.bookedOn', { date: formatDate(booking.createdAt.slice(0, 10)) })}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <Link href={primary.href} className={primaryButton}>
                 <PrimaryIcon className="size-4" aria-hidden /> {primary.label}
               </Link>
-              <ActionMenu items={menuItems(booking)} variant="icon" label={`Thao tác khác cho đơn ${booking.code}`} />
+              <ActionMenu items={menuItems(booking, t)} variant="icon" label={t('bookings.trip.moreActions', { code: booking.code })} />
             </div>
           </div>
         </div>

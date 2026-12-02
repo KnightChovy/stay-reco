@@ -12,7 +12,7 @@ export function dateInput(daysFromToday = 0) {
   return addDays(toDate(new Date()), daysFromToday);
 }
 
-function toDate(date: Date) {
+export function toDate(date: Date) {
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
 }
 
@@ -30,6 +30,13 @@ export function nightsBetween(checkIn: string, checkOut: string) {
 export function formatDate(date: string) {
   const [year, month, day] = date.split('-');
   return `${day}/${month}/${year}`;
+}
+
+/** "dd/MM/yyyy" → "YYYY-MM-DD"; chuỗi rỗng → null (xóa); sai định dạng → undefined. */
+export function parseDate(input: string): string | null | undefined {
+  if (!input.trim()) return null;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(input.trim());
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
 }
 
 export function defaultStay(): Stay {
@@ -67,3 +74,31 @@ export const bookingStatusLabel: Record<BookingStatus, string> = {
   NO_SHOW: 'Không đến',
   EXPIRED: 'Hết hạn giữ chỗ',
 };
+
+export type BookingItem = { roomTypeId: string; rooms: number };
+
+/** `items=<roomTypeId>:<rooms>,…`: several room types of one hotel in one booking, like `?items=` on the web. */
+export function bookingItemsParam(items: BookingItem[]) {
+  return items.map((item) => `${item.roomTypeId}:${item.rooms}`).join(',');
+}
+
+/** The booking screen's room types: `items`, or the older `roomTypeId` with the stay's `rooms` read as one item. */
+export function bookingItemsFromParams(params: Record<string, string | string[] | undefined>): BookingItem[] {
+  const one = (key: string) => (Array.isArray(params[key]) ? params[key][0] : params[key]) as string | undefined;
+  const raw = one('items');
+  if (!raw) {
+    const roomTypeId = one('roomTypeId');
+    return roomTypeId ? [{ roomTypeId, rooms: Math.max(1, Number(one('rooms')) || 1) }] : [];
+  }
+  return raw
+    .split(',')
+    .map((part) => {
+      const [roomTypeId, rooms] = part.split(':');
+      return { roomTypeId: roomTypeId?.trim() ?? '', rooms: Math.floor(Number(rooms)) };
+    })
+    .filter((item) => item.roomTypeId && item.rooms > 0);
+}
+
+/** "2 × Deluxe, 1 × Suite" for a booking of one or several room types. */
+export const itemsLabel = (items: { rooms: number; roomType: { name: string } }[]) =>
+  items.map((item) => `${item.rooms} × ${item.roomType.name}`).join(', ');

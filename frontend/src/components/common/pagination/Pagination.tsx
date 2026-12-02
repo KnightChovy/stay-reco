@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import i18n from '@/i18n';
 
 type PageItem = number | 'ellipsis-start' | 'ellipsis-end';
 
@@ -48,7 +49,7 @@ export default function Pagination({
   onPageChange,
   className,
   siblingCount = 1,
-  ariaLabel = 'Phân trang',
+  ariaLabel = i18n.t('common:pagination.label'),
 }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -72,7 +73,7 @@ export default function Pagination({
             onClick={() => goToPage(page - 1)}
             disabled={page === 1}
             className="size-8 rounded-md"
-            aria-label="Trang trước"
+            aria-label={i18n.t('common:pagination.previous')}
           >
             <ChevronLeft
               className="size-4"
@@ -101,8 +102,8 @@ export default function Pagination({
                 aria-current={item === page ? 'page' : undefined}
                 aria-label={
                   item === page
-                    ? `Trang ${item}, trang hiện tại`
-                    : `Đi tới trang ${item}`
+                    ? i18n.t('common:pagination.current', { page: item })
+                    : i18n.t('common:pagination.goTo', { page: item })
                 }
                 className={cn(
                   'size-8 rounded-md text-xs font-medium',

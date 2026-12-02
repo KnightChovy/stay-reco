@@ -183,6 +183,9 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `AUTH_REFRESH_TOKEN_INVALID` | 401 | Refresh token missing, invalid, expired or reused | Clear the signed-in state and go to `/login` |
 | `AUTH_INVITATION_ACCEPTED` | 409 | Invitation already accepted | Go to sign-in |
 | `AUTH_SESSION_NOT_FOUND` | 404 | Revoking a session that doesn't exist | Reload the session list |
+| `AUTH_SOCIAL_TOKEN_INVALID` | 401 | Google or Apple token not signed by the provider, for another app, expired, or without a verified email | Sign in with the provider again |
+| `AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED` | 409 | Google or Apple sign-in with the email of a hotel, staff, manager or admin account | Ask for the password sign-in |
+| `AUTH_SOCIAL_DISABLED` | 503 | Google or Apple sign-in is not configured on the server | Hide the button; use email and password |
 | `HOTEL_NOT_FOUND` | 404 | Hotel doesn't exist or doesn't belong to the caller (not distinguished) | "Hotel not found" |
 | `PARTNER_SUSPENDED` | 403 / 409 | 403: the suspended partner tries to create or change anything (hotels stay readable). 409: a platform manager approves the first verification of a suspended partner's hotel | Show the suspension notice; hide edit actions |
 | `ROOM_TYPE_NOT_FOUND` | 404 | Room type doesn't exist or belongs to another hotel | Reload the room type list |
@@ -208,6 +211,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `BOOKING_STATUS_CONFLICT` | 409 | The booking's status does not allow the action (cancel twice, voucher of a cancelled booking…) | Reload the booking |
 | `ADD_ON_NOT_FOUND` | 404 | Add-on doesn't exist, belongs to another hotel, is off sale or cannot be booked in advance | Reload the hotel's add-ons |
 | `CANCELLATION_NOT_ALLOWED` | 409 | Cancelling after check-in (BR-09) | "This booking can no longer be cancelled" |
+| `CANCELLATION_QUOTE_CHANGED` | 409 | The refund sent as `expectedRefund` is no longer what cancelling now gives back (the free period ended); nothing changed | "The cancellation fee has changed; please check the new amount" |
 | `REFUND_STATUS_CONFLICT` | 409 | Deciding a refund that is not pending | Reload the booking |
 | `INVALID_API_KEY` | 401 | SePay webhook called with a missing or wrong API key | Not for clients: check `SEPAY_WEBHOOK_API_KEY` and the key in the SePay dashboard |
 | `PRICING_RULE_NOT_FOUND` | 404 | Pricing rule doesn't exist or belongs to another hotel | Reload the rules |
@@ -225,6 +229,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `AI_BUDGET_EXCEEDED` | 403 | The hotel, or the customer's assistant chat, used its AI budget this month | Show the spend and when it resets |
 | `AI_REFUSED` | 403 | The model declined to write this | Ask the user to rephrase the brief |
 | `CONVERSATION_NOT_FOUND` | 404 | The assistant conversation doesn't exist or belongs to someone else | Reload the conversation list |
+| `CONVERSATION_STATUS_CONFLICT` | 409 | The conversation is not in the state the action needs: already with the hotel staff, closed, taken by someone else, or not taken by the caller | Reload the conversation; a closed one: start a new conversation |
 | `BOOKING_PROPOSAL_NOT_FOUND` | 404 | No booking proposal with this id in the conversation | Reload the conversation |
 | `BOOKING_PROPOSAL_INVALID` | 409 | The proposal was already confirmed, or expired | Ask the assistant to price it again |
 | `CONTENT_NOT_FOUND` | 404 | The content doesn't exist or belongs to another hotel | Reload the list |

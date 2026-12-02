@@ -36,6 +36,7 @@ import {
   VerifyEmailDto,
 } from '../dto/auth.dto';
 import { PasswordService } from './password.service';
+import type { SocialIdentity } from './social-identity.service';
 import { TokenPair, TokenService } from './token.service';
 import { VerificationService } from './verification.service';
 
@@ -320,6 +321,135 @@ export class AuthService {
     );
 
     return { account: toAccountResponse(account), tokens };
+  }
+
+  // ── Google and Apple sign-in ─────────────────────────────
+
+  /**
+   * Signs in the customer whose email the provider verified, creating the account on the first sign-in (ACTIVE, the
+   * email verified, no password). There is no link table: the verified email is the link, so a customer who registered
+   * with a password can also use Google or Apple with the same email, and an account waiting for its email code is
+   * activated, the provider having just proved the email. Hotel, staff, manager and admin accounts keep their password
+   * sign-in only: their email is refused with AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED.
+   */
+  async socialSignIn(
+    identity: SocialIdentity,
+    meta: RequestMeta,
+    fullName?: string,
+  ): Promise<{ account: AccountResponse; tokens: TokenPair }> {
+    const audit = { provider: identity.provider, email: identity.email };
+    let account = await this.prisma.userAccount.findUnique({
+      where: { email: identity.email },
+      select: accountSelect,
+    });
+
+    if (!account) {
+      try {
+        account = await this.prisma.userAccount.create({
+          data: {
+            email: identity.email,
+            fullName: fullName ?? identity.name ?? identity.email.split('@')[0],
+            role: UserRole.CUSTOMER,
+            status: AccountStatus.ACTIVE,
+            emailVerifiedAt: new Date(),
+            customer: { create: {} },
+          },
+          select: accountSelect,
+        });
+        await this.audit.log(
+          AuditAction.ACCOUNT_REGISTERED,
+          account.userAccountId,
+          meta,
+          audit,
+        );
+      } catch (err) {
+        // The same person signing in twice at once: the other request created the account.
+        if (
+          !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+          err.code !== 'P2002'
+        ) {
+          throw err;
+        }
+        account = await this.prisma.userAccount.findUniqueOrThrow({
+          where: { email: identity.email },
+          select: accountSelect,
+        });
+      }
+    }
+
+    const refuse = async (
+      code: string,
+      reason: string,
+      error: ForbiddenException | ConflictException,
+    ) => {
+      await this.audit.log(
+        AuditAction.LOGIN_FAILED,
+        account.userAccountId,
+        meta,
+        { ...audit, code, reason, userAgent: meta.userAgent ?? null },
+      );
+      throw error;
+    };
+    if (account.role !== UserRole.CUSTOMER) {
+      return refuse(
+        ErrorCode.AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED,
+        'SOCIAL_NOT_CUSTOMER',
+        new ConflictException({
+          code: ErrorCode.AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED,
+          message:
+            'This email belongs to a hotel or platform account. Sign in with the password.',
+        }),
+      );
+    }
+    if (account.status === AccountStatus.SUSPENDED) {
+      return refuse(
+        ErrorCode.AUTH_ACCOUNT_SUSPENDED,
+        'ACCOUNT_SUSPENDED',
+        new ForbiddenException({
+          code: ErrorCode.AUTH_ACCOUNT_SUSPENDED,
+          message: 'Account is suspended',
+        }),
+      );
+    }
+    if (account.status === AccountStatus.PENDING_VERIFICATION) {
+      await this.prisma.userAccount.updateMany({
+        where: {
+          userAccountId: account.userAccountId,
+          status: AccountStatus.PENDING_VERIFICATION,
+        },
+        data: { status: AccountStatus.ACTIVE, emailVerifiedAt: new Date() },
+      });
+      await this.audit.log(
+        AuditAction.EMAIL_VERIFIED,
+        account.userAccountId,
+        meta,
+        audit,
+      );
+    } else if (account.status !== AccountStatus.ACTIVE) {
+      return refuse(
+        ErrorCode.AUTH_ACCOUNT_INACTIVE,
+        'ACCOUNT_NOT_ACTIVE',
+        new ForbiddenException({
+          code: ErrorCode.AUTH_ACCOUNT_INACTIVE,
+          message: 'Account is not active',
+        }),
+      );
+    }
+
+    // The password lock is left alone: it guards the password, which this sign-in does not use.
+    const signedIn = await this.prisma.userAccount.update({
+      where: { userAccountId: account.userAccountId },
+      data: { lastLoginAt: new Date() },
+      select: accountSelect,
+    });
+    const tokens = await this.tokens.createSession(signedIn, meta);
+    await this.audit.log(
+      AuditAction.LOGIN_SUCCESS,
+      signedIn.userAccountId,
+      meta,
+      audit,
+    );
+    return { account: toAccountResponse(signedIn), tokens };
   }
 
   private async recordFailedLogin(accountId: string, meta: RequestMeta) {

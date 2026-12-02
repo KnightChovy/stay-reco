@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarClock, FlaskConical, Loader2, MapPin, ShieldCheck, TimerOff, Users } from 'lucide-react';
 import type { Booking } from '@stayreco/shared';
+import { useTranslation } from 'react-i18next';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
 import { cn } from '@/lib/utils';
@@ -17,7 +18,8 @@ import { SupportCard } from '@/features/account/SupportCard';
 import { HoldCountdown } from '@/features/booking/payment/HoldCountdown';
 import { TransferPanel } from '@/features/booking/payment/TransferPanel';
 import { WalletPayPanel } from '@/features/booking/payment/WalletPayPanel';
-import { formatDate, formatDateTime, formatMoney } from '@/features/stays/lib/format';
+import { formatVnd } from '@/features/booking/payment/TransferParts';
+import { formatDate, formatDateTime } from '@/features/stays/lib/format';
 
 const PAID_STATUSES: Booking['status'][] = ['CONFIRMED', 'CHECKED_IN', 'COMPLETED'];
 
@@ -47,6 +49,7 @@ function useNow(active: boolean) {
 }
 
 function StaySummary({ booking, now }: { booking: Booking; now: number }) {
+  const { t } = useTranslation('booking');
   const cancel = freeCancelState(booking.cancellation, now);
   return (
     <section aria-labelledby="summary-title" className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
@@ -70,15 +73,16 @@ function StaySummary({ booking, now }: { booking: Booking; now: number }) {
       <div className="space-y-3 p-4 text-sm">
         <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/60 p-3">
           <div>
-            <span className="block text-xs text-muted-foreground">Nhận phòng</span>
+            <span className="block text-xs text-muted-foreground">{t('voucherQr.checkIn')}</span>
             <span className="font-bold text-foreground">{formatDate(booking.checkIn)}</span>
           </div>
           <div>
-            <span className="block text-xs text-muted-foreground">Trả phòng</span>
+            <span className="block text-xs text-muted-foreground">{t('voucherQr.checkOut')}</span>
             <span className="font-bold text-foreground">{formatDate(booking.checkOut)}</span>
           </div>
           <p className="col-span-2 flex items-center gap-1.5 border-t border-border pt-2 text-muted-foreground">
-            <Users className="size-4" aria-hidden /> {booking.nights} đêm · {booking.rooms} phòng · {booking.guests} khách ·{' '}
+            <Users className="size-4" aria-hidden />{' '}
+            {t('payment.stay', { nights: booking.nights, rooms: booking.rooms, guests: booking.guests })} ·{' '}
             {booking.guestName}
           </p>
         </div>
@@ -95,6 +99,7 @@ function StaySummary({ booking, now }: { booking: Booking; now: number }) {
 }
 
 function PaymentContent() {
+  const { t } = useTranslation('booking');
   const router = useRouter();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get('id') ?? undefined;
@@ -115,11 +120,11 @@ function PaymentContent() {
     return (
       <Centered>
         <EmptyState
-          title="Không tìm thấy đơn đặt phòng"
-          description="Mở trang thanh toán từ đơn đặt phòng của bạn."
+          title={t('payment.notFound')}
+          description={t('payment.openFromBooking')}
           action={
             <Link href="/account/bookings" className={primaryLink}>
-              Chuyến đi của tôi
+              {t('payment.myTrips')}
             </Link>
           }
         />
@@ -130,7 +135,7 @@ function PaymentContent() {
   if (bookingQuery.isLoading) {
     return (
       <div className="mx-auto w-full max-w-marketplace px-4 py-8 sm:px-6">
-        <LoadingState rows={3} label="Đang tải đơn đặt phòng…" />
+        <LoadingState rows={3} label={t('payment.loading')} />
       </div>
     );
   }
@@ -141,17 +146,17 @@ function PaymentContent() {
       <Centered>
         {notFound ? (
           <EmptyState
-            title="Không tìm thấy đơn đặt phòng"
-            description="Đơn không tồn tại hoặc thuộc tài khoản khác."
+            title={t('payment.notFound')}
+            description={t('payment.notFoundDescription')}
             action={
               <Link href="/account/bookings" className={primaryLink}>
-                Chuyến đi của tôi
+                {t('payment.myTrips')}
               </Link>
             }
           />
         ) : (
           <ErrorState
-            title="Không tải được đơn đặt phòng"
+            title={t('payment.loadFailed')}
             error={bookingQuery.error}
             onRetry={() => void bookingQuery.refetch()}
           />
@@ -164,7 +169,7 @@ function PaymentContent() {
     return (
       <Centered>
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
-          <Loader2 className="size-5 animate-spin" aria-hidden /> Đã nhận thanh toán, đang mở voucher…
+          <Loader2 className="size-5 animate-spin" aria-hidden /> {t('payment.received')}
         </p>
       </Centered>
     );
@@ -181,26 +186,26 @@ function PaymentContent() {
       <Centered>
         <EmptyState
           icon={TimerOff}
-          title={cancelled ? 'Đơn đặt phòng đã huỷ' : 'Đã hết thời gian giữ phòng'}
+          title={cancelled ? t('payment.cancelled') : t('payment.holdOver')}
           description={
             stillChecking
-              ? 'Nếu bạn vừa chuyển khoản, đợi vài giây để hệ thống kiểm tra. Tiền chuyển đến sau khi hết hạn sẽ được hoàn lại cho bạn.'
-              : 'Phòng đã được mở bán lại. Bạn có thể đặt lại cùng ngày nếu còn phòng.'
+              ? t('payment.stillChecking')
+              : t('payment.reopened')
           }
           action={
             <div className="flex flex-col items-center gap-2">
               <Link href={rebookHref(booking)} className={primaryLink}>
-                Đặt lại {formatDate(booking.checkIn)} – {formatDate(booking.checkOut)}
+                {t('payment.rebook', { from: formatDate(booking.checkIn), to: formatDate(booking.checkOut) })}
               </Link>
               <Link href="/account/bookings" className="text-sm font-semibold text-primary hover:underline">
-                Chuyến đi của tôi
+                {t('payment.myTrips')}
               </Link>
             </div>
           }
         />
         {stillChecking && (
           <p className="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground" role="status">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Đang kiểm tra giao dịch cuối cùng…
+            <Loader2 className="size-3.5 animate-spin" aria-hidden /> {t('payment.checkingLast')}
           </p>
         )}
       </Centered>
@@ -208,6 +213,15 @@ function PaymentContent() {
   }
 
   const total = payment.amount;
+  // Development only: a transfer of the whole total, or of the wallet's shortfall (W4).
+  const simulate = (amount?: number) => {
+    setDevError(null);
+    simulatePayment.mutate(
+      { bookingId: booking.id, amount },
+      { onError: (error) => setDevError(getApiErrorMessage(error, t('payment.simulatorOff'))) },
+    );
+  };
+  const simulating = (amount?: number) => simulatePayment.isPending && simulatePayment.variables?.amount === amount;
 
   return (
     <>
@@ -216,13 +230,15 @@ function PaymentContent() {
       <div className="mx-auto w-full max-w-marketplace px-4 py-6 sm:px-6 sm:py-8">
         <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Thanh toán đơn {booking.code}</p>
+            <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('payment.eyebrow', { code: booking.code })}</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Chuyển {formatMoney(total)} để giữ chắc phòng
+              {payment.walletTopUp
+                ? t('payment.titlePay', { amount: formatVnd(total) })
+                : t('payment.titleTransfer', { amount: formatVnd(total) })}
             </h1>
           </div>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <CalendarClock className="size-4" aria-hidden /> Giá đã chốt, không tăng trong lúc giữ phòng
+            <CalendarClock className="size-4" aria-hidden /> {t('payment.priceLocked')}
           </p>
         </div>
 
@@ -235,31 +251,47 @@ function PaymentContent() {
               onCheckNow={() => void bookingQuery.refetch()}
             />
 
-            {booking.paymentStatus === 'UNPAID' && <WalletPayPanel bookingId={booking.id} total={total} />}
+            {booking.paymentStatus === 'UNPAID' && (
+              <WalletPayPanel bookingId={booking.id} bookingCode={booking.code} payment={payment} />
+            )}
 
             {process.env.NODE_ENV !== 'production' && (
               <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3">
                 <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                  Chế độ dev · mô phỏng SePay (không cần chuyển khoản thật)
+                  {t('payment.devMode')}
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    simulatePayment.mutate(booking.id, {
-                      onError: (error) => setDevError(getApiErrorMessage(error, 'Chưa bật PAYMENT_SIMULATOR ở backend.')),
-                    })
-                  }
-                  disabled={simulatePayment.isPending}
-                  className="h-10 gap-1.5"
-                >
-                  {simulatePayment.isPending ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                  ) : (
-                    <FlaskConical className="size-4" aria-hidden />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => simulate()}
+                    disabled={simulatePayment.isPending}
+                    className="h-10 gap-1.5"
+                  >
+                    {simulating(undefined) ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                    ) : (
+                      <FlaskConical className="size-4" aria-hidden />
+                    )}
+                    {t('payment.simulate')}
+                  </Button>
+                  {payment.walletTopUp && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => simulate(payment.walletTopUp?.amount)}
+                      disabled={simulatePayment.isPending}
+                      className="h-10 gap-1.5"
+                    >
+                      {simulating(payment.walletTopUp.amount) ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
+                      ) : (
+                        <FlaskConical className="size-4" aria-hidden />
+                      )}
+                      {t('payment.simulateTopUp', { amount: formatVnd(payment.walletTopUp.amount) })}
+                    </Button>
                   )}
-                  Giả lập thanh toán
-                </Button>
+                </div>
                 {devError && <p className="mt-2 text-xs text-red-700">{devError}</p>}
               </div>
             )}
@@ -267,9 +299,9 @@ function PaymentContent() {
 
           <aside className="space-y-4 lg:sticky lg:top-36 lg:col-span-5">
             <StaySummary booking={booking} now={now} />
-            <SupportCard note="Chuyển khoản rồi mà trang chưa cập nhật sau vài phút? Gọi hoặc gửi email kèm mã đơn." />
+            <SupportCard note={t('payment.supportNote')} />
             <Link href={rebookHref(booking)} className="inline-flex min-h-10 items-center text-sm font-semibold text-muted-foreground hover:text-primary">
-              ‹ Quay lại chọn phòng
+              {t('payment.backToRooms')}
             </Link>
           </aside>
         </div>

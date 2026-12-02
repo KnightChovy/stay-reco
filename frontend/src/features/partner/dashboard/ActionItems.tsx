@@ -45,9 +45,9 @@ const setupStepLabels: Record<(typeof SETUP_STEPS)[number], string> = {
 /** Where each missing setup step is filled in: a tab of `/partner/hotel`, or the rooms screen. */
 const setupStepHrefs: Record<(typeof SETUP_STEPS)[number], string> = {
   AMENITIES: "/partner/hotel?tab=amenities",
-  POLICIES: "/partner/hotel?tab=policies",
+  POLICIES: "/partner/hotel?tab=policies&section=policy-rules",
   IMAGES: "/partner/hotel?tab=images",
-  ROOM_CONFIG: "/partner/hotel?tab=room-config",
+  ROOM_CONFIG: "/partner/rooms?focus=room-config",
   ROOMS: "/partner/rooms",
 };
 

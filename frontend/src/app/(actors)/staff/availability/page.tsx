@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { vi } from "date-fns/locale";
+import { enUS, vi } from "date-fns/locale";
+import { useTranslation } from "react-i18next";
 import { CalendarRange, ChevronLeft, ChevronRight, Tags } from "lucide-react";
 import type { AvailabilityDay } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
@@ -26,7 +27,8 @@ import {
 
 const DAYS = 14;
 
-const compactMoney = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
+const compactMoneyVi = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
+const compactMoneyEn = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /**
  * Read-only view for the front desk (answering a guest on the phone): rooms still on sale per night
@@ -34,6 +36,9 @@ const compactMoney = new Intl.NumberFormat("vi-VN", { notation: "compact", maxim
  * pricing rules behind it (`GET /hotels/:id/pricing-rules`). Only the partner changes them.
  */
 export default function StaffAvailabilityPage() {
+  const { t, i18n } = useTranslation("staff");
+  const isEn = i18n.language.startsWith("en");
+  const compactMoney = isEn ? compactMoneyEn : compactMoneyVi;
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const today = dateInput(0);
@@ -64,11 +69,10 @@ export default function StaffAvailabilityPage() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <CalendarRange className="size-6 text-primary" aria-hidden /> Phòng trống & giá
+            <CalendarRange className="size-6 text-primary" aria-hidden /> {t("availability.title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Số phòng còn bán và giá mỗi đêm cho khách đặt hôm nay. Chỉ xem; giá và số phòng mở bán do chủ khách sạn
-            thiết lập.
+            {t("availability.subtitle")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -78,7 +82,7 @@ export default function StaffAvailabilityPage() {
             className="size-10"
             onClick={() => setFrom((value) => (addDays(value, -7) < today ? today : addDays(value, -7)))}
             disabled={from <= today}
-            aria-label="Tuần trước"
+            aria-label={t("availability.prevWeek")}
           >
             <ChevronLeft className="size-4" />
           </Button>
@@ -90,28 +94,28 @@ export default function StaffAvailabilityPage() {
             size="icon"
             className="size-10"
             onClick={() => setFrom((value) => addDays(value, 7))}
-            aria-label="Tuần sau"
+            aria-label={t("availability.nextWeek")}
           >
             <ChevronRight className="size-4" />
           </Button>
           {from !== today && (
             <Button variant="ghost" className="h-10 whitespace-nowrap" onClick={() => setFrom(today)}>
-              Hôm nay
+              {t("availability.today")}
             </Button>
           )}
         </div>
       </div>
 
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Chú thích">
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-emerald-100 ring-1 ring-emerald-300" aria-hidden /> Còn nhiều (từ 3 phòng)</li>
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-amber-100 ring-1 ring-amber-300" aria-hidden /> Sắp hết (1–2 phòng)</li>
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-red-100 ring-1 ring-red-300" aria-hidden /> Hết phòng</li>
-        <li>Dưới số phòng: giá một đêm và mức chênh so với giá gốc</li>
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label={t("availability.legend.label")}>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-emerald-100 ring-1 ring-emerald-300" aria-hidden /> {t("availability.legend.plenty")}</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-amber-100 ring-1 ring-amber-300" aria-hidden /> {t("availability.legend.few")}</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-red-100 ring-1 ring-red-300" aria-hidden /> {t("availability.legend.soldOut")}</li>
+        <li>{t("availability.legend.price")}</li>
       </ul>
 
       {error ? (
         <ErrorState
-          title="Không tải được lịch phòng"
+          title={t("availability.loadError")}
           error={error}
           onRetry={() => {
             void roomTypes.refetch();
@@ -119,16 +123,16 @@ export default function StaffAvailabilityPage() {
           }}
         />
       ) : loading ? (
-        <LoadingState rows={3} label="Đang tải lịch phòng…" />
+        <LoadingState rows={3} label={t("availability.loading")} />
       ) : types.length === 0 ? (
-        <EmptyState icon={CalendarRange} title="Khách sạn chưa có hạng phòng nào" />
+        <EmptyState icon={CalendarRange} title={t("availability.noRoomTypes")} />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           {/* A CSS grid, not a <table>: the dense staff workspace forces tables to full width and a fixed layout. */}
-          <div role="table" aria-label="Phòng trống và giá theo đêm" className="grid w-max min-w-full text-xs" style={{ gridTemplateColumns: `11rem repeat(${DAYS}, 5rem)` }}>
+          <div role="table" aria-label={t("availability.tableLabel")} className="grid w-max min-w-full text-xs" style={{ gridTemplateColumns: `11rem repeat(${DAYS}, 5rem)` }}>
             <div role="row" className="contents">
               <div role="columnheader" className="sticky left-0 z-10 border-b border-r border-border bg-muted p-3 font-semibold text-foreground">
-                Hạng phòng
+                {t("availability.roomType")}
               </div>
               {dates.map((date) => {
                 const weekday = new Date(`${date}T00:00:00`).getDay();
@@ -143,7 +147,7 @@ export default function StaffAvailabilityPage() {
                     )}
                   >
                     <span className="block text-xs font-medium">
-                      {format(new Date(`${date}T00:00:00`), "EEEEEE", { locale: vi })}
+                      {format(new Date(`${date}T00:00:00`), "EEEEEE", { locale: isEn ? enUS : vi })}
                     </span>
                     {formatCalendarDate(date).slice(0, 5)}
                   </div>
@@ -156,7 +160,7 @@ export default function StaffAvailabilityPage() {
                 <div key={type.id} role="row" className="contents">
                   <div role="rowheader" className="sticky left-0 z-10 border-b border-r border-border bg-card p-3">
                     <span className="block font-semibold text-foreground">{type.name}</span>
-                    <span className="text-xs text-muted-foreground">Giá gốc {formatMoney(type.basePrice)}</span>
+                    <span className="text-xs text-muted-foreground">{t("availability.basePrice", { price: formatMoney(type.basePrice) })}</span>
                   </div>
                   {dates.map((date) => {
                     const day = cellOf(type.id, date);
@@ -165,7 +169,7 @@ export default function StaffAvailabilityPage() {
                     const change = price != null && base ? Math.round(((price - base) / base) * 100) : 0;
                     const onSale = day?.onSale ?? 0;
                     return (
-                      <div key={date} role="cell" aria-label={day ? `${type.name}, ${formatCalendarDate(date)}: còn ${onSale} phòng` : undefined} className="border-b border-border p-1.5 text-center">
+                      <div key={date} role="cell" aria-label={day ? t("availability.cellLabel", { type: type.name, date: formatCalendarDate(date), count: onSale }) : undefined} className="border-b border-border p-1.5 text-center">
                         <div
                           className={cn(
                             "rounded-lg px-1 py-1.5",
@@ -173,7 +177,7 @@ export default function StaffAvailabilityPage() {
                           )}
                           title={
                             day
-                              ? `Tổng ${day.totalRooms} · đã đặt ${day.booked} · giữ chỗ ${day.held} · đóng bán ${day.closed}`
+                              ? t("availability.cellTitle", { total: day.totalRooms, booked: day.booked, held: day.held, closed: day.closed })
                               : undefined
                           }
                         >
@@ -186,7 +190,7 @@ export default function StaffAvailabilityPage() {
                             {day ? onSale : "—"}
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {!day ? "" : onSale === 0 ? "hết" : onSale <= 2 ? "sắp hết" : "còn"}
+                            {!day ? "" : onSale === 0 ? t("availability.cell.soldOut") : onSale <= 2 ? t("availability.cell.few") : t("availability.cell.left")}
                           </span>
                         </div>
                         <span className="mt-1 block whitespace-nowrap text-xs font-semibold text-foreground">
@@ -211,31 +215,31 @@ export default function StaffAvailabilityPage() {
             })}
           </div>
           <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-            Chạm vào ô để xem chi tiết đặt chỗ; kéo ngang để xem thêm ngày.
+            {t("availability.hint")}
           </p>
         </div>
       )}
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
         <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-          <Tags className="size-4 text-primary" /> Quy tắc giá đang áp dụng
+          <Tags className="size-4 text-primary" /> {t("availability.rules.title")}
         </h2>
         {rules.isLoading ? (
           <LoadingState rows={1} />
         ) : rules.error ? (
-          <ErrorState title="Không tải được quy tắc giá" error={rules.error} onRetry={() => void rules.refetch()} />
+          <ErrorState title={t("availability.rules.loadError")} error={rules.error} onRetry={() => void rules.refetch()} />
         ) : activeRules.length === 0 ? (
-          <p className="text-xs text-muted-foreground">Không có quy tắc nào; mọi đêm tính theo giá gốc.</p>
+          <p className="text-xs text-muted-foreground">{t("availability.rules.empty")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-border text-muted-foreground">
                 <tr>
-                  <th className="p-2">Tên</th>
-                  <th className="p-2">Hạng phòng</th>
-                  <th className="p-2">Loại</th>
-                  <th className="p-2 text-right">Điều chỉnh</th>
-                  <th className="p-2">Áp dụng</th>
+                  <th className="p-2">{t("availability.rules.name")}</th>
+                  <th className="p-2">{t("availability.roomType")}</th>
+                  <th className="p-2">{t("availability.rules.type")}</th>
+                  <th className="p-2 text-right">{t("availability.rules.adjustment")}</th>
+                  <th className="p-2">{t("availability.rules.applies")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -262,11 +266,11 @@ export default function StaffAvailabilityPage() {
                             }`
                           : null,
                         rule.dayOfWeek ? dayOfWeekLabels[rule.dayOfWeek] : null,
-                        rule.minDaysBefore != null ? `đặt trước ≥ ${rule.minDaysBefore} ngày` : null,
-                        rule.maxDaysBefore != null ? `đặt trước ≤ ${rule.maxDaysBefore} ngày` : null,
+                        rule.minDaysBefore != null ? t("availability.rules.minDays", { count: rule.minDaysBefore }) : null,
+                        rule.maxDaysBefore != null ? t("availability.rules.maxDays", { count: rule.maxDaysBefore }) : null,
                       ]
                         .filter(Boolean)
-                        .join(" · ") || "Mọi ngày"}
+                        .join(" · ") || t("availability.rules.everyDay")}
                     </td>
                   </tr>
                 ))}

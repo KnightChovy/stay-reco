@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Link, router } from 'expo-router';
-import { loginSchema } from '@stayreco/shared';
+import { Link, router, useLocalSearchParams } from 'expo-router';
+import { loginSchema, Role } from '@stayreco/shared';
 import { BrandMark, ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -20,6 +20,7 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const login = useAuthStore((s) => s.login);
+  const { back } = useLocalSearchParams<{ back?: string }>();
 
   const submit = async () => {
     if (loading) return;
@@ -31,9 +32,22 @@ export default function LoginScreen() {
     setLoading(true);
     const result = await login(email.trim(), password, remember);
     setLoading(false);
-    // Mở từ màn đặt phòng thì quay lại đó để đặt tiếp.
-    if (!result.success) setError(result.message);
-    else if (router.canGoBack()) router.back();
+    await afterSignIn(result);
+  };
+
+  const afterSignIn = async (result: { success: true } | { success: false; message: string }) => {
+    if (!result.success) return setError(result.message);
+    setError('');
+    const role = useAuthStore.getState().account?.role;
+    // The app only serves customers and hotel staff; partners, managers and admins work on the web.
+    if (role !== Role.CUSTOMER && role !== Role.HOTEL_STAFF) {
+      await useAuthStore.getState().logout();
+      return setError('Tài khoản đối tác và quản trị chỉ dùng trên web StayReco.');
+    }
+    // Staff vào portal của mình; khách về trang chủ, trừ khi bị chặn giữa lúc đặt phòng/báo cáo (`back=1`) thì quay lại làm tiếp.
+    // Không `back()` mặc định: sau khi đăng xuất, màn phía sau chính là màn vừa đăng xuất.
+    if (role === Role.HOTEL_STAFF) router.replace('/staff');
+    else if (back === '1' && router.canGoBack()) router.back();
     else router.replace('/');
   };
 
@@ -57,17 +71,6 @@ export default function LoginScreen() {
           <Text variant="hero">Chào mừng bạn trở lại</Text>
           <Text variant="body" color={colors.onSurfaceVariant}>
             Tiếp tục hành trình khám phá những chốn nghỉ dưỡng boutique tinh tế và đậm bản sắc.
-          </Text>
-        </View>
-
-        <View className="flex-row gap-3 rounded-md bg-surface-container-low p-3.5">
-          <Icon name="hub" size={20} color={colors.primaryContainer} />
-          <Text variant="small" color={colors.onSurfaceVariant} className="flex-1">
-            <Text variant="small" weight="bold" color={colors.primary}>
-              Cổng truy cập đồng nhất:
-            </Text>{' '}
-            Hệ thống tự động nhận diện và chuyển tiếp giao diện phù hợp cho Khách hàng, Đối tác khách sạn hoặc Ban điều
-            hành.
           </Text>
         </View>
 
@@ -124,7 +127,7 @@ export default function LoginScreen() {
           onPress={submit}
           disabled={loading}
         />
-        <AuthSocialActions />
+        <AuthSocialActions onResult={afterSignIn} />
 
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4">
           <Pressable onPress={() => router.push('/register')} className="flex-row items-center justify-between gap-2">
@@ -138,21 +141,6 @@ export default function LoginScreen() {
               <Icon name="chevron_right" size={18} color={colors.primary} />
             </View>
           </Pressable>
-          <View className="h-px bg-surface-container-high" />
-          <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-row items-center gap-1.5">
-              <Icon name="apartment" size={18} color={colors.secondary} />
-              <Text variant="small" color={colors.onSurfaceVariant}>
-                Dành cho chủ khách sạn
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-1.5">
-              <Text variant="small" weight="bold" color={colors.secondary}>
-                Trở thành đối tác
-              </Text>
-              <Icon name="open_in_new" size={16} color={colors.secondary} />
-            </View>
-          </View>
         </View>
 
         <View className="flex-row items-center gap-1.5 justify-center">

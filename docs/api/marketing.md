@@ -14,19 +14,21 @@ ideas ─→ generate ─→ [DRAFT] ─→ submit ─→ [PENDING_APPROVAL] ─
 [APPROVED] ─→ schedule ─→ [SCHEDULED] ─→ (the job, every minute) ─→ [PUBLISHED] ─→ metrics
                                                                  ↘ [FAILED]
                                       ↘ cancel ─→ [CANCELLED]
+
+[APPROVED] / [SCHEDULED] ─→ edit (words or picture) ─→ [DRAFT]   (posts still waiting are CANCELLED)
 ```
 
 Three things are worth knowing before reading the table.
 
 **A staff member needs `MARKETING` on every marketing route but the voice and the budget**, including the ones addressed by id (`/marketing-content/:id…`, `/content-schedules/:id…`); the owner always may. Without it a front-desk account could edit, submit or delete a draft, or post on the hotel's page, by knowing an id.
 
-**Staff write, the owner approves.** A staff member with the `MARKETING` permission can ask for a draft, edit it and submit it. Only the **owner** approves or rejects, because what goes out goes out under the hotel's name. The text is frozen on approval, so what was approved is what is posted.
+**Staff write, the owner approves.** A staff member with the `MARKETING` permission can ask for a draft, edit it and submit it. Only the **owner** approves or rejects, because what goes out goes out under the hotel's name. The words and the picture are locked while the piece waits for the owner (`PENDING_APPROVAL`) and once it has gone out (`PUBLISHED`). An approved or scheduled piece **may** still be edited, but the edit sends it back to `DRAFT`, cancels the posts still waiting for it, and it has to be submitted and approved again; on that new submission the owner gets an in-app notice that the piece was changed after approval. So what goes out is always what the owner approved.
 
 **Staff can choose between versions.** `variants` writes three versions of one brief and saves none of them; staff pick one, edit it if they like, and save it with `POST /hotels/:hotelId/marketing-content`. `generate` still writes one and saves it straight away.
 
 **Suggestions cost nothing.** `marketing-content/ideas` is database queries, not a model call. A booking system already knows what is worth posting about — which rooms are empty this week, which discount is running, which guest just left five stars — so staff pick an idea instead of inventing one.
 
-**There is no "publish now".** Scheduling with no `scheduledAt` means the next run of the publisher, which is within a minute. That *is* the post-now button (M14).
+**"Post now" is `publishNow: true`.** Since 2026-11-28 the post is sent during the request, so the answer is already `PUBLISHED` (or `FAILED` with the platform's reason). Scheduling with no `scheduledAt` and no flag still waits for the publisher's next run, within a minute (M14, revised).
 
 ## Endpoints
 
@@ -212,7 +214,7 @@ Staff **upload a file**; they do not find a URL somewhere. JPEG, PNG or WebP up 
 
 The URL is what Meta needs - **it fetches the image itself**, so a local file or a `localhost` address is no use to it - but asking a marketing assistant to produce a public URL before they may illustrate a post is asking them to be a sysadmin. The upload path is the same `StorageService` that hotel and review photos already use.
 
-**The picture may be changed exactly as long as the words may**: while the piece is a `DRAFT` or has been `REJECTED`. What the owner approved is what goes out, and that includes which photograph is attached - a picture swapped after approval would put something on the hotel's page that nobody agreed to.
+**The picture may be changed exactly as long as the words may, with the same effect**: freely on a `DRAFT` or `REJECTED` piece, and on an `APPROVED` or `SCHEDULED` one by sending it back to `DRAFT` (posts still waiting are cancelled). What the owner approved is what goes out, and that includes which photograph is attached - a picture swapped after approval goes back in front of the owner rather than onto the hotel's page.
 
 Uploading again **replaces** the picture and deletes the file it replaced; deleting the draft takes its file too. A `mediaUrl` that was pasted in by hand through `PATCH` is left alone on both counts: the file is not ours to delete, and guessing at it would be deleting someone else's.
 
@@ -225,7 +227,7 @@ Uploading again **replaces** the picture and deletes the file it replaced; delet
 { "prompt": "Hồ bơi lúc hoàng hôn" }   // optional, 5-500; the post's own words when left out
 ```
 
-The image model (`GEMINI_IMAGE_MODEL`) draws one square picture, which is uploaded and attached **exactly like an upload**: same window (`DRAFT`, `REJECTED`), same `marketing` folder, replaces and deletes the old file. The model is told: photorealistic, no text or logos, no recognisable faces, nothing that claims a price or an award. The owner sees the picture before approving it, and that is the human check on what the model drew.
+The image model (`GEMINI_IMAGE_MODEL`) draws one square picture, which is uploaded and attached **exactly like an upload**: same window and effect (`DRAFT`, `REJECTED`; `APPROVED` and `SCHEDULED` go back to `DRAFT`), same `marketing` folder, replaces and deletes the old file. The model is told: photorealistic, no text or logos, no recognisable faces, nothing that claims a price or an award. The owner sees the picture before approving it, and that is the human check on what the model drew.
 
 A fresh draft still has `mediaUrl: null`; the picture is drawn only when staff ask for it, because one picture costs far more than a draft (see below).
 
@@ -240,6 +242,7 @@ The job **claims** a row before calling the platform (`SCHEDULED → PUBLISHING`
 // POST /marketing-content/:id/schedule
 { "socialAccountId": "…", "scheduledAt": "2026-11-15T10:00:00.000Z" }
 // scheduledAt null, absent, or in the past → the next run of the job (within a minute)
+// { "socialAccountId": "…", "publishNow": true } → posted during this request: the answer is PUBLISHED or FAILED
 
 // → ContentSchedule
 { "id": "…", "status": "SCHEDULED", "platform": "FACEBOOK",
@@ -251,7 +254,7 @@ Only content the owner **approved** can be scheduled, or content already `SCHEDU
 
 **Once per page.** While a piece is waiting for a page, being sent to it or already out on it, scheduling it there again is `409 SCHEDULE_STATUS_CONFLICT`: it would be a duplicate post. A post that was cancelled or failed there does not count, so sending it again is how a failure is retried.
 
-A job picks up due posts every minute and is the **only** thing that publishes. That is what makes a double post impossible: a request and a timer firing in the same second would both see a `SCHEDULED` row, and the hotel's followers would see the post twice (M14).
+A job picks up due posts every minute; "post now" is sent by the request itself. Both go through the same claim (`SCHEDULED → PUBLISHING`), so a request and the timer firing in the same second cannot both send it: whoever claims first posts, the other skips (M14, revised 2026-11-28).
 
 When a platform refuses, the post becomes `FAILED` and `failureReason` carries **the platform's own words** — `Error validating access token: Session has expired` is the one thing that tells an owner what to do next. A failed post is **not retried**: a token that expired at 09:00 is still expired at 09:01, and a retry loop against Meta is how an app meets its rate limit.
 
@@ -319,7 +322,7 @@ Leaving `GEMINI_API_KEY` empty does **not** stop the server starting — the mar
 | `AI_BUDGET_EXCEEDED` | 403 | The hotel has spent its budget for this calendar month |
 | `AI_REFUSED` | 403 | The model declined to write what was asked for |
 | `CONTENT_NOT_FOUND` | 404 | No such content, or it belongs to another hotel |
-| `CONTENT_STATUS_CONFLICT` | 409 | Editing, submitting, approving or deleting content whose status does not allow it |
+| `CONTENT_STATUS_CONFLICT` | 409 | Editing, submitting, approving or deleting content whose status does not allow it (editing while `PENDING_APPROVAL` or `PUBLISHED`); editing a piece while one of its posts is being sent to the platform right now (`PUBLISHING`): try again in a few minutes |
 | `CONTENT_NOT_APPROVED` | 409 | Scheduling content the owner has not approved |
 | `SOCIAL_ACCOUNT_NOT_FOUND` | 404 | No such page, or it belongs to another hotel |
 | `SCHEDULE_NOT_FOUND` | 404 | No such scheduled post, or it belongs to another hotel |

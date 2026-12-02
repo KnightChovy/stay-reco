@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { BarChart3, CalendarDays, Link2, RefreshCw, XCircle } from "lucide-react";
 import type { ContentSchedule, ScheduleStatus } from "@stayreco/shared";
 import Pagination from "@/components/common/pagination/Pagination";
@@ -26,19 +28,21 @@ import {
 const PAGE_SIZE = 20;
 
 const TABS: Array<{ id: string; label: string; status?: ScheduleStatus[]; sort?: "published-desc" }> = [
-  { id: "upcoming", label: "Chờ đăng", status: ["SCHEDULED", "PUBLISHING"] },
-  { id: "published", label: "Đã đăng", status: ["PUBLISHED"], sort: "published-desc" },
-  { id: "failed", label: "Đăng lỗi", status: ["FAILED"] },
-  { id: "all", label: "Tất cả" },
+  { id: "upcoming", label: "marketingCalendar.tabs.upcoming", status: ["SCHEDULED", "PUBLISHING"] },
+  { id: "published", label: "marketingCalendar.tabs.published", status: ["PUBLISHED"], sort: "published-desc" },
+  { id: "failed", label: "marketingCalendar.tabs.failed", status: ["FAILED"] },
+  { id: "all", label: "marketingCalendar.tabs.all" },
 ];
 
-const dayFormat = new Intl.DateTimeFormat("vi-VN", {
+const dayFormatOptions: Intl.DateTimeFormatOptions = {
   weekday: "long",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
   timeZone: "Asia/Ho_Chi_Minh",
-});
+};
+const dayFormatVi = new Intl.DateTimeFormat("vi-VN", dayFormatOptions);
+const dayFormatEn = new Intl.DateTimeFormat("en-US", dayFormatOptions);
 const timeFormat = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
 
 /** The instant a row belongs to on the calendar: when it went out, else when it is due. */
@@ -48,19 +52,21 @@ function instantOf(schedule: ContentSchedule) {
 
 function groupByDay(schedules: ContentSchedule[]) {
   const groups = new Map<string, ContentSchedule[]>();
+  const dayFormat = i18n.language.startsWith("en") ? dayFormatEn : dayFormatVi;
   for (const schedule of schedules) {
     const at = instantOf(schedule);
     const key = at
       ? dayFormat.format(new Date(at))
       : schedule.status === "SCHEDULED" || schedule.status === "PUBLISHING"
-        ? "Đăng ở lượt chạy kế tiếp"
-        : "Đăng ngay (không hẹn giờ)";
+        ? i18n.t("staff:marketingCalendar.nextRun")
+        : i18n.t("staff:marketingCalendar.immediate");
     groups.set(key, [...(groups.get(key) ?? []), schedule]);
   }
   return [...groups.entries()];
 }
 
 function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
+  const { t } = useTranslation("staff");
   const cancel = useCancelSchedule();
   const [confirm, setConfirm] = useState(false);
   const at = instantOf(schedule);
@@ -83,12 +89,12 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
           href={`/staff/marketing/content/${schedule.contentId}`}
           className="block text-sm font-semibold text-foreground hover:text-primary"
         >
-          {schedule.title || "(Chưa có tiêu đề)"}
+          {schedule.title || t("marketingCalendar.untitled")}
         </Link>
         <p className="line-clamp-2 text-xs text-muted-foreground">{schedule.body}</p>
         {schedule.failureReason && (
           <p className="rounded bg-destructive/10 px-2 py-1.5 text-xs font-medium text-destructive" role="alert">
-            Đăng lỗi, lý do: {schedule.failureReason}
+            {t("marketingCalendar.failureReason", { reason: schedule.failureReason })}
           </p>
         )}
         {cancel.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(cancel.error)}</p>}
@@ -97,7 +103,7 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
             href={`/staff/marketing/analytics?schedule=${schedule.id}`}
             className={cn(buttonVariants({ variant: "outline" }), "h-10 gap-1.5 whitespace-nowrap")}
           >
-            <BarChart3 className="size-4" aria-hidden /> Xem hiệu quả
+            <BarChart3 className="size-4" aria-hidden /> {t("marketingCalendar.viewResults")}
           </Link>
         )}
       </div>
@@ -105,11 +111,11 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
         <>
           <ActionMenu
             variant="icon"
-            label="Thao tác với lịch đăng"
+            label={t("marketingCalendar.menuLabel")}
             items={[
               {
-                label: "Huỷ lịch",
-                description: "Bài sẽ không được đăng lên trang này nữa.",
+                label: t("marketingCalendar.cancel"),
+                description: t("marketingCalendar.cancelDescription"),
                 icon: XCircle,
                 destructive: true,
                 onSelect: () => setConfirm(true),
@@ -119,9 +125,12 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
           <ConfirmDialog
             open={confirm}
             onOpenChange={setConfirm}
-            title="Huỷ lịch đăng này?"
-            description={`Bài "${schedule.title || "chưa có tiêu đề"}" sẽ không được đăng lên ${platformLabels[schedule.platform]}. Bạn có thể lên lịch lại sau.`}
-            confirmLabel="Huỷ lịch"
+            title={t("marketingCalendar.confirmTitle")}
+            description={t("marketingCalendar.confirmDescription", {
+              title: schedule.title || t("marketingCalendar.untitledLower"),
+              platform: platformLabels[schedule.platform],
+            })}
+            confirmLabel={t("marketingCalendar.cancel")}
             pending={cancel.isPending}
             onConfirm={() => cancel.mutate(schedule.id, { onSettled: () => setConfirm(false) })}
           />
@@ -132,6 +141,7 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
 }
 
 export default function StaffMarketingCalendarPage() {
+  const { t } = useTranslation("staff");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const [tab, setTab] = useState("upcoming");
@@ -150,10 +160,10 @@ export default function StaffMarketingCalendarPage() {
   return (
     <div className="space-y-5">
       <MarketingHeader
-        title="Lịch đăng & kênh"
+        title={t("marketingCalendar.title")}
         icon={<CalendarDays className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Lịch đăng" }]}
-        description="Các bài đã lên lịch đăng lên trang Facebook / Instagram của khách sạn. Hệ thống tự đăng mỗi phút; bài lỗi ghi rõ lý do từ nền tảng và không tự thử lại."
+        crumbs={[{ label: t("marketingCalendar.crumb") }]}
+        description={t("marketingCalendar.description")}
         actions={
           !forbidden && (
             <Button
@@ -165,7 +175,7 @@ export default function StaffMarketingCalendarPage() {
               }}
               disabled={schedulesQuery.isFetching}
             >
-              <RefreshCw className={cn("size-3.5", schedulesQuery.isFetching && "animate-spin")} /> Làm mới
+              <RefreshCw className={cn("size-3.5", schedulesQuery.isFetching && "animate-spin")} /> {t("marketingCalendar.refresh")}
             </Button>
           )
         }
@@ -177,7 +187,7 @@ export default function StaffMarketingCalendarPage() {
         <div className="grid items-start gap-5 lg:grid-cols-3">
           <section className="space-y-4 lg:col-span-2">
             <div className="flex items-center gap-2">
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Lọc lịch đăng">
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("marketingCalendar.filter")}>
                 {TABS.map((item) => (
                   <button
                     key={item.id}
@@ -193,11 +203,11 @@ export default function StaffMarketingCalendarPage() {
                       tab === item.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70",
                     )}
                   >
-                    {item.label}
+                    {t(item.label)}
                   </button>
                 ))}
               </div>
-              {meta && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{meta.total} bài</span>}
+              {meta && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{t("marketingCalendar.posts", { count: meta.total })}</span>}
             </div>
 
             {hotelLoading || schedulesQuery.isLoading ? (
@@ -211,14 +221,14 @@ export default function StaffMarketingCalendarPage() {
             ) : schedules.length === 0 ? (
               <EmptyState
                 icon={CalendarDays}
-                title="Chưa có bài nào ở mục này"
+                title={t("marketingCalendar.empty")}
                 description={
                   <>
-                    Mở một bài đã được duyệt trong{" "}
+                    {t("marketingCalendar.emptyBefore")}{" "}
                     <Link href="/staff/marketing/content" className="font-semibold text-primary underline">
-                      Thư viện nội dung
+                      {t("marketingCalendar.emptyLink")}
                     </Link>{" "}
-                    để lên lịch đăng.
+                    {t("marketingCalendar.emptyAfter")}
                   </>
                 }
               />
@@ -244,14 +254,14 @@ export default function StaffMarketingCalendarPage() {
 
           <aside className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-2xs">
             <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <Link2 className="size-4 text-primary" aria-hidden /> Kênh đã kết nối
+              <Link2 className="size-4 text-primary" aria-hidden /> {t("marketingCalendar.channels")}
             </h2>
             {accountsQuery.isLoading ? (
               <Skeleton className="h-16 rounded-lg" />
             ) : accountsQuery.error ? (
               <p className="text-xs text-destructive">{getMarketingErrorMessage(accountsQuery.error)}</p>
             ) : (accountsQuery.data ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">Chưa có trang nào được kết nối.</p>
+              <p className="text-xs text-muted-foreground">{t("marketingCalendar.noChannels")}</p>
             ) : (
               <ul className="space-y-2">
                 {accountsQuery.data!.map((account) => (
@@ -264,19 +274,19 @@ export default function StaffMarketingCalendarPage() {
                           account.usable ? "text-emerald-700" : "text-destructive",
                         )}
                       >
-                        {account.usable ? "Đang hoạt động" : "Token hết hạn"}
+                        {account.usable ? t("marketingCalendar.active") : t("marketingCalendar.tokenExpired")}
                       </span>
                     </div>
                     <p className="font-mono text-xs text-foreground">{account.accountName}</p>
                     <p className="text-xs text-muted-foreground">
-                      {account.expiresAt ? `Hết hạn ${formatDateTime(account.expiresAt)}` : "Không có hạn token"}
+                      {account.expiresAt ? t("marketingCalendar.expiresAt", { time: formatDateTime(account.expiresAt) }) : t("marketingCalendar.noExpiry")}
                     </p>
                   </li>
                 ))}
               </ul>
             )}
             <p className="text-xs text-muted-foreground">
-              Chỉ chủ khách sạn mới kết nối hoặc ngắt kết nối trang. TikTok chỉ nhận video nên chưa hỗ trợ đăng bài.
+              {t("marketingCalendar.ownerOnly")}
             </p>
           </aside>
         </div>

@@ -28,6 +28,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:seed:reco": "tsx prisma/seed-reco.ts",
+    "db:seed:marketing": "tsx prisma/seed-marketing-demo.ts",
+    "db:seed:blog": "tsx prisma/seed-blog.ts",
     "db:studio": "prisma studio",
     "postinstall": "npm run shared:build && prisma generate"
   },
@@ -49,6 +51,7 @@
     "dotenv": "^18.0.8",
     "exceljs": "^4.4.0",
     "helmet": "^8.3.0",
+    "jose": "^5.10.0",
     "multer": "^2.4.0",
     "nodemailer": "^10.1.2",
     "pg": "^8.23.1",

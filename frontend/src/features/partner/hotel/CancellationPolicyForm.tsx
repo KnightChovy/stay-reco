@@ -73,7 +73,7 @@ export function CancellationPolicyForm({ hotel }: { hotel: Hotel }) {
         },
       )
     : 0;
-  useUnsavedChanges(changes > 0);
+  useUnsavedChanges(changes > 0, save);
 
   function discard() {
     setHasFreePeriod(stored.freeCancellationDays !== null);
@@ -96,29 +96,30 @@ export function CancellationPolicyForm({ hotel }: { hotel: Hotel }) {
     setErrors({});
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function save() {
     setFormError(undefined);
     if (preview.errors) {
       setErrors(preview.errors);
-      return;
+      return false;
     }
     setErrors({});
-    mutation.mutate(preview.data, {
-      onError: (error) => {
-        setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
-      },
-    });
+    try {
+      await mutation.mutateAsync(preview.data);
+      return true;
+    } catch (error) {
+      setErrors(getApiFieldErrors(error));
+      setFormError(getApiErrorMessage(error));
+      return false;
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void save();
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      <p className="text-sm text-muted-foreground">
-        Chính sách được ghi cố định vào từng booking lúc khách đặt: thay đổi ở đây không ảnh hưởng các booking đã có.
-        Mốc giờ là giờ nhận phòng của khách sạn ({hotel.checkInTime ?? "14:00"}).
-      </p>
-
       {canEdit && (
         <div className="flex flex-wrap gap-2">
           {presets.map((preset) => (

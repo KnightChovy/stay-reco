@@ -10,6 +10,8 @@ export const VIOLATION_TYPES = [
   'LICENSE_EXPIRED',
   'PAYMENT_ABUSE',
   'REVIEW_MANIPULATION',
+  /** Opened by the platform when it finds against the hotel in a booking dispute (money-rules §7.4). */
+  'BOOKING_DISPUTE',
   'OTHER',
 ] as const;
 export type ViolationType = (typeof VIOLATION_TYPES)[number];

@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { enUS, vi } from 'date-fns/locale';
+import { useTranslation } from 'react-i18next';
+import i18n from '@/i18n';
 import { changePasswordSchema, type SessionInfo } from '@stayreco/shared';
 import { Check, CheckCircle2, Eye, EyeOff, KeyRound, Laptop, Loader2, LogOut, Smartphone, UserRound } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -33,7 +35,7 @@ import { cn } from '@/lib/utils';
 
 /** "Chrome trên macOS" from a user agent; good enough to recognise one's own devices. */
 function describeDevice(userAgent: string | null) {
-  if (!userAgent) return { label: 'Thiết bị không xác định', mobile: false };
+  if (!userAgent) return { label: i18n.t('account:security.device.unknown'), mobile: false };
   const ua = userAgent;
   const browser = /Edg\//.test(ua)
     ? 'Edge'
@@ -46,8 +48,8 @@ function describeDevice(userAgent: string | null) {
           : /Safari\//.test(ua)
             ? 'Safari'
             : /okhttp|Dart|Expo|CFNetwork/i.test(ua)
-              ? 'Ứng dụng StayReco'
-              : 'Trình duyệt';
+              ? i18n.t('account:security.device.app')
+              : i18n.t('account:security.device.browser');
   const os = /iPhone|iPad/.test(ua)
     ? 'iOS'
     : /Android/.test(ua)
@@ -60,7 +62,7 @@ function describeDevice(userAgent: string | null) {
             ? 'Linux'
             : null;
   return {
-    label: os ? `${browser} trên ${os}` : browser,
+    label: os ? i18n.t('account:security.device.browserOnOs', { browser, os }) : browser,
     mobile: /iPhone|iPad|Android|Mobile/.test(ua),
   };
 }
@@ -77,11 +79,15 @@ function passwordStrength(password: string) {
   if (kinds >= 2) score += 1;
   if (kinds >= 3) score += 1;
   if (password.length < 8) score = Math.min(score, 1);
-  const labels = ['Rất yếu', 'Yếu', 'Trung bình', 'Khá', 'Mạnh'];
-  return { score, label: password ? labels[score] : 'Chưa nhập' };
+  const labels = ['veryWeak', 'weak', 'medium', 'fair', 'strong'];
+  return {
+    score,
+    label: password ? i18n.t(`account:security.strength.${labels[score]}`) : i18n.t('account:security.strength.empty'),
+  };
 }
 
 export default function SecurityPage() {
+  const { t } = useTranslation('account');
   const me = useMe();
   const sessions = useSessions();
   const account = me.data;
@@ -92,18 +98,18 @@ export default function SecurityPage() {
   const status = !account
     ? null
     : !account.emailVerified
-      ? { tone: 'warning' as const, text: 'Email chưa xác thực' }
+      ? { tone: 'warning' as const, text: t('security.status.emailUnverified') }
       : sessions.isSuccess && otherSessions.length > 0
-        ? { tone: 'info' as const, text: `${otherSessions.length} thiết bị khác đang đăng nhập` }
+        ? { tone: 'info' as const, text: t('security.status.otherDevices', { count: otherSessions.length }) }
         : sessions.isSuccess
-          ? { tone: 'success' as const, text: 'Chỉ thiết bị này đang đăng nhập' }
+          ? { tone: 'success' as const, text: t('security.status.onlyThisDevice') }
           : null;
 
   return (
     <div className={cn(accountContainer.narrow, 'space-y-6')}>
       <AccountPageHeader
-        title="Mật khẩu & bảo mật"
-        description="Đổi mật khẩu và kiểm soát các thiết bị đang đăng nhập tài khoản của bạn."
+        title={t('security.title')}
+        description={t('security.description')}
         actions={status && <TonePill tone={status.tone}>{status.text}</TonePill>}
       />
 
@@ -116,9 +122,9 @@ export default function SecurityPage() {
       >
         <UserRound className="size-5 shrink-0 text-primary" aria-hidden />
         <span className="min-w-0">
-          <span className="block font-semibold text-foreground">Email và số điện thoại</span>
+          <span className="block font-semibold text-foreground">{t('security.contact.title')}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {account ? `${account.email} · ${account.phone ?? 'chưa có số điện thoại'}` : 'Quản lý trong Hồ sơ cá nhân'}
+            {account ? `${account.email} · ${account.phone ?? t('security.contact.noPhone')}` : t('security.contact.manage')}
           </span>
         </span>
       </Link>
@@ -147,6 +153,7 @@ function PasswordInput({
   describedBy?: string;
   adornment?: React.ReactNode;
 }) {
+  const { t } = useTranslation('account');
   const [visible, setVisible] = useState(false);
   const errorId = `${id}-error`;
   return (
@@ -173,7 +180,7 @@ function PasswordInput({
         <button
           type="button"
           onClick={() => setVisible((shown) => !shown)}
-          aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+          aria-label={visible ? t('security.password.hide') : t('security.password.show')}
           aria-pressed={visible}
           className="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
@@ -190,6 +197,7 @@ function PasswordInput({
 }
 
 function ChangePasswordCard() {
+  const { t } = useTranslation('account');
   const changePassword = useChangePassword();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -212,9 +220,9 @@ function ChangePasswordCard() {
 
     const parsed = validateWith(changePasswordSchema, { currentPassword, newPassword });
     const errors: FieldErrors = { ...(parsed.errors ?? {}) };
-    if (!isMatch) errors.confirmPassword = 'Mật khẩu xác nhận chưa khớp.';
+    if (!isMatch) errors.confirmPassword = t('security.password.confirmMismatch');
     if (newPassword && newPassword === currentPassword) {
-      errors.newPassword = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+      errors.newPassword = t('security.password.sameAsCurrent');
     }
     if (Object.keys(errors).length > 0 || !parsed.data) {
       setFieldErrors(errors);
@@ -227,7 +235,7 @@ function ChangePasswordCard() {
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        notify.success('Đã đổi mật khẩu', 'Các thiết bị khác đã được đăng xuất.');
+        notify.success(t('security.password.changedToast'), t('security.password.changedToastDetail'));
       },
       onError: (err) => {
         setFieldErrors(getApiFieldErrors(err));
@@ -237,10 +245,10 @@ function ChangePasswordCard() {
   };
 
   const rules = [
-    { ok: hasMinLength, text: 'Tối thiểu 8 ký tự' },
-    { ok: hasLetterAndNum, text: 'Có chữ cái và chữ số' },
-    { ok: hasSpecial, text: 'Ký tự đặc biệt (nên có)' },
-    { ok: isLong, text: 'Từ 12 ký tự (nên có)' },
+    { ok: hasMinLength, text: t('security.rules.minLength') },
+    { ok: hasLetterAndNum, text: t('security.rules.letterAndNumber') },
+    { ok: hasSpecial, text: t('security.rules.special') },
+    { ok: isLong, text: t('security.rules.long') },
   ];
 
   return (
@@ -250,23 +258,23 @@ function ChangePasswordCard() {
           <KeyRound className="size-5" aria-hidden />
         </span>
         <div>
-          <h2 className="text-lg font-bold text-foreground">Đổi mật khẩu</h2>
-          <p className="text-sm text-muted-foreground">Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.</p>
+          <h2 className="text-lg font-bold text-foreground">{t('security.password.heading')}</h2>
+          <p className="text-sm text-muted-foreground">{t('security.password.headingHint')}</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <PasswordInput
           id="currentPassword"
-          label="Mật khẩu hiện tại"
+          label={t('security.password.current')}
           value={currentPassword}
           onChange={setCurrentPassword}
-          placeholder="Mật khẩu bạn đang dùng"
+          placeholder={t('security.password.currentPlaceholder')}
           autoComplete="current-password"
           error={fieldErrors.currentPassword}
           adornment={
             <Link href="/forgot-password" className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">
-              Quên mật khẩu?
+              {t('security.password.forgot')}
             </Link>
           }
         />
@@ -274,20 +282,20 @@ function ChangePasswordCard() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <PasswordInput
             id="newPassword"
-            label="Mật khẩu mới"
+            label={t('security.password.new')}
             value={newPassword}
             onChange={setNewPassword}
-            placeholder="Tối thiểu 8 ký tự"
+            placeholder={t('security.password.newPlaceholder')}
             autoComplete="new-password"
             error={fieldErrors.newPassword}
             describedBy="password-strength"
           />
           <PasswordInput
             id="confirmPassword"
-            label="Nhập lại mật khẩu mới"
+            label={t('security.password.confirm')}
             value={confirmPassword}
             onChange={setConfirmPassword}
-            placeholder="Nhập lại mật khẩu mới"
+            placeholder={t('security.password.confirm')}
             autoComplete="new-password"
             error={fieldErrors.confirmPassword}
             adornment={
@@ -296,7 +304,7 @@ function ChangePasswordCard() {
                   className={cn('text-xs font-semibold', isMatch ? 'text-emerald-700' : 'text-muted-foreground')}
                   aria-live="polite"
                 >
-                  {isMatch ? 'Đã khớp' : 'Chưa khớp'}
+                  {isMatch ? t('security.password.matched') : t('security.password.notMatched')}
                 </span>
               )
             }
@@ -305,7 +313,7 @@ function ChangePasswordCard() {
 
         <div id="password-strength" className="space-y-3 rounded-xl border border-border bg-muted/50 p-4">
           <div className="flex items-center justify-between text-sm font-semibold">
-            <span className="text-muted-foreground">Độ mạnh mật khẩu</span>
+            <span className="text-muted-foreground">{t('security.strength.label')}</span>
             <span aria-live="polite" className="text-foreground">
               {strength.label}
             </span>
@@ -328,7 +336,7 @@ function ChangePasswordCard() {
                 className={cn('flex items-center gap-1.5', rule.ok ? 'font-semibold text-emerald-700' : 'text-muted-foreground')}
               >
                 <Check className="size-3.5" aria-hidden /> {rule.text}
-                <span className="sr-only">{rule.ok ? ': đạt' : ': chưa đạt'}</span>
+                <span className="sr-only">{rule.ok ? t('security.rules.met') : t('security.rules.notMet')}</span>
               </li>
             ))}
           </ul>
@@ -342,7 +350,7 @@ function ChangePasswordCard() {
           )}
           <Button type="submit" disabled={changePassword.isPending} className="h-11 gap-2 px-6 font-bold whitespace-nowrap">
             {changePassword.isPending ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-            {changePassword.isPending ? 'Đang cập nhật…' : 'Đổi mật khẩu'}
+            {changePassword.isPending ? t('security.password.updating') : t('security.password.submit')}
           </Button>
         </div>
       </form>
@@ -353,6 +361,7 @@ function ChangePasswordCard() {
 const SESSIONS_PREVIEW = 5;
 
 function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useSessions> }) {
+  const { t } = useTranslation('account');
   const router = useRouter();
   const logout = useAuthStore((state) => state.logout);
   const revokeSession = useRevokeSession();
@@ -370,7 +379,7 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
   const handleRevoke = (session: SessionInfo) => {
     setSessionError(null);
     revokeSession.mutate(session.id, {
-      onSuccess: () => notify.success('Đã đăng xuất thiết bị', describeDevice(session.userAgent).label),
+      onSuccess: () => notify.success(t('security.sessions.revokedToast'), describeDevice(session.userAgent).label),
       onError: (err) => {
         setSessionError(getApiErrorMessage(err));
         void sessionsQuery.refetch();
@@ -382,8 +391,9 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
     setSessionError(null);
     logoutAll.mutate(undefined, {
       onSuccess: async () => {
+        // Leave the protected page first: clearing the session here would make the guard send to /login?next=…
+        router.replace('/');
         await logout();
-        router.replace('/login');
       },
       onError: (err) => {
         setConfirmAll(false);
@@ -399,18 +409,18 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
           <Laptop className="size-5" aria-hidden />
         </span>
         <div>
-          <h2 className="text-lg font-bold text-foreground">Thiết bị đang đăng nhập</h2>
-          <p className="text-sm text-muted-foreground">Đăng xuất thiết bị bạn không nhận ra.</p>
+          <h2 className="text-lg font-bold text-foreground">{t('security.sessions.heading')}</h2>
+          <p className="text-sm text-muted-foreground">{t('security.sessions.headingHint')}</p>
         </div>
       </div>
 
       {sessionsQuery.isLoading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Đang tải danh sách thiết bị…
+          <Loader2 className="size-4 animate-spin" /> {t('security.sessions.loading')}
         </p>
       ) : sessionsQuery.isError ? (
         <ErrorState
-          title="Không tải được danh sách thiết bị"
+          title={t('security.sessions.loadError')}
           error={sessionsQuery.error}
           onRetry={() => void sessionsQuery.refetch()}
         />
@@ -422,7 +432,7 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
             </li>
           )}
           {otherSessions.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-muted-foreground">Không có thiết bị nào khác đang đăng nhập.</li>
+            <li className="px-4 py-3 text-sm text-muted-foreground">{t('security.sessions.noOthers')}</li>
           ) : (
             shownSessions.map((session) => {
               const device = describeDevice(session.userAgent);
@@ -434,11 +444,11 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
                     menu={
                       <ActionMenu
                         variant="icon"
-                        label={`Thao tác với ${device.label}`}
+                        label={t('security.sessions.menuLabel', { device: device.label })}
                         items={[
                           {
-                            label: 'Đăng xuất thiết bị này',
-                            description: `${device.label} phải đăng nhập lại để dùng tài khoản.`,
+                            label: t('security.sessions.revoke'),
+                            description: t('security.sessions.revokeDescription', { device: device.label }),
                             icon: LogOut,
                             destructive: true,
                             onSelect: () => handleRevoke(session),
@@ -460,8 +470,8 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
                 className="flex min-h-11 w-full items-center justify-center text-sm font-semibold text-primary hover:bg-muted"
               >
                 {showAll
-                  ? 'Thu gọn'
-                  : `Xem tất cả ${otherSessions.length} thiết bị khác`}
+                  ? t('security.sessions.collapse')
+                  : t('security.sessions.showAll', { count: otherSessions.length })}
               </button>
             </li>
           )}
@@ -482,7 +492,7 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
             disabled={logoutAll.isPending}
             className="h-10 gap-2 whitespace-nowrap border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            <LogOut className="size-4" /> Đăng xuất tất cả thiết bị
+            <LogOut className="size-4" /> {t('security.sessions.logoutAll')}
           </Button>
         </div>
       )}
@@ -490,16 +500,16 @@ function SessionsCard({ sessionsQuery }: { sessionsQuery: ReturnType<typeof useS
       <AlertDialog open={confirmAll} onOpenChange={(open) => !logoutAll.isPending && setConfirmAll(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Đăng xuất tất cả thiết bị?</AlertDialogTitle>
+            <AlertDialogTitle>{t('security.sessions.confirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Mọi thiết bị, kể cả thiết bị bạn đang dùng, sẽ bị đăng xuất. Bạn cần đăng nhập lại để tiếp tục.
+              {t('security.sessions.confirmDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={logoutAll.isPending}>Quay lại</AlertDialogCancel>
+            <AlertDialogCancel disabled={logoutAll.isPending}>{t('security.sessions.back')}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={logoutAll.isPending} onClick={handleLogoutAll}>
               {logoutAll.isPending && <Loader2 className="size-4 animate-spin" />}
-              Đăng xuất tất cả
+              {t('security.sessions.confirmAction')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -517,6 +527,7 @@ function SessionRow({
   menu?: React.ReactNode;
   revoking?: boolean;
 }) {
+  const { t, i18n: i18nInstance } = useTranslation('account');
   const device = describeDevice(session.userAgent);
   const Icon = device.mobile ? Smartphone : Laptop;
   return (
@@ -528,19 +539,19 @@ function SessionRow({
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-foreground">
             {device.label}
-            {session.current && <span className="text-xs font-semibold text-emerald-700">Thiết bị này</span>}
+            {session.current && <span className="text-xs font-semibold text-emerald-700">{t('security.sessions.thisDevice')}</span>}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {session.ip ? `IP ${session.ip} · ` : ''}Hoạt động{' '}
+            {session.ip ? `IP ${session.ip} · ` : ''}{t('security.sessions.active')}{' '}
             <time dateTime={session.lastUsedAt} title={formatDateTime(session.lastUsedAt)}>
-              {formatDistanceToNow(new Date(session.lastUsedAt), { addSuffix: true, locale: vi })}
+              {formatDistanceToNow(new Date(session.lastUsedAt), { addSuffix: true, locale: i18nInstance.language?.startsWith('en') ? enUS : vi })}
             </time>
           </p>
         </div>
       </div>
       {revoking ? (
         <span className={buttonVariants({ variant: 'ghost', size: 'icon', className: 'size-10' })}>
-          <Loader2 className="size-4 animate-spin" aria-label="Đang đăng xuất" />
+          <Loader2 className="size-4 animate-spin" aria-label={t('security.sessions.loggingOut')} />
         </span>
       ) : (
         menu

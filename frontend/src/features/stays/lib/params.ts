@@ -1,4 +1,4 @@
-import type { HotelSearchQuery, StayQuery } from "@stayreco/shared";
+import { TRAVEL_STYLES, type HotelSearchQuery, type StayQuery, type TravelStyle } from "@stayreco/shared";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -75,6 +75,7 @@ export function parseHotelSearchParams(params: URLSearchParams): HotelSearchQuer
   const priceMin = Number(params.get("priceMin"));
   const priceMax = Number(params.get("priceMax"));
   const amenityIds = listParam(params, "amenityIds");
+  const style = params.get("style");
 
   return {
     destination,
@@ -92,6 +93,21 @@ export function parseHotelSearchParams(params: URLSearchParams): HotelSearchQuer
     ...(starRatings.length > 0 ? { starRating: starRatings } : {}),
     ...(amenityIds.length > 0 ? { amenityIds } : {}),
     ...(params.get("freeCancellation") === "true" ? { freeCancellation: true } : {}),
+    ...(params.get("hasPromotion") === "true" ? { hasPromotion: true } : {}),
+    ...(TRAVEL_STYLES.includes(style as TravelStyle) ? { style: style as TravelStyle } : {}),
+  };
+}
+
+/**
+ * The page's `priceMin` / `priceMax` are per night, as the customer thinks of them (and as the URL keeps them, so they
+ * still mean the same after changing the dates); `GET /hotels` filters on the total of the stay, so multiply.
+ */
+export function toApiSearch(query: HotelSearchQuery): HotelSearchQuery {
+  const nights = nightsBetween(query.checkIn, query.checkOut) || 1;
+  return {
+    ...query,
+    ...(query.priceMin !== undefined ? { priceMin: query.priceMin * nights } : {}),
+    ...(query.priceMax !== undefined ? { priceMax: query.priceMax * nights } : {}),
   };
 }
 
@@ -106,4 +122,27 @@ export function buildSearchHref(query: Partial<HotelSearchQuery> & { destination
     }
   }
   return `/search?${params.toString()}`;
+}
+
+export type BookingItem = { roomTypeId: string; rooms: number };
+
+/** `items=<roomTypeId>:<rooms>,…`: several room types of one hotel in one booking (docs/design/booking-items.md). */
+export function bookingItemsParam(items: BookingItem[]) {
+  return items.map((item) => `${item.roomTypeId}:${item.rooms}`).join(",");
+}
+
+/** The booking page's room types: `?items=`, or the older `?roomTypeId=&rooms=` read as one item. */
+export function readBookingItems(params: URLSearchParams): BookingItem[] {
+  const raw = params.get("items");
+  if (!raw) {
+    const roomTypeId = params.get("roomTypeId");
+    return roomTypeId ? [{ roomTypeId, rooms: Math.max(1, Number(params.get("rooms")) || 1) }] : [];
+  }
+  return raw
+    .split(",")
+    .map((part) => {
+      const [roomTypeId, rooms] = part.split(":");
+      return { roomTypeId: roomTypeId?.trim() ?? "", rooms: Math.floor(Number(rooms)) };
+    })
+    .filter((item) => item.roomTypeId && item.rooms > 0);
 }

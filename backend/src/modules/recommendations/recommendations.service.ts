@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  RecommendationExplanation,
   RecommendationQuery,
   RecommendedHotel,
   Recommendations,
@@ -9,6 +10,9 @@ import { toNumber } from '../../common/http/decimal';
 import { PrismaService } from '../../prisma/prisma.service';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
+import { HotelStyles } from './hotel-styles';
+import { PreferenceRanking } from './preference-ranking';
+import { RecommendationProfiles } from './recommendation-profile';
 
 /** What a card needs to show about a hotel, beyond what the recommendation row carries. */
 export interface HotelCard {
@@ -21,11 +25,14 @@ export interface HotelCard {
   rating: number | null;
   reviewCount: number;
   pricePerNightFrom: number | null;
+  /** Travel style ids (HotelStyles): what the recommender ranked it as. */
+  styles: string[];
 }
 
-/** The model's opinion of one hotel for one customer. */
+/** The model's opinion of one hotel for one customer (or, before the model knows them, their preferences'). */
 export interface PersonalScore {
-  recommendationId: string;
+  /** null when ranked from the preferences: there is no recommendation row to link a booking to. */
+  recommendationId: string | null;
   rank: number;
   score: number;
   reason: string | null;
@@ -34,35 +41,105 @@ export interface PersonalScore {
 /**
  * Serves the lists the recommender (`recommender/train.py`) writes. Nothing is computed here: the model runs offline
  * as a batch, writes `recommendation` rows under a `model_run`, and the newest COMPLETED run is the one served. A
- * customer the run has no list for (signed up after it) gets the list it wrote for signed-out visitors.
+ * customer the run has no list for (signed up after it) is ranked on the spot from the preferences they gave
+ * (PreferenceRanking), until the next run includes them; one with no preferences either gets the list the run wrote
+ * for signed-out visitors.
  *
  * Hotels are re-checked against BR-01 when served, so a hotel suspended since the run is never shown.
  */
 @Injectable()
 export class RecommendationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly preferences: PreferenceRanking,
+    private readonly profiles: RecommendationProfiles,
+    private readonly styles: HotelStyles,
+  ) {}
 
   async list(
     customerId: string | null,
     query: RecommendationQuery,
   ): Promise<Recommendations> {
     const run = await this.latestRun();
-    if (!run) return { personalized: false, modelRun: null, items: [] };
-
     const inCity = query.city ? await this.hotelsInCity(query.city) : null;
+    // Hotels of one travel style, read from their text as the recommender reads it ("Xem khách sạn đúng gu").
+    const ofStyle = query.style
+      ? (await this.styles.catalogue())
+          .filter((h) => h.styles.includes(query.style!))
+          .map((h) => h.hotelId)
+      : null;
+    const scope =
+      inCity && ofStyle
+        ? inCity.filter((id) => ofStyle.includes(id))
+        : (inCity ?? ofStyle);
+    const modelRun = run && {
+      id: run.modelRunId,
+      algorithm: run.algorithm,
+      version: run.version,
+      finishedAt: run.finishedAt!.toISOString(),
+    };
+
+    // A customer the newest run does not know: their own preferences, ranked now, rather than everyone's list.
+    if (
+      customerId &&
+      !(run && (await this.knownTo(run.modelRunId, customerId)))
+    ) {
+      const ranked = await this.preferences.rank(
+        customerId,
+        scope ?? undefined,
+      );
+      if (ranked) {
+        const top = ranked.slice(0, query.limit);
+        const cards = await this.cards(top.map((r) => r.hotelId));
+        const items: RecommendedHotel[] = top.flatMap((r) => {
+          const card = cards.get(r.hotelId);
+          return card
+            ? [
+                {
+                  ...card,
+                  recommendationId: null,
+                  rank: r.rank,
+                  score: r.score,
+                  reason: r.reason,
+                  isNew: card.reviewCount === 0,
+                  explanation: r.explanation,
+                },
+              ]
+            : [];
+        });
+        return {
+          personalized: true,
+          source: 'PREFERENCES',
+          modelRun,
+          items,
+          profile: await this.profiles.of(customerId, items),
+        };
+      }
+    }
+    if (!run) {
+      return {
+        personalized: false,
+        source: 'POPULAR',
+        modelRun: null,
+        items: [],
+        profile: null,
+      };
+    }
     const rowsFor = (customer: string | null) =>
       this.prisma.recommendation.findMany({
         where: {
           modelRunId: run.modelRunId,
           customerId: customer,
-          hotelId: inCity ? { in: inCity } : { not: null },
+          hotelId: scope ? { in: scope } : { not: null },
           hotel: {
             ...bookableHotel,
+            // Only where their next stay already is, as the recommender leaves out: a hotel they stayed at and liked
+            // is on their list on purpose ("Bạn đã ở đây và chấm 4.8★").
             ...(customerId && {
               bookings: {
                 none: {
                   customerId,
-                  status: { notIn: ['CANCELLED', 'EXPIRED'] },
+                  status: { in: ['PENDING', 'CONFIRMED', 'CHECKED_IN'] },
                 },
               },
             }),
@@ -76,6 +153,7 @@ export class RecommendationsService {
           rank: true,
           score: true,
           reason: true,
+          explanation: true,
         },
       });
 
@@ -106,28 +184,48 @@ export class RecommendationsService {
           score: toNumber(r.score),
           reason: r.reason,
           isNew: card.reviewCount === 0,
+          explanation:
+            (r.explanation as RecommendationExplanation | null) ?? null,
         },
       ];
     });
     return {
       personalized,
-      modelRun: {
-        id: run.modelRunId,
-        algorithm: run.algorithm,
-        version: run.version,
-        finishedAt: run.finishedAt!.toISOString(),
-      },
+      source: personalized ? 'MODEL' : 'POPULAR',
+      modelRun,
       items,
+      profile:
+        personalized && customerId
+          ? await this.profiles.of(customerId, items)
+          : null,
     };
   }
 
-  /** The model's rank and reason for each of these hotels, for this customer; hotels outside their list are absent. */
+  /**
+   * The model's rank and reason for each of these hotels, for this customer; hotels outside their list are absent.
+   * A customer the newest run does not know is ranked from their preferences instead, so the search's "Phù hợp nhất"
+   * and the assistant fit them from their first minute too.
+   */
   async personalScores(
     customerId: string,
     hotelIds: string[],
   ): Promise<Map<string, PersonalScore>> {
+    if (!hotelIds.length) return new Map();
     const run = await this.latestRun();
-    if (!run || !hotelIds.length) return new Map();
+    if (!run || !(await this.knownTo(run.modelRunId, customerId))) {
+      const ranked = await this.preferences.rank(customerId, hotelIds);
+      return new Map(
+        (ranked ?? []).map((r) => [
+          r.hotelId,
+          {
+            recommendationId: null,
+            rank: r.rank,
+            score: r.score,
+            reason: r.reason,
+          },
+        ]),
+      );
+    }
     const rows = await this.prisma.recommendation.findMany({
       where: {
         modelRunId: run.modelRunId,
@@ -158,7 +256,7 @@ export class RecommendationsService {
   /** Card fields of these hotels (bookable ones only), keyed by id. */
   async cards(hotelIds: string[]): Promise<Map<string, HotelCard>> {
     if (!hotelIds.length) return new Map();
-    const [hotels, ratings] = await Promise.all([
+    const [hotels, ratings, styles] = await Promise.all([
       this.prisma.hotel.findMany({
         where: { ...bookableHotel, hotelId: { in: hotelIds } },
         select: {
@@ -189,6 +287,7 @@ export class RecommendationsService {
         _avg: { overallRating: true },
         _count: { _all: true },
       }),
+      this.styles.of(hotelIds),
     ]);
     const ratingOf = new Map(ratings.map((r) => [r.hotelId, r]));
     return new Map(
@@ -210,10 +309,35 @@ export class RecommendationsService {
             rating: avg === null ? null : Math.round(avg * 10) / 10,
             reviewCount: r?._count._all ?? 0,
             pricePerNightFrom: prices.length ? Math.min(...prices) : null,
+            styles: styles.get(h.hotelId) ?? [],
           },
         ];
       }),
     );
+  }
+
+  /** Whether the run wrote a list for this customer. */
+  /**
+   * Whether the run has a list for this customer that is still theirs: written after they last changed their
+   * preferences or onboarding answers. A list written for earlier answers (they answered again, or skipped and then
+   * answered) is not served; they are ranked from the new answers until the model rescores them, seconds later.
+   */
+  private async knownTo(modelRunId: string, customerId: string) {
+    const [rows, prefs] = await Promise.all([
+      this.prisma.recommendation.aggregate({
+        where: { modelRunId, customerId },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      this.prisma.customerPreference.aggregate({
+        where: { customerId },
+        _max: { updatedAt: true },
+      }),
+    ]);
+    if (!rows._count._all) return false;
+    const written = rows._max.createdAt;
+    const changed = prefs._max.updatedAt;
+    return !changed || !written || written >= changed;
   }
 
   private async latestRun() {

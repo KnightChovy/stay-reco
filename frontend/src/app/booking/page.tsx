@@ -15,12 +15,14 @@ import {
   Lock,
   ShieldCheck,
   Ticket,
+  TicketPercent,
   Timer,
   User,
   X,
 } from 'lucide-react';
 import { createBookingSchema } from '@stayreco/shared';
 import { z } from 'zod';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,8 +38,9 @@ import { AddOnPicker, toAddOnLines, type AddOnQuantities } from '@/features/book
 import { BookingSummary } from '@/features/booking/form/BookingSummary';
 import { getDiscountQuote } from '@/services/rewards.service';
 import { formatPoints } from '@/features/account/lib/rewards-labels';
-import { useHotelListing, useRoomTypeListing } from '@/features/stays/api/stays-queries';
+import { useHotelListing } from '@/features/stays/api/stays-queries';
 import { formatDateTime, formatMoney } from '@/features/stays/lib/format';
+import { readBookingItems } from '@/features/stays/lib/params';
 
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
@@ -107,17 +110,21 @@ function CenteredState({ title, children, action }: { title: string; children?: 
 }
 
 function BookingContent() {
+  const { t } = useTranslation('booking');
   const router = useRouter();
   const searchParams = useSearchParams();
   const recommendationId = z.uuid().safeParse(searchParams.get('recommendationId')).data;
   const user = useAuthStore((state) => state.user);
 
-  const roomTypeId = searchParams.get('roomTypeId') ?? '';
+  // One or several room types of the hotel, booked and paid together (docs/design/booking-items.md).
+  const itemsKey = searchParams.get('items') ?? `${searchParams.get('roomTypeId') ?? ''}:${searchParams.get('rooms') ?? ''}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- itemsKey is the whole input of readBookingItems
+  const items = useMemo(() => readBookingItems(searchParams), [itemsKey]);
   const hotelId = searchParams.get('hotelId') ?? '';
   const checkIn = searchParams.get('checkIn') ?? '';
   const checkOut = searchParams.get('checkOut') ?? '';
   const guests = Number(searchParams.get('guests') ?? 1) || 1;
-  const rooms = Number(searchParams.get('rooms') ?? 1) || 1;
+  const rooms = items.reduce((n, item) => n + item.rooms, 0) || 1;
   const stayHref = `/hotels/${hotelId}?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}&rooms=${rooms}`;
 
   const stayQuery = useMemo(
@@ -125,7 +132,7 @@ function BookingContent() {
     [checkIn, checkOut, guests, rooms],
   );
 
-  const roomQuery = useRoomTypeListing(roomTypeId, stayQuery);
+  // Every room type's offer comes from the one hotel listing; a type that is not this hotel's is simply not found.
   const hotelQuery = useHotelListing(hotelId, stayQuery);
   const createBooking = useCreateBooking();
 
@@ -158,15 +165,24 @@ function BookingContent() {
   const [pointsError, setPointsError] = useState<string | null>(null);
   const [addOnQuantities, setAddOnQuantities] = useState<AddOnQuantities>({});
 
-  const stayInput = useMemo(
-    () => (roomTypeId && checkIn && checkOut ? { roomTypeId, checkIn, checkOut, rooms } : null),
-    [roomTypeId, checkIn, checkOut, rooms],
+  // Each booked room type with its listing and offer, in the order of `?items=`.
+  const lines = useMemo(
+    () =>
+      items.map((item) => {
+        const listing = hotelQuery.data?.roomTypes.find((room) => room.roomType.id === item.roomTypeId);
+        return { ...item, roomType: listing?.roomType, offer: listing?.offer ?? null };
+      }),
+    [items, hotelQuery.data],
   );
-  // Codes are only offered when the hotel listing confirms the room type belongs to `?hotelId=`: a wrong id shows no
-  // code rather than another hotel's. (`GET /room-types/:id/listing` carries no hotel id to read it from directly.)
-  const pricedHotelId = hotelQuery.data?.roomTypes.some((item) => item.roomType.id === roomTypeId)
-    ? hotelQuery.data.hotel.id
-    : '';
+  const allFound = items.length > 0 && lines.every((line) => line.roomType && line.offer);
+
+  const stayInput = useMemo(
+    () => (items.length > 0 && checkIn && checkOut ? { items, checkIn, checkOut } : null),
+    [items, checkIn, checkOut],
+  );
+  // Codes are only offered when the hotel listing confirms every room type belongs to `?hotelId=`: a wrong id shows no
+  // code rather than another hotel's.
+  const pricedHotelId = allFound ? (hotelQuery.data?.hotel.id ?? '') : '';
   const voucherOptions = useVoucherOptions(stayInput, pricedHotelId);
   // Until the hotel listing is in, the codes cannot even be asked for: that is still loading, not "no code".
   const vouchersLoading = hotelQuery.isLoading || voucherOptions.isLoading;
@@ -187,26 +203,21 @@ function BookingContent() {
 
   const quoteInput = useMemo(
     () =>
-      roomTypeId && checkIn && checkOut
+      stayInput
         ? {
-            roomTypeId,
-            checkIn,
-            checkOut,
-            rooms,
+            ...stayInput,
             code: appliedCode,
             pointsToUse,
             addOns: addOnLines.length > 0 ? addOnLines : undefined,
           }
         : null,
-    [roomTypeId, checkIn, checkOut, rooms, appliedCode, pointsToUse, addOnLines],
+    [stayInput, appliedCode, pointsToUse, addOnLines],
   );
   const quoteQuery = useDiscountQuote(quoteInput);
   const quote = quoteQuery.data;
   // A placeholder is the previous quote shown while the new one loads: its total belongs to other inputs.
   const requoting = quoteQuery.isFetching || quoteQuery.isPlaceholderData || autoPending;
 
-  const roomType = roomQuery.data?.roomType;
-  const offer = roomQuery.data?.offer;
   const hotel = hotelQuery.data?.hotel;
   const windows = useMemo(() => arrivalWindows(hotel?.checkInTime), [hotel?.checkInTime]);
 
@@ -222,7 +233,7 @@ function BookingContent() {
       setCodeInput('');
       setShowCodeInput(false);
     } catch (error) {
-      setCodeError(getApiErrorMessage(error, 'Không áp dụng được mã này.'));
+      setCodeError(getApiErrorMessage(error, t('form.codeFailed')));
     } finally {
       setCheckingCode(false);
     }
@@ -239,11 +250,11 @@ function BookingContent() {
     setPointsError(null);
     const balance = quote?.points?.pointsBalance ?? 0;
     if (!Number.isInteger(value) || value < 0) {
-      setPointsError('Số điểm phải là số nguyên không âm.');
+      setPointsError(t('form.pointsInteger'));
       return;
     }
     if (value > balance) {
-      setPointsError(`Bạn chỉ có ${formatPoints(balance)}.`);
+      setPointsError(t('form.pointsOnly', { points: formatPoints(balance) }));
       return;
     }
     setPointsToUse(value || undefined);
@@ -251,8 +262,13 @@ function BookingContent() {
   };
 
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
-  const image = roomType?.images[0]?.url ?? hotel?.images[0]?.url ?? FALLBACK_IMAGE;
-  const soldOut = !!offer && offer.available < rooms;
+  const image = lines[0]?.roomType?.images[0]?.url ?? hotel?.images[0]?.url ?? FALLBACK_IMAGE;
+  const soldOutLine = lines.find((line) => line.offer && line.offer.available < line.rooms);
+  // The strictest terms of the room types booked: one booking is cancelled as a whole.
+  const freeUntil = lines.some((line) => !line.offer?.freeCancellationUntil)
+    ? null
+    : (lines.map((line) => line.offer!.freeCancellationUntil!).sort()[0] ?? null);
+  const cancellationFeePercent = Math.max(0, ...lines.map((line) => line.offer?.cancellationFeePercent ?? 0));
 
   const clearError = (field: string) =>
     setFieldErrors((current) => {
@@ -275,13 +291,13 @@ function BookingContent() {
 
   const submit = () => {
     setFormError(null);
-    if (!offer || !roomTypeId || !checkIn || !checkOut) {
-      setFormError('Thiếu thông tin hạng phòng hoặc ngày lưu trú.');
+    if (!allFound || !checkIn || !checkOut) {
+      setFormError(t('form.missingStay'));
       return;
     }
 
     const payload = {
-      items: [{ roomTypeId, rooms }],
+      items,
       checkIn,
       checkOut,
       guests,
@@ -296,9 +312,9 @@ function BookingContent() {
     };
     const checked = validateWith(createBookingSchema, payload);
     const errors: FieldErrors = { ...(checked.errors ?? {}) };
-    if (!payload.guestName) errors.guestName = 'Vui lòng nhập tên khách nhận phòng.';
-    if (!payload.contactPhone) errors.contactPhone = 'Vui lòng nhập số điện thoại liên lạc.';
-    if (!agreed) errors.agreed = 'Vui lòng đồng ý chính sách huỷ phòng và điều khoản dịch vụ.';
+    if (!payload.guestName) errors.guestName = t('form.guestNameRequired');
+    if (!payload.contactPhone) errors.contactPhone = t('form.phoneRequired');
+    if (!agreed) errors.agreed = t('form.agreeRequired');
     const visible = Object.fromEntries(FIELD_ORDER.filter((field) => errors[field]).map((field) => [field, errors[field]]));
     if (Object.keys(visible).length > 0) {
       showErrors(visible);
@@ -307,17 +323,16 @@ function BookingContent() {
     setFieldErrors({});
 
     if (!quote || requoting) {
-      setFormError('Tổng tiền đang được tính lại. Vui lòng đợi giây lát rồi bấm lại.');
+      setFormError(t('form.requoting'));
       return;
     }
 
     createBooking.mutate(
       {
-        roomTypeId,
+        items,
         checkIn,
         checkOut,
         guests,
-        rooms,
         guestName: payload.guestName,
         contactPhone: payload.contactPhone,
         recommendationId,
@@ -338,7 +353,7 @@ function BookingContent() {
           const code = getApiErrorCode(error);
           if (code === 'BOOKING_PRICE_CHANGED') {
             setRepricedFrom(quote.expectedTotal);
-            void roomQuery.refetch();
+            void hotelQuery.refetch();
             void quoteQuery.refetch();
             return;
           }
@@ -355,8 +370,15 @@ function BookingContent() {
             return;
           }
           if (code === 'ROOM_SOLD_OUT') {
-            setFormError('Hạng phòng đã hết trong những ngày này. Vui lòng chọn hạng phòng khác.');
-            void roomQuery.refetch();
+            // The backend names the item that ran out (`items.1.rooms`); nothing was held.
+            const index = Object.keys(getApiFieldErrors(error))
+              .map((field) => /^items\.(\d+)/.exec(field)?.[1])
+              .find((value) => value !== undefined);
+            const name = index !== undefined ? lines[Number(index)]?.roomType?.name : undefined;
+            setFormError(
+              t('form.soldOut', { name: name ?? t('form.roomType') }),
+            );
+            void hotelQuery.refetch();
             return;
           }
           // Field errors the backend found (VALIDATION_ERROR details) go back next to their fields.
@@ -365,31 +387,31 @@ function BookingContent() {
             showErrors(serverFields);
             return;
           }
-          setFormError(getApiErrorMessage(error, 'Không thể tạo đặt phòng. Vui lòng thử lại.'));
+          setFormError(getApiErrorMessage(error, t('form.createFailed')));
         },
       },
     );
   };
 
-  if (!roomTypeId || !hotelId || !checkIn || !checkOut) {
+  if (items.length === 0 || !hotelId || !checkIn || !checkOut) {
     return (
       <CenteredState
-        title="Thiếu thông tin đặt phòng"
+        title={t('form.missingTitle')}
         action={
           <Link href="/search" className={buttonVariants({ className: 'h-11 px-5' })}>
-            Tìm chỗ nghỉ
+            {t('confirmation.search')}
           </Link>
         }
       >
-        Hãy chọn khách sạn, hạng phòng và ngày lưu trú trước khi đặt.
+        {t('form.missingDescription')}
       </CenteredState>
     );
   }
 
-  if (roomQuery.isLoading || hotelQuery.isLoading) {
+  if (hotelQuery.isLoading) {
     return (
       <div className="mx-auto grid w-full max-w-marketplace gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12" aria-busy="true">
-        <span className="sr-only">Đang tải thông tin đặt phòng…</span>
+        <span className="sr-only">{t('form.loading')}</span>
         <div className="space-y-6 lg:col-span-8">
           {[0, 1, 2].map((index) => (
             <div key={index} className="h-48 animate-pulse rounded-xl bg-muted" />
@@ -400,39 +422,38 @@ function BookingContent() {
     );
   }
 
-  if (roomQuery.error || !roomType || !offer) {
+  if (hotelQuery.error || !allFound) {
     return (
       <CenteredState
-        title="Không tải được hạng phòng"
+        title={t('form.roomsFailed')}
         action={
           <div className="flex justify-center gap-2">
             <Link href={stayHref} className={buttonVariants({ className: 'h-11 px-5' })}>
-              Chọn phòng khác
+              {t('form.chooseOther')}
             </Link>
-            {roomQuery.error && (
-              <Button variant="outline" className="h-11" onClick={() => void roomQuery.refetch()}>
-                Thử lại
+            {hotelQuery.error && (
+              <Button variant="outline" className="h-11" onClick={() => void hotelQuery.refetch()}>
+                {t('summary.retry')}
               </Button>
             )}
           </div>
         }
       >
-        {roomQuery.error
-          ? getApiErrorMessage(roomQuery.error)
-          : 'Hạng phòng không còn khả dụng cho khoảng ngày đã chọn.'}
+        {hotelQuery.error
+          ? getApiErrorMessage(hotelQuery.error)
+          : t('form.unavailable')}
       </CenteredState>
     );
   }
 
-  const freeUntil = offer.freeCancellationUntil;
-  const submitDisabled = createBooking.isPending || soldOut || !quote;
+  const submitDisabled = createBooking.isPending || !!soldOutLine || !quote;
   const submitLabel = createBooking.isPending ? (
     <>
-      <Loader2 className="size-4 animate-spin" /> Đang giữ phòng…
+      <Loader2 className="size-4 animate-spin" /> {t('form.holding')}
     </>
   ) : (
     <>
-      Tiếp tục thanh toán <ArrowRight className="size-4" />
+      {t('form.continue')} <ArrowRight className="size-4" />
     </>
   );
 
@@ -441,25 +462,27 @@ function BookingContent() {
       <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
         <Timer className="size-5 shrink-0" aria-hidden />
         <p className="text-sm">
-          Sau khi bấm <strong>Tiếp tục thanh toán</strong>, phòng được giữ cho bạn trong{' '}
-          <strong className="font-bold">15 phút</strong> để hoàn tất thanh toán.
+          <Trans t={t} i18nKey="form.holdNotice" components={{ strong: <strong />, bold: <strong className="font-bold" /> }} />
         </p>
       </div>
 
       {repricedFrom !== null && quote && (
         <div role="alert" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-semibold">Giá vừa được cập nhật</p>
+          <p className="font-semibold">{t('form.repricedTitle')}</p>
           <p className="mt-0.5">
-            Tổng trước đó {formatMoney(repricedFrom)}, nay là{' '}
-            <strong>{requoting ? 'đang tính…' : formatMoney(quote.expectedTotal)}</strong>. Thông tin bạn đã nhập vẫn
-            giữ nguyên; kiểm tra lại rồi bấm Tiếp tục thanh toán.
+            <Trans
+              t={t}
+              i18nKey="form.repricedText"
+              values={{ from: formatMoney(repricedFrom), to: requoting ? t('form.calculating') : formatMoney(quote.expectedTotal) }}
+              components={{ strong: <strong /> }}
+            />
           </p>
           <button
             type="button"
             onClick={() => setRepricedFrom(null)}
             className="mt-2 inline-flex min-h-10 items-center font-semibold underline"
           >
-            Đã hiểu
+            {t('form.gotIt')}
           </button>
         </div>
       )}
@@ -467,10 +490,10 @@ function BookingContent() {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
         <div ref={formRef} className="space-y-6 lg:col-span-8">
           <section className={cardClass}>
-            <SectionHeader icon={User} title="Người liên hệ" hint="Nhận xác nhận, hoá đơn và mã QR check-in" />
+            <SectionHeader icon={User} title={t('form.contactTitle')} hint={t('form.contactHint')} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-sm font-semibold">Họ và tên</Label>
+                <Label className="text-sm font-semibold">{t('form.fullName')}</Label>
                 <p className="flex min-h-11 items-center rounded-lg bg-muted px-3 text-sm font-medium text-foreground">
                   {user?.name ?? '—'}
                 </p>
@@ -483,7 +506,7 @@ function BookingContent() {
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="contactPhone" className="text-sm font-semibold">
-                  Số điện thoại liên lạc <span className="text-destructive">*</span>
+                  {t('form.phone')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="contactPhone"
@@ -504,7 +527,7 @@ function BookingContent() {
                 <FieldError id="contactPhone-error" message={fieldErrors.contactPhone} />
                 {!fieldErrors.contactPhone && (
                   <p id="contactPhone-hint" className="text-xs text-muted-foreground">
-                    Khách sạn gọi số này khi cần hỗ trợ nhận phòng.
+                    {t('form.phoneHint')}
                   </p>
                 )}
               </div>
@@ -512,7 +535,7 @@ function BookingContent() {
           </section>
 
           <section className={cardClass}>
-            <SectionHeader icon={BedDouble} title="Khách lưu trú" hint="Người xuất trình giấy tờ khi nhận phòng" />
+            <SectionHeader icon={BedDouble} title={t('form.guestTitle')} hint={t('form.guestHint')} />
 
             <label className="mb-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3">
               <Checkbox
@@ -523,14 +546,15 @@ function BookingContent() {
                 }}
               />
               <span className="text-sm text-foreground">
-                Tôi là khách nhận phòng{user?.name ? ` (${user.name})` : ''}
+                {t('form.selfGuest')}
+                {user?.name ? ` (${user.name})` : ''}
               </span>
             </label>
 
             {!selfGuest && (
               <div className="mb-5 space-y-1.5">
                 <Label htmlFor="guestName" className="text-sm font-semibold">
-                  Tên khách nhận phòng <span className="text-destructive">*</span>
+                  {t('form.guestName')} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="guestName"
@@ -540,7 +564,7 @@ function BookingContent() {
                     setOtherGuestName(event.target.value);
                     clearError('guestName');
                   }}
-                  placeholder="Tên trên CCCD hoặc hộ chiếu"
+                  placeholder={t('form.guestNamePlaceholder')}
                   autoComplete="off"
                   aria-invalid={!!fieldErrors.guestName}
                   aria-describedby={fieldErrors.guestName ? 'guestName-error' : 'guestName-hint'}
@@ -549,20 +573,20 @@ function BookingContent() {
                 <FieldError id="guestName-error" message={fieldErrors.guestName} />
                 {!fieldErrors.guestName && (
                   <p id="guestName-hint" className="text-xs text-muted-foreground">
-                    Đúng tên trên giấy tờ tuỳ thân; khách sạn đối chiếu khi check-in.
+                    {t('form.guestNameHint')}
                   </p>
                 )}
               </div>
             )}
             {selfGuest && fieldErrors.guestName && (
               <div className="mb-4" data-field="guestName" tabIndex={-1}>
-                <FieldError id="guestName-error" message="Tài khoản chưa có họ tên. Bỏ chọn ô trên để nhập tên khách." />
+                <FieldError id="guestName-error" message={t('form.noAccountName')} />
               </div>
             )}
 
             <div className="mb-5 space-y-1.5">
               <Label htmlFor="arrivalTime" className="text-sm font-semibold">
-                Giờ đến dự kiến
+                {t('confirmation.arrivalTime')}
               </Label>
               <NativeSelect
                 id="arrivalTime"
@@ -572,7 +596,7 @@ function BookingContent() {
                 aria-invalid={!!fieldErrors.arrivalTime}
                 className="sm:max-w-xs"
               >
-                <NativeSelectOption value="">Chưa rõ</NativeSelectOption>
+                <NativeSelectOption value="">{t('form.unknown')}</NativeSelectOption>
                 {windows.map((window) => (
                   <NativeSelectOption key={window.value} value={window.value}>
                     {window.label}
@@ -581,13 +605,13 @@ function BookingContent() {
               </NativeSelect>
               <FieldError id="arrivalTime-error" message={fieldErrors.arrivalTime} />
               <p className="text-xs text-muted-foreground">
-                Nhận phòng từ {hotel?.checkInTime ?? '14:00'}. Giúp khách sạn chuẩn bị phòng đúng giờ.
+                {t('form.arrivalHint', { time: hotel?.checkInTime ?? '14:00' })}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="specialRequests" className="text-sm font-semibold">
-                Ghi chú cho khách sạn <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+                {t('form.notes')} <span className="font-normal text-muted-foreground">{t('form.optional')}</span>
               </Label>
               <textarea
                 id="specialRequests"
@@ -595,7 +619,7 @@ function BookingContent() {
                 rows={3}
                 value={specialRequests}
                 onChange={(event) => setSpecialRequests(event.target.value)}
-                placeholder="Ví dụ: phòng tầng cao, yên tĩnh, chuẩn bị nôi em bé…"
+                placeholder={t('form.notesPlaceholder')}
                 maxLength={500}
                 aria-invalid={!!fieldErrors.specialRequests}
                 className="w-full resize-none rounded-lg border border-input bg-background p-3 text-base text-foreground focus:ring-2 focus:ring-ring focus:outline-none sm:text-sm"
@@ -609,7 +633,7 @@ function BookingContent() {
 
           {bookableAddOns.length > 0 && (
             <section className={cardClass}>
-              <SectionHeader icon={ConciergeBell} title="Dịch vụ thêm" hint="Đặt trước cùng phòng, không bắt buộc" />
+              <SectionHeader icon={ConciergeBell} title={t('summary.addOns')} hint={t('form.addOnsHint')} />
               <AddOnPicker
                 addOns={bookableAddOns}
                 quantities={addOnQuantities}
@@ -620,15 +644,15 @@ function BookingContent() {
           )}
 
           <section className={cardClass}>
-            <SectionHeader icon={Ticket} title="Ưu đãi & điểm thưởng" hint="Mỗi đơn dùng một ưu đãi, cộng thêm điểm" />
+            <SectionHeader icon={Ticket} title={t('form.rewardsTitle')} hint={t('form.rewardsHint')} />
 
             <div className="space-y-6">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">Voucher của bạn</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{t('form.yourVouchers')}</h3>
                   {selection.mode === 'auto' && appliedCode && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      <CheckCircle2 className="size-3.5" aria-hidden /> Đã tự chọn voucher có lợi nhất
+                      <CheckCircle2 className="size-3.5" aria-hidden /> {t('form.autoPicked')}
                     </span>
                   )}
                 </div>
@@ -643,14 +667,14 @@ function BookingContent() {
                 />
                 {voucherOptions.hiddenCount > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Bạn còn {voucherOptions.hiddenCount} voucher khác dùng được tại đây; dùng “Nhập mã khác” để áp dụng.
+                    {t('form.hiddenVouchers', { count: voucherOptions.hiddenCount })}
                   </p>
                 )}
 
                 {appliedCode && !listedCodes.has(appliedCode.toUpperCase()) && (
                   <div className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm">
                     <span className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                      <CheckCircle2 className="size-4" aria-hidden /> Đã áp dụng mã{' '}
+                      <CheckCircle2 className="size-4" aria-hidden /> {t('form.codeApplied')}{' '}
                       <span className="font-mono">{appliedCode}</span>
                     </span>
                     <button
@@ -658,7 +682,7 @@ function BookingContent() {
                       onClick={removeCode}
                       className="inline-flex min-h-10 items-center gap-1 px-1 font-semibold text-muted-foreground hover:text-destructive"
                     >
-                      <X className="size-4" aria-hidden /> Bỏ mã
+                      <X className="size-4" aria-hidden /> {t('form.removeCode')}
                     </button>
                   </div>
                 )}
@@ -673,10 +697,10 @@ function BookingContent() {
                   >
                     <Input
                       id="discountCode"
-                      aria-label="Nhập mã voucher khác"
+                      aria-label={t('form.otherCodeAria')}
                       value={codeInput}
                       onChange={(event) => setCodeInput(event.target.value.toUpperCase())}
-                      placeholder="Nhập mã voucher"
+                      placeholder={t('form.codePlaceholder')}
                       maxLength={50}
                       autoFocus
                       aria-invalid={!!codeError}
@@ -689,16 +713,16 @@ function BookingContent() {
                       disabled={!codeInput.trim() || checkingCode}
                       className="h-11 shrink-0 px-5 font-semibold whitespace-nowrap"
                     >
-                      {checkingCode ? <Loader2 className="size-4 animate-spin" /> : 'Áp dụng'}
+                      {checkingCode ? <Loader2 className="size-4 animate-spin" /> : t('form.apply')}
                     </Button>
                   </form>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowCodeInput(true)}
-                    className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline"
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 px-4 text-sm font-semibold text-primary shadow-xs transition hover:border-primary hover:bg-primary/10 hover:shadow-sm"
                   >
-                    + Nhập mã khác
+                    <TicketPercent className="size-4" aria-hidden /> {t('form.otherCode')}
                   </button>
                 )}
                 {codeError && (
@@ -707,12 +731,11 @@ function BookingContent() {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Nếu khuyến mãi chung của khách sạn có lợi hơn, hệ thống dùng khuyến mãi đó và giữ lại voucher của bạn.
-                  Xem tất cả ở{' '}
-                  <Link href="/account/rewards" className="font-semibold text-primary underline" target="_blank">
-                    Voucher & Điểm thưởng
-                  </Link>
-                  .
+                  <Trans
+                    t={t}
+                    i18nKey="form.vouchersNote"
+                    components={{ link: <Link href="/account/rewards" className="font-semibold text-primary underline" target="_blank" /> }}
+                  />
                 </p>
               </div>
 
@@ -720,29 +743,33 @@ function BookingContent() {
                 <div className="space-y-2 border-t border-border pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Label htmlFor="pointsToUse" className="flex items-center gap-1.5 text-sm font-semibold">
-                      <Coins className="size-4 text-amber-600" aria-hidden /> Dùng điểm StayMiles
+                      <Coins className="size-4 text-amber-600" aria-hidden /> {t('form.usePoints')}
                     </Label>
                     <span className="text-xs text-muted-foreground">
-                      Bạn có <strong className="text-foreground">{formatPoints(quote.points.pointsBalance)}</strong> · 1
-                      điểm = 100 ₫
+                      <Trans
+                        t={t}
+                        i18nKey="form.pointsBalance"
+                        values={{ points: formatPoints(quote.points.pointsBalance) }}
+                        components={{ strong: <strong className="text-foreground" /> }}
+                      />
                     </span>
                   </div>
                   {quote.points.pointsBalance === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                      Bạn chưa có điểm. Sau kỳ nghỉ này bạn được cộng điểm theo số tiền thực trả.
+                      {t('form.noPoints')}
                     </p>
                   ) : pointsToUse !== undefined && quote.points.pointsUsed > 0 ? (
                     <div className="flex min-h-11 items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm">
                       <span className="flex items-center gap-1.5 font-semibold text-emerald-800">
                         <CheckCircle2 className="size-4" aria-hidden />
-                        Dùng {formatPoints(quote.points.pointsUsed)} · −{formatMoney(quote.points.amount)}
+                        {t('form.pointsUsed', { points: formatPoints(quote.points.pointsUsed), amount: formatMoney(quote.points.amount) })}
                       </span>
                       <button
                         type="button"
                         onClick={() => applyPoints(0)}
                         className="inline-flex min-h-10 items-center gap-1 px-1 font-semibold text-muted-foreground hover:text-destructive"
                       >
-                        <X className="size-4" aria-hidden /> Bỏ
+                        <X className="size-4" aria-hidden /> {t('form.remove')}
                       </button>
                     </div>
                   ) : (
@@ -758,7 +785,7 @@ function BookingContent() {
                         inputMode="numeric"
                         value={pointsInput}
                         onChange={(event) => setPointsInput(event.target.value.replace(/\D/g, ''))}
-                        placeholder={`Tối đa ${new Intl.NumberFormat('vi-VN').format(quote.points.maxPointsUsable)}`}
+                        placeholder={t('form.maxPlaceholder', { max: new Intl.NumberFormat('vi-VN').format(quote.points.maxPointsUsable) })}
                         aria-invalid={!!pointsError}
                         aria-describedby={pointsError ? 'points-error' : undefined}
                         className={cn(fieldClass, 'min-w-0 flex-1')}
@@ -770,16 +797,16 @@ function BookingContent() {
                         disabled={quote.points.maxPointsUsable === 0}
                         className="h-11 shrink-0 px-3 font-semibold whitespace-nowrap"
                       >
-                        Tối đa
+                        {t('form.max')}
                       </Button>
                       <Button type="submit" variant="outline" className="h-11 shrink-0 px-4 font-semibold whitespace-nowrap">
-                        Áp dụng
+                        {t('form.apply')}
                       </Button>
                     </form>
                   )}
                   {pointsToUse !== undefined && quote.points.pointsUsed > 0 && quote.points.pointsUsed < pointsToUse && (
                     <p className="text-xs text-muted-foreground">
-                      Chỉ trừ đủ số tiền phòng còn lại; phần điểm dư vẫn giữ trong ví điểm.
+                      {t('form.pointsCapped')}
                     </p>
                   )}
                   {pointsError && (
@@ -793,33 +820,41 @@ function BookingContent() {
           </section>
 
           <section className={cardClass}>
-            <SectionHeader icon={ShieldCheck} title="Chính sách huỷ phòng" />
+            <SectionHeader icon={ShieldCheck} title={t('form.cancelPolicy')} />
             <ul className="space-y-2 rounded-xl bg-muted/60 p-4 text-sm text-foreground">
               {freeUntil ? (
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
                   <span>
-                    <strong>Miễn phí huỷ</strong> trước {formatDateTime(freeUntil)}.
+                    <Trans
+                      t={t}
+                      i18nKey="form.freeCancel"
+                      values={{ date: formatDateTime(freeUntil) }}
+                      components={{ strong: <strong /> }}
+                    />
                   </span>
                 </li>
               ) : (
                 <li className="flex items-start gap-2">
                   <Info className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
-                  <span>Hạng phòng này không có thời gian huỷ miễn phí.</span>
+                  <span>{lines.length > 1 ? t('form.noFreeBooking') : t('form.noFreeRoomType')}</span>
                 </li>
               )}
               <li className="flex items-start gap-2">
                 <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span>
-                  {freeUntil ? 'Sau thời điểm đó, ' : 'Khi huỷ, '}phí huỷ là{' '}
-                  <strong>{offer.cancellationFeePercent}% tiền phòng</strong>; phần còn lại hoàn về Ví StayReco sau khi
-                  khách sạn duyệt.
+                  <Trans
+                    t={t}
+                    i18nKey={freeUntil ? 'form.feeAfter' : 'form.feeWhen'}
+                    values={{ percent: cancellationFeePercent }}
+                    components={{ strong: <strong /> }}
+                  />
                 </span>
               </li>
               {addOnLines.length > 0 && (
                 <li className="flex items-start gap-2">
                   <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span>Dịch vụ đặt kèm luôn được hoàn đủ khi huỷ.</span>
+                  <span>{t('form.addOnsRefunded')}</span>
                 </li>
               )}
             </ul>
@@ -842,8 +877,12 @@ function BookingContent() {
                 className="mt-0.5"
               />
               <span className="text-sm leading-relaxed text-foreground">
-                Tôi đã đọc và đồng ý với chính sách huỷ, quy định lưu trú của <strong>{hotel?.name ?? 'khách sạn'}</strong>{' '}
-                và điều khoản dịch vụ của StayReco.
+                <Trans
+                  t={t}
+                  i18nKey="form.agree"
+                  values={{ hotel: hotel?.name ?? t('form.theHotel') }}
+                  components={{ strong: <strong /> }}
+                />
               </span>
             </label>
             <FieldError id="agreed-error" message={fieldErrors.agreed} />
@@ -853,16 +892,19 @@ function BookingContent() {
         <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
           <BookingSummary
             image={image}
-            hotelName={hotel?.name ?? 'Chỗ nghỉ'}
+            hotelName={hotel?.name ?? t('form.stay')}
             hotelAddress={hotel ? `${hotel.address}, ${hotel.city}` : '—'}
-            roomTypeName={roomType.name}
+            lines={lines.map((line) => ({
+              name: line.roomType!.name,
+              rooms: line.rooms,
+              available: line.offer!.available,
+              nightlyPrices: line.offer!.nightlyPrices,
+            }))}
             checkIn={checkIn}
             checkOut={checkOut}
             nights={nights}
             guests={guests}
             rooms={rooms}
-            available={offer.available}
-            nightlyPrices={offer.nightlyPrices}
             quote={quote}
             requoting={requoting}
             quoteError={quoteQuery.error}
@@ -873,15 +915,15 @@ function BookingContent() {
 
           {formError && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              <p className="font-semibold">Chưa đặt được phòng</p>
+              <p className="font-semibold">{t('form.notBooked')}</p>
               <p className="mt-0.5">{formError}</p>
             </div>
           )}
-          {soldOut && (
+          {soldOutLine && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-              Chỉ còn {offer.available} phòng cho khoảng ngày này.{' '}
+              {t('form.onlyLeft', { name: soldOutLine.roomType?.name, count: soldOutLine.offer?.available ?? 0 })}{' '}
               <Link href={stayHref} className="font-semibold underline">
-                Chọn phòng khác
+                {t('form.chooseOther')}
               </Link>
             </div>
           )}
@@ -892,7 +934,7 @@ function BookingContent() {
             </Button>
             <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Lock className="size-3.5 shrink-0 text-emerald-600" aria-hidden />
-              Thanh toán an toàn; hệ thống tự xác nhận khi nhận được tiền.
+              {t('form.secure')}
             </p>
           </div>
         </aside>
@@ -902,7 +944,7 @@ function BookingContent() {
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 py-3 pr-24 pl-4 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0">
-            <span className="block text-xs text-muted-foreground">Tổng thanh toán</span>
+            <span className="block text-xs text-muted-foreground">{t('summary.total')}</span>
             <span className={cn('block text-lg font-bold text-primary', requoting && 'opacity-60')}>
               {quote ? formatMoney(quote.expectedTotal) : '—'}
             </span>
@@ -916,14 +958,19 @@ function BookingContent() {
   );
 }
 
+function LoadingFallback() {
+  const { t } = useTranslation('booking');
+  return (
+    <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
+      <Loader2 className="size-5 animate-spin" /> {t('confirmation.loadingShort')}
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
-          <Loader2 className="size-5 animate-spin" /> Đang tải…
-        </div>
-      }
+      fallback={<LoadingFallback />}
     >
       <BookingContent />
     </Suspense>

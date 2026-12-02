@@ -18,6 +18,7 @@ import {
   Sparkles,
   Tags,
   UsersRound,
+  WalletCards,
 } from "lucide-react";
 import Navbar from "@/components/common/navbar/Navbar";
 import Sidebar, {
@@ -29,6 +30,7 @@ import { NotificationBell } from "@/features/notifications/components/Notificati
 import { useAuthStore } from "@/lib/auth-store";
 import { useRefundQueueCount } from "../api/partner-queries";
 import { useConfirmDiscard, usePartnerHotel } from "../components";
+import { usePendingContentCount } from "../content-approvals/approval-queries";
 import { hotelStatusLabels } from "../lib/labels";
 
 /** Sidebar dropdowns, in display order; "Tổng quan" has no section, so it stays on top as a plain link. */
@@ -53,10 +55,15 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
   },
   {
     href: "/partner/revenue",
-    label: "Doanh thu & đối soát",
+    label: "Doanh thu",
     icon: ChartNoAxesCombined,
     section: "Kinh doanh",
-    comingSoon: true,
+  },
+  {
+    href: "/partner/wallet",
+    label: "Ví & rút tiền",
+    icon: WalletCards,
+    section: "Kinh doanh",
   },
   {
     href: "/partner/hotel",
@@ -87,21 +94,19 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     label: "Chiến dịch & giảm giá",
     icon: Percent,
     section: "Tiếp thị & khách hàng",
-    comingSoon: true,
   },
   {
     href: "/partner/loyalty",
     label: "Khách hàng thân thiết",
     icon: UsersRound,
     section: "Tiếp thị & khách hàng",
-    comingSoon: true,
   },
   {
-    href: "/partner/ai-brand",
-    label: "Giọng thương hiệu AI",
+    // One item for AI posts: the approval queue, with the AI settings in a sheet on the same page.
+    href: "/partner/content-approvals",
+    label: "Bài đăng AI",
     icon: Sparkles,
     section: "Tiếp thị & khách hàng",
-    comingSoon: true,
   },
   {
     href: "/partner/staff",
@@ -125,10 +130,15 @@ export function PartnerShell({ children }: { children: ReactNode }) {
   const confirmDiscard = useConfirmDiscard();
   // Refund requests wait for the partner's decision, so they are the bookings badge.
   const { count: refundQueue } = useRefundQueueCount(hotel?.id);
+  const pendingContent = usePendingContentCount(hotel?.myRole === "OWNER" ? hotel.id : undefined);
+  const badges: Record<string, number> = {
+    "/partner/bookings": refundQueue,
+    "/partner/content-approvals": pendingContent,
+  };
   const items = navigation.map((item) => ({
     ...item,
     isActive: pathname === item.href,
-    badge: item.href === "/partner/bookings" && refundQueue > 0 ? refundQueue : item.badge,
+    badge: badges[item.href] ? badges[item.href] : item.badge,
   }));
   const hotelMeta = hotel
     ? [hotel.starRating ? `${hotel.starRating}-Star` : null, hotel.city].filter(Boolean).join(" · ")
@@ -163,7 +173,8 @@ export function PartnerShell({ children }: { children: ReactNode }) {
                   selectedId: hotel.id,
                   // Every screen follows the selected hotel, so unsaved edits of the current one would be lost.
                   onSelect: (id) => {
-                    if (id !== hotel.id && confirmDiscard()) selectHotel(id);
+                    if (id === hotel.id) return;
+                    void confirmDiscard().then((proceed) => proceed && selectHotel(id));
                   },
                 }
               : undefined
@@ -183,7 +194,8 @@ export function PartnerShell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="min-h-[calc(100dvh-5rem)] bg-background p-3 outline-none sm:p-4 lg:p-5"
         >
-          <div className="sr-dense-ui mx-auto min-h-[calc(100dvh-8rem)] max-w-[1480px] rounded-[1.5rem] bg-card p-4 shadow-[0_1px_2px_rgb(32_43_54/4%),0_18px_48px_rgb(32_43_54/6%)] ring-1 ring-border/70 md:p-5 xl:p-6">
+          {/* No max width: zoomed out (a wider viewport in CSS px) the workspace still fills the space beside the sidebar. */}
+          <div className="sr-dense-ui min-h-[calc(100dvh-8rem)] w-full rounded-3xl bg-card p-4 shadow-[0_1px_2px_rgb(32_43_54/4%),0_18px_48px_rgb(32_43_54/6%)] ring-1 ring-border/70 md:p-5 xl:p-6">
             {children}
           </div>
         </main>

@@ -162,7 +162,7 @@ export class SocialController {
   @ApiOperation({
     summary: 'Schedule approved content',
     description:
-      'Only content the owner has approved (`CONTENT_NOT_APPROVED` otherwise), aimed at one connected page. Leave `scheduledAt` out, or set it in the past, to go out at the next run of the publisher, which is within a minute - that is what a "post now" button sends. One approved piece can be scheduled to several pages.',
+      'Only content the owner has approved (`CONTENT_NOT_APPROVED` otherwise), aimed at one connected page. Leave `scheduledAt` out, or set it in the past, to go out at the next run of the publisher (within a minute). `publishNow: true` posts during this request instead: the answer is already `PUBLISHED`, or `FAILED` with the platform reason (a few seconds) - that is what the "Đăng ngay" button sends. One approved piece can be scheduled to several pages.',
   })
   @ApiHotelAccess('member', ErrorCode.CONTENT_NOT_FOUND)
   @ApiData(contentScheduleResponseSchema, HttpStatus.CREATED)

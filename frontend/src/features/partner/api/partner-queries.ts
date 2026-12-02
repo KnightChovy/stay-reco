@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   keepPreviousData,
@@ -6,86 +6,138 @@ import {
   useQuery,
   useQueryClient,
   type QueryKey,
-} from "@tanstack/react-query";
-import type { ActionItem } from "@stayreco/shared";
-import { getApiErrorMessage } from "@/lib/api-error";
-import * as partnerService from "@/services/partner.service";
-import { usePartnerActions } from "../components/PartnerActionProvider";
+} from '@tanstack/react-query';
+import type { ActionItem, LateCheckoutPolicyInput } from '@stayreco/shared';
+import { getApiErrorMessage } from '@/lib/api-error';
+import * as partnerService from '@/services/partner.service';
+import { usePartnerActions } from '../components/PartnerActionProvider';
 
 export const partnerKeys = {
-  all: ["partner"] as const,
-  hotels: () => [...partnerKeys.all, "hotels"] as const,
-  hotel: (hotelId: string) => [...partnerKeys.all, "hotel", hotelId] as const,
-  roomTypes: (hotelId: string) => [...partnerKeys.all, "room-types", hotelId] as const,
-  roomsOf: (hotelId: string) => [...partnerKeys.all, "rooms", hotelId] as const,
+  all: ['partner'] as const,
+  hotels: () => [...partnerKeys.all, 'hotels'] as const,
+  hotel: (hotelId: string) => [...partnerKeys.all, 'hotel', hotelId] as const,
+  roomTypes: (hotelId: string) =>
+    [...partnerKeys.all, 'room-types', hotelId] as const,
+  roomsOf: (hotelId: string) => [...partnerKeys.all, 'rooms', hotelId] as const,
   rooms: (hotelId: string, params: partnerService.RoomListParams) =>
     [...partnerKeys.roomsOf(hotelId), params] as const,
-  staff: (hotelId: string) => [...partnerKeys.all, "staff", hotelId] as const,
-  verifications: (hotelId: string) => [...partnerKeys.all, "verifications", hotelId] as const,
-  verification: (requestId: string) => [...partnerKeys.all, "verification", requestId] as const,
-  pricingRules: (hotelId: string) => [...partnerKeys.all, "pricing-rules", hotelId] as const,
+  staff: (hotelId: string) => [...partnerKeys.all, 'staff', hotelId] as const,
+  verifications: (hotelId: string) =>
+    [...partnerKeys.all, 'verifications', hotelId] as const,
+  verification: (requestId: string) =>
+    [...partnerKeys.all, 'verification', requestId] as const,
+  pricingRules: (hotelId: string) =>
+    [...partnerKeys.all, 'pricing-rules', hotelId] as const,
   pricePreview: (roomTypeId: string, date: string, bookedOn: string) =>
-    [...partnerKeys.all, "price-preview", roomTypeId, date, bookedOn] as const,
-  availabilityOf: (hotelId: string) => [...partnerKeys.all, "availability", hotelId] as const,
+    [...partnerKeys.all, 'price-preview', roomTypeId, date, bookedOn] as const,
+  availabilityOf: (hotelId: string) =>
+    [...partnerKeys.all, 'availability', hotelId] as const,
   availability: (hotelId: string, from: string, to: string) =>
     [...partnerKeys.availabilityOf(hotelId), from, to] as const,
-  bookingsOf: (hotelId: string) => [...partnerKeys.all, "bookings", hotelId] as const,
+  bookingsOf: (hotelId: string) =>
+    [...partnerKeys.all, 'bookings', hotelId] as const,
   bookings: (hotelId: string, params: partnerService.HotelBookingsParams) =>
     [...partnerKeys.bookingsOf(hotelId), params] as const,
-  booking: (bookingId: string) => [...partnerKeys.all, "booking", bookingId] as const,
-  checkOutQuote: (bookingId: string) => [...partnerKeys.booking(bookingId), "check-out-quote"] as const,
-  /** Every dashboard figure of a hotel, so the refresh button can refetch them together. */
-  statsOf: (hotelId: string) => [...partnerKeys.all, "stats", hotelId] as const,
-  actionItems: (hotelId: string) => [...partnerKeys.statsOf(hotelId), "action-items"] as const,
+  booking: (bookingId: string) =>
+    [...partnerKeys.all, 'booking', bookingId] as const,
+  checkOutQuote: (bookingId: string) =>
+    [...partnerKeys.booking(bookingId), 'check-out-quote'] as const,
+  roomOptions: (bookingId: string) =>
+    [...partnerKeys.booking(bookingId), 'room-options'] as const,
+
+  statsOf: (hotelId: string) => [...partnerKeys.all, 'stats', hotelId] as const,
+  actionItems: (hotelId: string) =>
+    [...partnerKeys.statsOf(hotelId), 'action-items'] as const,
   todayStats: (hotelId: string, arrivalsLimit?: number) =>
-    [...partnerKeys.statsOf(hotelId), "today", arrivalsLimit] as const,
+    [...partnerKeys.statsOf(hotelId), 'today', arrivalsLimit] as const,
   statsOverview: (hotelId: string, params: partnerService.StatsRangeParams) =>
-    [...partnerKeys.statsOf(hotelId), "overview", params] as const,
+    [...partnerKeys.statsOf(hotelId), 'overview', params] as const,
   statsSeries: (hotelId: string, params: partnerService.StatsSeriesParams) =>
-    [...partnerKeys.statsOf(hotelId), "series", params] as const,
+    [...partnerKeys.statsOf(hotelId), 'series', params] as const,
   occupancyForecast: (hotelId: string, days?: number) =>
-    [...partnerKeys.statsOf(hotelId), "occupancy-forecast", days] as const,
+    [...partnerKeys.statsOf(hotelId), 'occupancy-forecast', days] as const,
+  statsBreakdown: (hotelId: string, params: partnerService.StatsRangeParams) =>
+    [...partnerKeys.statsOf(hotelId), 'breakdown', params] as const,
+  promotionsOf: (hotelId: string) =>
+    [...partnerKeys.all, 'promotions', hotelId] as const,
+  promotions: (hotelId: string, params: partnerService.PromotionListParams) =>
+    [...partnerKeys.promotionsOf(hotelId), params] as const,
+  loyaltyProgram: (hotelId: string) =>
+    [...partnerKeys.all, 'loyalty-program', hotelId] as const,
+  walletOf: (hotelId: string) =>
+    [...partnerKeys.all, 'wallet', hotelId] as const,
+  walletTransactions: (
+    hotelId: string,
+    params: partnerService.WalletTransactionParams,
+  ) => [...partnerKeys.walletOf(hotelId), 'transactions', params] as const,
+  beneficiary: (hotelId: string) =>
+    [...partnerKeys.walletOf(hotelId), 'beneficiary'] as const,
+  payouts: (hotelId: string, params: partnerService.PayoutListParams) =>
+    [...partnerKeys.walletOf(hotelId), 'payouts', params] as const,
+
+  revenueOf: (hotelId: string) =>
+    [...partnerKeys.all, 'revenue', hotelId] as const,
+  revenue: (hotelId: string, params: partnerService.HotelRevenueParams) =>
+    [...partnerKeys.revenueOf(hotelId), 'summary', params] as const,
+  revenueLines: (hotelId: string, params: partnerService.RevenueLineParams) =>
+    [...partnerKeys.revenueOf(hotelId), 'lines', params] as const,
+  portfolioOf: () => [...partnerKeys.all, 'portfolio'] as const,
+  portfolio: (params: partnerService.StatsRangeParams) =>
+    [...partnerKeys.portfolioOf(), params] as const,
 };
 
 export const catalogKeys = {
-  amenities: ["catalog", "amenities"] as const,
-  bedTypes: ["catalog", "bed-types"] as const,
+  amenities: ['catalog', 'amenities'] as const,
+  bedTypes: ['catalog', 'bed-types'] as const,
 };
 
 // ── Queries ─────────────────────────────────────────────────
 
 export function useMyHotels() {
-  return useQuery({ queryKey: partnerKeys.hotels(), queryFn: partnerService.getMyHotels });
+  return useQuery({
+    queryKey: partnerKeys.hotels(),
+    queryFn: partnerService.getMyHotels,
+  });
 }
 
 export function useHotel(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.hotel(hotelId ?? ""),
+    queryKey: partnerKeys.hotel(hotelId ?? ''),
     queryFn: () => partnerService.getHotel(hotelId!),
     enabled: !!hotelId,
   });
 }
 
-/** The catalog changes rarely; one fetch per session is enough. */
 export function useAmenities() {
-  return useQuery({ queryKey: catalogKeys.amenities, queryFn: partnerService.getAmenities, staleTime: Infinity });
+  return useQuery({
+    queryKey: catalogKeys.amenities,
+    queryFn: partnerService.getAmenities,
+    staleTime: Infinity,
+  });
 }
 
 export function useBedTypes() {
-  return useQuery({ queryKey: catalogKeys.bedTypes, queryFn: partnerService.getBedTypes, staleTime: Infinity });
+  return useQuery({
+    queryKey: catalogKeys.bedTypes,
+    queryFn: partnerService.getBedTypes,
+    staleTime: Infinity,
+  });
 }
 
 export function useRoomTypes(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.roomTypes(hotelId ?? ""),
+    queryKey: partnerKeys.roomTypes(hotelId ?? ''),
     queryFn: () => partnerService.getRoomTypes(hotelId!),
     enabled: !!hotelId,
   });
 }
 
-export function useRooms(hotelId: string | undefined, params: partnerService.RoomListParams) {
+export function useRooms(
+  hotelId: string | undefined,
+  params: partnerService.RoomListParams,
+) {
   return useQuery({
-    queryKey: partnerKeys.rooms(hotelId ?? "", params),
+    queryKey: partnerKeys.rooms(hotelId ?? '', params),
     queryFn: () => partnerService.getRooms(hotelId!, params),
     enabled: !!hotelId,
     placeholderData: keepPreviousData,
@@ -94,7 +146,7 @@ export function useRooms(hotelId: string | undefined, params: partnerService.Roo
 
 export function useHotelStaff(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.staff(hotelId ?? ""),
+    queryKey: partnerKeys.staff(hotelId ?? ''),
     queryFn: () => partnerService.getHotelStaff(hotelId!),
     enabled: !!hotelId,
   });
@@ -102,7 +154,7 @@ export function useHotelStaff(hotelId: string | undefined) {
 
 export function useVerificationRequests(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.verifications(hotelId ?? ""),
+    queryKey: partnerKeys.verifications(hotelId ?? ''),
     queryFn: () => partnerService.getVerificationRequests(hotelId!),
     enabled: !!hotelId,
   });
@@ -110,7 +162,7 @@ export function useVerificationRequests(hotelId: string | undefined) {
 
 export function useVerificationRequest(requestId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.verification(requestId ?? ""),
+    queryKey: partnerKeys.verification(requestId ?? ''),
     queryFn: () => partnerService.getVerificationRequest(requestId!),
     enabled: !!requestId,
   });
@@ -118,45 +170,59 @@ export function useVerificationRequest(requestId: string | undefined) {
 
 export function usePricingRules(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.pricingRules(hotelId ?? ""),
+    queryKey: partnerKeys.pricingRules(hotelId ?? ''),
     queryFn: () => partnerService.getPricingRules(hotelId!),
     enabled: !!hotelId,
   });
 }
 
-export function usePricePreview(roomTypeId: string | undefined, date: string, bookedOn: string) {
+export function usePricePreview(
+  roomTypeId: string | undefined,
+  date: string,
+  bookedOn: string,
+) {
   return useQuery({
-    queryKey: partnerKeys.pricePreview(roomTypeId ?? "", date, bookedOn),
-    queryFn: () => partnerService.getPricePreview(roomTypeId!, { date, bookedOn }),
+    queryKey: partnerKeys.pricePreview(roomTypeId ?? '', date, bookedOn),
+    queryFn: () =>
+      partnerService.getPricePreview(roomTypeId!, { date, bookedOn }),
     enabled: !!roomTypeId && !!date && !!bookedOn,
   });
 }
 
-export function useAvailability(hotelId: string | undefined, from: string, to: string) {
+export function useAvailability(
+  hotelId: string | undefined,
+  from: string,
+  to: string,
+) {
   return useQuery({
-    queryKey: partnerKeys.availability(hotelId ?? "", from, to),
+    queryKey: partnerKeys.availability(hotelId ?? '', from, to),
     queryFn: () => partnerService.getAvailability(hotelId!, { from, to }),
     enabled: !!hotelId,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useHotelBookings(hotelId: string | undefined, params: partnerService.HotelBookingsParams) {
+export function useHotelBookings(
+  hotelId: string | undefined,
+  params: partnerService.HotelBookingsParams,
+) {
   return useQuery({
-    queryKey: partnerKeys.bookings(hotelId ?? "", params),
+    queryKey: partnerKeys.bookings(hotelId ?? '', params),
     queryFn: () => partnerService.getHotelBookings(hotelId!, params),
     enabled: !!hotelId,
     placeholderData: keepPreviousData,
   });
 }
 
-/** Number of refund requests waiting for the partner (sidebar badge, dashboard, bookings tab). */
 export function useRefundQueueCount(hotelId: string | undefined) {
-  const query = useHotelBookings(hotelId, { paymentStatus: ["REFUND_PENDING"], page: 1, pageSize: 1 });
+  const query = useHotelBookings(hotelId, {
+    paymentStatus: ['REFUND_PENDING'],
+    page: 1,
+    pageSize: 1,
+  });
   return { ...query, count: query.data?.meta.total ?? 0 };
 }
 
-/** Late fee and early check-out of checking out now; refetched each time it is shown (it depends on the time). */
 export function useCheckOutQuote(bookingId: string, enabled: boolean) {
   return useQuery({
     queryKey: partnerKeys.checkOutQuote(bookingId),
@@ -166,9 +232,19 @@ export function useCheckOutQuote(bookingId: string, enabled: boolean) {
   });
 }
 
+export function useRoomOptions(bookingId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: partnerKeys.roomOptions(bookingId),
+    queryFn: () => partnerService.getRoomOptions(bookingId),
+    enabled,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useBooking(bookingId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.booking(bookingId ?? ""),
+    queryKey: partnerKeys.booking(bookingId ?? ''),
     queryFn: () => partnerService.getBooking(bookingId!),
     enabled: !!bookingId,
   });
@@ -176,51 +252,164 @@ export function useBooking(bookingId: string | undefined) {
 
 export function useActionItems(hotelId: string | undefined) {
   return useQuery({
-    queryKey: partnerKeys.actionItems(hotelId ?? ""),
+    queryKey: partnerKeys.actionItems(hotelId ?? ''),
     queryFn: () => partnerService.getActionItems(hotelId!),
     enabled: !!hotelId,
   });
 }
 
-/**
- * One action item of the hotel, typed by its `type` (undefined when there is none). Lets the screen an item links to
- * mark the rows the item is about (its `params` ids), from the same cached request as the dashboard.
- */
-export function useActionItem<T extends ActionItem["type"]>(hotelId: string | undefined, type: T) {
+export function useActionItem<T extends ActionItem['type']>(
+  hotelId: string | undefined,
+  type: T,
+) {
   const query = useActionItems(hotelId);
-  return query.data?.items.find((item): item is Extract<ActionItem, { type: T }> => item.type === type);
+  return query.data?.items.find(
+    (item): item is Extract<ActionItem, { type: T }> => item.type === type,
+  );
 }
 
-export function useTodayStats(hotelId: string | undefined, arrivalsLimit?: number) {
+export function useTodayStats(
+  hotelId: string | undefined,
+  arrivalsLimit?: number,
+) {
   return useQuery({
-    queryKey: partnerKeys.todayStats(hotelId ?? "", arrivalsLimit),
+    queryKey: partnerKeys.todayStats(hotelId ?? '', arrivalsLimit),
     queryFn: () => partnerService.getTodayStats(hotelId!, arrivalsLimit),
     enabled: !!hotelId,
   });
 }
 
-/** `params` undefined while the picked period is invalid: nothing is sent (the API would answer VALIDATION_ERROR). */
-export function useStatsOverview(hotelId: string | undefined, params: partnerService.StatsRangeParams | undefined) {
+export function useStatsOverview(
+  hotelId: string | undefined,
+  params: partnerService.StatsRangeParams | undefined,
+) {
   return useQuery({
-    queryKey: partnerKeys.statsOverview(hotelId ?? "", params ?? {}),
+    queryKey: partnerKeys.statsOverview(hotelId ?? '', params ?? {}),
     queryFn: () => partnerService.getStatsOverview(hotelId!, params!),
     enabled: !!hotelId && !!params,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useStatsSeries(hotelId: string | undefined, params: partnerService.StatsSeriesParams | undefined) {
+export function useStatsSeries(
+  hotelId: string | undefined,
+  params: partnerService.StatsSeriesParams | undefined,
+) {
   return useQuery({
-    queryKey: partnerKeys.statsSeries(hotelId ?? "", params ?? {}),
+    queryKey: partnerKeys.statsSeries(hotelId ?? '', params ?? {}),
     queryFn: () => partnerService.getStatsSeries(hotelId!, params!),
     enabled: !!hotelId && !!params,
     placeholderData: keepPreviousData,
   });
 }
 
-export function useOccupancyForecast(hotelId: string | undefined, days?: number) {
+export function usePromotions(
+  hotelId: string | undefined,
+  params: partnerService.PromotionListParams,
+) {
   return useQuery({
-    queryKey: partnerKeys.occupancyForecast(hotelId ?? "", days),
+    queryKey: partnerKeys.promotions(hotelId ?? '', params),
+    queryFn: () => partnerService.getPromotions(hotelId!, params),
+    enabled: !!hotelId,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useLoyaltyProgram(hotelId: string | undefined) {
+  return useQuery({
+    queryKey: partnerKeys.loyaltyProgram(hotelId ?? ''),
+    queryFn: () => partnerService.getLoyaltyProgram(hotelId!),
+    enabled: !!hotelId,
+  });
+}
+
+export function useWalletTransactions(
+  hotelId: string | undefined,
+  params: partnerService.WalletTransactionParams,
+) {
+  return useQuery({
+    queryKey: partnerKeys.walletTransactions(hotelId ?? '', params),
+    queryFn: () => partnerService.getWalletTransactions(hotelId!, params),
+    enabled: !!hotelId,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useBeneficiary(hotelId: string | undefined) {
+  return useQuery({
+    queryKey: partnerKeys.beneficiary(hotelId ?? ''),
+    queryFn: () => partnerService.getBeneficiary(hotelId!),
+    enabled: !!hotelId,
+  });
+}
+
+export function usePayouts(
+  hotelId: string | undefined,
+  params: partnerService.PayoutListParams,
+) {
+  return useQuery({
+    queryKey: partnerKeys.payouts(hotelId ?? '', params),
+    queryFn: () => partnerService.getPayouts(hotelId!, params),
+    enabled: !!hotelId,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStatsBreakdown(
+  hotelId: string | undefined,
+  params: partnerService.StatsRangeParams | undefined,
+) {
+  return useQuery({
+    queryKey: partnerKeys.statsBreakdown(hotelId ?? '', params ?? {}),
+    queryFn: () => partnerService.getStatsBreakdown(hotelId!, params!),
+    enabled: !!hotelId && !!params,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePortfolioStats(
+  params: partnerService.StatsRangeParams | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: partnerKeys.portfolio(params ?? {}),
+    queryFn: () => partnerService.getPortfolioStats(params!),
+    enabled: enabled && !!params,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** `params` undefined while the picked period is invalid: nothing is sent. */
+export function useHotelRevenue(
+  hotelId: string | undefined,
+  params: partnerService.HotelRevenueParams | undefined,
+) {
+  return useQuery({
+    queryKey: partnerKeys.revenue(hotelId ?? '', params ?? {}),
+    queryFn: () => partnerService.getHotelRevenue(hotelId!, params!),
+    enabled: !!hotelId && !!params,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useRevenueLines(
+  hotelId: string | undefined,
+  params: partnerService.RevenueLineParams | undefined,
+) {
+  return useQuery({
+    queryKey: partnerKeys.revenueLines(hotelId ?? '', params ?? {}),
+    queryFn: () => partnerService.getRevenueLines(hotelId!, params!),
+    enabled: !!hotelId && !!params,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOccupancyForecast(
+  hotelId: string | undefined,
+  days?: number,
+) {
+  return useQuery({
+    queryKey: partnerKeys.occupancyForecast(hotelId ?? '', days),
     queryFn: () => partnerService.getOccupancyForecast(hotelId!, days),
     enabled: !!hotelId,
   });
@@ -237,20 +426,24 @@ type PartnerMutationOptions<TData, TVars> = {
   onSuccess?: (data: TData, vars: TVars) => void;
 };
 
-/**
- * One mutation wrapper for every partner write: shows the outcome as a notice and refreshes the affected queries.
- * Use `isPending` to disable the submit button so a double click sends one request.
- */
-/** Downloads the dashboard workbook of a period; nothing to invalidate, the figures do not change. */
 export function useExportStats(hotelId: string) {
-  return usePartnerMutation((params: partnerService.StatsRangeParams) => partnerService.exportStats(hotelId, params), {
-    invalidate: () => [],
-  });
+  return usePartnerMutation(
+    (params: partnerService.StatsRangeParams) =>
+      partnerService.exportStats(hotelId, params),
+    {
+      invalidate: () => [],
+    },
+  );
 }
 
 export function usePartnerMutation<TData, TVars = void>(
   mutationFn: (vars: TVars) => Promise<TData>,
-  { invalidate, successMessage, errorNotice = true, onSuccess }: PartnerMutationOptions<TData, TVars>,
+  {
+    invalidate,
+    successMessage,
+    errorNotice = true,
+    onSuccess,
+  }: PartnerMutationOptions<TData, TVars>,
 ) {
   const queryClient = useQueryClient();
   const { showNotice } = usePartnerActions();
@@ -259,14 +452,44 @@ export function usePartnerMutation<TData, TVars = void>(
     mutationFn,
     onSuccess: (data, vars) => {
       if (successMessage) {
-        showNotice(typeof successMessage === "function" ? successMessage(data, vars) : successMessage);
+        showNotice(
+          typeof successMessage === 'function'
+            ? successMessage(data, vars)
+            : successMessage,
+        );
       }
       onSuccess?.(data, vars);
     },
     onError: (error) => {
-      if (errorNotice) showNotice(getApiErrorMessage(error), "error");
+      if (errorNotice) showNotice(getApiErrorMessage(error), 'error');
     },
     onSettled: (_data, _error, vars) =>
-      Promise.all(invalidate(vars).map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+      Promise.all(
+        invalidate(vars).map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
+}
+
+export function useSetLateCheckoutPolicy(hotelId: string) {
+  return usePartnerMutation(
+    (input: LateCheckoutPolicyInput) =>
+      partnerService.setLateCheckoutPolicy(hotelId, input),
+    {
+      invalidate: () => [partnerKeys.hotel(hotelId)],
+      successMessage: 'Đã lưu chính sách trả phòng muộn.',
+      errorNotice: false,
+    },
+  );
+}
+
+export function useRemoveLateCheckoutPolicy(hotelId: string) {
+  return usePartnerMutation(
+    () => partnerService.removeLateCheckoutPolicy(hotelId),
+    {
+      invalidate: () => [partnerKeys.hotel(hotelId)],
+      successMessage: 'Đã tắt phí trả phòng muộn.',
+    },
+  );
 }

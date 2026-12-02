@@ -2,14 +2,13 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { BottomTabBar, type TabItem } from '@/components/layout/BottomTabBar';
 import { colors } from '@/constants/theme';
-import { conversations } from '@/features/staff/data';
 
 const items: TabItem[] = [
   { name: 'index', label: 'Tổng quan', icon: 'dashboard' },
   { name: 'bookings', label: 'Đặt phòng', icon: 'receipt_long' },
   // Giống nút "Quét QR Voucher" bên web: mở thẳng quy trình check-in.
-  { name: 'scan', label: 'Quét QR', icon: 'qr_code_scanner', onPress: () => router.push('/staff/check-in') },
-  { name: 'inbox', label: 'Hộp thư', icon: 'inbox', badge: conversations.filter((c) => c.status === 'Chờ phản hồi').length },
+  { name: 'scan', label: 'Quét QR', icon: 'qr_code_scanner', onPress: () => router.push({ pathname: '/staff/check-in', params: { scan: '1' } }) },
+  { name: 'inbox', label: 'Hộp thư', icon: 'inbox' },
   { name: 'more', label: 'Thêm', icon: 'grid_view' },
 ];
 

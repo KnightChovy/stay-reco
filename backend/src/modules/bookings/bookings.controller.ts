@@ -127,7 +127,7 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Cancel a booking',
     description:
-      'Only a CONFIRMED booking without a pending refund. Refund 0: the booking is CANCELLED at once and its nights released. Refund above 0: a refund request; the invoice becomes REFUND_PENDING and the booking stays CONFIRMED with its rooms until the hotel decides. After check-in: `CANCELLATION_NOT_ALLOWED`; any other status or a pending refund: `BOOKING_STATUS_CONFLICT`.',
+      'Only a CONFIRMED booking without a pending refund. Refund 0: the booking is CANCELLED at once and its nights released. Refund above 0: a refund request; the invoice becomes REFUND_PENDING and the booking stays CONFIRMED with its rooms until the hotel decides. After check-in: `CANCELLATION_NOT_ALLOWED`; any other status or a pending refund: `BOOKING_STATUS_CONFLICT`. Send `expectedRefund` (the quote the customer saw) so a cancel confirmed after the free period ended answers `CANCELLATION_QUOTE_CHANGED` instead of keeping a fee the customer never saw.',
   })
   @Roles(UserRole.CUSTOMER)
   @ApiData(bookingResponseSchema)
@@ -135,6 +135,7 @@ export class BookingsController {
     ErrorCode.BOOKING_NOT_FOUND,
     ErrorCode.BOOKING_STATUS_CONFLICT,
     ErrorCode.CANCELLATION_NOT_ALLOWED,
+    ErrorCode.CANCELLATION_QUOTE_CHANGED,
   )
   @Post('bookings/:id/cancel')
   @HttpCode(HttpStatus.OK)

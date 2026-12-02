@@ -13,6 +13,10 @@ type AuthState = {
   /** Khôi phục phiên đã ghi nhớ khi mở app. */
   hydrate: () => Promise<void>;
   login: (email: string, password: string, remember: boolean) => Promise<Result>;
+  /** Đăng nhập Google/Apple bằng token SDK trả về; luôn ghi nhớ phiên. */
+  socialLogin: (
+    payload: { provider: 'google'; idToken: string } | { provider: 'apple'; identityToken: string; fullName?: string },
+  ) => Promise<Result>;
   register: (input: { fullName: string; email: string; password: string }) => Promise<Result<{ email: string }>>;
   verifyEmail: (email: string, code: string) => Promise<Result>;
   resendVerification: (email: string) => Promise<Result>;
@@ -38,6 +42,12 @@ function getErrorMessage(error: unknown): string {
       return 'Mã xác thực đã hết hạn hoặc đã nhập sai quá nhiều lần. Vui lòng gửi lại mã mới.';
     case 'AUTH_EMAIL_TAKEN':
       return 'Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.';
+    case 'AUTH_SOCIAL_TOKEN_INVALID':
+      return 'Không xác thực được tài khoản Google/Apple. Vui lòng thử lại.';
+    case 'AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED':
+      return 'Email này thuộc tài khoản đối tác hoặc nhân viên. Vui lòng đăng nhập bằng mật khẩu.';
+    case 'AUTH_SOCIAL_DISABLED':
+      return 'Đăng nhập Google/Apple đang tạm tắt. Vui lòng dùng email và mật khẩu.';
     case 'VALIDATION_ERROR':
       return data.message || 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại thông tin.';
     default:
@@ -87,6 +97,19 @@ export const useAuthStore = create<AuthState>()((set) => {
     login: async (email, password, remember) => {
       try {
         signIn((await authService.login({ email, password })).data, remember);
+        return { success: true };
+      } catch (err) {
+        return fail(err);
+      }
+    },
+
+    socialLogin: async (p) => {
+      try {
+        const res =
+          p.provider === 'google'
+            ? await authService.googleSignIn({ idToken: p.idToken })
+            : await authService.appleSignIn({ identityToken: p.identityToken, fullName: p.fullName });
+        signIn(res.data, true);
         return { success: true };
       } catch (err) {
         return fail(err);

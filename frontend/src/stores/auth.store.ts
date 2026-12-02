@@ -2,7 +2,11 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Account, PartnerStatus } from '@stayreco/shared';
+import type {
+  Account,
+  PartnerStatus,
+  RegisterPartnerInput,
+} from '@stayreco/shared';
 import * as authService from '@/services/auth.service';
 import type { AxiosError } from 'axios';
 
@@ -34,10 +38,18 @@ type AuthState = {
   hasHydrated: boolean;
   hydrate: () => Promise<void>;
   login: (email: string, password: string) => Promise<AuthResult>;
-  register: (input: { name: string; email: string; password: string }) => Promise<RegisterResult>;
+  register: (input: {
+    name: string;
+    email: string;
+    password: string;
+  }) => Promise<RegisterResult>;
+  registerPartner: (input: RegisterPartnerInput) => Promise<RegisterResult>;
   verifyEmail: (input: { email: string; code: string }) => Promise<AuthResult>;
   /** Invited staff / platform manager: set a password from the emailed link and sign in. */
-  acceptInvitation: (input: { token: string; password: string }) => Promise<AuthResult>;
+  acceptInvitation: (input: {
+    token: string;
+    password: string;
+  }) => Promise<AuthResult>;
   logout: () => Promise<void>;
   setUser: (user: AuthUser | null) => void;
   setAccessToken: (token: string | null) => void;
@@ -77,12 +89,37 @@ export function accountToAuthUser(account: Account): AuthUser {
     role: mapBackendRoleToFrontend(account.role),
     emailVerified: account.emailVerified,
     partnerStatus:
-      account.profile && 'status' in account.profile ? account.profile.status : undefined,
+      account.profile && 'status' in account.profile
+        ? account.profile.status
+        : undefined,
   };
 }
 
+/**
+ * `next` only when it is a path on this site. `//host` and `/\host` are read by browsers as another site, and
+ * control characters could smuggle one in, so all of those fall back to the home page.
+ */
 export function getSafeNextPath(next: string | null) {
-  return next?.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const safe =
+    !!next &&
+    next.startsWith('/') &&
+    !next.startsWith('//') &&
+    !next.includes('\\') &&
+    !/[\u0000-\u001f\u007f]/.test(next);
+  return safe ? next : '/';
+}
+
+const portalPrefixes = ['/partner', '/staff', '/manager', '/admin'];
+
+/**
+ * Where a user lands after signing in: the portals always to their dashboard; a customer back to `next` (the booking or
+ * review they were stopped in), else home. A `next` inside another role's portal (left by an expired staff session, say)
+ * would only end on /403, so it goes home too.
+ */
+export function postLoginPath(role: UserRole, next: string | null) {
+  if (role !== 'customer') return roleDashboardPaths[role];
+  const path = getSafeNextPath(next);
+  return portalPrefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) ? '/' : path;
 }
 
 function setWindowAccessToken(token: string | null) {
@@ -94,6 +131,8 @@ function setWindowAccessToken(token: string | null) {
     delete w.__STAYRECO_ACCESS_TOKEN__;
   }
 }
+
+let hydrating: Promise<void> | null = null;
 
 function getErrorCode(error: unknown): string | undefined {
   return (error as AxiosError<{ code?: string }>).response?.data?.code;
@@ -120,7 +159,9 @@ function getErrorMessage(error: unknown): string {
     case 'AUTH_EMAIL_TAKEN':
       return 'Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.';
     case 'VALIDATION_ERROR':
-      return message || 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại thông tin.';
+      return (
+        message || 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại thông tin.'
+      );
     case 'AUTH_TOKEN_INVALID':
       return 'Liên kết xác thực hoặc mã token không hợp lệ hoặc đã hết hạn.';
     case 'AUTH_INVITATION_ACCEPTED':
@@ -128,7 +169,9 @@ function getErrorMessage(error: unknown): string {
     case 'TOO_MANY_REQUESTS':
       return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.';
     default:
-      return message || 'Đã có lỗi xảy ra. Vui lòng kiểm tra kết nối và thử lại.';
+      return (
+        message || 'Đã có lỗi xảy ra. Vui lòng kiểm tra kết nối và thử lại.'
+      );
   }
 }
 
@@ -141,24 +184,30 @@ export const useAuthStore = create<AuthState>()(
 
       hydrate: async () => {
         if (get().hasHydrated) return;
+        if (hydrating) return hydrating;
 
-        // A new tab/reload has no in-memory token: restore the persisted one before calling /auth/me, otherwise the
-        // first request would 401 and force a refresh-token rotation (two tabs can then revoke each other).
-        const storedToken = get().accessToken;
-        if (storedToken) setWindowAccessToken(storedToken);
+        hydrating = (async () => {
+          // A new tab/reload has no in-memory token: restore the persisted one before calling /auth/me, otherwise the
+          // first request would 401 and force a refresh-token rotation (two tabs can then revoke each other).
+          const storedToken = get().accessToken;
+          if (storedToken) setWindowAccessToken(storedToken);
 
-        try {
-          const res = await authService.getMe();
-          if (res.data) {
-            const user = accountToAuthUser(res.data);
-            set({ user, hasHydrated: true });
-            return;
+          try {
+            const res = await authService.getMe();
+            if (res.data) {
+              const user = accountToAuthUser(res.data);
+              set({ user, hasHydrated: true });
+              return;
+            }
+          } catch {
+            // Unauthenticated or offline
           }
-        } catch {
-          // Unauthenticated or offline
-        }
 
-        set({ hasHydrated: true });
+          set({ hasHydrated: true });
+        })().finally(() => {
+          hydrating = null;
+        });
+        return hydrating;
       },
 
       login: async (email, password) => {
@@ -187,6 +236,19 @@ export const useAuthStore = create<AuthState>()(
             password,
           });
           // No tokens yet: the account is PENDING_VERIFICATION until the emailed code is entered.
+          return { success: true, email: res.data.account.email };
+        } catch (err) {
+          return {
+            success: false,
+            message: getErrorMessage(err),
+            code: getErrorCode(err),
+          };
+        }
+      },
+
+      registerPartner: async (input) => {
+        try {
+          const res = await authService.registerPartner(input);
           return { success: true, email: res.data.account.email };
         } catch (err) {
           return {
@@ -266,7 +328,10 @@ export const useAuthStore = create<AuthState>()(
       storage: createJSONStorage(() => localStorage),
       // Persist the access token too: links opened in a new tab/reloads can reuse it instead of immediately
       // rotating the refresh token. It is cleared by logout/auth-expired like the user.
-      partialize: (state) => ({ user: state.user, accessToken: state.accessToken }),
+      partialize: (state) => ({
+        user: state.user,
+        accessToken: state.accessToken,
+      }),
     },
   ),
 );

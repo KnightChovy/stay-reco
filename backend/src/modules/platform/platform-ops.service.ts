@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  BOOKING_SOURCES,
+  DISPUTE_LIMITS,
   placeKey,
   type PlatformHotelListQuery,
   type PlatformHotelRow,
@@ -18,14 +20,63 @@ import { toNumber } from '../../common/http/decimal';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { latestEventSql, payoutDueBy } from '../payouts/payout-events';
-import { metric, previousPeriod, ratio, round } from '../stats/stats-math';
+import {
+  metric,
+  previousPeriod,
+  rateMetric,
+  ratio,
+  round,
+} from '../stats/stats-math';
 import { latestSuspensionSql } from './compliance-events';
-import { PlatformStatsService, platformPeriod } from './platform-stats.service';
+import {
+  type BookingFigures,
+  type HotelFigures,
+  PlatformStatsService,
+  platformPeriod,
+} from './platform-stats.service';
 
 const startOf = (date: string) => vietnamDateTime(date, '00:00');
 const bounds = (p: StatsPeriod) =>
   [startOf(p.from), startOf(addDays(p.to, 1))] as const;
 const iso = (d: Date | null) => d?.toISOString() ?? null;
+const ZERO = new Prisma.Decimal(0);
+const sumOf = <T>(rows: T[], f: (r: T) => Prisma.Decimal) =>
+  rows.reduce((s, r) => s.plus(f(r)), ZERO);
+
+/** Hotels the dashboard points at (docs/api/manager.md, decision MO7): each list keeps its top 5. */
+const RISK_TOP = 5;
+const RISK = {
+  /** Cancellation rate (%) of the bookings paid in the period, at least this many points above the previous one. */
+  spikeRate: 20,
+  spikePoints: 10,
+  spikeMinBookings: 5,
+  /** Disputes opened in the period. */
+  disputes: 2,
+  /** Average of the visible reviews below this, with at least this many reviews. */
+  rating: 3.5,
+  ratingMinReviews: 3,
+} as const;
+
+/** The bookings paid in one period, summed. */
+interface Cohort {
+  rows: BookingFigures[];
+  bookings: number;
+  cancelled: number;
+  gmv: Prisma.Decimal;
+  commission: Prisma.Decimal;
+  platformDiscounts: Prisma.Decimal;
+  assistant: number;
+}
+
+const cohortOf = (rows: BookingFigures[]): Cohort => ({
+  rows,
+  bookings: rows.length,
+  cancelled: rows.filter((r) => r.status === 'CANCELLED').length,
+  gmv: sumOf(rows, (r) => r.total),
+  commission: sumOf(rows, (r) => r.commission),
+  platformDiscounts: sumOf(rows, (r) => r.platformDiscount),
+  assistant: rows.filter((r) => r.viaAssistant).length,
+});
 
 interface HotelExtras {
   hotelId: string;
@@ -57,27 +108,34 @@ export class PlatformOpsService {
     const previous = previousPeriod(period);
     const [cs, ce] = bounds(period);
     const [ps, pe] = bounds(previous);
-    const [revenue, [counts], payouts, [queue]] = await Promise.all([
-      this.money.revenue(
-        { from: period.from, to: period.to, granularity: 'month' },
-        now,
-      ),
-      this.prisma.$queryRaw<
-        {
-          partnersActive: number;
-          partnersNew: number;
-          partnersNewPrev: number;
-          hotelsActive: number;
-          hotelsNew: number;
-          hotelsNewPrev: number;
-          customers: number;
-          customersNew: number;
-          customersNewPrev: number;
-        }[]
-      >`
+    const [revenue, [counts], payouts, [queue], disputes, health] =
+      await Promise.all([
+        // The chart's granularity follows the period, as the revenue screen's default.
+        this.money.revenue({ from: period.from, to: period.to }, now),
+        this.prisma.$queryRaw<
+          {
+            partnersActive: number;
+            partnersNew: number;
+            partnersNewPrev: number;
+            partnersApproved: number;
+            partnersApprovedPrev: number;
+            hotelsActive: number;
+            hotelsNew: number;
+            hotelsNewPrev: number;
+            customers: number;
+            customersNew: number;
+            customersNewPrev: number;
+          }[]
+        >`
         WITH first_approval AS (
           SELECT hotel_id, min(reviewed_at) AS at FROM hotel_verification_request
           WHERE status = 'APPROVED' GROUP BY 1
+        ),
+        -- A partner becomes APPROVED when the first verification of one of its hotels is approved.
+        partner_approval AS (
+          SELECT h.hotel_partner_id, min(fa.at) AS at
+          FROM first_approval fa JOIN hotel h ON h.hotel_id = fa.hotel_id
+          GROUP BY 1
         ),
         customers AS (
           SELECT created_at FROM user_account WHERE role = 'CUSTOMER' AND status <> 'DELETED'
@@ -86,29 +144,47 @@ export class PlatformOpsService {
           (SELECT count(*) FROM hotel_partner WHERE status = 'APPROVED')::int AS "partnersActive",
           (SELECT count(*) FROM hotel_partner WHERE created_at >= ${cs} AND created_at < ${ce})::int AS "partnersNew",
           (SELECT count(*) FROM hotel_partner WHERE created_at >= ${ps} AND created_at < ${pe})::int AS "partnersNewPrev",
+          (SELECT count(*) FROM partner_approval WHERE at >= ${cs} AND at < ${ce})::int AS "partnersApproved",
+          (SELECT count(*) FROM partner_approval WHERE at >= ${ps} AND at < ${pe})::int AS "partnersApprovedPrev",
           (SELECT count(*) FROM hotel WHERE status = 'ACTIVE')::int AS "hotelsActive",
           (SELECT count(*) FROM first_approval WHERE at >= ${cs} AND at < ${ce})::int AS "hotelsNew",
           (SELECT count(*) FROM first_approval WHERE at >= ${ps} AND at < ${pe})::int AS "hotelsNewPrev",
           (SELECT count(*) FROM customers)::int AS customers,
           (SELECT count(*) FROM customers WHERE created_at >= ${cs} AND created_at < ${ce})::int AS "customersNew",
           (SELECT count(*) FROM customers WHERE created_at >= ${ps} AND created_at < ${pe})::int AS "customersNewPrev"`,
-      this.prisma.$queryRaw<{ amount: Prisma.Decimal; createdAt: Date }[]>`
+        this.prisma.$queryRaw<{ amount: Prisma.Decimal; createdAt: Date }[]>`
         SELECT -wt.amount AS amount, wt.created_at AS "createdAt"
         FROM wallet_transaction wt
         WHERE wt.type = 'PAYOUT' AND ${latestEventSql} = 'PAYOUT_REQUESTED'
         ORDER BY wt.created_at`,
-      this.prisma.$queryRaw<
-        {
-          verifications: number;
-          oldestVerification: Date | null;
-          reports: number;
-          oldestReport: Date | null;
-          cases: number;
-          critical: number;
-          suspensions: number;
-        }[]
-      >`
+        this.prisma.$queryRaw<
+          {
+            verifications: number;
+            oldestVerification: Date | null;
+            reports: number;
+            oldestReport: Date | null;
+            cases: number;
+            critical: number;
+            suspensions: number;
+            refundsPending: number;
+            oldestRefundRequest: Date | null;
+            handoffs: number;
+            handoffsPrev: number;
+          }[]
+        >`
         SELECT
+          (SELECT count(*) FROM invoice WHERE payment_status = 'REFUND_PENDING')::int AS "refundsPending",
+          -- Each waiting booking's latest cancellation request (a refused one may be asked again).
+          (SELECT min(req.at) FROM invoice i
+            JOIN LATERAL (
+              SELECT max(a.created_at) AS at FROM audit_log a
+              WHERE a.entity_type = 'booking' AND a.entity_id = i.booking_id AND a.action = 'BOOKING_CANCEL_REQUESTED'
+            ) req ON true
+            WHERE i.payment_status = 'REFUND_PENDING') AS "oldestRefundRequest",
+          (SELECT count(*) FROM message WHERE role = 'SYSTEM' AND metadata -> 'handoff' IS NOT NULL
+            AND created_at >= ${cs} AND created_at < ${ce})::int AS handoffs,
+          (SELECT count(*) FROM message WHERE role = 'SYSTEM' AND metadata -> 'handoff' IS NOT NULL
+            AND created_at >= ${ps} AND created_at < ${pe})::int AS "handoffsPrev",
           (SELECT count(*) FROM hotel_verification_request WHERE status = 'PENDING')::int AS verifications,
           (SELECT min(created_at) FROM hotel_verification_request WHERE status = 'PENDING') AS "oldestVerification",
           (SELECT count(*) FROM content_report WHERE status IN ('OPEN', 'INVESTIGATING'))::int AS reports,
@@ -117,8 +193,25 @@ export class PlatformOpsService {
           (SELECT count(*) FROM policy_violation
             WHERE status IN ('OPEN', 'INVESTIGATING') AND severity = 'CRITICAL')::int AS critical,
           (SELECT count(*) FROM policy_violation p WHERE ${latestSuspensionSql} = 'SUSPENSION_REQUESTED')::int AS suspensions`,
-    ]);
+        this.prisma.bookingDispute.findMany({
+          where: { status: 'OPEN' },
+          select: { createdAt: true, evidenceRequestedFrom: true },
+          orderBy: { createdAt: 'asc' },
+        }),
+        this.health(period, previous),
+      ]);
 
+    const t = revenue.totals;
+    const { cur, prev } = health;
+    const rate = (f: (c: Cohort) => number | null) =>
+      rateMetric(f(cur), f(prev));
+    const amount = (f: (c: Cohort) => Prisma.Decimal | number | null) => {
+      const v = (c: Cohort) => {
+        const x = f(c);
+        return x === null || typeof x === 'number' ? x : toNumber(x);
+      };
+      return metric(v(cur), v(prev));
+    };
     return {
       generatedAt: now.toISOString(),
       period,
@@ -126,6 +219,7 @@ export class PlatformOpsService {
       partners: {
         active: counts.partnersActive,
         new: metric(counts.partnersNew, counts.partnersNewPrev),
+        approved: metric(counts.partnersApproved, counts.partnersApprovedPrev),
       },
       hotels: {
         active: counts.hotelsActive,
@@ -135,9 +229,41 @@ export class PlatformOpsService {
         total: counts.customers,
         new: metric(counts.customersNew, counts.customersNewPrev),
       },
-      bookings: revenue.totals.bookings,
-      gmv: revenue.totals.gmv,
-      commission: revenue.totals.commission,
+      bookings: t.bookings,
+      gmv: t.gmv,
+      commission: t.commission,
+      revenue: {
+        platformRevenue: t.platformRevenue,
+        refunds: t.refunds,
+        platformDiscounts: amount((c) => c.platformDiscounts),
+        expectedCommission: amount((c) => c.commission),
+        takeRate: rate((c) => ratio(c.commission, c.gmv, 1, 100)),
+        cancellationRate: rate((c) => ratio(c.cancelled, c.bookings, 1, 100)),
+        avgBookingValue: amount((c) => ratio(c.gmv, c.bookings, 0)),
+      },
+      granularity: revenue.granularity,
+      series: revenue.series,
+      byRegion: revenue.byRegion,
+      bySource: BOOKING_SOURCES.map((source) => {
+        const rows = cur.rows.filter((r) => r.source === source);
+        return {
+          source,
+          bookings: rows.length,
+          gmv: toNumber(sumOf(rows, (r) => r.total)),
+          sharePercent: ratio(rows.length, cur.bookings, 1, 100),
+        };
+      }),
+      assistant: {
+        bookings: metric(cur.assistant, prev.assistant),
+        handoffs: metric(queue.handoffs, queue.handoffsPrev),
+      },
+      onTheBooks: {
+        bookings: health.books.length,
+        gmv: toNumber(sumOf(health.books, (r) => r.total)),
+        expectedCommission: toNumber(sumOf(health.books, (r) => r.commission)),
+      },
+      liabilities: health.liabilities,
+      risks: health.risks,
       queue: {
         verifications: {
           pending: queue.verifications,
@@ -153,8 +279,155 @@ export class PlatformOpsService {
           open: queue.reports,
           oldestCreatedAt: iso(queue.oldestReport),
         },
+        disputes: {
+          open: disputes.length,
+          overdue: disputes.filter(
+            (d) =>
+              now >
+              payoutDueBy(d.createdAt, DISPUTE_LIMITS.decisionWorkingDays),
+          ).length,
+          awaitingEvidence: disputes.filter((d) => d.evidenceRequestedFrom)
+            .length,
+          oldestCreatedAt: iso(disputes[0]?.createdAt ?? null),
+        },
         complianceCases: { open: queue.cases, critical: queue.critical },
         suspensionRequests: { pending: queue.suspensions },
+        refundsPending: {
+          count: queue.refundsPending,
+          oldestRequestedAt: iso(queue.oldestRefundRequest),
+        },
+        unmatched: health.unmatched,
+        reconciliation: { difference: health.reconciliation.difference },
+      },
+    };
+  }
+
+  /**
+   * What the dashboard adds about the platform's health: the GMV cohorts of the period and the previous one, the money
+   * on the books and held in the wallets, the cash-flow alarms, and the hotels to look at.
+   */
+  private async health(period: StatsPeriod, previous: StatsPeriod) {
+    const [cs, ce] = bounds(period);
+    const [
+      curRows,
+      prevRows,
+      books,
+      [wallets],
+      unmatched,
+      reconciliation,
+      curHotels,
+      prevHotels,
+      extras,
+      disputed,
+    ] = await Promise.all([
+      this.money.cohort(period),
+      this.money.cohort(previous),
+      this.money.onTheBooks(),
+      this.prisma.$queryRaw<
+        {
+          hotel: Prisma.Decimal;
+          customer: Prisma.Decimal;
+          platform: Prisma.Decimal;
+        }[]
+      >`
+        SELECT
+          coalesce(sum(balance_available + balance_pending + balance_reserved)
+            FILTER (WHERE owner_type = 'HOTEL'), 0) AS hotel,
+          coalesce(sum(balance_available + balance_pending + balance_reserved)
+            FILTER (WHERE owner_type = 'CUSTOMER'), 0) AS customer,
+          coalesce(sum(balance_available + balance_pending + balance_reserved)
+            FILTER (WHERE owner_type = 'PLATFORM'), 0) AS platform
+        FROM wallet`,
+      this.money.unmatched(period),
+      this.money.reconciliation(),
+      this.money.hotelFigures(period),
+      this.money.hotelFigures(previous),
+      this.extras(),
+      this.prisma.$queryRaw<{ hotelId: string; n: number }[]>`
+        SELECT b.hotel_id AS "hotelId", count(*)::int AS n
+        FROM booking_dispute d JOIN booking b ON b.booking_id = d.booking_id
+        WHERE d.created_at >= ${cs} AND d.created_at < ${ce}
+        GROUP BY 1`,
+    ]);
+
+    const prevById = new Map(prevHotels.map((h) => [h.hotelId, h]));
+    const extrasById = new Map(extras.map((e) => [e.hotelId, e]));
+    const disputesById = new Map(disputed.map((d) => [d.hotelId, d.n]));
+    const ref = (h: HotelFigures) => ({
+      id: h.hotelId,
+      name: h.name,
+      city: h.city,
+      region: regionOf(h.city),
+    });
+    const byName = (a: { hotel: { name: string } }, b: typeof a) =>
+      a.hotel.name.localeCompare(b.hotel.name, 'vi');
+    const top = <T>(items: T[]) => ({
+      count: items.length,
+      items: items.slice(0, RISK_TOP),
+    });
+
+    const spike = curHotels.flatMap((h) => {
+      const rate = ratio(h.cancelled, h.bookings, 1, 100);
+      if (h.bookings < RISK.spikeMinBookings || rate === null) return [];
+      const p = prevById.get(h.hotelId);
+      const previousRate = p ? ratio(p.cancelled, p.bookings, 1, 100) : null;
+      if (
+        rate < RISK.spikeRate ||
+        rate - (previousRate ?? 0) < RISK.spikePoints
+      )
+        return [];
+      return [{ hotel: ref(h), rate, previousRate, bookings: h.bookings }];
+    });
+    const disputes = curHotels.flatMap((h) => {
+      const n = disputesById.get(h.hotelId) ?? 0;
+      return n >= RISK.disputes ? [{ hotel: ref(h), disputes: n }] : [];
+    });
+    const lowRating = curHotels.flatMap((h) => {
+      const e = extrasById.get(h.hotelId);
+      if (!e || e.rating === null || e.reviews < RISK.ratingMinReviews)
+        return [];
+      if (e.rating.gte(RISK.rating)) return [];
+      return [
+        { hotel: ref(h), average: round(e.rating, 1), reviews: e.reviews },
+      ];
+    });
+    const dormant = curHotels.flatMap((h) =>
+      h.status === 'ACTIVE' && h.bookings === 0
+        ? [
+            {
+              hotel: ref(h),
+              previousBookings: prevById.get(h.hotelId)?.bookings ?? 0,
+            },
+          ]
+        : [],
+    );
+
+    return {
+      cur: cohortOf(curRows),
+      prev: cohortOf(prevRows),
+      books,
+      liabilities: {
+        hotelWallets: toNumber(wallets.hotel),
+        customerWallets: toNumber(wallets.customer),
+        platformWallet: toNumber(wallets.platform),
+      },
+      unmatched,
+      reconciliation,
+      risks: {
+        cancellationSpike: top(
+          spike.sort((a, b) => b.rate - a.rate || byName(a, b)),
+        ),
+        disputes: top(
+          disputes.sort((a, b) => b.disputes - a.disputes || byName(a, b)),
+        ),
+        lowRating: top(
+          lowRating.sort((a, b) => a.average - b.average || byName(a, b)),
+        ),
+        dormant: top(
+          dormant.sort(
+            (a, b) => b.previousBookings - a.previousBookings || byName(a, b),
+          ),
+        ),
       },
     };
   }

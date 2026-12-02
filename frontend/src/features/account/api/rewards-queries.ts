@@ -10,6 +10,7 @@ import type {
   UpdateReviewInput,
   Voucher,
 } from "@stayreco/shared";
+import { useAuthStore } from "@/lib/auth-store";
 import * as rewardsService from "@/services/rewards.service";
 import type { PageParams, WalletTransactionParams } from "@/services/rewards.service";
 import { bookingKeys } from "@/features/booking/api/booking-queries";
@@ -178,11 +179,34 @@ export function useMyPreferences() {
   return useQuery({ queryKey: rewardsKeys.preferences(), queryFn: rewardsService.getMyPreferences });
 }
 
+/** The travel style ids a signed-in customer chose (for marking matching hotels); empty for anyone else. */
+export function useMyTravelStyles(): string[] {
+  const isCustomer = useAuthStore((state) => state.user?.role === "customer");
+  const query = useQuery({
+    queryKey: rewardsKeys.preferences(),
+    queryFn: rewardsService.getMyPreferences,
+    enabled: isCustomer,
+  });
+  const value = query.data?.travelStyles;
+  return isCustomer && typeof value === "string" ? value.split(",").map((s) => s.trim()).filter(Boolean) : [];
+}
+
 export function useUpdatePreferences() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (preferences: Record<string, string | null>) => rewardsService.updateMyPreferences(preferences),
-    onSuccess: (preferences) => queryClient.setQueryData(rewardsKeys.preferences(), preferences),
+    onSuccess: (preferences) => {
+      queryClient.setQueryData(rewardsKeys.preferences(), preferences);
+      // Recommendations and the search sorted by fit follow the preferences (keys spelt out: recommendation-queries
+      // imports this file).
+      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+      void queryClient.invalidateQueries({ queryKey: ["stays", "search"] });
+      // The model rescores the customer in a few seconds (train.py --customer): read the lists once more after it.
+      setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+        void queryClient.invalidateQueries({ queryKey: ["stays", "search"] });
+      }, 10_000);
+    },
   });
 }
 

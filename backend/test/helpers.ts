@@ -9,7 +9,13 @@ import { UserRole } from '../src/generated/prisma/client';
 import { BookingMailer } from '../src/modules/bookings/booking-mailer';
 import { MailMessage, MailService } from '../src/modules/mail/mail.service';
 import { PayoutMailer } from '../src/modules/payouts/payout-mailer';
+import {
+  type PushMessage,
+  type PushTicket,
+  PushService,
+} from '../src/modules/notifications/push.service';
 import { AccountMailer } from '../src/modules/admin/account-mailer';
+import { AiSettingsService } from '../src/modules/ai-settings/ai-settings.service';
 import { AiService } from '../src/modules/marketing/ai.service';
 import { PublisherRegistry } from '../src/modules/marketing/publishers/publisher.registry';
 import {
@@ -81,6 +87,29 @@ export const FILES = {
 };
 
 /**
+ * A stand-in embedding: the words of the text, without accents, hashed into 768 buckets and normalised. Texts that
+ * share words are close, as real embeddings of texts on the same topic are, which is enough to test the search.
+ */
+export function fakeVector(text: string): number[] {
+  const v = new Array<number>(768).fill(0);
+  const words = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+  for (const w of words) {
+    let h = 5381;
+    for (const ch of w) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+    v[h % 768] += 1;
+  }
+  if (!words.length) v[0] = 1;
+  const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
+  return v.map((x) => x / norm);
+}
+
+/**
  * Stands in for the model. Tests set `answer` to whatever the real call would have returned and read `calls` to
  * check what was asked; `budgetLeft` lets a test put a hotel over its cap without spending anything.
  */
@@ -95,6 +124,28 @@ export class FakeAi {
   };
   budgetLeft = 5;
   available = true;
+  /** Texts sent to the embedding model. */
+  embedded: string[] = [];
+  sandboxAnswer = 'Bạn được huỷ miễn phí trước hạn ghi trên đơn.';
+
+  canEmbed() {
+    return Promise.resolve(this.available);
+  }
+
+  embed(texts: string[]) {
+    this.embedded.push(...texts);
+    return Promise.resolve(texts.map(fakeVector));
+  }
+
+  sandbox(system: string, prompt: string) {
+    this.calls.push({ purpose: 'sandbox', system, prompt });
+    return Promise.resolve({
+      text: this.sandboxAnswer,
+      model: 'gemini-3.8-flash',
+      latencyMs: 12,
+      costUsd: 0.0001,
+    });
+  }
 
   budget() {
     return Promise.resolve({
@@ -154,6 +205,7 @@ export class FakeAi {
       system: string;
       contents: { role?: string; parts?: Record<string, unknown>[] }[];
     },
+    onText?: (text: string) => void,
   ) {
     if (this.budgetLeft <= 0) {
       return Promise.reject(
@@ -177,22 +229,22 @@ export class FakeAi {
       return Promise.resolve({
         functionCalls,
         text: undefined,
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: functionCalls.map((f) => ({ functionCall: f })),
-            },
-          },
-        ],
+        content: {
+          role: 'model',
+          parts: functionCalls.map((f) => ({ functionCall: f })),
+        },
       });
+    }
+    // Streamed in two pieces, as a model would.
+    if (onText) {
+      const half = Math.ceil(step.text.length / 2);
+      onText(step.text.slice(0, half));
+      if (step.text.length > half) onText(step.text.slice(half));
     }
     return Promise.resolve({
       functionCalls: undefined,
       text: step.text,
-      candidates: [
-        { content: { role: 'model', parts: [{ text: step.text }] } },
-      ],
+      content: { role: 'model', parts: [{ text: step.text }] },
     });
   }
 
@@ -209,6 +261,8 @@ export class FakeAi {
   clear() {
     this.calls = [];
     this.images = [];
+    this.embedded = [];
+    this.available = true;
     this.budgetLeft = 5;
     this.script = [];
     this.chats = [];
@@ -256,6 +310,24 @@ export class FakePublisherRegistry {
   }
 }
 
+/** Records the pushes instead of calling Expo; `tickets` decides what Expo answers for each token. */
+export class FakePush {
+  readonly sent: PushMessage[] = [];
+  tickets = new Map<string, PushTicket>();
+
+  readonly transport = (messages: PushMessage[]) => {
+    this.sent.push(...messages);
+    return Promise.resolve(
+      messages.map((m) => this.tickets.get(m.to) ?? { status: 'ok' as const }),
+    );
+  };
+
+  clear() {
+    this.sent.length = 0;
+    this.tickets.clear();
+  }
+}
+
 /** App with emails captured in `outbox` and Cloudinary replaced by `storage`. */
 export async function createTestApp() {
   const outbox: MailMessage[] = [];
@@ -283,6 +355,9 @@ export async function createTestApp() {
   await app.init();
   const prisma = app.get(PrismaService);
   const api = () => request(app.getHttpServer());
+  // No test ever reaches Expo.
+  const push = new FakePush();
+  app.get(PushService).transport = push.transport;
 
   /** Removes every account and what hangs off it (hotels, rooms, sessions...). */
   const reset = async () => {
@@ -290,7 +365,11 @@ export async function createTestApp() {
     await app.get(BookingMailer).idle();
     await app.get(PayoutMailer).idle();
     await app.get(AccountMailer).idle();
+    await app.get(PushService).idle();
+    push.clear();
     outbox.length = 0;
+    // The settings cache would carry one test's AI settings into the next.
+    app.get(AiSettingsService).invalidate();
     storage.clear();
     ai.clear();
     publisher.clear();
@@ -372,6 +451,7 @@ export async function createTestApp() {
     storage,
     ai,
     publisher,
+    push,
     reset,
     signIn,
     signInStaff,

@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 
 /**
@@ -6,7 +7,7 @@ import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
  */
 export function getMarketingErrorMessage(error: unknown, fallback?: string) {
   if (getApiErrorCode(error) === "FORBIDDEN") {
-    return "Tài khoản của bạn chưa có quyền Marketing. Hãy nhờ chủ khách sạn cấp quyền trong mục Nhân viên.";
+    return i18n.t("staffOps:marketing.missingPermission");
   }
   return getApiErrorMessage(error, fallback);
 }

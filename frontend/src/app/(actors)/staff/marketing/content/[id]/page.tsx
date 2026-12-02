@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import {
   CheckCircle2,
   Clock,
@@ -45,22 +46,24 @@ import {
   useAiBudgetState,
 } from "@/features/staff/marketing/MarketingParts";
 import { SchedulePanel } from "@/features/staff/marketing/SchedulePanel";
+import { BlogPublishPanel } from "@/features/staff/marketing/BlogPublishPanel";
 import { AiImagePanel } from "@/features/staff/marketing/AiImagePanel";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const STATUS_HINT: Record<MarketingContent["status"], string> = {
-  DRAFT: "Bản nháp: chỉnh sửa thoải mái, xong thì gửi chủ khách sạn duyệt.",
-  PENDING_APPROVAL: "Đang chờ chủ khách sạn duyệt. Nội dung tạm khoá chỉnh sửa.",
-  APPROVED: "Chủ khách sạn đã duyệt. Nội dung được giữ nguyên như lúc duyệt; hãy lên lịch đăng.",
-  SCHEDULED: "Đã lên lịch đăng. Khi chưa có lịch nào đăng xong, bạn có thể đăng thêm lên trang khác.",
-  PUBLISHED: "Bài đã được đăng.",
-  REJECTED: "Chủ khách sạn đã từ chối. Sửa theo góp ý rồi gửi duyệt lại.",
+  DRAFT: "marketingDetail.hints.draft",
+  PENDING_APPROVAL: "marketingDetail.hints.pending",
+  APPROVED: "marketingDetail.hints.approved",
+  SCHEDULED: "marketingDetail.hints.scheduled",
+  PUBLISHED: "marketingDetail.hints.published",
+  REJECTED: "marketingDetail.hints.rejected",
 };
 
 /** The words and picture of a draft; the piece is remounted (keyed on its status) when the server changes it. */
 function useContentEditor(content: MarketingContent) {
+  const { t } = useTranslation("staff");
   const update = useUpdateContent();
   const upload = useUploadContentImage();
   const removeImage = useRemoveContentImage();
@@ -99,11 +102,11 @@ function useContentEditor(content: MarketingContent) {
     setImageError(null);
     if (!file) return;
     if (!IMAGE_TYPES.includes(file.type)) {
-      setImageError("Chỉ nhận ảnh JPG, PNG hoặc WebP.");
+      setImageError(t("marketingDetail.imageType"));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setImageError("Ảnh tối đa 10 MB.");
+      setImageError(t("marketingDetail.imageSize"));
       return;
     }
     upload.mutate({ contentId: content.id, file }, { onError: (error) => setImageError(getMarketingErrorMessage(error)) });
@@ -153,6 +156,7 @@ function ContentWorkspace({
   generated: boolean;
   onDeleted: () => void;
 }) {
+  const { t } = useTranslation("staff");
   const editor = useContentEditor(content);
   const fileRef = useRef<HTMLInputElement>(null);
   const submit = useSubmitContent();
@@ -187,22 +191,22 @@ function ContentWorkspace({
   const actionError = submit.error ?? editor.update.error ?? remove.error;
   const lockedReason =
     content.status === "PENDING_APPROVAL"
-      ? "Đang chờ chủ khách sạn duyệt nên chữ và ảnh tạm khoá, để chủ đọc đúng bản đã gửi."
+      ? t("marketingDetail.locked.pending")
       : content.status === "PUBLISHED"
-        ? "Bài đã đăng nên chữ và ảnh không sửa được nữa."
-        : "Bài đã được duyệt nên chữ và ảnh giữ nguyên như lúc duyệt. Muốn sửa, hãy tạo bài mới.";
+        ? t("marketingDetail.locked.published")
+        : t("marketingDetail.locked.approved");
 
   const imageMenu: ActionMenuItem[] = [
     {
-      label: content.mediaUrl ? "Đổi ảnh bằng ảnh tải lên" : "Tải ảnh lên",
-      description: "JPG, PNG hoặc WebP, tối đa 10 MB.",
+      label: content.mediaUrl ? t("marketingDetail.image.replace") : t("marketingDetail.image.upload"),
+      description: t("marketingDetail.image.uploadDescription"),
       icon: ImagePlus,
       onSelect: () => fileRef.current?.click(),
       disabled: busy,
     },
     {
-      label: "AI vẽ ảnh",
-      description: exhausted ? "Đã hết ngân sách AI tháng này." : "Khoảng $0.07 mỗi ảnh, trừ vào ngân sách AI.",
+      label: t("marketingDetail.image.ai"),
+      description: exhausted ? t("marketingDetail.image.aiExhausted") : t("marketingDetail.image.aiCost"),
       icon: Wand2,
       onSelect: () => setAiOpen(true),
       disabled: busy || exhausted,
@@ -210,8 +214,8 @@ function ContentWorkspace({
     ...(content.mediaUrl
       ? [
           {
-            label: "Gỡ ảnh",
-            description: "Bài sẽ không còn ảnh; Instagram bắt buộc có ảnh.",
+            label: t("marketingDetail.image.remove"),
+            description: t("marketingDetail.image.removeDescription"),
             icon: Trash2,
             destructive: true,
             onSelect: () => editor.removeImage.mutate(content.id),
@@ -223,15 +227,15 @@ function ContentWorkspace({
 
   const submitMenu: ActionMenuItem[] = [
     {
-      label: "Lưu nháp",
-      description: "Giữ lại chỉnh sửa, chưa gửi duyệt.",
+      label: t("marketingDetail.saveDraft"),
+      description: t("marketingDetail.saveDraftDescription"),
       icon: Save,
       onSelect: () => editor.save(),
       disabled: !editor.dirty || busy,
     },
     {
-      label: "Xoá nội dung",
-      description: "Xoá hẳn bài này, không khôi phục được.",
+      label: t("marketingDetail.delete"),
+      description: t("marketingDetail.deleteDescription"),
       icon: Trash2,
       destructive: true,
       onSelect: () => setConfirmDelete(true),
@@ -242,27 +246,26 @@ function ContentWorkspace({
   return (
     <div className="space-y-5">
       <MarketingHeader
-        title={content.title || "Nội dung chưa có tiêu đề"}
+        title={content.title || t("marketingDetail.untitled")}
         icon={<Sparkles className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Thư viện nội dung", href: "/staff/marketing/content" }, { label: "Chi tiết" }]}
-        description={STATUS_HINT[content.status]}
+        crumbs={[{ label: t("marketingDetail.crumbLibrary"), href: "/staff/marketing/content" }, { label: t("marketingDetail.crumbDetail") }]}
+        description={t(STATUS_HINT[content.status])}
       />
 
       {generated && content.status === "DRAFT" && (
         <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-          <CheckCircle2 className="size-4 shrink-0" aria-hidden /> AI đã viết xong bản nháp. Đọc lại, chỉnh sửa và thêm ảnh
-          trước khi gửi duyệt.
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {t("marketingDetail.generated")}
         </p>
       )}
       {content.status === "REJECTED" && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border-2 border-destructive/40 bg-destructive/5 px-4 py-4">
           <XCircle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-bold text-destructive">Chủ khách sạn đã từ chối bài này</p>
+            <p className="text-sm font-bold text-destructive">{t("marketingDetail.rejectedTitle")}</p>
             <p className="whitespace-pre-line text-sm text-foreground">
-              {content.rejectedReason || "Chủ khách sạn không ghi lý do. Hãy đọc lại bài và liên hệ chủ nếu cần."}
+              {content.rejectedReason || t("marketingDetail.rejectedNoReason")}
             </p>
-            <p className="text-xs text-muted-foreground">Sửa theo góp ý rồi gửi duyệt lại.</p>
+            <p className="text-xs text-muted-foreground">{t("marketingDetail.rejectedHint")}</p>
           </div>
         </div>
       )}
@@ -278,7 +281,7 @@ function ContentWorkspace({
             <ContentStatusPill status={content.status} />
             <span className="text-xs font-semibold uppercase text-primary">{contentTypeLabels[content.contentType]}</span>
             <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="size-3" aria-hidden /> {content.authorName ?? "Chủ khách sạn"} · {formatDateTime(content.createdAt)}
+              <Clock className="size-3" aria-hidden /> {content.authorName ?? t("marketingDetail.owner")} · {formatDateTime(content.createdAt)}
             </span>
           </div>
 
@@ -286,7 +289,7 @@ function ContentWorkspace({
             <>
               <div className="space-y-1.5">
                 <Label htmlFor="title" className="text-xs font-semibold">
-                  Tiêu đề
+                  {t("marketingDetail.titleLabel")}
                 </Label>
                 <Input
                   id="title"
@@ -301,7 +304,7 @@ function ContentWorkspace({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="body" className="text-xs font-semibold">
-                  Nội dung bài đăng <span className="text-destructive">*</span>
+                  {t("marketingDetail.bodyLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Textarea
                   id="body"
@@ -315,9 +318,9 @@ function ContentWorkspace({
                 />
                 <div className="flex justify-between gap-3 text-xs">
                   <span className={editor.errors.body ? "text-destructive" : "text-muted-foreground"}>
-                    {editor.errors.body ?? "AI không tự thêm giá, ngày hay ưu đãi. Kiểm tra lại mọi con số trước khi gửi."}
+                    {editor.errors.body ?? t("marketingDetail.bodyHint")}
                   </span>
-                  <span className="shrink-0 text-muted-foreground">{editor.body.trim().length}/10.000</span>
+                  <span className="shrink-0 text-muted-foreground">{t("marketingDetail.bodyCount", { count: editor.body.trim().length })}</span>
                 </div>
               </div>
             </>
@@ -330,15 +333,15 @@ function ContentWorkspace({
 
           <div className="space-y-2 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-foreground">Ảnh minh hoạ</p>
-              {editable && <ActionMenu items={imageMenu} label="Ảnh" />}
+              <p className="text-xs font-semibold text-foreground">{t("marketingDetail.imageTitle")}</p>
+              {editable && <ActionMenu items={imageMenu} label={t("marketingDetail.imageMenu")} />}
             </div>
             <input
               ref={fileRef}
               type="file"
               accept={IMAGE_TYPES.join(",")}
               className="sr-only"
-              aria-label="Chọn ảnh minh hoạ"
+              aria-label={t("marketingDetail.pickImage")}
               tabIndex={-1}
               onChange={(event) => {
                 editor.pickImage(event.target.files?.[0]);
@@ -347,15 +350,15 @@ function ContentWorkspace({
             />
             {content.mediaUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={content.mediaUrl} alt="Ảnh minh hoạ bài đăng" className="max-h-72 w-full rounded-lg object-cover" />
+              <img src={content.mediaUrl} alt={t("marketingDetail.imageAlt")} className="max-h-72 w-full rounded-lg object-cover" />
             ) : (
               <div className="flex h-32 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-muted/40 text-xs text-muted-foreground">
-                <ImageIcon className="size-6" aria-hidden /> Chưa có ảnh. Instagram bắt buộc phải có ảnh.
+                <ImageIcon className="size-6" aria-hidden /> {t("marketingDetail.noImage")}
               </div>
             )}
             {(editor.upload.isPending || editor.removeImage.isPending || drawImage.isPending) && (
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
-                <Loader2 className="size-3.5 animate-spin" aria-hidden /> Đang xử lý ảnh…
+                <Loader2 className="size-3.5 animate-spin" aria-hidden /> {t("marketingDetail.processingImage")}
               </p>
             )}
             {editor.imageError && <p className="text-xs text-destructive">{editor.imageError}</p>}
@@ -372,20 +375,20 @@ function ContentWorkspace({
             <div className="flex items-center gap-2 border-t border-border pt-4">
               <p className="mr-auto min-w-0 text-xs" role="status">
                 {dirty ? (
-                  <span className="font-semibold text-amber-700">Có thay đổi chưa lưu. Gửi duyệt sẽ lưu luôn.</span>
+                  <span className="font-semibold text-amber-700">{t("marketingDetail.unsaved")}</span>
                 ) : editor.saved ? (
                   <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                    <CheckCircle2 className="size-3.5" aria-hidden /> Đã lưu
+                    <CheckCircle2 className="size-3.5" aria-hidden /> {t("marketingDetail.saved")}
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">Gửi duyệt xong, chữ và ảnh sẽ khoá đến khi chủ quyết định.</span>
+                  <span className="text-muted-foreground">{t("marketingDetail.submitHint")}</span>
                 )}
               </p>
               <ActionBar
                 primary={
                   <Button className="h-10 gap-1.5 whitespace-nowrap" disabled={busy || !editor.body.trim()} onClick={sendForApproval}>
                     {submit.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" aria-hidden />}
-                    Gửi chủ duyệt
+                    {t("marketingDetail.submit")}
                   </Button>
                 }
                 menu={submitMenu}
@@ -394,21 +397,21 @@ function ContentWorkspace({
           )}
           {content.status === "PENDING_APPROVAL" && (
             <p className="flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-              <Clock className="size-4 shrink-0" aria-hidden /> Không cần làm gì thêm: bạn sẽ thấy trạng thái đổi khi chủ khách
-              sạn duyệt hoặc từ chối.
+              <Clock className="size-4 shrink-0" aria-hidden /> {t("marketingDetail.pendingHint")}
             </p>
           )}
         </section>
 
         <aside className="space-y-4">
+          <BlogPublishPanel content={content} />
           {hotelId && <SchedulePanel hotelId={hotelId} content={content} />}
           <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground shadow-2xs">
-            <p className="mb-1 font-semibold text-foreground">Quy trình</p>
+            <p className="mb-1 font-semibold text-foreground">{t("marketingDetail.process.title")}</p>
             <ol className="list-decimal space-y-0.5 pl-4">
-              <li>AI viết bản nháp, nhân viên chỉnh sửa và thêm ảnh</li>
-              <li>Gửi chủ khách sạn duyệt (chủ có thể từ chối kèm góp ý)</li>
-              <li>Bài đã duyệt được lên lịch đăng lên trang đã kết nối</li>
-              <li>Sau khi đăng, theo dõi hiệu quả ở mục Hiệu quả tiếp thị</li>
+              <li>{t("marketingDetail.process.step1")}</li>
+              <li>{t("marketingDetail.process.step2")}</li>
+              <li>{t("marketingDetail.process.step3")}</li>
+              <li>{t("marketingDetail.process.step4")}</li>
             </ol>
           </div>
         </aside>
@@ -418,9 +421,9 @@ function ContentWorkspace({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Xoá nội dung này?"
-        description="Bài viết và ảnh sẽ bị xoá hẳn, không khôi phục được."
-        confirmLabel="Xoá nội dung"
+        title={t("marketingDetail.confirmTitle")}
+        description={t("marketingDetail.confirmDescription")}
+        confirmLabel={t("marketingDetail.delete")}
         pending={remove.isPending}
         onConfirm={() => remove.mutate(content.id, { onSuccess: onDeleted, onSettled: () => setConfirmDelete(false) })}
       />

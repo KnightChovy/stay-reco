@@ -1,6 +1,8 @@
 "use client";
+import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -79,7 +81,7 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
-  // `GET /bookings/:id` accepts the booking UUID only; the mock list still links with sample codes.
+  // `GET /bookings/:id` takes the booking UUID only; anything else is a bad link, shown as not found.
   const isRealId = UUID_PATTERN.test(bookingId);
   const { data: booking, isLoading, error, refetch, isFetching } = useBooking(
     isRealId ? bookingId : undefined,
@@ -92,16 +94,17 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const acceptChange = useAcceptChange();
   const rejectChange = useRejectChange();
   const forwardRefund = useForwardRefund();
+  const { t } = useTranslation("staffOps");
 
   if (!isRealId) {
     return (
       <EmptyState
         icon={ShieldCheck}
-        title="Không tìm thấy đơn này"
-        description="Đường dẫn không phải một mã đơn hợp lệ. Hãy mở đơn từ danh sách đặt phòng."
+        title={t("bookingDetail.notFound")}
+        description={t("bookingDetail.invalidLink")}
         action={
           <Link href="/staff/bookings" className={cn(buttonVariants(), "h-10")}>
-            Danh sách đặt phòng
+            {t("bookingDetail.bookingList")}
           </Link>
         }
         className="mx-auto mt-10 max-w-xl"
@@ -109,18 +112,18 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
     );
   }
 
-  if (isLoading) return <LoadingState rows={4} label="Đang tải đặt phòng…" />;
+  if (isLoading) return <LoadingState rows={4} label={t("bookingDetail.loading")} />;
 
   if (error || !booking) {
     return (
       <ErrorState
-        title="Không tải được đặt phòng"
+        title={t("bookingDetail.loadFailed")}
         error={error}
-        fallback="Đơn không tồn tại, không thuộc khách sạn của bạn, hoặc bạn thiếu quyền BOOKING/REFUND."
+        fallback={t("bookingDetail.loadFailedHint")}
         onRetry={() => void refetch()}
         action={
           <Link href="/staff/bookings" className={cn(buttonVariants({ variant: "outline" }), "h-10")}>
-            Danh sách đặt phòng
+            {t("bookingDetail.bookingList")}
           </Link>
         }
         className="mx-auto mt-10 max-w-xl"
@@ -139,22 +142,22 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const code = encodeURIComponent(booking.code);
 
   const primary = pendingChange
-    ? { label: "Xử lý yêu cầu đổi thông tin", href: "#change-request", icon: UserCog }
+    ? { label: t("bookingDetail.handleChange"), href: "#change-request", icon: UserCog }
     : refundPending
-      ? { label: "Chuyển hoàn tiền", href: "#refund-request", icon: Send }
+      ? { label: t("bookingDetail.forwardRefund"), href: "#refund-request", icon: Send }
       : canCheckIn
-        ? { label: "Nhận phòng", href: `/staff/check-in?code=${code}`, icon: BedDouble }
+        ? { label: t("bookingActions.checkIn"), href: `/staff/check-in?code=${code}`, icon: BedDouble }
         : booking.status === "CHECKED_IN"
-          ? { label: "Trả phòng", href: `/staff/check-out?code=${code}`, icon: LogOut }
+          ? { label: t("bookingActions.checkOut"), href: `/staff/check-out?code=${code}`, icon: LogOut }
           : null;
 
   const menu: ActionMenuItem[] = [
-    { label: "Làm mới", description: "Tải lại đơn từ hệ thống", icon: RefreshCw, onSelect: () => void refetch(), disabled: isFetching },
-    { label: "In phiếu đăng ký", icon: PrintIcon, onSelect: () => window.print() },
+    { label: t("bookingDetail.refresh"), description: t("bookingDetail.refreshDescription"), icon: RefreshCw, onSelect: () => void refetch(), disabled: isFetching },
+    { label: t("bookingDetail.print"), icon: PrintIcon, onSelect: () => window.print() },
     ...(canNoShow
       ? [{
-          label: "Đánh dấu khách không đến",
-          description: "Khách sạn giữ tiền, các đêm còn lại được giải phóng. Không hoàn tác được.",
+          label: t("bookingDetail.markNoShow"),
+          description: t("bookingDetail.noShowDescription"),
           icon: Ban,
           destructive: true,
           onSelect: () => setNoShowOpen(true),
@@ -167,21 +170,21 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
       <Card className="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-2xs">
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <Link href="/staff/dashboard" className="transition-colors hover:text-primary">
-            Bàn làm việc
+            {t("marketingParts.workspace")}
           </Link>
           <span>›</span>
           <Link href="/staff/bookings" className="transition-colors hover:text-primary">
-            Danh sách đặt phòng
+            {t("bookingDetail.bookingList")}
           </Link>
           <span>›</span>
-          <span className="font-bold text-foreground">Đơn #{booking.code}</span>
+          <span className="font-bold text-foreground">{t("bookingDetail.crumb", { code: booking.code })}</span>
         </div>
 
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
-                Chi tiết đặt phòng{" "}
+                {t("bookingDetail.title")}{" "}
                 <span className="font-mono font-bold text-primary">#{booking.code}</span>
               </h1>
               <StatusPill booking={booking} />
@@ -192,7 +195,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
               </span>
               <span>•</span>
               <span className="inline-flex items-center gap-1">
-                <Clock className="size-3.5" /> Tạo lúc {created}
+                <Clock className="size-3.5" /> {t("bookingDetail.createdAt", { time: created })}
               </span>
             </p>
           </div>
@@ -219,23 +222,23 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 <User className="size-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-foreground">Thông tin khách lưu trú</h2>
-                <p className="text-xs text-muted-foreground">Liên hệ và yêu cầu đặc biệt của khách</p>
+                <h2 className="text-base font-bold text-foreground">{t("bookingDetail.guestTitle")}</h2>
+                <p className="text-xs text-muted-foreground">{t("bookingDetail.guestSubtitle")}</p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-muted/50 p-4 md:grid-cols-3">
-              <Field label="Họ và tên khách" value={booking.guestName} />
+              <Field label={t("bookingDetail.guestName")} value={booking.guestName} />
               <Field
-                label="Người đặt"
+                label={t("bookingDetail.bookedBy")}
                 value={
                   booking.bookedBy.name === booking.guestName
-                    ? "Chính khách lưu trú"
+                    ? t("bookingDetail.bookedBySelf")
                     : `${booking.bookedBy.name}${booking.bookedBy.phone ? ` · ${booking.bookedBy.phone}` : ""}`
                 }
               />
               <Field
-                label="Số điện thoại"
+                label={t("bookingDetail.phone")}
                 value={
                   <span className="inline-flex items-center gap-1 font-mono">
                     <Phone className="size-3.5 text-muted-foreground" /> {booking.contactPhone}
@@ -243,30 +246,30 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 }
               />
               <Field
-                label="Giờ đến dự kiến"
+                label={t("bookingDetail.arrivalTime")}
                 value={
                   booking.arrivalTime ? (
                     <span className="font-mono">{booking.arrivalTime}</span>
                   ) : (
-                    "Chưa cung cấp"
+                    t("bookingDetail.notProvided")
                   )
                 }
               />
             </div>
 
             <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/50 p-4 text-xs md:grid-cols-4">
-              <Field label="Số phòng đặt" value={`${booking.rooms} phòng`} />
-              <Field label="Số khách" value={`${booking.guests} khách`} />
-              <Field label="Số đêm" value={`${booking.nights} đêm`} />
-              <Field label="Hạng phòng" value={booking.roomType.name} />
+              <Field label={t("bookingDetail.roomsBooked")} value={t("bookingDetail.roomsCount", { count: booking.rooms })} />
+              <Field label={t("bookingDetail.guests")} value={t("bookingDetail.guestsCount", { count: booking.guests })} />
+              <Field label={t("bookingDetail.nights")} value={t("bookingDetail.nightsCount", { count: booking.nights })} />
+              <Field label={t("bookingDetail.roomType")} value={bookingRoomsLabel(booking.items)} />
             </div>
 
             <div className="space-y-1 rounded-xl border border-orange-200/70 bg-orange-50/80 p-4">
               <div className="flex items-center gap-2 text-xs font-bold text-primary">
-                <Sparkles className="size-3.5" /> Yêu cầu đặc biệt
+                <Sparkles className="size-3.5" /> {t("bookingDetail.specialRequests")}
               </div>
               <p className="pl-6 text-xs italic leading-relaxed text-foreground">
-                {booking.specialRequests || "Khách không ghi yêu cầu đặc biệt."}
+                {booking.specialRequests || t("bookingDetail.noSpecialRequests")}
               </p>
             </div>
           </Card>
@@ -277,8 +280,8 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 <BedDouble className="size-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-foreground">Thông tin kỳ nghỉ</h2>
-                <p className="text-xs text-muted-foreground">Thời gian lưu trú và hạng phòng đã đặt</p>
+                <h2 className="text-base font-bold text-foreground">{t("bookingDetail.stayTitle")}</h2>
+                <p className="text-xs text-muted-foreground">{t("bookingDetail.staySubtitle")}</p>
               </div>
             </div>
 
@@ -298,7 +301,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   </div>
                 )}
                 <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/60 via-transparent to-transparent p-3 text-white">
-                  <span className="text-xs font-bold uppercase">{booking.roomType.name}</span>
+                  <span className="text-xs font-bold uppercase">{bookingRoomsLabel(booking.items)}</span>
                   <span className="text-xs font-semibold">{booking.hotel.name}</span>
                 </div>
               </div>
@@ -307,7 +310,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/50 p-3.5 text-xs">
                   <div className="space-y-0.5 border-r border-border pr-2">
                     <span className="block text-xs font-bold uppercase text-muted-foreground">
-                      Nhận phòng
+                      {t("bookingActions.checkIn")}
                     </span>
                     <span className="block text-sm font-bold text-primary">
                       {formatCalendarDate(booking.checkIn)}
@@ -318,7 +321,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   </div>
                   <div className="space-y-0.5 pl-2">
                     <span className="block text-xs font-bold uppercase text-muted-foreground">
-                      Trả phòng
+                      {t("bookingActions.checkOut")}
                     </span>
                     <span className="block text-sm font-bold text-primary">
                       {formatCalendarDate(booking.checkOut)}
@@ -331,15 +334,15 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="rounded-lg border border-border bg-muted p-2">
-                    <span className="block text-xs font-semibold text-muted-foreground">Thời gian</span>
-                    <span className="block font-bold text-foreground">{booking.nights} đêm</span>
+                    <span className="block text-xs font-semibold text-muted-foreground">{t("bookingDetail.duration")}</span>
+                    <span className="block font-bold text-foreground">{t("bookingDetail.nightsCount", { count: booking.nights })}</span>
                   </div>
                   <div className="rounded-lg border border-border bg-muted p-2">
-                    <span className="block text-xs font-semibold text-muted-foreground">Số khách</span>
+                    <span className="block text-xs font-semibold text-muted-foreground">{t("bookingDetail.guests")}</span>
                     <span className="block font-bold text-foreground">{booking.guests}</span>
                   </div>
                   <div className="rounded-lg border border-border bg-muted p-2">
-                    <span className="block text-xs font-semibold text-muted-foreground">Số phòng</span>
+                    <span className="block text-xs font-semibold text-muted-foreground">{t("bookingDetail.rooms")}</span>
                     <span className="block font-bold text-foreground">{booking.rooms}</span>
                   </div>
                 </div>
@@ -353,14 +356,14 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 <CreditCard className="size-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-foreground">Hoá đơn &amp; thanh toán</h2>
-                <p className="text-xs text-muted-foreground">Giá đã chốt lúc đặt; dịch vụ phát sinh thu tại quầy</p>
+                <h2 className="text-base font-bold text-foreground">{t("bookingDetail.invoiceTitle")}</h2>
+                <p className="text-xs text-muted-foreground">{t("bookingDetail.invoiceSubtitle")}</p>
               </div>
             </div>
 
             {booking.holdExpiresAt && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
-                Đang giữ phòng chờ thanh toán đến {formatDateTime(booking.holdExpiresAt)}
+                {t("bookingDetail.holdUntil", { time: formatDateTime(booking.holdExpiresAt) })}
               </p>
             )}
             <BookingInvoice booking={booking} />
@@ -372,8 +375,8 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 <ConciergeBell className="size-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-foreground">Dịch vụ thêm</h2>
-                <p className="text-xs text-muted-foreground">Đặt kèm khi đặt phòng, hoặc phát sinh trong kỳ lưu trú</p>
+                <h2 className="text-base font-bold text-foreground">{t("bookingDetail.addOnsTitle")}</h2>
+                <p className="text-xs text-muted-foreground">{t("bookingDetail.addOnsSubtitle")}</p>
               </div>
             </div>
             <FrontDeskAddOns booking={booking} />
@@ -384,30 +387,30 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
           {pendingChange && (
             <Card id="change-request" className="scroll-mt-24 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-none">
               <h2 className="flex items-center gap-2 text-sm font-bold text-amber-900">
-                <UserCog className="size-4" /> Yêu cầu đổi thông tin khách
+                <UserCog className="size-4" /> {t("bookingDetail.changeTitle")}
               </h2>
               <div className="space-y-2 rounded-lg bg-card p-3 text-xs">
                 {booking.changeRequest?.changes.guestName && (
-                  <p><span className="text-muted-foreground">Họ tên:</span> <strong>{booking.changeRequest.changes.guestName}</strong></p>
+                  <p><span className="text-muted-foreground">{t("bookingDetail.changeName")}</span> <strong>{booking.changeRequest.changes.guestName}</strong></p>
                 )}
                 {booking.changeRequest?.changes.contactPhone && (
-                  <p><span className="text-muted-foreground">SĐT:</span> <strong>{booking.changeRequest.changes.contactPhone}</strong></p>
+                  <p><span className="text-muted-foreground">{t("bookingDetail.changePhone")}</span> <strong>{booking.changeRequest.changes.contactPhone}</strong></p>
                 )}
                 {booking.changeRequest?.changes.arrivalTime !== undefined && (
-                  <p><span className="text-muted-foreground">Giờ đến:</span> <strong>{booking.changeRequest.changes.arrivalTime ?? "Xoá"}</strong></p>
+                  <p><span className="text-muted-foreground">{t("bookingDetail.changeArrival")}</span> <strong>{booking.changeRequest.changes.arrivalTime ?? t("bookingDetail.cleared")}</strong></p>
                 )}
                 {booking.changeRequest?.changes.specialRequests !== undefined && (
-                  <p><span className="text-muted-foreground">Yêu cầu:</span> <strong>{booking.changeRequest.changes.specialRequests ?? "Xoá"}</strong></p>
+                  <p><span className="text-muted-foreground">{t("bookingDetail.changeRequests")}</span> <strong>{booking.changeRequest.changes.specialRequests ?? t("bookingDetail.cleared")}</strong></p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Gửi lúc {formatDateTime(booking.changeRequest?.requestedAt)}
+                  {t("bookingDetail.sentAt", { time: formatDateTime(booking.changeRequest?.requestedAt) })}
                 </p>
               </div>
 
               {(acceptChange.error || rejectChange.error) && (
                 <Alert variant="destructive" className="bg-red-50 p-3">
                   <AlertDescription className="text-xs">
-                    {getApiErrorMessage(acceptChange.error ?? rejectChange.error, "Không xử lý được yêu cầu.")}
+                    {getApiErrorMessage(acceptChange.error ?? rejectChange.error, t("bookingDetail.changeFailed"))}
                   </AlertDescription>
                 </Alert>
               )}
@@ -418,7 +421,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   disabled={acceptChange.isPending || rejectChange.isPending}
                   className="h-10 flex-1 gap-1.5 text-sm font-semibold"
                 >
-                  <ThumbsUp className="size-3.5" /> Chấp nhận
+                  <ThumbsUp className="size-3.5" /> {t("bookingDetail.accept")}
                 </Button>
                 <Button
                   variant="outline"
@@ -429,14 +432,14 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   disabled={!changeReason.trim() || acceptChange.isPending || rejectChange.isPending}
                   className="h-10 flex-1 gap-1.5 text-sm font-semibold text-destructive"
                 >
-                  <ThumbsDown className="size-3.5" /> Từ chối
+                  <ThumbsDown className="size-3.5" /> {t("bookingDetail.reject")}
                 </Button>
               </div>
               <Input
                 value={changeReason}
                 onChange={(event) => setChangeReason(event.target.value)}
-                aria-label="Lý do từ chối"
-                placeholder="Lý do từ chối (bắt buộc khi từ chối)…"
+                aria-label={t("bookingDetail.rejectReason")}
+                placeholder={t("bookingDetail.rejectReasonPlaceholder")}
                 className="h-10 bg-card text-sm"
               />
             </Card>
@@ -445,28 +448,28 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
           {refundPending && (
             <Card id="refund-request" className="scroll-mt-24 space-y-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-5 shadow-none">
               <h2 className="flex items-center gap-2 text-sm font-bold text-sky-900">
-                <Send className="size-4" /> Yêu cầu hoàn tiền
+                <Send className="size-4" /> {t("bookingDetail.refundTitle")}
               </h2>
               <p className="text-xs text-sky-900">
-                Khách yêu cầu hoàn <strong>{formatMoney(booking.refund?.amount ?? 0)}</strong>. Chuyển yêu cầu này
-                tới chủ khách sạn để quyết định; ghi chú là bắt buộc.
+                {t("bookingDetail.refundAsks")} <strong>{formatMoney(booking.refund?.amount ?? 0)}</strong>.{" "}
+                {t("bookingDetail.refundForward")}
               </p>
               {forwardRefund.error && (
                 <p className="text-xs text-destructive">
-                  {getApiErrorMessage(forwardRefund.error, "Không chuyển được yêu cầu.")}
+                  {getApiErrorMessage(forwardRefund.error, t("bookingDetail.forwardFailed"))}
                 </p>
               )}
               {forwardRefund.isSuccess ? (
                 <p className="rounded-lg bg-card p-3 text-xs font-semibold text-emerald-700">
-                  Đã chuyển yêu cầu cho chủ khách sạn. Chủ khách sạn sẽ duyệt hoặc từ chối.
+                  {t("bookingDetail.forwarded")}
                 </p>
               ) : (
                 <>
                   <Input
                     value={refundNote}
                     onChange={(event) => setRefundNote(event.target.value)}
-                    aria-label="Ghi chú cho chủ khách sạn (bắt buộc)"
-                    placeholder="Ghi chú đã kiểm tra, gửi chủ khách sạn (bắt buộc)…"
+                    aria-label={t("bookingDetail.refundNoteLabel")}
+                    placeholder={t("bookingDetail.refundNotePlaceholder")}
                     className="h-10 bg-card text-sm"
                   />
                   <Button
@@ -477,7 +480,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                     disabled={!refundNote.trim() || forwardRefund.isPending}
                     className="h-10 w-full gap-1.5 text-sm font-semibold"
                   >
-                    <Send className="size-3.5" /> Chuyển cho chủ khách sạn
+                    <Send className="size-3.5" /> {t("bookingDetail.forwardToOwner")}
                   </Button>
                 </>
               )}
@@ -486,24 +489,24 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
 
           <Card className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-2xs">
             <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <ShieldCheck className="size-4 text-primary" /> Chính sách huỷ
+              <ShieldCheck className="size-4 text-primary" /> {t("bookingDetail.cancelPolicy")}
             </h2>
             <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Miễn phí huỷ trước</span>
+                <span className="text-muted-foreground">{t("bookingDetail.freeUntil")}</span>
                 <span className="text-right font-semibold text-foreground">
                   {booking.cancellation.freeUntil
                     ? formatDateTime(booking.cancellation.freeUntil)
-                    : "Không có thời gian miễn phí"}
+                    : t("bookingDetail.noFreePeriod")}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Phí huỷ sau hạn</span>
+                <span className="text-muted-foreground">{t("bookingDetail.lateFee")}</span>
                 <span className="font-semibold text-foreground">{booking.cancellation.feePercent}%</span>
               </div>
               {booking.refund && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Yêu cầu hoàn tiền</span>
+                  <span className="text-muted-foreground">{t("bookingDetail.refundTitle")}</span>
                   <span className="font-semibold text-foreground">
                     {paymentStatusLabels[booking.refund.status].label} ·{" "}
                     {formatMoney(booking.refund.amount)}
@@ -512,13 +515,13 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
               )}
               {booking.cancelledAt && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Đã huỷ lúc</span>
+                  <span className="text-muted-foreground">{t("bookingDetail.cancelledAt")}</span>
                   <span className="font-semibold text-foreground">{formatDateTime(booking.cancelledAt)}</span>
                 </div>
               )}
               {booking.cancelReason && (
                 <p className="rounded-lg bg-muted/50 p-2.5 text-xs text-muted-foreground">
-                  Lý do: {booking.cancelReason}
+                  {t("inbox.reason", { reason: booking.cancelReason })}
                 </p>
               )}
             </div>
@@ -526,21 +529,21 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
 
           <Card className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-2xs">
             <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <History className="size-4 text-primary" /> Lịch sử đơn
+              <History className="size-4 text-primary" /> {t("bookingDetail.history")}
             </h2>
             <BookingTimeline timeline={booking.timeline} />
           </Card>
 
           <Card className="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-2xs">
             <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <CalendarClock className="size-4 text-primary" /> Thông tin khác
+              <CalendarClock className="size-4 text-primary" /> {t("bookingDetail.other")}
             </h2>
             <div className="space-y-2 text-xs">
               <div className="flex items-center gap-2 text-muted-foreground">
-                <Mail className="size-3.5" /> Khách nhận e-voucher qua email đã đăng ký.
+                <Mail className="size-3.5" /> {t("bookingDetail.voucherEmail")}
               </div>
               <div className="flex items-center gap-2 text-muted-foreground">
-                <Users className="size-3.5" /> Đơn đặt cho {booking.guests} khách.
+                <Users className="size-3.5" /> {t("bookingDetail.bookedFor", { count: booking.guests })}
               </div>
             </div>
           </Card>
@@ -550,26 +553,25 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
       <AlertDialog open={noShowOpen} onOpenChange={setNoShowOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Đánh dấu khách không đến?</AlertDialogTitle>
+            <AlertDialogTitle>{t("bookingDetail.noShowTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Đơn {booking.code} của {booking.guestName} sẽ chuyển sang &quot;Khách không đến&quot;. Khách sạn giữ
-              tiền và các đêm còn lại được giải phóng. Không hoàn tác được.
+              {t("bookingDetail.noShowConfirm", { code: booking.code, name: booking.guestName })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {noShow.error && (
             <p role="alert" className="text-sm text-destructive">
-              {getApiErrorMessage(noShow.error, "Không thể đánh dấu khách không đến.")}
+              {getApiErrorMessage(noShow.error, t("bookingDetail.noShowFailed"))}
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10">Giữ nguyên</AlertDialogCancel>
+            <AlertDialogCancel className="h-10">{t("bookingDetail.keepAsIs")}</AlertDialogCancel>
             <Button
               variant="destructive"
               className="h-10 gap-2"
               disabled={noShow.isPending}
               onClick={() => noShow.mutate(booking.id, { onSuccess: () => setNoShowOpen(false) })}
             >
-              {noShow.isPending && <Loader2 className="size-4 animate-spin" />} Xác nhận không đến
+              {noShow.isPending && <Loader2 className="size-4 animate-spin" />} {t("bookingDetail.confirmNoShow")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

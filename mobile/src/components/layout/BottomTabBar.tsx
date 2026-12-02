@@ -30,7 +30,7 @@ const parentTab: Record<string, string> = { search: 'index', confirmation: 'trip
 
 type Props = BottomTabBarProps & { items?: TabItem[]; parents?: Record<string, string> };
 
-export function BottomTabBar({ state, navigation, insets, items = tabs, parents = parentTab }: Props) {
+export function BottomTabBar({ state, navigateToTab, insets, items = tabs, parents = parentTab }: Props) {
   const current = state.routes[state.index].name;
   const active = parents[current] ?? current;
 
@@ -65,7 +65,11 @@ export function BottomTabBar({ state, navigation, insets, items = tabs, parents 
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge} mục mới` : tab.label}
-              onPress={() => navigation.navigate(tab.name)}
+              onPress={() => {
+                // SDK 58: tab bar tự vẽ chuyển tab bằng key của route, không còn `navigation`.
+                const route = state.routes.find((r) => r.name === tab.name);
+                if (route) navigateToTab(route.key);
+              }}
               className={`flex-1 items-center gap-0.5 rounded-full py-1.5 ${focused ? 'bg-surface-container-low' : ''}`}
               // Nền tab đổi màu mượt khi chuyển tab (CSS transition của Reanimated 4).
               style={{ transitionProperty: 'backgroundColor', transitionDuration: 250 }}

@@ -153,3 +153,4 @@ None.
 | 2026-10-31 | BE | Late check-out fee: decisions L1–L8, hotel policy endpoints, check-out quote, fee at check-out |
 | 2026-10-31 | BE | Notifications filtered by type |
 | 2026-11-09 | BE | Backend scope done and merged; Definition of Done ticked except the API pages becoming `Integrated` (waits for FE) |
+| 2026-11-30 | Khiêm | Push notifications (O12 extended): every in-app notification is also pushed through Expo to the phones the account is signed in on. `PUT`/`DELETE /me/push-token`; the token is kept on the session (`auth_session.push_token`, migration `20261130120000_auth_session_push_token`), so signing out stops the pushes, and a phone belongs to the session that registered it last; tokens Expo reports as gone are cleared. Sent in the background after the notification is written. Optional `EXPO_ACCESS_TOKEN`. 4 e2e |

@@ -26,6 +26,41 @@ interface Candidate {
   amount: Prisma.Decimal;
 }
 
+/** The campaign a stay gets by itself and what it takes off, for the search results. */
+export interface AutomaticDiscount {
+  promotionId: string;
+  name: string;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: number;
+  amount: number;
+}
+
+/**
+ * The campaigns of `campaigns` that apply to a stay of `subtotal` by themselves today, with what each takes off.
+ * `campaigns` are already switched on, not code-only, and the hotel's own or the platform's.
+ */
+function automaticOf(
+  campaigns: Prisma.PromotionGetPayload<object>[],
+  subtotal: Prisma.Decimal,
+  today: string,
+): Candidate[] {
+  return campaigns
+    .filter(
+      (p) =>
+        campaignUsable(p, today) && meetsMinimum(subtotal, p.minBookingAmount),
+    )
+    .map((p) => ({
+      kind: 'PROMOTION' as const,
+      promotionId: p.promotionId,
+      voucherId: null,
+      name: p.name,
+      code: null,
+      // A platform campaign is capped at the lowest commission rate (money-rules §2.1).
+      amount: campaignDiscount(subtotal, p, p.hotelId === null),
+    }))
+    .filter((c) => c.amount.greaterThan(0));
+}
+
 const voucherNotFound = () =>
   new NotFoundException({
     code: ErrorCode.VOUCHER_NOT_FOUND,
@@ -97,22 +132,45 @@ export class DiscountService {
         OR: [{ hotelId }, { hotelId: null }],
       },
     });
-    return campaigns
-      .filter(
-        (p) =>
-          campaignUsable(p, today) &&
-          meetsMinimum(subtotal, p.minBookingAmount),
-      )
-      .map((p) => ({
-        kind: 'PROMOTION' as const,
-        promotionId: p.promotionId,
-        voucherId: null,
-        name: p.name,
-        code: null,
-        // A platform campaign is capped at the lowest commission rate (money-rules §2.1).
-        amount: campaignDiscount(subtotal, p, p.hotelId === null),
-      }))
-      .filter((c) => c.amount.greaterThan(0));
+    return automaticOf(campaigns, subtotal, today);
+  }
+
+  /**
+   * The campaign each stay gets by itself, for many hotels at once (the search results): one query for all of them,
+   * and the same rule as `forStay` without a code, so the price a card shows is the price the booking will take.
+   * Hotels where nothing applies are left out of the map.
+   */
+  async automaticForHotels(
+    subtotals: Map<string, Prisma.Decimal>,
+    today = todayInVietnam(),
+  ): Promise<Map<string, AutomaticDiscount>> {
+    const out = new Map<string, AutomaticDiscount>();
+    if (!subtotals.size) return out;
+    const campaigns = await this.prisma.promotion.findMany({
+      where: {
+        isActive: true,
+        requiresCode: false,
+        OR: [{ hotelId: { in: [...subtotals.keys()] } }, { hotelId: null }],
+      },
+    });
+    for (const [hotelId, subtotal] of subtotals) {
+      const own = campaigns.filter(
+        (p) => p.hotelId === hotelId || p.hotelId === null,
+      );
+      const best = bestDiscount(automaticOf(own, subtotal, today), null);
+      const campaign =
+        best && own.find((p) => p.promotionId === best.promotionId);
+      if (best && campaign) {
+        out.set(hotelId, {
+          promotionId: campaign.promotionId,
+          name: campaign.name,
+          discountType: campaign.discountType,
+          discountValue: toNumber(campaign.discountValue),
+          amount: toNumber(best.amount),
+        });
+      }
+    }
+    return out;
   }
 
   /** The code the customer typed, checked against every reason it might not apply. */

@@ -2,15 +2,16 @@ import { Text as RNText, type TextProps } from 'react-native';
 import { colors } from '@/constants/theme';
 
 const variants = {
-  hero: 'text-[28px] leading-9 font-be-bold',
-  h1: 'text-2xl font-be-bold',
-  h2: 'text-xl font-be-bold',
-  h3: 'text-[17px] leading-6 font-be-semibold',
-  body: 'text-[15px] leading-[22px] font-be-regular',
-  label: 'text-sm font-be-medium',
-  small: 'text-[13px] leading-[18px] font-be-regular',
-  caption: 'text-xs font-be-regular',
-  price: 'text-xl font-be-bold tabular-nums',
+  // px, not rem: metro.config.js shrinks rem, these sizes are already the smaller scale.
+  hero: 'text-[24px] leading-[32px] font-be-bold',
+  h1: 'text-[21px] leading-[28px] font-be-bold',
+  h2: 'text-[18px] leading-[24px] font-be-bold',
+  h3: 'text-[15px] leading-[22px] font-be-semibold',
+  body: 'text-[14px] leading-[20px] font-be-regular',
+  label: 'text-[13px] leading-[18px] font-be-medium',
+  small: 'text-[12px] leading-[17px] font-be-regular',
+  caption: 'text-[11px] leading-[15px] font-be-regular',
+  price: 'text-[18px] leading-[24px] font-be-bold tabular-nums',
 };
 const weights = { regular: 'font-be-regular', medium: 'font-be-medium', semibold: 'font-be-semibold', bold: 'font-be-bold' };
 

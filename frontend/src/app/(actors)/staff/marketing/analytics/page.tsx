@@ -2,9 +2,10 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
-import { Eye, Heart, Info, LineChart, Loader2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
+import { Heart, LineChart, Send, Loader2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
 import type { ContentMetric, ContentSchedule } from "@stayreco/shared";
 import Pagination from "@/components/common/pagination/Pagination";
 import { EmptyState } from "@/components/common/StateViews";
@@ -21,11 +22,13 @@ import { MarketingErrorPanel, MarketingHeader, PlatformPill } from "@/features/s
 
 const PAGE_SIZE = 10;
 
+// Views are left out: Facebook updates them hours late, so a fresh post shows 0 beside real likes and shares.
+// The API still returns them (`views`).
+// Each figure keeps one soft tint, on its icon and its tile only; the numbers stay in the text colour.
 const FIGURES = [
-  { key: "views", label: "Lượt xem", icon: Eye },
-  { key: "likes", label: "Lượt thích", icon: Heart },
-  { key: "shares", label: "Chia sẻ", icon: Share2 },
-  { key: "comments", label: "Bình luận", icon: MessageCircle },
+  { key: "likes", label: "marketingAnalytics.figures.likes", icon: Heart, chip: "bg-rose-100 text-rose-600", tile: "bg-rose-50/70" },
+  { key: "shares", label: "marketingAnalytics.figures.shares", icon: Share2, chip: "bg-sky-100 text-sky-600", tile: "bg-sky-50/70" },
+  { key: "comments", label: "marketingAnalytics.figures.comments", icon: MessageCircle, chip: "bg-violet-100 text-violet-600", tile: "bg-violet-50/70" },
 ] as const;
 
 type FigureKey = (typeof FIGURES)[number]["key"];
@@ -52,6 +55,7 @@ function PostRow({
   loading: boolean;
   highlighted: boolean;
 }) {
+  const { t } = useTranslation("staff");
   const refresh = useRefreshMetrics();
   const ref = useRef<HTMLLIElement>(null);
   const [latest, previous] = readings ?? [];
@@ -64,21 +68,22 @@ function PostRow({
     <li
       ref={ref}
       className={cn(
-        "space-y-3 rounded-xl border bg-card p-4 shadow-2xs",
-        highlighted ? "border-primary ring-2 ring-primary/20" : "border-border",
+        // A firm border, a coloured left edge and a real shadow, so two posts read as two cards.
+        "space-y-3 rounded-xl border border-l-4 border-l-primary bg-card p-5 shadow-sm",
+        highlighted ? "border-primary ring-2 ring-primary/20" : "border-slate-300",
       )}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <PlatformPill platform={schedule.platform} />
-            <span className="text-xs text-muted-foreground">Đăng {formatDateTime(schedule.publishedAt)}</span>
+            <span className="text-xs text-muted-foreground">{t("marketingAnalytics.publishedAt", { time: formatDateTime(schedule.publishedAt) })}</span>
           </div>
           <Link
             href={`/staff/marketing/content/${schedule.contentId}`}
-            className="block text-sm font-semibold text-foreground hover:text-primary"
+            className="block text-base font-bold text-foreground hover:text-primary"
           >
-            {schedule.title || "(Chưa có tiêu đề)"}
+            {schedule.title || t("marketingAnalytics.untitled")}
           </Link>
         </div>
         <Button
@@ -87,7 +92,7 @@ function PostRow({
           disabled={refresh.isPending}
           onClick={() => refresh.mutate(schedule.id)}
         >
-          {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} Cập nhật số liệu
+          {refresh.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />} {t("marketingAnalytics.refresh")}
         </Button>
       </div>
 
@@ -95,11 +100,14 @@ function PostRow({
         <Skeleton className="h-14 rounded-lg" />
       ) : latest ? (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {FIGURES.map(({ key, label, icon: Icon }) => (
-              <div key={key} className="rounded-lg bg-muted/50 px-3 py-2">
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Icon className="size-3" /> {label}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {FIGURES.map(({ key, label, icon: Icon, chip, tile }) => (
+              <div key={key} className={cn("rounded-lg px-3 py-2", tile)}>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className={cn("grid size-5 place-items-center rounded-full", chip)}>
+                    <Icon className="size-3" aria-hidden />
+                  </span>
+                  {t(label)}
                 </span>
                 <span className="flex items-baseline gap-1.5">
                   <span className="text-base font-bold text-foreground">{formatCount(latest[key])}</span>
@@ -109,13 +117,13 @@ function PostRow({
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Cập nhật lúc {formatDateTime(latest.recordedAt)} · {readings!.length} lần đo
-            {previous && ` · so với lần đo ${formatDateTime(previous.recordedAt)}`}
+            {t("marketingAnalytics.recorded", { time: formatDateTime(latest.recordedAt), count: readings!.length })}
+            {previous && ` · ${t("marketingAnalytics.comparedTo", { time: formatDateTime(previous.recordedAt) })}`}
           </p>
         </>
       ) : (
         <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          Chưa có số liệu. Bấm “Cập nhật số liệu” để lấy số mới nhất từ {schedule.platform === "INSTAGRAM" ? "Instagram" : "Facebook"}.
+          {t("marketingAnalytics.noData")}
         </p>
       )}
       {refresh.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(refresh.error)}</p>}
@@ -124,6 +132,7 @@ function PostRow({
 }
 
 function AnalyticsContent() {
+  const { t } = useTranslation("staff");
   const highlight = useSearchParams().get("schedule");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
@@ -160,38 +169,38 @@ function AnalyticsContent() {
   return (
     <div className="space-y-5">
       <MarketingHeader
-        title="Hiệu quả tiếp thị"
+        title={t("marketingAnalytics.title")}
         icon={<LineChart className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Hiệu quả" }]}
-        description="Số liệu của các bài đã đăng. Mỗi lần bấm cập nhật lưu thêm một lần đo, nên có thể so bài tăng tương tác theo thời gian."
+        crumbs={[{ label: t("marketingAnalytics.crumb") }]}
+        description={t("marketingAnalytics.description")}
       />
 
       {forbidden ? (
         <MarketingErrorPanel error={schedulesQuery.error} />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-              <span className="text-xs font-semibold uppercase text-muted-foreground">Bài đã đăng</span>
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                <span className="grid size-7 place-items-center rounded-full bg-primary/10 text-primary">
+                  <Send className="size-3.5" aria-hidden />
+                </span>
+                {t("marketingAnalytics.published")}
+              </span>
               <span className="mt-1 block text-2xl font-bold text-foreground">{meta?.total ?? "…"}</span>
-              <span className="text-xs text-muted-foreground">{measured} bài trang này có số liệu</span>
+              <span className="text-xs text-muted-foreground">{t("marketingAnalytics.measured", { count: measured })}</span>
             </div>
-            {FIGURES.map(({ key, label, icon: Icon }) => (
+            {FIGURES.map(({ key, label, icon: Icon, chip }) => (
               <div key={key} className="rounded-xl border border-border bg-card p-4 shadow-2xs">
-                <span className="flex items-center gap-1 text-xs font-semibold uppercase text-muted-foreground">
-                  <Icon className="size-3.5 text-primary" /> {label}
+                <span className="flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <span className={cn("grid size-7 place-items-center rounded-full", chip)}>
+                    <Icon className="size-3.5" aria-hidden />
+                  </span>
+                  {t(label)}
                 </span>
                 <span className="mt-1 block text-2xl font-bold text-foreground">{formatCount(totals[key])}</span>
               </div>
             ))}
-          </div>
-
-          <div role="note" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-            <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <p>
-              <strong>Đọc số liệu cho đúng:</strong> số bình luận thường là 0 vì Meta không còn cấp quyền đọc bình luận cho
-              trang kết nối mới. Một số liệu bị nền tảng từ chối cũng được ghi là 0, nên 0 chưa chắc là không có ai tương tác.
-            </p>
           </div>
 
           {hotelLoading || schedulesQuery.isLoading ? (
@@ -205,19 +214,19 @@ function AnalyticsContent() {
           ) : schedules.length === 0 ? (
             <EmptyState
               icon={LineChart}
-              title="Chưa có bài nào được đăng"
+              title={t("marketingAnalytics.empty")}
               description={
                 <>
-                  Bài được lên lịch ở{" "}
+                  {t("marketingAnalytics.emptyBefore")}{" "}
                   <Link href="/staff/marketing/calendar" className="font-semibold text-primary underline">
-                    Lịch đăng
+                    {t("marketingAnalytics.emptyLink")}
                   </Link>{" "}
-                  sẽ xuất hiện tại đây sau khi đăng thành công.
+                  {t("marketingAnalytics.emptyAfter")}
                 </>
               }
             />
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-5">
               {schedules.map((schedule, index) => (
                 <PostRow
                   key={schedule.id}

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useQueries } from "@tanstack/react-query";
 import { Clock, ImageIcon, Lightbulb, Loader2, PenLine, RefreshCw, Search, Sparkles } from "lucide-react";
 import type { ContentStatus, MarketingContent } from "@stayreco/shared";
@@ -31,16 +32,17 @@ import { GenerateContentDialog } from "@/features/staff/marketing/GenerateConten
 const PAGE_SIZE = 9;
 
 const TABS: Array<{ id: string; label: string; status?: ContentStatus[] }> = [
-  { id: "all", label: "Tất cả" },
-  { id: "draft", label: "Bản nháp", status: ["DRAFT"] },
-  { id: "pending", label: "Chờ duyệt", status: ["PENDING_APPROVAL"] },
-  { id: "approved", label: "Đã duyệt", status: ["APPROVED", "SCHEDULED"] },
-  { id: "published", label: "Đã đăng", status: ["PUBLISHED"] },
-  { id: "rejected", label: "Bị từ chối", status: ["REJECTED"] },
+  { id: "all", label: "marketingContent.tabs.all" },
+  { id: "draft", label: "marketingContent.tabs.draft", status: ["DRAFT"] },
+  { id: "pending", label: "marketingContent.tabs.pending", status: ["PENDING_APPROVAL"] },
+  { id: "approved", label: "marketingContent.tabs.approved", status: ["APPROVED", "SCHEDULED"] },
+  { id: "published", label: "marketingContent.tabs.published", status: ["PUBLISHED"] },
+  { id: "rejected", label: "marketingContent.tabs.rejected", status: ["REJECTED"] },
 ];
 
 /** The one thing to do with a piece, by status. */
 function CardAction({ content }: { content: MarketingContent }) {
+  const { t } = useTranslation("staff");
   const href = `/staff/marketing/content/${content.id}`;
   const cls = "h-10 w-full justify-center whitespace-nowrap";
   switch (content.status) {
@@ -48,34 +50,35 @@ function CardAction({ content }: { content: MarketingContent }) {
     case "REJECTED":
       return (
         <Link href={href} className={cn(buttonVariants(), cls)}>
-          <PenLine className="size-4" aria-hidden /> Sửa
+          <PenLine className="size-4" aria-hidden /> {t("marketingContent.edit")}
         </Link>
       );
     case "APPROVED":
       return (
         <Link href={href} className={cn(buttonVariants(), cls)}>
-          Lên lịch
+          {t("marketingContent.schedule")}
         </Link>
       );
     case "PENDING_APPROVAL":
       return (
         <p className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-muted px-3 text-xs font-medium text-muted-foreground">
-          <Clock className="size-3.5" aria-hidden /> Đang chờ chủ khách sạn duyệt
+          <Clock className="size-3.5" aria-hidden /> {t("marketingContent.waiting")}
         </p>
       );
     default:
       return (
         <Link href={href} className={cn(buttonVariants({ variant: "outline" }), cls)}>
-          Xem
+          {t("marketingContent.view")}
         </Link>
       );
   }
 }
 
 function ContentCard({ content }: { content: MarketingContent }) {
+  const { t } = useTranslation("staff");
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition hover:border-primary/40 hover:shadow-sm">
-      <Link href={`/staff/marketing/content/${content.id}`} className="flex flex-1 flex-col" aria-label={content.title || "Mở nội dung"}>
+      <Link href={`/staff/marketing/content/${content.id}`} className="flex flex-1 flex-col" aria-label={content.title || t("marketingContent.open")}>
         <div className="relative h-36 bg-muted">
           {content.mediaUrl ? (
             // Uploaded pictures live on the storage provider; the URL is the one Meta will fetch.
@@ -93,14 +96,14 @@ function ContentCard({ content }: { content: MarketingContent }) {
         <div className="flex flex-1 flex-col gap-2 p-4">
           <span className="text-xs font-semibold uppercase text-primary">{contentTypeLabels[content.contentType]}</span>
           <h3 className="line-clamp-2 text-sm font-bold text-foreground group-hover:text-primary">
-            {content.title || "(Chưa có tiêu đề)"}
+            {content.title || t("marketingContent.untitled")}
           </h3>
           <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{content.body}</p>
           {content.status === "REJECTED" && content.rejectedReason && (
-            <p className="line-clamp-2 text-xs font-medium text-destructive">Góp ý: {content.rejectedReason}</p>
+            <p className="line-clamp-2 text-xs font-medium text-destructive">{t("marketingContent.feedback", { text: content.rejectedReason })}</p>
           )}
           <p className="mt-auto pt-2 text-xs text-muted-foreground">
-            {content.authorName ?? "Chủ khách sạn"} · {formatDateTime(content.createdAt)}
+            {content.authorName ?? t("marketingContent.owner")} · {formatDateTime(content.createdAt)}
           </p>
         </div>
       </Link>
@@ -112,6 +115,7 @@ function ContentCard({ content }: { content: MarketingContent }) {
 }
 
 export default function StaffMarketingContentPage() {
+  const { t } = useTranslation("staff");
   const { hotel, isLoading: hotelLoading } = useStaffHotel();
   const hotelId = hotel?.summary.id;
   const [tab, setTab] = useState("all");
@@ -148,19 +152,19 @@ export default function StaffMarketingContentPage() {
   return (
     <div className="space-y-5">
       <MarketingHeader
-        title="Thư viện nội dung AI"
+        title={t("marketingContent.title")}
         icon={<Sparkles className="size-7 shrink-0 text-primary" aria-hidden />}
-        crumbs={[{ label: "Thư viện nội dung" }]}
+        crumbs={[{ label: t("marketingContent.crumb") }]}
         description={
           <>
-            Nhờ AI viết bài theo giọng thương hiệu của khách sạn, chỉnh sửa rồi <strong>gửi chủ khách sạn duyệt</strong>.
-            Bài đã duyệt mới được lên lịch đăng lên Facebook / Instagram.
+            {t("marketingContent.descriptionBefore")} <strong>{t("marketingContent.descriptionStrong")}</strong>.
+            {t("marketingContent.descriptionAfter")}
           </>
         }
         actions={
           !forbidden && (
             <Button onClick={() => openWriter()} disabled={!hotelId || exhausted} className="h-10 gap-1.5 whitespace-nowrap">
-              <PenLine className="size-4" aria-hidden /> Viết bài bằng AI
+              <PenLine className="size-4" aria-hidden /> {t("marketingContent.write")}
             </Button>
           )
         }
@@ -173,18 +177,17 @@ export default function StaffMarketingContentPage() {
           <div className="grid gap-3 lg:grid-cols-3">
             <AiBudgetCard hotelId={hotelId} />
             <div className="rounded-xl border border-border bg-card p-4 shadow-2xs lg:col-span-2">
-              <p className="text-xs font-semibold uppercase text-muted-foreground">Giọng thương hiệu</p>
+              <p className="text-xs font-semibold uppercase text-muted-foreground">{t("marketingContent.voice.title")}</p>
               {voice?.summary ? (
                 <div className="mt-1 space-y-1 text-xs text-muted-foreground">
                   <p className="font-semibold text-foreground">{voice.summary}</p>
-                  {voice.audience && <p>Khách mục tiêu: {voice.audience}</p>}
-                  {voice.highlights && <p>Điểm nổi bật: {voice.highlights}</p>}
-                  {voice.forbiddenWords && <p>Từ cần tránh: {voice.forbiddenWords}</p>}
+                  {voice.audience && <p>{t("marketingContent.voice.audience", { text: voice.audience })}</p>}
+                  {voice.highlights && <p>{t("marketingContent.voice.highlights", { text: voice.highlights })}</p>}
+                  {voice.forbiddenWords && <p>{t("marketingContent.voice.forbidden", { text: voice.forbiddenWords })}</p>}
                 </div>
               ) : (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Chưa thiết lập. AI vẫn viết được với giọng ấm áp, trung tính; chủ khách sạn có thể dạy AI giọng văn
-                  riêng từ các bài đã đăng.
+                  {t("marketingContent.voice.notSet")}
                 </p>
               )}
             </div>
@@ -193,7 +196,7 @@ export default function StaffMarketingContentPage() {
           <section className="rounded-xl border border-border bg-card p-4 shadow-2xs">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <Lightbulb className="size-4 text-amber-500" aria-hidden /> Gợi ý chủ đề từ số liệu khách sạn
+                <Lightbulb className="size-4 text-amber-500" aria-hidden /> {t("marketingContent.ideas.title")}
               </h2>
               <Button
                 variant="ghost"
@@ -202,7 +205,7 @@ export default function StaffMarketingContentPage() {
                 onClick={() => void ideasQuery.refetch()}
                 disabled={ideasQuery.isFetching}
               >
-                <RefreshCw className={cn("size-3.5", ideasQuery.isFetching && "animate-spin")} /> Làm mới
+                <RefreshCw className={cn("size-3.5", ideasQuery.isFetching && "animate-spin")} /> {t("marketingContent.ideas.refresh")}
               </Button>
             </div>
             {ideasQuery.isLoading ? (
@@ -215,7 +218,7 @@ export default function StaffMarketingContentPage() {
               <p className="text-xs text-muted-foreground">{getMarketingErrorMessage(ideasQuery.error)}</p>
             ) : (ideasQuery.data ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Hiện chưa có gợi ý: khách sạn không có phòng trống đáng kể, khuyến mãi đang chạy hay đánh giá 4.5★ mới.
+                {t("marketingContent.ideas.empty")}
               </p>
             ) : (
               <ul className="grid gap-3 md:grid-cols-3">
@@ -232,7 +235,7 @@ export default function StaffMarketingContentPage() {
                       className="mt-auto h-10 gap-1.5 self-start whitespace-nowrap"
                       onClick={() => openWriter(idea.brief)}
                     >
-                      <Sparkles className="size-3.5" aria-hidden /> Viết từ gợi ý này
+                      <Sparkles className="size-3.5" aria-hidden /> {t("marketingContent.ideas.write")}
                     </Button>
                   </li>
                 ))}
@@ -242,7 +245,7 @@ export default function StaffMarketingContentPage() {
 
           <section className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Lọc theo trạng thái">
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t("marketingContent.filter")}>
                 {TABS.map((item, index) => {
                   const count = counts[index]?.data?.meta.total;
                   return (
@@ -260,7 +263,7 @@ export default function StaffMarketingContentPage() {
                         tab === item.id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70",
                       )}
                     >
-                      {item.label}
+                      {t(item.label)}
                       {count !== undefined && <span className="ml-1.5 tabular-nums opacity-80">{count}</span>}
                     </button>
                   );
@@ -271,13 +274,13 @@ export default function StaffMarketingContentPage() {
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm trong trang này"
-                  aria-label="Tìm nội dung trong trang đang xem"
+                  placeholder={t("marketingContent.searchPlaceholder")}
+                  aria-label={t("marketingContent.searchLabel")}
                   className="h-10 pl-9 text-sm"
                 />
               </div>
               {contentsQuery.isFetching && !contentsQuery.isLoading && (
-                <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Đang cập nhật" />
+                <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t("marketingContent.updating")} />
               )}
             </div>
 
@@ -292,20 +295,20 @@ export default function StaffMarketingContentPage() {
             ) : contents.length === 0 ? (
               <EmptyState
                 icon={Sparkles}
-                title={needle ? "Không có nội dung khớp từ khoá" : "Chưa có nội dung nào ở mục này"}
+                title={needle ? t("marketingContent.emptySearch") : t("marketingContent.empty")}
                 description={
                   needle
-                    ? "Tìm kiếm chỉ áp dụng cho trang đang xem. Xoá từ khoá hoặc chuyển trang."
-                    : "Chọn một gợi ý phía trên hoặc tự nhập chủ đề, AI sẽ viết bản nháp trong vài giây."
+                    ? t("marketingContent.emptySearchDescription")
+                    : t("marketingContent.emptyDescription")
                 }
                 action={
                   needle ? (
                     <Button variant="outline" className="h-10" onClick={() => setSearch("")}>
-                      Xoá từ khoá
+                      {t("marketingContent.clearSearch")}
                     </Button>
                   ) : (
                     <Button onClick={() => openWriter()} disabled={exhausted} className="h-10 gap-1.5">
-                      <PenLine className="size-4" aria-hidden /> Viết bài bằng AI
+                      <PenLine className="size-4" aria-hidden /> {t("marketingContent.write")}
                     </Button>
                   )
                 }

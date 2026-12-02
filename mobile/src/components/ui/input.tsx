@@ -26,13 +26,13 @@ export function Input({ label, labelRight, icon, left, right, className = '', ..
           {labelRight}
         </View>
       )}
-      <View className="min-h-[52px] flex-row items-center gap-2.5 rounded-md border border-surface-container-high bg-surface-container-lowest px-3.5 shadow-card">
+      <View className="min-h-[44px] flex-row items-center gap-2.5 rounded-md border border-surface-container-high bg-surface-container-lowest px-3.5 shadow-card">
         {icon && <Icon name={icon} size={20} color={colors.outline} />}
         {left}
         <TextInput
           placeholderTextColor={colors.outline}
           accessibilityLabel={label}
-          className={`flex-1 py-3 font-be-regular text-[15px] text-on-surface ${className}`}
+          className={`flex-1 py-3 font-be-regular text-[14px] text-on-surface ${className}`}
           {...props}
         />
         {right}

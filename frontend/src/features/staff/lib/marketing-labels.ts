@@ -1,30 +1,49 @@
 import type { ContentIdea, ContentStatus, ContentType, ScheduleStatus, SocialPlatform } from "@stayreco/shared";
+import i18n from "@/i18n";
 import type { StatusTone } from "./labels";
 
 type Labelled = { label: string; tone: StatusTone };
 
+/** Read at access time so the label follows the current language. */
+function labelled(key: string, tone: StatusTone): Labelled {
+  return {
+    get label() {
+      return i18n.t(`staffOps:${key}`);
+    },
+    tone,
+  };
+}
+
 export const contentStatusLabels: Record<ContentStatus, Labelled> = {
-  DRAFT: { label: "Bản nháp", tone: "muted" },
-  PENDING_APPROVAL: { label: "Chờ chủ duyệt", tone: "warning" },
-  APPROVED: { label: "Đã duyệt", tone: "success" },
-  SCHEDULED: { label: "Đã lên lịch", tone: "info" },
-  PUBLISHED: { label: "Đã đăng", tone: "success" },
-  REJECTED: { label: "Bị từ chối", tone: "danger" },
+  DRAFT: labelled("contentStatus.DRAFT", "muted"),
+  PENDING_APPROVAL: labelled("contentStatus.PENDING_APPROVAL", "warning"),
+  APPROVED: labelled("contentStatus.APPROVED", "success"),
+  SCHEDULED: labelled("contentStatus.SCHEDULED", "info"),
+  PUBLISHED: labelled("contentStatus.PUBLISHED", "success"),
+  REJECTED: labelled("contentStatus.REJECTED", "danger"),
 };
 
 export const contentTypeLabels: Record<ContentType, string> = {
-  POST: "Bài đăng",
-  CAPTION: "Chú thích ảnh",
-  PROMOTION: "Quảng bá ưu đãi",
-  BLOG: "Bài blog",
+  get POST() {
+    return i18n.t("staffOps:contentType.POST");
+  },
+  get CAPTION() {
+    return i18n.t("staffOps:contentType.CAPTION");
+  },
+  get PROMOTION() {
+    return i18n.t("staffOps:contentType.PROMOTION");
+  },
+  get BLOG() {
+    return i18n.t("staffOps:contentType.BLOG");
+  },
 };
 
 export const scheduleStatusLabels: Record<ScheduleStatus, Labelled> = {
-  SCHEDULED: { label: "Chờ đăng", tone: "info" },
-  PUBLISHING: { label: "Đang đăng", tone: "warning" },
-  PUBLISHED: { label: "Đã đăng", tone: "success" },
-  FAILED: { label: "Đăng lỗi", tone: "danger" },
-  CANCELLED: { label: "Đã huỷ", tone: "muted" },
+  SCHEDULED: labelled("scheduleStatus.SCHEDULED", "info"),
+  PUBLISHING: labelled("scheduleStatus.PUBLISHING", "warning"),
+  PUBLISHED: labelled("scheduleStatus.PUBLISHED", "success"),
+  FAILED: labelled("scheduleStatus.FAILED", "danger"),
+  CANCELLED: labelled("scheduleStatus.CANCELLED", "muted"),
 };
 
 export const platformLabels: Record<SocialPlatform, string> = {
@@ -40,9 +59,9 @@ export const platformClasses: Record<SocialPlatform, string> = {
 };
 
 export const ideaKindLabels: Record<ContentIdea["kind"], { label: string; tone: StatusTone }> = {
-  FREE_ROOMS: { label: "Phòng còn trống", tone: "warning" },
-  PROMOTION: { label: "Khuyến mãi đang chạy", tone: "info" },
-  GREAT_REVIEW: { label: "Đánh giá tốt", tone: "success" },
+  FREE_ROOMS: labelled("ideaKind.FREE_ROOMS", "warning"),
+  PROMOTION: labelled("ideaKind.PROMOTION", "info"),
+  GREAT_REVIEW: labelled("ideaKind.GREAT_REVIEW", "success"),
 };
 
 /** Statuses whose words and picture may still be changed (docs/api/marketing.md, M18). */

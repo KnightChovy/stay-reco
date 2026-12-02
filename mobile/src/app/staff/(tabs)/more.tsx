@@ -5,30 +5,23 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { alerts, type Tone } from '@/features/staff/data';
+import type { Tone } from '@/features/staff/data';
 import { Avatar, Card, StaffTabScreen, s } from '@/features/staff/ui';
 import { useAuthStore } from '@/stores/auth.store';
 
 type Item = { icon: IconName; label: string; href: Href; badge?: number; tone?: Tone };
 
-// Cùng nhóm menu với StaffSidebar bên web.
+// Cùng nhóm menu với StaffSidebar bên web, trừ Marketing: chỉ làm trên web (quyết định 2026-11-29).
 const groups: { title: string; items: Item[] }[] = [
   {
     title: 'Tác vụ vận hành',
     items: [
       { icon: 'key', label: 'Check-in & Gán phòng', href: '/staff/check-in' },
       { icon: 'logout', label: 'Check-out', href: '/staff/check-out' },
+      { icon: 'bed', label: 'Tình trạng phòng', href: '/staff/rooms' },
+      { icon: 'calendar_month', label: 'Phòng trống & giá', href: '/staff/availability' },
       { icon: 'currency_exchange', label: 'Yêu cầu hoàn tiền', href: '/staff/refunds' },
       { icon: 'sell', label: 'Ưu đãi của khách sạn', href: '/staff/promotions' },
-      { icon: 'warning', label: 'Cảnh báo nghiệp vụ', href: '/staff/alerts', badge: alerts.filter((a) => a.status !== 'Đã giải quyết').length, tone: 'danger' },
-    ],
-  },
-  {
-    title: 'Nội dung & Marketing',
-    items: [
-      { icon: 'auto_awesome', label: 'Thư viện nội dung AI', href: '/staff/marketing/content' },
-      { icon: 'calendar_month', label: 'Lịch đăng & Kết nối kênh', href: '/staff/marketing/calendar' },
-      { icon: 'bar_chart', label: 'Hiệu quả tiếp thị', href: '/staff/marketing/analytics' },
     ],
   },
   {

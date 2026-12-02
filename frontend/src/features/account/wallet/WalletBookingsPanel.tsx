@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, Clock, CreditCard } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { BookingSummary } from '@stayreco/shared';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,16 +15,16 @@ import { formatDate, formatMoney } from '@/features/stays/lib/format';
  * refund links to its booking, where the amount is shown, instead of guessing it here.
  */
 export function PendingRefundsCard({ bookings }: { bookings: BookingSummary[] }) {
+  const { t } = useTranslation('account');
   if (bookings.length === 0) return null;
   return (
     <Card className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-none sm:p-6">
       <div>
         <h2 className="flex items-center gap-2 text-base font-bold text-amber-950">
-          <Clock className="size-5 text-amber-700" aria-hidden /> Đang chờ khách sạn duyệt hoàn tiền
+          <Clock className="size-5 text-amber-700" aria-hidden /> {t('wallet.pendingRefunds.title')}
         </h2>
         <p className="mt-1 text-sm text-amber-900">
-          Tiền hoàn chưa vào số dư cho đến khi khách sạn duyệt. Nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự
-          duyệt.
+          {t('wallet.pendingRefunds.description')}
         </p>
       </div>
       <ul className="divide-y divide-amber-200 rounded-xl border border-amber-200 bg-card">
@@ -36,11 +37,11 @@ export function PendingRefundsCard({ bookings }: { bookings: BookingSummary[] })
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-foreground">{booking.hotel.name}</span>
                 <span className="block text-xs text-muted-foreground">
-                  #{booking.code} · nhận phòng {formatDate(booking.checkIn)}
+                  #{booking.code} · {t('wallet.pendingRefunds.checkIn', { date: formatDate(booking.checkIn) })}
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">
-                Xem số tiền hoàn <ArrowRight className="size-4" aria-hidden />
+                {t('wallet.pendingRefunds.viewAmount')} <ArrowRight className="size-4" aria-hidden />
               </span>
             </Link>
           </li>
@@ -50,16 +51,21 @@ export function PendingRefundsCard({ bookings }: { bookings: BookingSummary[] })
   );
 }
 
-/** A booking waiting for payment that the balance covers: the payment page offers "Thanh toán bằng ví". */
-export function PayWithWalletHint({ booking }: { booking: BookingSummary }) {
+/** A booking waiting for payment that the wallet pays: at once, or once the shortfall is topped up (W4). */
+export function PayWithWalletHint({ booking, balance }: { booking: BookingSummary; balance: number }) {
+  const { t } = useTranslation('account');
+  const shortfall = booking.totalAmount - balance;
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-3">
         <CreditCard className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">Đơn #{booking.code} đang chờ thanh toán</p>
+          <p className="text-sm font-semibold text-foreground">{t('wallet.payHint.title', { code: booking.code })}</p>
           <p className="text-sm text-muted-foreground">
-            {booking.hotel.name} · {formatMoney(booking.totalAmount)}. Số dư ví của bạn đủ để trả toàn bộ đơn này.
+            {booking.hotel.name} · {formatMoney(booking.totalAmount)}.{' '}
+            {shortfall > 0
+              ? t('wallet.payHint.shortfall', { amount: formatMoney(shortfall) })
+              : t('wallet.payHint.enough')}
           </p>
         </div>
       </div>
@@ -67,7 +73,7 @@ export function PayWithWalletHint({ booking }: { booking: BookingSummary }) {
         href={`/booking/payment?id=${booking.id}`}
         className={cn(buttonVariants(), 'h-10 w-full shrink-0 px-5 sm:w-auto')}
       >
-        Thanh toán bằng ví
+        {shortfall > 0 ? t('wallet.payHint.topUpAndPay') : t('wallet.payHint.payWithWallet')}
       </Link>
     </div>
   );

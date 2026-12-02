@@ -15,9 +15,15 @@ import {
   UserRole,
 } from '../src/generated/prisma/client';
 import { newBookingCode } from '../src/modules/bookings/booking-code';
+import { commissionOf } from '../src/modules/bookings/commission';
 import { toCancellationRows } from '../src/modules/hotels/hotel.mapper';
+import { PLATFORM_WALLET_ID } from '../src/modules/wallets/wallet-ledger';
+import { alignDemoLedger } from './seed-demo';
 import { weightedAverage } from '../src/modules/reviews/rating';
 import { basePriceRow } from '../src/modules/rooms/room.mapper';
+import { seedShowcase } from './reco-showcase';
+import { applyPhotos, hotelPhotos } from './reco-photos';
+import { demoPrice } from './demo-price';
 
 /**
  * Training data for the recommender (`recommender/`), generated rather than collected: the platform has no guests yet.
@@ -31,10 +37,18 @@ import { basePriceRow } from '../src/modules/rooms/room.mapper';
  * About a fifth of the hotels are listed recently and have no stays at all, and a fifth of the guests have never
  * stayed: the two cold starts the two-sided rule of the paper (stayreco-experiment/) is built for.
  *
- * Accounts are `reco.*@stayreco.local` with the demo password. Bookings are COMPLETED stays with an invoice and a
- * review; no wallet rows are written, so these hotels' payout figures are not meaningful.
+ * Prices and budgets are generated in real-world dong, so the taste and budget pattern is the one described above;
+ * the room prices and the saved budgets are written as demo prices (100,000–500,000 d, see `demoPrice`).
  *
- * Run: `npm run db:seed:reco`. Skipped when its first partner already exists; deterministic for a given day.
+ * Accounts are `reco.*@stayreco.local` with the demo password. Bookings are COMPLETED stays with an invoice and a
+ * review, plus a few without a review that never happened: about 4% no-shows and 4% cancelled before the free period
+ * ended and refunded to the guest's wallet; and about a month's worth of stays still to come, booked and paid over
+ * the last four weeks (CONFIRMED), so the latest 30 days look like a running platform. Every booking has the wallet rows the server would have written (payment,
+ * commission, settlement, refund), so the hotels' revenue, wallets and the platform's commission and cash flow add up.
+ *
+ * Run: `npm run db:seed:reco`. Skipped when its first partner already exists, except for the wallet rows, which are
+ * filled in for any reco booking still without them (a database seeded before they existed); deterministic for a
+ * given day.
  */
 
 const prisma = new PrismaClient({
@@ -51,8 +65,14 @@ const STYLES = [
 ] as const;
 type Style = (typeof STYLES)[number];
 
-const HOTELS_PER_STYLE = 11;
-const CUSTOMERS = 900;
+/** A positive whole number from the environment, or the default: the size can be raised without editing the file. */
+const sized = (name: string, fallback: number) => {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+};
+/** `RECO_HOTELS_PER_STYLE=25 RECO_CUSTOMERS=5000 npm run db:seed:reco` for a larger set (about 150 hotels). */
+const HOTELS_PER_STYLE = sized('RECO_HOTELS_PER_STYLE', 11);
+const CUSTOMERS = sized('RECO_CUSTOMERS', 900);
 /** Share of hotels listed recently, with no stay yet. */
 const NEW_HOTEL_SHARE = 0.2;
 /** Share of guests who have never stayed. */
@@ -60,6 +80,9 @@ const COLD_GUEST_SHARE = 0.2;
 /** Share of guests who filled in the preferences screen. */
 const PREFERENCE_SHARE = 0.5;
 const HISTORY_DAYS = 700;
+/** Per reviewed stay, the chance of one more booking by the guest that never happened: a no-show, or a cancellation. */
+const NO_SHOW_SHARE = 0.04;
+const CANCELLED_SHARE = 0.04;
 
 type City = {
   name: string;
@@ -749,6 +772,13 @@ const affinity = (g: Omit<GenGuest, 'id'>, h: GenHotel) =>
   STYLES.reduce((n, s) => n + g.taste[s] * h.styleMix[s], 0);
 
 /** The rating the guest gives after a stay, before it is split into the five criteria. */
+/**
+ * Guests on a booking site rate generously: each criterion is drawn on the plain scale, then pulled a third of the way
+ * up to 5 (3 becomes 3.7, 4 becomes 4.4), so hotels average about 3.6-4.7 as on the large platforms, in the same order.
+ */
+const lift = (score: number) =>
+  Math.round((score + 0.35 * (5 - score)) * 10) / 10;
+
 function overallFor(g: Omit<GenGuest, 'id'>, h: GenHotel) {
   const pricePenalty =
     h.basePrice > g.budget * 1.3
@@ -779,9 +809,19 @@ function staysOf() {
   return Math.min(30, 1 + Math.floor(-Math.log(1 - random()) * 6));
 }
 
-/** One of the budget buckets of the preferences screen. */
+/**
+ * The budget buckets of the preferences screen, as [real budget, value saved]. Guests are generated with real-world
+ * budgets, like the hotels' prices; what is saved is the demo price of 1, 2, 4 and 8 million, rounded to 50,000 d
+ * (`demoPrice`), so the budget compares with the demo prices the hotels are written with.
+ */
+const BUDGET_BUCKETS = [
+  [1_000_000, 150_000],
+  [2_000_000, 200_000],
+  [4_000_000, 250_000],
+  [8_000_000, 350_000],
+] as const;
 const budgetBucket = (budget: number) =>
-  [1_000_000, 2_000_000, 4_000_000, 8_000_000].find((b) => budget <= b) ?? null;
+  BUDGET_BUCKETS.find(([real]) => budget <= real)?.[1] ?? null;
 
 // ── Writing ─────────────────────────────────────────────────
 
@@ -789,12 +829,11 @@ async function main() {
   const firstPartner = 'reco.partner01@stayreco.local';
   if (await prisma.userAccount.findUnique({ where: { email: firstPartner } })) {
     console.log(`Reco data: already there (${firstPartner}), skipped`);
+    await finish();
     return;
   }
 
-  const password = process.env.SEED_DEMO_PASSWORD || 'Demo@123456';
-  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
-  const commissionRate = Number(process.env.DEFAULT_COMMISSION_RATE ?? 8);
+  const { password, passwordHash, commissionRate } = await credentials();
   const today = todayInVietnam();
   const now = new Date();
 
@@ -828,6 +867,8 @@ async function main() {
         role: UserRole.HOTEL_PARTNER,
         status: 'ACTIVE',
         emailVerifiedAt: now,
+        // Partners since their first hotels, not since today: the manager dashboard counts new partners by this.
+        createdAt: longAgo,
         hotelPartner: {
           create: {
             partnerName: `StayReco Partner ${n}`,
@@ -835,6 +876,7 @@ async function main() {
             contactPhone: `0280000${n}00`,
             commissionRate,
             status: 'APPROVED',
+            createdAt: longAgo,
           },
         },
       },
@@ -875,15 +917,10 @@ async function main() {
             create: p.amenities.map((a) => ({ amenityId: amenityId(a) })),
           },
           hotelRoomConfig: {
-            create: { totalRooms: 10, basePrice: spec.basePrice },
+            create: { totalRooms: 10, basePrice: demoPrice(spec.basePrice) },
           },
           hotelImages: {
-            create: [1, 2, 3].map((k) => ({
-              imageUrl: `https://picsum.photos/seed/reco-${slug}-${k}/1200/800`,
-              storageKey: `seed/reco-${slug}-${k}`,
-              isCover: k === 1,
-              sortOrder: k - 1,
-            })),
+            create: hotelPhotos(spec.style, spec.city.name, slug),
           },
           hotelProperties: {
             create: toCancellationRows({
@@ -904,7 +941,10 @@ async function main() {
 
       const rooms: GenHotel['rooms'] = [];
       for (const [t, rt] of p.rooms.entries()) {
-        const price = roundTo(spec.basePrice * rt.priceFactor, 50_000);
+        // Generated and rated in real-world prices, written as demo prices (`demoPrice`).
+        const price = demoPrice(
+          roundTo(spec.basePrice * rt.priceFactor, 50_000),
+        );
         const created = await prisma.roomType.create({
           data: {
             hotelId: hotel.hotelId,
@@ -975,7 +1015,14 @@ async function main() {
     const guest: GenGuest = { ...g, id: account.userAccountId };
     guests.push(guest);
 
-    if (random() < PREFERENCE_SHARE) {
+    // Regulars, not newcomers: the first-login screen is not for them (it saves the same keys when finished).
+    const answered = random() < PREFERENCE_SHARE;
+    preferenceRows.push({
+      customerId: guest.id,
+      preferenceKey: 'onboardingStatus',
+      preferenceValue: answered ? 'COMPLETED' : 'SKIPPED',
+    });
+    if (answered) {
       const styles = STYLES.filter((s) => g.taste[s] > 0).sort(
         (a, b) => g.taste[b] - g.taste[a],
       );
@@ -1113,15 +1160,17 @@ async function main() {
       const base = overallFor(g, h);
       const sub = criteria.map((c) => ({
         c,
-        score: clamp(
-          Math.round(
-            base +
-              (h.criterionQuality[c.name] ?? 0) -
-              (CRITERIA_EFFECT[c.name]?.[g.style] ?? 0) +
-              normal(0.35),
+        score: lift(
+          clamp(
+            Math.round(
+              base +
+                (h.criterionQuality[c.name] ?? 0) -
+                (CRITERIA_EFFECT[c.name]?.[g.style] ?? 0) +
+                normal(0.35),
+            ),
+            1,
+            5,
           ),
-          1,
-          5,
         ),
       }));
       const overall = weightedAverage(
@@ -1156,6 +1205,150 @@ async function main() {
     }
   }
 
+  // Stays that never happened, from a stream of their own so the reviewed stays above stay what they were: a guest
+  // who did not turn up (the hotel keeps the money, the platform its commission), or who cancelled in the free period
+  // and got everything back in the wallet. Some weeks before one of their real stays, without booked nights (both
+  // release them) and without a review.
+  const extra = randomOf(20261129);
+  let noShows = 0;
+  let cancelled = 0;
+  for (const real of [...bookings]) {
+    const r = extra();
+    if (r >= NO_SHOW_SHARE + CANCELLED_SHARE) continue;
+    const noShow = r < NO_SHOW_SHARE;
+    const realItem = items.find((i) => i.bookingId === real.bookingId)!;
+    const shift = -(30 + Math.floor(extra() * 120));
+    const checkIn = addDays(
+      (real.checkInDate as Date).toISOString().slice(0, 10),
+      shift,
+    );
+    const nightsBooked = (realItem.nightlyPrices as unknown[]).length;
+    const checkOut = addDays(checkIn, nightsBooked);
+    const createdAt = vietnamDateTime(addDays(checkIn, -20), '10:00');
+    const freeCancelUntil = vietnamDateTime(addDays(checkIn, -2), '14:00');
+    const bookingId = randomUUID();
+    let code = newBookingCode(createdAt);
+    while (codes.has(code)) code = newBookingCode(createdAt);
+    codes.add(code);
+    const total = real.totalAmount as Prisma.Decimal;
+    bookings.push({
+      ...real,
+      bookingId,
+      checkInDate: fromCalendarDate(checkIn),
+      checkOutDate: fromCalendarDate(checkOut),
+      status: noShow ? 'NO_SHOW' : 'CANCELLED',
+      freeCancelUntil,
+      cancelledAt: noShow
+        ? null
+        : vietnamDateTime(addDays(checkIn, -5), '09:00'),
+      createdAt,
+      updatedAt: vietnamDateTime(checkOut, '12:00'),
+    });
+    items.push({
+      ...realItem,
+      bookingId,
+      nightlyPrices: (realItem.nightlyPrices as { price: number }[]).map(
+        (n, k) => ({ date: addDays(checkIn, k), price: n.price }),
+      ),
+    });
+    invoices.push({
+      bookingId,
+      invoiceNumber: code,
+      subtotal: total,
+      taxAmount: 0,
+      discountAmount: 0,
+      totalAmount: total,
+      paymentMethod: 'SEPAY',
+      paymentStatus: noShow ? 'PAID' : 'REFUNDED',
+      paidAt: new Date(createdAt.getTime() + 5 * 60_000),
+      vnpayTxnRef: `seed-reco-${code}`,
+      createdAt,
+    });
+    if (noShow) noShows++;
+    else cancelled++;
+  }
+
+  // Stays still to come, booked and paid over the last four weeks, as on a platform that is running: without them the
+  // last 30 days would have the commission of the stays that just ended but none of the money paid meanwhile. About as
+  // many as the history has a month, each at a hotel the guest has stayed at, on nights still free.
+  const pastStays = [...bookings].filter((b) => b.status === 'COMPLETED');
+  const upcomingCount = Math.round((pastStays.length / HISTORY_DAYS) * 30);
+  let upcoming = 0;
+  for (
+    let tries = 0;
+    upcoming < upcomingCount && tries < upcomingCount * 5;
+    tries++
+  ) {
+    const real = pastStays[Math.floor(extra() * pastStays.length)];
+    const realItem = items.find((i) => i.bookingId === real.bookingId)!;
+    const roomType = hotels
+      .find((h) => h.id === real.hotelId)!
+      .rooms.find((r) => r.roomTypeId === realItem.roomTypeId)!;
+    const count = 1 + Math.floor(extra() * 3);
+    const checkIn = addDays(today, 3 + Math.floor(extra() * 58));
+    const stayNights = Array.from({ length: count }, (_, k) =>
+      addDays(checkIn, k),
+    );
+    const roomId = roomType.roomIds.find((id) =>
+      stayNights.every((d) => !taken.has(`${id}|${d}`)),
+    );
+    if (!roomId) continue;
+    const createdAt = vietnamDateTime(
+      addDays(today, -(1 + Math.floor(extra() * 27))),
+      '10:00',
+    );
+    const bookingId = randomUUID();
+    let code = newBookingCode(createdAt);
+    while (codes.has(code)) code = newBookingCode(createdAt);
+    codes.add(code);
+    const total = new Prisma.Decimal(roomType.price * count);
+    bookings.push({
+      ...real,
+      bookingId,
+      checkInDate: fromCalendarDate(checkIn),
+      checkOutDate: fromCalendarDate(addDays(checkIn, count)),
+      totalAmount: total,
+      status: 'CONFIRMED',
+      freeCancelUntil: vietnamDateTime(addDays(checkIn, -2), '14:00'),
+      createdAt,
+      updatedAt: createdAt,
+    });
+    items.push({
+      bookingId,
+      roomTypeId: roomType.roomTypeId,
+      numRooms: 1,
+      nightlyPrices: stayNights.map((date) => ({
+        date,
+        price: roomType.price,
+      })),
+      subtotal: total,
+    });
+    invoices.push({
+      bookingId,
+      invoiceNumber: code,
+      subtotal: total,
+      taxAmount: 0,
+      discountAmount: 0,
+      totalAmount: total,
+      paymentMethod: 'SEPAY',
+      paymentStatus: 'PAID',
+      paidAt: new Date(createdAt.getTime() + 5 * 60_000),
+      vnpayTxnRef: `seed-reco-${code}`,
+      createdAt,
+    });
+    for (const night of stayNights) {
+      taken.add(`${roomId}|${night}`);
+      nights.push({
+        roomId,
+        date: fromCalendarDate(night),
+        bookingId,
+        status: 'BOOKED',
+        priceOverride: roomType.price,
+      });
+    }
+    upcoming++;
+  }
+
   await prisma.$transaction(
     async (tx) => {
       const chunks = <T>(rows: T[]) =>
@@ -1181,7 +1374,228 @@ async function main() {
   console.log(
     `Reco data: ${hotels.length} hotels (${hotels.filter((h) => h.isNew).length} new, no stays), ` +
       `${guests.length} guests (${cold} never stayed, ${new Set(preferenceRows.map((r) => r.customerId)).size} with preferences), ` +
-      `${reviews.length} reviewed stays. Password "${password}", e.g. reco.kh001@stayreco.local`,
+      `${reviews.length} reviewed stays, ${noShows} no-shows, ${cancelled} cancelled and refunded, ${upcoming} to come. ` +
+      `Password "${password}", e.g. reco.kh001@stayreco.local`,
+  );
+  await finish();
+}
+
+async function credentials() {
+  const password = process.env.SEED_DEMO_PASSWORD || 'Demo@123456';
+  const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+  const commissionRate = Number(process.env.DEFAULT_COMMISSION_RATE ?? 8);
+  return { password, passwordHash, commissionRate };
+}
+
+/** What runs on a fresh and on an already seeded database: real photos, the demo guests, then the wallet rows. */
+async function finish() {
+  const { passwordHash, commissionRate } = await credentials();
+  await applyPhotos(prisma);
+  await seedShowcase(prisma, passwordHash, commissionRate);
+  await writeLedger();
+}
+
+/**
+ * The wallet rows the server would have written for the reco bookings (money-rules §5–7), for every one still without
+ * its payment row, so it also completes a database seeded before this existed:
+ * - paid (a stay still to come has only this): the SePay payment into the hotel's pending balance (`sepay:<txn>`);
+ * - completed (check-out 11:00) or no-show (the check-out time): the commission, out of the hotel wallet into the
+ *   platform's (`commission:<id>:hotel|platform`), then after the holding period the settlement of what is left, from
+ *   pending to available (`settlement:<id>:pending|available`);
+ * - cancelled in the free period: the refund the hotel approved, out of the hotel wallet into the guest's
+ *   (`refund:<id>:hotel|customer`), which leaves nothing to settle.
+ * The keys are the server's, so a running server cannot write the same movement twice. Then `balance_after` and the
+ * balances of these wallets and of the platform wallet are recomputed from their rows, as the demo seed does.
+ */
+async function writeLedger() {
+  const hold = Number(process.env.WALLET_HOLD_DAYS || 1) * 86_400_000;
+  const now = new Date();
+  const reco = {
+    hotel: { hotelPartner: { contactEmail: { startsWith: 'reco.partner' } } },
+  } satisfies Prisma.BookingWhereInput;
+
+  // Partners since their first hotel (data seeded before stamped them with the day of the seed).
+  await prisma.$executeRaw`
+    UPDATE hotel_partner hp SET created_at = first.at
+    FROM (SELECT hotel_partner_id, min(created_at) AS at FROM hotel GROUP BY 1) first
+    WHERE first.hotel_partner_id = hp.hotel_partner_id
+      AND hp.contact_email LIKE 'reco.partner%' AND hp.created_at > first.at`;
+
+  const rows = await prisma.booking.findMany({
+    where: {
+      ...reco,
+      status: { in: ['CONFIRMED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'] },
+      invoice: { paymentStatus: { in: ['PAID', 'REFUNDED'] } },
+      walletTransactions: { none: { type: 'BOOKING_PAYMENT' } },
+    },
+    select: {
+      bookingId: true,
+      hotelId: true,
+      customerId: true,
+      status: true,
+      totalAmount: true,
+      commissionRate: true,
+      checkOutDate: true,
+      cancelledAt: true,
+      hotel: { select: { checkOutTime: true } },
+      invoice: {
+        select: { invoiceNumber: true, paidAt: true, vnpayTxnRef: true },
+      },
+    },
+  });
+  if (rows.length) {
+    await prisma.wallet.createMany({
+      data: [...new Set(rows.map((b) => b.hotelId))].map((hotelId) => ({
+        hotelId,
+        ownerType: 'HOTEL' as const,
+      })),
+      skipDuplicates: true,
+    });
+    await prisma.wallet.createMany({
+      data: [
+        ...new Set(
+          rows.filter((b) => b.status === 'CANCELLED').map((b) => b.customerId),
+        ),
+      ].map((customerId) => ({ customerId, ownerType: 'CUSTOMER' as const })),
+      skipDuplicates: true,
+    });
+  }
+  const walletOf = new Map(
+    (
+      await prisma.wallet.findMany({
+        where: {
+          OR: [
+            { hotelId: { in: rows.map((b) => b.hotelId) } },
+            { customerId: { in: rows.map((b) => b.customerId) } },
+          ],
+        },
+        select: { walletId: true, hotelId: true, customerId: true },
+      })
+    ).map((w) => [w.hotelId ?? w.customerId!, w.walletId]),
+  );
+
+  const entries: Prisma.WalletTransactionCreateManyInput[] = [];
+  for (const b of rows) {
+    const invoice = b.invoice!;
+    const hotelWallet = walletOf.get(b.hotelId)!;
+    const code = invoice.invoiceNumber;
+    const move = (
+      walletId: string,
+      type: Prisma.WalletTransactionCreateManyInput['type'],
+      amount: Prisma.Decimal,
+      idempotencyKey: string,
+      createdAt: Date,
+      description: string,
+    ) =>
+      entries.push({
+        walletId,
+        bookingId: b.bookingId,
+        type,
+        amount,
+        balanceAfter: 0,
+        idempotencyKey,
+        description,
+        createdAt,
+      });
+    move(
+      hotelWallet,
+      'BOOKING_PAYMENT',
+      b.totalAmount,
+      `sepay:${invoice.vnpayTxnRef ?? `seed-reco-${code}`}`,
+      invoice.paidAt!,
+      `Payment of ${code}`,
+    );
+    // A stay still to come has only been paid: the commission waits for its check-out.
+    if (b.status === 'CONFIRMED') continue;
+
+    if (b.status === 'CANCELLED') {
+      const at = new Date(b.cancelledAt!.getTime() + 3 * 3_600_000);
+      move(
+        hotelWallet,
+        'REFUND',
+        b.totalAmount.negated(),
+        `refund:${b.bookingId}:hotel`,
+        at,
+        `Refund of ${code}`,
+      );
+      move(
+        walletOf.get(b.customerId)!,
+        'REFUND',
+        b.totalAmount,
+        `refund:${b.bookingId}:customer`,
+        at,
+        `Refund of ${code}`,
+      );
+      continue;
+    }
+
+    const checkOut = b.checkOutDate.toISOString().slice(0, 10);
+    const closedAt = vietnamDateTime(
+      checkOut,
+      b.status === 'COMPLETED'
+        ? '11:00'
+        : (b.hotel.checkOutTime?.toISOString().slice(11, 16) ?? '12:00'),
+    );
+    const commission = commissionOf(b.totalAmount, b.commissionRate);
+    move(
+      hotelWallet,
+      'COMMISSION',
+      commission.negated(),
+      `commission:${b.bookingId}:hotel`,
+      closedAt,
+      `Commission on ${code}`,
+    );
+    move(
+      PLATFORM_WALLET_ID,
+      'COMMISSION',
+      commission,
+      `commission:${b.bookingId}:platform`,
+      closedAt,
+      `Commission on ${code}`,
+    );
+    const settleAt = new Date(closedAt.getTime() + hold);
+    const net = b.totalAmount.minus(commission);
+    if (settleAt <= now && net.gt(0)) {
+      move(
+        hotelWallet,
+        'SETTLEMENT',
+        net.negated(),
+        `settlement:${b.bookingId}:pending`,
+        settleAt,
+        `Settlement of ${code}`,
+      );
+      move(
+        hotelWallet,
+        'SETTLEMENT',
+        net,
+        `settlement:${b.bookingId}:available`,
+        settleAt,
+        `Settlement of ${code}`,
+      );
+    }
+  }
+  for (let i = 0; i < entries.length; i += 1000) {
+    await prisma.walletTransaction.createMany({
+      data: entries.slice(i, i + 1000),
+      skipDuplicates: true,
+    });
+  }
+
+  const hotels = await prisma.hotel.findMany({
+    where: { hotelPartner: { contactEmail: { startsWith: 'reco.partner' } } },
+    select: { name: true },
+  });
+  const customers = await prisma.userAccount.findMany({
+    where: { email: { startsWith: 'reco.kh' } },
+    select: { email: true },
+  });
+  await alignDemoLedger(
+    prisma,
+    hotels.map((h) => h.name),
+    customers.map((c) => c.email),
+  );
+  console.log(
+    `Reco ledger: ${entries.length} wallet rows for ${rows.length} bookings`,
   );
 }
 

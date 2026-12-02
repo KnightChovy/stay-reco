@@ -4,23 +4,36 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ONBOARDING_LIMITS, type CompleteOnboardingInput, type Voucher } from '@stayreco/shared';
+import { ONBOARDING_LIMITS, type CompleteOnboardingInput, type OnboardingHotelsQuery, type Voucher } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { AMENITIES, BUDGETS, STYLES, toggle } from '@/features/recommendations/preference-options';
+import { ProfileStep } from '@/features/recommendations/ProfileStep';
 import { images } from '@/lib/mock-data';
 import { formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
-import { completeOnboarding, getOnboarding, skipOnboarding } from '@/services/recommendations.service';
+import { completeOnboarding, getOnboarding, getOnboardingHotels } from '@/services/recommendations.service';
 
 type Picks = { cities: string[]; hotelIds: string[]; viewIds: string[]; travelStyles: string[]; roomAmenities: string[]; budget: string };
 const EMPTY: Picks = { cities: [], hotelIds: [], viewIds: [], travelStyles: [], roomAmenities: [], budget: '' };
 
 const countPicks = (p: Picks) =>
   p.cities.length + p.hotelIds.length + p.viewIds.length + p.travelStyles.length + p.roomAmenities.length + (p.budget ? 1 : 0);
+
+/** Các câu trả lời dùng để chọn khách sạn cho bước cuối: mọi thứ trừ chính các khách sạn. */
+function toHotelsQuery(p: Picks): OnboardingHotelsQuery {
+  const list = (items: string[]) => (items.length ? items : undefined);
+  return {
+    cities: list(p.cities),
+    travelStyles: list(p.travelStyles),
+    roomAmenities: list(p.roomAmenities),
+    viewIds: list(p.viewIds),
+    budgetPerNight: p.budget ? Number(p.budget) : undefined,
+  };
+}
 
 /** Danh sách để trống thì bỏ đi, backend giữ nguyên sở thích đã lưu trước đó. */
 function toInput(p: Picks): CompleteOnboardingInput {
@@ -54,7 +67,7 @@ function PickCard({ title, subtitle, image, selected, onPress }: { title: string
         <Text variant="small" weight="semibold" numberOfLines={2}>
           {title}
         </Text>
-        <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
+        <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={4}>
           {subtitle}
         </Text>
       </View>
@@ -104,9 +117,12 @@ function WelcomeDone({ voucher }: { voucher: Voucher | null }) {
 }
 
 /**
- * Sở thích lần đầu đăng nhập (docs/api/onboarding.md): điểm đến, khách sạn, rồi gu, tiện nghi, tầm nhìn và ngân sách.
- * Chọn ít nhất `ONBOARDING_LIMITS.minPicks` mục để hoàn tất và nhận voucher chào mừng. "Để sau" ghi nhận bỏ qua;
- * có thể làm lại từ /account/preferences và vẫn nhận mã.
+ * Hồ sơ và sở thích lần đầu đăng nhập (docs/api/onboarding.md): hồ sơ (`ProfileStep`: SĐT và ngày sinh bắt buộc, lưu ngay
+ * bằng `PATCH /me/profile`), điểm đến, rồi gu, tiện nghi, tầm nhìn và ngân sách, cuối cùng là
+ * khách sạn hợp với các câu trả lời đó (`GET /me/onboarding/hotels`), để khách không chọn khách sạn trái với gu vừa chọn.
+ * Đổi một câu trả lời ở bước trước thì xoá các khách sạn đã chọn, vì chúng được gợi ý cho câu trả lời cũ.
+ * Chọn ít nhất `ONBOARDING_LIMITS.minPicks` mục để hoàn tất và nhận voucher chào mừng. Khách mới (`NEW`) bắt buộc làm
+ * xong, không có "Để sau"; mở lại từ /account/preferences (tài khoản đã bỏ qua trước đây) thì vẫn đóng được.
  */
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
@@ -115,6 +131,14 @@ export default function OnboardingScreen() {
   const [stepIndex, setStepIndex] = useState(0);
   const [picks, setPicks] = useState<Picks>(EMPTY);
   const [voucher, setVoucher] = useState<Voucher | null | undefined>(undefined);
+  const [onHotelStep, setOnHotelStep] = useState(false);
+  const hotelsQuery = toHotelsQuery(picks);
+  const suggestions = useQuery({
+    queryKey: ['onboarding-hotels', hotelsQuery],
+    queryFn: () => getOnboardingHotels(hotelsQuery),
+    enabled: onHotelStep,
+    staleTime: 5 * 60_000,
+  });
 
   const done = (onboarding: unknown) => {
     queryClient.setQueryData(['onboarding'], onboarding);
@@ -129,11 +153,6 @@ export default function OnboardingScreen() {
       setVoucher(result.voucher);
     },
   });
-  const skip = useMutation({
-    mutationFn: skipOnboarding,
-    onSuccess: done,
-    onSettled: () => (router.canGoBack() ? router.back() : router.replace('/')),
-  });
 
   const onboarding = query.data;
   if (voucher !== undefined) return <WelcomeDone voucher={voucher} />;
@@ -144,7 +163,6 @@ export default function OnboardingScreen() {
           Không tải được câu hỏi. Vui lòng kiểm tra kết nối.
         </Text>
         <Button label="Thử lại" variant="secondary" size="sm" onPress={() => void query.refetch()} />
-        <Button label="Để sau" variant="ghost" size="sm" onPress={() => router.back()} />
       </View>
     );
   }
@@ -161,24 +179,30 @@ export default function OnboardingScreen() {
 
   const options = onboarding.options;
   const steps = [
+    { key: 'profile' as const, show: true },
     { key: 'destinations' as const, show: !!options?.destinations.length },
-    { key: 'hotels' as const, show: !!options?.hotels.length },
     { key: 'taste' as const, show: true },
+    { key: 'hotels' as const, show: true },
   ].filter((step) => step.show);
   const step = steps[Math.min(stepIndex, steps.length - 1)].key;
   const isLast = stepIndex >= steps.length - 1;
   const picked = countPicks(picks);
   const enough = picked >= ONBOARDING_LIMITS.minPicks;
-  const busy = complete.isPending || skip.isPending;
+  const busy = complete.isPending;
   const edit = (next: (prev: Picks) => Picks) => {
     complete.reset();
     setPicks(next);
   };
-  // Bỏ qua lần nữa sau khi đã bỏ qua không đổi gì: chỉ khách NEW mới ghi nhận.
+  /** Đổi câu trả lời ở bước trước: các khách sạn đã chọn được gợi ý cho câu trả lời cũ, nên bỏ đi. */
+  const answer = (next: (prev: Picks) => Picks) => edit((p) => ({ ...next(p), hotelIds: [] }));
+  const goTo = (index: number) => {
+    setStepIndex(index);
+    setOnHotelStep(steps[Math.min(index, steps.length - 1)].key === 'hotels');
+  };
+  // Chỉ khi mở lại từ trang Sở thích: đóng lại, không ghi gì (không bỏ qua được onboarding).
+  const required = onboarding.status === 'NEW';
   const later = () => {
-    if (busy) return;
-    if (onboarding.status === 'NEW') skip.mutate();
-    else router.back();
+    if (!busy) router.back();
   };
 
   return (
@@ -188,20 +212,34 @@ export default function OnboardingScreen() {
           <Text variant="caption" weight="semibold" color={colors.primary}>
             Bước {stepIndex + 1}/{steps.length}
           </Text>
-          <Pressable accessibilityRole="button" onPress={later} disabled={busy} hitSlop={8}>
-            <Text variant="small" weight="semibold" color={colors.onSurfaceVariant}>
-              {skip.isPending ? 'Đang lưu…' : 'Để sau'}
-            </Text>
-          </Pressable>
+          {!required && (
+            <Pressable accessibilityRole="button" onPress={later} disabled={busy} hitSlop={8}>
+              <Text variant="small" weight="semibold" color={colors.onSurfaceVariant}>
+                Để sau
+              </Text>
+            </Pressable>
+          )}
         </View>
         <Text variant="h2">
-          {step === 'destinations' ? 'Bạn muốn đi đâu?' : step === 'hotels' ? 'Khách sạn nào bạn thấy thích?' : 'Gu nghỉ dưỡng của bạn'}
+          {step === 'profile'
+            ? 'Hoàn thiện hồ sơ'
+            : step === 'destinations'
+              ? 'Bạn muốn đi đâu?'
+              : step === 'hotels'
+                ? 'Khách sạn hợp gu của bạn'
+                : 'Gu nghỉ dưỡng của bạn'}
         </Text>
         <Text variant="small" color={colors.onSurfaceVariant}>
-          Chọn ít nhất {ONBOARDING_LIMITS.minPicks} mục để StayReco gợi ý hợp gu hơn, kèm voucher chào mừng.
+          {step === 'profile'
+            ? 'Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân.'
+            : `${step === 'hotels' ? 'Dựa trên điểm đến và gu bạn vừa chọn. ' : ''}Chọn ít nhất ${ONBOARDING_LIMITS.minPicks} mục để StayReco gợi ý hợp gu hơn, kèm voucher chào mừng.`}
         </Text>
       </View>
 
+      {step === 'profile' ? (
+        <ProfileStep bottomInset={insets.bottom} onDone={() => goTo(stepIndex + 1)} />
+      ) : (
+      <>
       <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {step === 'destinations' && options && (
           <View className="flex-row flex-wrap justify-between gap-y-3">
@@ -212,25 +250,48 @@ export default function OnboardingScreen() {
                 subtitle={`${d.hotels} khách sạn`}
                 image={d.imageUrl}
                 selected={picks.cities.includes(d.city)}
-                onPress={() => edit((p) => ({ ...p, cities: toggle(p.cities, d.city) }))}
+                onPress={() => answer((p) => ({ ...p, cities: toggle(p.cities, d.city) }))}
               />
             ))}
           </View>
         )}
-        {step === 'hotels' && options && (
-          <View className="flex-row flex-wrap justify-between gap-y-3">
-            {options.hotels.map((h) => (
-              <PickCard
-                key={h.id}
-                title={h.name}
-                subtitle={`${h.city}${h.rating != null ? ` · ★ ${h.rating.toFixed(1)}` : ''}`}
-                image={h.imageUrl}
-                selected={picks.hotelIds.includes(h.id)}
-                onPress={() => edit((p) => ({ ...p, hotelIds: toggle(p.hotelIds, h.id) }))}
-              />
-            ))}
-          </View>
-        )}
+        {step === 'hotels' &&
+          (suggestions.isPending ? (
+            <Text variant="small" color={colors.onSurfaceVariant} center>
+              Đang tìm khách sạn hợp gu…
+            </Text>
+          ) : suggestions.isError ? (
+            <View className="items-center gap-2">
+              <Text variant="small" color={colors.onSurfaceVariant} center>
+                {apiErrorMessage(suggestions.error, 'Không tải được khách sạn. Vui lòng thử lại.')}
+              </Text>
+              <Button label="Thử lại" variant="secondary" size="sm" onPress={() => void suggestions.refetch()} />
+            </View>
+          ) : !suggestions.data.length ? (
+            <Text variant="small" color={colors.onSurfaceVariant} center>
+              Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi điểm đến hay
+              phong cách.
+            </Text>
+          ) : (
+            <View className="flex-row flex-wrap justify-between gap-y-3">
+              {suggestions.data.map((h) => (
+                <PickCard
+                  key={h.id}
+                  title={h.name}
+                  subtitle={[
+                    `${h.city}${h.rating != null ? ` · ★ ${h.rating.toFixed(1)}` : ''}`,
+                    h.pricePerNightFrom != null ? `Từ ${formatVnd(h.pricePerNightFrom)}/đêm${h.overBudget ? ' · trên ngân sách' : ''}` : null,
+                    h.matches.length ? `Hợp: ${h.matches.join(' · ')}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join('\n')}
+                  image={h.imageUrl}
+                  selected={picks.hotelIds.includes(h.id)}
+                  onPress={() => edit((p) => ({ ...p, hotelIds: toggle(p.hotelIds, h.id) }))}
+                />
+              ))}
+            </View>
+          ))}
         {step === 'taste' && (
           <>
             <Text variant="label" weight="semibold">
@@ -243,7 +304,7 @@ export default function OnboardingScreen() {
                   label={st.title}
                   icon={st.icon}
                   tone={picks.travelStyles.includes(st.id) ? 'selected' : 'outline'}
-                  onPress={() => edit((p) => ({ ...p, travelStyles: toggle(p.travelStyles, st.id) }))}
+                  onPress={() => answer((p) => ({ ...p, travelStyles: toggle(p.travelStyles, st.id) }))}
                 />
               ))}
             </View>
@@ -256,7 +317,7 @@ export default function OnboardingScreen() {
                   key={a.id}
                   label={a.label}
                   tone={picks.roomAmenities.includes(a.id) ? 'selected' : 'outline'}
-                  onPress={() => edit((p) => ({ ...p, roomAmenities: toggle(p.roomAmenities, a.id) }))}
+                  onPress={() => answer((p) => ({ ...p, roomAmenities: toggle(p.roomAmenities, a.id) }))}
                 />
               ))}
             </View>
@@ -271,7 +332,7 @@ export default function OnboardingScreen() {
                       key={v.id}
                       label={v.name}
                       tone={picks.viewIds.includes(v.id) ? 'selected' : 'outline'}
-                      onPress={() => edit((p) => ({ ...p, viewIds: toggle(p.viewIds, v.id) }))}
+                      onPress={() => answer((p) => ({ ...p, viewIds: toggle(p.viewIds, v.id) }))}
                     />
                   ))}
                 </View>
@@ -282,7 +343,7 @@ export default function OnboardingScreen() {
             </Text>
             <View className="flex-row flex-wrap gap-2">
               {BUDGETS.map((b) => (
-                <Chip key={b.id || 'none'} label={b.label} tone={picks.budget === b.id ? 'selected' : 'outline'} onPress={() => edit((p) => ({ ...p, budget: b.id }))} />
+                <Chip key={b.id || 'none'} label={b.label} tone={picks.budget === b.id ? 'selected' : 'outline'} onPress={() => answer((p) => ({ ...p, budget: b.id }))} />
               ))}
             </View>
           </>
@@ -299,7 +360,7 @@ export default function OnboardingScreen() {
           Đã chọn {picked}/{ONBOARDING_LIMITS.minPicks} mục{enough ? ' · đủ để nhận voucher' : ''}
         </Text>
         <View className="flex-row gap-2">
-          {stepIndex > 0 && <Button label="Quay lại" variant="secondary" className="flex-1" disabled={busy} onPress={() => setStepIndex(stepIndex - 1)} />}
+          {stepIndex > 0 && <Button label="Quay lại" variant="secondary" className="flex-1" disabled={busy} onPress={() => goTo(stepIndex - 1)} />}
           {isLast ? (
             <Button
               label={complete.isPending ? 'Đang lưu…' : 'Hoàn tất & nhận voucher'}
@@ -308,10 +369,12 @@ export default function OnboardingScreen() {
               onPress={() => complete.mutate()}
             />
           ) : (
-            <Button label="Tiếp tục" icon="arrow_forward" className="flex-1" disabled={busy} onPress={() => setStepIndex(stepIndex + 1)} />
+            <Button label="Tiếp tục" icon="arrow_forward" className="flex-1" disabled={busy} onPress={() => goTo(stepIndex + 1)} />
           )}
         </View>
       </View>
+      </>
+      )}
     </View>
   );
 }

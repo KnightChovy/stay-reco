@@ -33,6 +33,9 @@ export const BOOKING_LIMITS = {
 } as const;
 
 export const HOTEL_SORTS = ['recommended', 'price-asc', 'price-desc', 'star-desc'] as const;
+/** The travel style ids of the preferences screen, of hotel badges and of the recommender. */
+export const TRAVEL_STYLES = ['resort', 'nature', 'foodie', 'business', 'family', 'chill'] as const;
+export type TravelStyle = (typeof TRAVEL_STYLES)[number];
 
 interface Stay {
   checkIn: string;
@@ -77,6 +80,10 @@ export const hotelSearchQuerySchema = listQuerySchema
     starRating: repeatedQuery(z.coerce.number().int().min(1).max(5)).optional(),
     amenityIds: repeatedQuery(z.uuid()).pipe(z.array(z.uuid()).max(20)).optional(),
     freeCancellation: z.stringbool().optional(),
+    /** Only hotels of this travel style, read from their own text by the rule the recommender ranks by. */
+    style: z.enum(TRAVEL_STYLES).optional(),
+    /** Only hotels where a campaign takes something off this stay by itself. */
+    hasPromotion: z.stringbool().optional(),
     sort: z.enum(HOTEL_SORTS).default('recommended'),
   })
   .superRefine((v, ctx) => {
@@ -86,6 +93,12 @@ export const hotelSearchQuerySchema = listQuerySchema
     }
   });
 export type HotelSearchQuery = z.infer<typeof hotelSearchQuerySchema>;
+
+/** `GET /destinations` (public): the cities with hotels on sale, the most hotels first. */
+export const destinationListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+});
+export type DestinationListQuery = z.infer<typeof destinationListQuerySchema>;
 
 /**
  * `GET /hotels/:hotelId/listing`, `GET /room-types/:id/listing`. Without dates the page has no prices; with dates both
@@ -190,9 +203,14 @@ export const myBookingsQuerySchema = listQuerySchema.omit({ sort: true }).extend
 });
 export type MyBookingsQuery = z.infer<typeof myBookingsQuerySchema>;
 
-/** `POST /bookings/:id/cancel`: the reason is required (slide 08) and shown to the hotel. */
+/**
+ * `POST /bookings/:id/cancel`: the reason is required (slide 08) and shown to the hotel. `expectedRefund` is the
+ * refund the customer was shown (`GET /bookings/:id/cancellation-quote`); sent, the cancel goes through only if
+ * cancelling now still gives exactly that back, otherwise `CANCELLATION_QUOTE_CHANGED` and nothing changes.
+ */
 export const cancelBookingSchema = z.strictObject({
   reason: z.string().trim().min(1).max(BOOKING_LIMITS.cancelReasonMax),
+  expectedRefund: z.number().nonnegative().optional(),
 });
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 
@@ -202,7 +220,8 @@ export const HOTEL_BOOKING_SORTS = ['check-in-asc', 'check-in-desc', 'created-de
 
 /**
  * `GET /hotels/:hotelId/bookings` (UC57). `status` and `paymentStatus` may be repeated; `search` matches the booking
- * code or the guest name. The refund queue is `?paymentStatus=REFUND_PENDING`.
+ * code, the guest name or a phone number: the booking's contact phone or the customer's account phone, digits only,
+ * from 4 digits, `+84` = `0`. The refund queue is `?paymentStatus=REFUND_PENDING`.
  */
 export const hotelBookingsQuerySchema = listQuerySchema
   .omit({ sort: true })
@@ -228,11 +247,125 @@ export const forwardRefundSchema = z.strictObject({
 });
 export type ForwardRefundInput = z.infer<typeof forwardRefundSchema>;
 
-/** `POST /bookings/:id/reject-refund` (owner): one of the BR-20 reasons, sent to the customer. */
+/**
+ * The reasons BR-20 allows for refusing a refund that is still waiting (money-rules §7.3). "The booking no longer
+ * allows a refund" cannot happen here: a request waits only on a CONFIRMED booking. Anything else is not a reason
+ * to refuse, and a customer refused without one can report it (`POST /bookings/:id/dispute`).
+ */
+export const REFUND_REJECT_REASONS = ["DUPLICATE", "FRAUD_SUSPECTED"] as const;
+export type RefundRejectReason = (typeof REFUND_REJECT_REASONS)[number];
+
+/** `POST /bookings/:id/reject-refund` (owner): a BR-20 reason and the details behind it, both sent to the customer. */
 export const rejectRefundSchema = z.strictObject({
-  reason: z.string().trim().min(1).max(BOOKING_LIMITS.refundNoteMax),
+  code: z.enum(REFUND_REJECT_REASONS),
+  /** What was already refunded or which request it repeats; for fraud, the evidence. */
+  note: z.string().trim().min(10).max(BOOKING_LIMITS.refundNoteMax),
 });
 export type RejectRefundInput = z.infer<typeof rejectRefundSchema>;
+
+// ── Disputes (money-rules §7.4) ─────────────────────────────
+
+/** Same values as the `dispute_reason` enum. */
+export const DISPUTE_REASONS = ["NO_ROOM", "WRONG_NO_SHOW", "REFUND_REFUSED", "OTHER"] as const;
+export type DisputeReason = (typeof DISPUTE_REASONS)[number];
+/** Same values as the `dispute_status` enum. */
+export const DISPUTE_STATUSES = ["OPEN", "RESOLVED_FOR_CUSTOMER", "RESOLVED_FOR_HOTEL"] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+export const DISPUTE_LIMITS = {
+  /** A dispute may be opened until this many days after the check-out date. */
+  daysAfterCheckOut: 7,
+  textMax: 1000,
+  /** Files attached at once (opening, answering, or supplementing). */
+  evidencePerSubmission: 5,
+  /** Files one side can send over the whole dispute. */
+  evidencePerSide: 10,
+  /** A side silent this long (the hotel's answer, or more evidence asked by the platform) counts against it. */
+  answerHours: 48,
+  /** StayReco decides within this many working days (Monday to Friday, Vietnam) of the report. */
+  decisionWorkingDays: 5,
+} as const;
+
+/** The two sides of a dispute. Same values as the `dispute_side` enum. */
+export const DISPUTE_SIDES = ["CUSTOMER", "HOTEL"] as const;
+export type DisputeSide = (typeof DISPUTE_SIDES)[number];
+/**
+ * A booking marked no-show that the customer wins: `STAYED` (the guest was there; the booking becomes COMPLETED and
+ * earns its points, nothing is refunded unless the manager adds some), `TURNED_AWAY` (the guest came and was refused;
+ * refunded, the booking becomes CANCELLED and no longer counts as a no-show).
+ */
+export const DISPUTE_OUTCOMES = ["STAYED", "TURNED_AWAY"] as const;
+export type DisputeOutcome = (typeof DISPUTE_OUTCOMES)[number];
+
+/** Ids from `POST /disputes/evidence`, uploaded by the same account and not attached yet. */
+const evidenceIdsSchema = z
+  .array(z.uuid())
+  .max(DISPUTE_LIMITS.evidencePerSubmission)
+  .refine((ids) => new Set(ids).size === ids.length, "the same file twice")
+  .optional();
+
+/** `POST /bookings/:id/dispute` (customer): what went wrong, in their words. */
+export const openDisputeSchema = z.strictObject({
+  reason: z.enum(DISPUTE_REASONS),
+  description: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
+});
+export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
+
+/** `POST /bookings/:id/dispute/respond` (owner, staff with REFUND): the hotel's side, once. */
+export const respondDisputeSchema = z.strictObject({
+  response: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
+});
+export type RespondDisputeInput = z.infer<typeof respondDisputeSchema>;
+
+/** `POST /disputes/:id/request-evidence` (platform manager): ask one side for more, with what is missing. */
+export const requestDisputeEvidenceSchema = z.strictObject({
+  from: z.enum(DISPUTE_SIDES),
+  note: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+});
+export type RequestDisputeEvidenceInput = z.infer<typeof requestDisputeEvidenceSchema>;
+
+/** `POST /bookings/:id/dispute/evidence` (the side asked): what it adds, in words and files. */
+export const supplementDisputeSchema = z.strictObject({
+  note: z.string().trim().min(10).max(DISPUTE_LIMITS.textMax),
+  evidence: evidenceIdsSchema,
+});
+export type SupplementDisputeInput = z.infer<typeof supplementDisputeSchema>;
+
+/**
+ * `POST /disputes/:id/resolve` (platform manager). `CUSTOMER` refunds `refundAmount` (whole dong, at most what is
+ * still refundable) from the hotel wallet to the customer wallet; `HOTEL` moves nothing. The note goes to both.
+ */
+export const resolveDisputeSchema = z
+  .strictObject({
+    decision: z.enum(["CUSTOMER", "HOTEL"]),
+    refundAmount: z.number().int().positive().optional(),
+    /** Required to decide a no-show booking for the customer, and only then. */
+    outcome: z.enum(DISPUTE_OUTCOMES).optional(),
+    note: z.string().trim().min(1).max(DISPUTE_LIMITS.textMax),
+  })
+  .superRefine((v, ctx) => {
+    if (v.decision === "CUSTOMER" && v.refundAmount === undefined && v.outcome !== "STAYED") {
+      ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "required when deciding for the customer" });
+    }
+    if (v.decision === "HOTEL" && v.refundAmount !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["refundAmount"], message: "nothing is refunded when deciding for the hotel" });
+    }
+    if (v.decision === "HOTEL" && v.outcome !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["outcome"], message: "only when deciding for the customer" });
+    }
+  });
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
+
+/**
+ * `GET /disputes` (platform manager): `OPEN` by default, oldest first. `search` matches the booking code, the guest
+ * name or a phone number (contact or account phone, digits only, from 4 digits).
+ */
+export const disputeListQuerySchema = listQuerySchema.extend({
+  status: z.enum(DISPUTE_STATUSES).default("OPEN"),
+});
+export type DisputeListQuery = z.infer<typeof disputeListQuerySchema>;
 
 // ── Front desk (staff with FRONT_DESK, the owner) ───────────
 
@@ -304,3 +437,12 @@ export const rejectChangeSchema = z.strictObject({
   reason: z.string().trim().min(1).max(BOOKING_LIMITS.refundNoteMax),
 });
 export type RejectChangeInput = z.infer<typeof rejectChangeSchema>;
+
+/**
+ * `POST /dev/bookings/:id/simulate-payment` (development only): `amount` below the total simulates a wallet top-up
+ * (W4); left out, the transfer is exactly the booking total.
+ */
+export const simulatePaymentQuerySchema = z.object({
+  amount: z.coerce.number().int().positive().optional(),
+});
+export type SimulatePaymentQuery = z.infer<typeof simulatePaymentQuerySchema>;

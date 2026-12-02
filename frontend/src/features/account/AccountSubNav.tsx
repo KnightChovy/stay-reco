@@ -4,22 +4,24 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Award, Bell, Compass, Lock, Luggage, User, Wallet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 
 /** Trips first: it is what customers come to the account area for. */
 export const ACCOUNT_TABS = [
-  { href: '/account/bookings', label: 'Chuyến đi của tôi', icon: Luggage },
-  { href: '/account/profile', label: 'Hồ sơ cá nhân', icon: User },
-  { href: '/account/rewards', label: 'Voucher & Điểm thưởng', icon: Award },
-  { href: '/account/wallet', label: 'Ví & Hoàn tiền', icon: Wallet },
-  { href: '/account/notifications', label: 'Thông báo', icon: Bell },
-  { href: '/account/preferences', label: 'Sở thích du lịch', icon: Compass },
-  { href: '/account/security', label: 'Mật khẩu & bảo mật', icon: Lock },
+  { href: '/account/bookings', labelKey: 'trips', icon: Luggage },
+  { href: '/account/profile', labelKey: 'profile', icon: User },
+  { href: '/account/rewards', labelKey: 'rewards', icon: Award },
+  { href: '/account/wallet', labelKey: 'wallet', icon: Wallet },
+  { href: '/account/notifications', labelKey: 'notifications', icon: Bell },
+  { href: '/account/preferences', labelKey: 'preferences', icon: Compass },
+  { href: '/account/security', labelKey: 'security', icon: Lock },
 ] as const;
 
 /** The account pages' tab bar; the active tab scrolls into view on narrow screens. Rendered once by `AccountShell`. */
 export default function AccountSubNav() {
+  const { t } = useTranslation('account');
   const pathname = usePathname();
   const activeRef = useRef<HTMLAnchorElement>(null);
   const unread = useUnreadNotificationCount().data ?? 0;
@@ -33,7 +35,7 @@ export default function AccountSubNav() {
   }, [pathname]);
 
   return (
-    <nav aria-label="Tài khoản" className="sticky top-16 z-30 w-full border-b border-border bg-card shadow-xs lg:top-20">
+    <nav aria-label={t('shell.navLabel')} className="sticky top-16 z-30 w-full border-b border-border bg-card shadow-xs lg:top-20">
       <div className="relative mx-auto max-w-[100rem] px-4 sm:px-6 lg:px-8">
         <div className="no-scrollbar relative flex items-center gap-1 overflow-x-auto py-2">
           {ACCOUNT_TABS.map((tab) => {
@@ -53,7 +55,7 @@ export default function AccountSubNav() {
                 )}
               >
                 <Icon className="size-4" aria-hidden />
-                <span>{tab.label}</span>
+                <span>{t(`shell.tabs.${tab.labelKey}`)}</span>
                 {tab.href === '/account/notifications' && unread > 0 && (
                   <span
                     className={cn(
@@ -62,7 +64,7 @@ export default function AccountSubNav() {
                     )}
                   >
                     {unread > 99 ? '99+' : unread}
-                    <span className="sr-only"> chưa đọc</span>
+                    <span className="sr-only"> {t('shell.unread')}</span>
                   </span>
                 )}
               </Link>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2, Wand2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { generateImageSchema, type MarketingContent } from "@stayreco/shared";
@@ -30,6 +31,7 @@ export function AiImagePanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { t } = useTranslation("staffOps");
   const [prompt, setPrompt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { exhausted } = useAiBudgetState(hotelId);
@@ -38,7 +40,7 @@ export function AiImagePanel({
     const trimmed = prompt.trim();
     const result = validateWith(generateImageSchema, trimmed ? { prompt: trimmed } : {});
     if (result.errors) {
-      setError(result.errors.prompt ?? "Mô tả ảnh cần từ 5 đến 500 ký tự.");
+      setError(result.errors.prompt ?? t("aiImage.promptLength"));
       return;
     }
     setError(null);
@@ -49,7 +51,7 @@ export function AiImagePanel({
           onOpenChange(false);
           setPrompt("");
         },
-        onError: (err) => setError(getMarketingErrorMessage(err, "AI chưa vẽ được ảnh. Vui lòng thử lại.")),
+        onError: (err) => setError(getMarketingErrorMessage(err, t("aiImage.failed"))),
       },
     );
   };
@@ -59,15 +61,15 @@ export function AiImagePanel({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="size-4 text-primary" aria-hidden /> AI vẽ ảnh
+            <Wand2 className="size-4 text-primary" aria-hidden /> {t("aiImage.title")}
           </DialogTitle>
           <DialogDescription>
-            {content.mediaUrl ? "Ảnh mới sẽ thay ảnh hiện tại." : "Ảnh được gắn vào bài như ảnh tải lên."}
+            {content.mediaUrl ? t("aiImage.replaces") : t("aiImage.attaches")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="ai-image-prompt" className="text-xs font-semibold text-foreground">
-            Ảnh nên thể hiện điều gì? <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+            {t("aiImage.promptLabel")} <span className="font-normal text-muted-foreground">{t("aiImage.optional")}</span>
           </Label>
           <Textarea
             id="ai-image-prompt"
@@ -76,12 +78,12 @@ export function AiImagePanel({
             value={prompt}
             disabled={draw.isPending}
             onChange={(event) => setPrompt(event.target.value)}
-            placeholder="Ví dụ: Hồ bơi lúc hoàng hôn. Để trống thì AI vẽ theo nội dung bài."
+            placeholder={t("aiImage.promptPlaceholder")}
             className="text-sm"
           />
           <AiBudgetNote hotelId={hotelId} cost="$0.07" />
           <p className="text-xs text-muted-foreground">
-            AI không vẽ chữ, logo hay khuôn mặt. Kiểm tra kỹ: ảnh không được thể hiện phòng hay tiện ích khách sạn không có.
+            {t("aiImage.warning")}
           </p>
           {error && (
             <p className="text-xs text-destructive" role="alert">
@@ -91,16 +93,16 @@ export function AiImagePanel({
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" className="h-10" disabled={draw.isPending} onClick={() => onOpenChange(false)}>
-            Huỷ
+            {t("common.cancel")}
           </Button>
           <Button type="button" className="h-10 gap-1.5" disabled={draw.isPending || exhausted} onClick={run}>
             {draw.isPending ? (
               <>
-                <Loader2 className="size-4 animate-spin" aria-hidden /> AI đang vẽ, có thể mất vài chục giây…
+                <Loader2 className="size-4 animate-spin" aria-hidden /> {t("aiImage.drawing")}
               </>
             ) : (
               <>
-                <Wand2 className="size-4" aria-hidden /> Vẽ ảnh
+                <Wand2 className="size-4" aria-hidden /> {t("aiImage.draw")}
               </>
             )}
           </Button>

@@ -3,11 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type {
-  CreateRoomInput,
-  Room,
-  RoomListQuery,
-  UpdateRoomInput,
+import {
+  type CreateRoomInput,
+  type CreateRoomsBulkInput,
+  expandRoomNumbers,
+  type Room,
+  type RoomListQuery,
+  type UpdateRoomInput,
 } from '@stayreco/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
@@ -117,6 +119,60 @@ export class RoomsService {
       return tx.room.create({ data: input });
     });
     return toRoom(room);
+  }
+
+  /**
+   * Many rooms of one room type at once ("101-120, 125"), with the same rules as one at a time: the room type of this
+   * hotel, at most `totalRooms` rooms in all, no number the hotel already has. All of them or none, under the same
+   * hotel lock as `create`, so two requests at once cannot both slip under the cap or take the same number.
+   */
+  async createMany(
+    hotelId: string,
+    input: CreateRoomsBulkInput,
+  ): Promise<Room[]> {
+    // The schema already refused a request whose list has a problem.
+    const { numbers } = expandRoomNumbers(input.rooms);
+    const rooms = await this.prisma.$transaction(async (tx) => {
+      await lockHotel(tx, hotelId);
+      await this.assertRoomType(tx, hotelId, input.roomTypeId);
+
+      const config = await tx.hotelRoomConfig.findUnique({
+        where: { hotelId },
+        select: { totalRooms: true },
+      });
+      const existing = await tx.room.findMany({
+        where: { roomType: { hotelId } },
+        select: { roomNumber: true },
+      });
+      if (!config || existing.length + numbers.length > config.totalRooms) {
+        throw new ConflictException({
+          code: ErrorCode.ROOM_LIMIT_REACHED,
+          message: config
+            ? `The room configuration allows ${config.totalRooms} rooms; the hotel has ${existing.length}, so ${Math.max(config.totalRooms - existing.length, 0)} more at most`
+            : 'Set the room configuration (total rooms) first',
+        });
+      }
+
+      const have = new Set(existing.map((r) => r.roomNumber.toLowerCase()));
+      const taken = numbers.filter((n) => have.has(n.toLowerCase()));
+      if (taken.length) {
+        throw new ConflictException({
+          code: ErrorCode.ROOM_NUMBER_TAKEN,
+          message: `The hotel already has room ${taken.slice(0, 20).join(', ')}${taken.length > 20 ? ` and ${taken.length - 20} more` : ''}`,
+          details: [{ field: 'rooms', message: taken.join(', ') }],
+        });
+      }
+
+      return tx.room.createManyAndReturn({
+        data: numbers.map((roomNumber) => ({
+          roomTypeId: input.roomTypeId,
+          roomNumber,
+          floor: input.floor,
+          notes: input.notes,
+        })),
+      });
+    });
+    return rooms.sort(COMPARE['room-number-asc']).map(toRoom);
   }
 
   async update(
