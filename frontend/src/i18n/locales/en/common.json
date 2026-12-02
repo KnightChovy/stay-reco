@@ -22,8 +22,6 @@
     "becomePartner": "Become a partner",
     "languageAria": "Choose language, currently {{current}}",
     "language": "Language",
-    "currencyAria": "Choose currency, currently {{current}}",
-    "currency": "Currency",
     "accountMenuAria": "Open account menu for {{name}}",
     "menu": {
       "trips": "My trips",
@@ -64,7 +62,7 @@
     },
     "tagline": "Vietnam's leading platform for booking hotels and boutique stays. Enjoy authentic experiences, transparent prices and caring service.",
     "copyright": "© {{year}} StayReco Hospitality Platform. All rights reserved by StayReco. The boutique hotel booking platform of Vietnam.",
-    "localeAria": "Language and currency"
+    "localeAria": "Language"
   },
   "notFound": {
     "badge": "Error 404 - Not Found",

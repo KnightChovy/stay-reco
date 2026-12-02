@@ -6,12 +6,11 @@ import i18n from '@/i18n';
 import { usePreferencesStore } from '@/lib/preferences-store';
 
 /**
- * Applies the header's language and currency. Labels and prices are also read by plain helpers outside hooks, so a
- * change of either re-mounts the page to show them again.
+ * Applies the header's language. Labels are also read by plain helpers outside hooks, so a change of language
+ * re-mounts the page to show them again.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const language = usePreferencesStore((state) => state.language);
-  const currency = usePreferencesStore((state) => state.currency);
   // The page re-mounts once i18next has switched, so helpers that call `i18n.t` outside a hook follow too.
   const [applied, setApplied] = useState(i18n.language);
 
@@ -32,7 +31,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   return (
     <I18nextProvider i18n={i18n}>
-      <Fragment key={`${applied}-${currency}`}>{children}</Fragment>
+      <Fragment key={applied}>{children}</Fragment>
     </I18nextProvider>
   );
 }

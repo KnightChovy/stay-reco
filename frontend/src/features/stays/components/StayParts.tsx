@@ -125,16 +125,30 @@ export function summarizePicks(picks: RoomPicks, roomTypes: RoomTypeListing[], g
   };
 }
 
-/** − n + for the rooms of one room type. */
+/**
+ * The rooms picked when the hotel page opens, so a booking never starts at 0 rooms: the cheapest room type with a free
+ * room, as many rooms as the search asked for (within its free rooms and `BOOKING_LIMITS.maxRooms`).
+ */
+export function defaultPicks(roomTypes: RoomTypeListing[], rooms: number, maxRooms: number): RoomPicks {
+  const cheapest = roomTypes
+    .filter((room) => room.offer && room.offer.available > 0)
+    .sort((a, b) => a.offer!.perRoomTotal - b.offer!.perRoomTotal)[0];
+  if (!cheapest) return {};
+  return { [cheapest.roomType.id]: Math.max(1, Math.min(rooms, cheapest.offer!.available, maxRooms)) };
+}
+
+/** − n + for the rooms of one room type. `canRemove` is false when this is the last room picked in the booking. */
 export function RoomStepper({
   name,
   value,
   canAdd,
+  canRemove = true,
   onChange,
 }: {
   name: string;
   value: number;
   canAdd: boolean;
+  canRemove?: boolean;
   onChange: (value: number) => void;
 }) {
   const button =
@@ -142,7 +156,7 @@ export function RoomStepper({
   const { t } = useTranslation("stays");
   return (
     <div className="flex items-center gap-2" role="group" aria-label={t("stepper.group", { name })}>
-      <button type="button" className={button} disabled={value === 0} onClick={() => onChange(value - 1)} aria-label={t("stepper.remove", { name })}>
+      <button type="button" className={button} disabled={value === 0 || !canRemove} onClick={() => onChange(value - 1)} aria-label={t("stepper.remove", { name })}>
         <Minus className="size-4" aria-hidden />
       </button>
       <span className="w-6 text-center text-base font-bold tabular-nums" aria-live="polite">

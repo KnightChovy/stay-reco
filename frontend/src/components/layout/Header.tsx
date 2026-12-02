@@ -36,7 +36,7 @@ import {
   X
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { usePreferencesStore, type Currency, type Language } from '@/lib/preferences-store';
+import { usePreferencesStore, type Language } from '@/lib/preferences-store';
 import { roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
@@ -89,8 +89,6 @@ export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const language = usePreferencesStore((state) => state.language);
   const setLanguage = usePreferencesStore((state) => state.setLanguage);
-  const currency = usePreferencesStore((state) => state.currency);
-  const setCurrency = usePreferencesStore((state) => state.setCurrency);
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -217,49 +215,6 @@ export default function Header() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs sm:text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none"
-              aria-label={t('header.currencyAria', { current: currency })}
-            >
-              {currency}
-              <ChevronDown
-                className="size-3.5 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="min-w-36 rounded-xl p-2 shadow-card"
-            >
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-3 py-2 text-sm font-medium text-foreground">
-                  {t('header.currency')}
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuRadioGroup
-                value={currency}
-                onValueChange={(value) => setCurrency(value as Currency)}
-              >
-                <DropdownMenuRadioItem
-                  value="VND"
-                  closeOnClick
-                  className="min-h-10 px-3 text-sm"
-                >
-                  VND{' '}
-                  <span className="ml-auto mr-5 text-muted-foreground">₫</span>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem
-                  value="USD"
-                  closeOnClick
-                  className="min-h-10 px-3 text-sm"
-                >
-                  USD{' '}
-                  <span className="ml-auto mr-5 text-muted-foreground">$</span>
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
 
           {isAuthenticated && user?.role === 'customer' ? <NotificationBell /> : null}
 
@@ -481,39 +436,6 @@ export default function Header() {
                       className="min-h-10 px-3 text-sm"
                     >
                       English
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium text-foreground">
-                  {currency}
-                  <ChevronDown
-                    className="size-3.5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="min-w-32 rounded-xl p-2 shadow-card"
-                >
-                  <DropdownMenuRadioGroup
-                    value={currency}
-                    onValueChange={(value) => setCurrency(value as Currency)}
-                  >
-                    <DropdownMenuRadioItem
-                      value="VND"
-                      closeOnClick
-                      className="min-h-10 px-3 text-sm"
-                    >
-                      VND (₫)
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem
-                      value="USD"
-                      closeOnClick
-                      className="min-h-10 px-3 text-sm"
-                    >
-                      USD ($)
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
