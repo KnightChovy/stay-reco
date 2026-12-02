@@ -547,4 +547,64 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     });
     expect(_sum.amount?.toNumber()).toBe(1840000);
   });
+
+  it('pays for the welcome code out of the commission on a cancellation fee too', async () => {
+    const h = await hotel();
+    const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const { code } = (
+      await complete(guest.token, {
+        cities: ['Đà Nẵng'],
+        hotelIds: [h.hotelId],
+        viewIds: [seaView],
+      }).expect(200)
+    ).body.data.voucher;
+    const booking = (
+      await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(guest.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          ...stay,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 1900000,
+          code,
+        })
+        .expect(201)
+    ).body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 1900000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+
+    // Booked after the default free-cancellation deadline: a 100 % fee, so all 1,900,000 stay with the hotel.
+    const res = await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/cancel`)
+      .set(auth(guest.token))
+      .send({ reason: 'Plans changed' })
+      .expect(200);
+    expect(res.body.data).toMatchObject({
+      status: 'CANCELLED',
+      paymentStatus: 'PAID',
+    });
+
+    // 8 % of the 2,000,000 it was worth, less the 100,000 code: the hotel nets 1,840,000 as without the code.
+    const commission = await t.prisma.walletTransaction.findFirstOrThrow({
+      where: { idempotencyKey: `commission:${booking.id}:platform` },
+    });
+    expect(commission.amount.toNumber()).toBe(60000);
+    const wallet = await t.prisma.wallet.findFirstOrThrow({
+      where: { hotelId: h.hotelId },
+    });
+    const { _sum } = await t.prisma.walletTransaction.aggregate({
+      where: { walletId: wallet.walletId, bookingId: booking.id },
+      _sum: { amount: true },
+    });
+    expect(_sum.amount?.toNumber()).toBe(1840000);
+  });
 });

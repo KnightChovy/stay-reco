@@ -369,6 +369,12 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         [`refund:${booking.id}:customer`, 2000000],
         [`refund:${booking.id}:hotel`, -2000000],
       ]);
+      // Nothing kept, so no commission.
+      expect(
+        await t.prisma.walletTransaction.count({
+          where: { bookingId: booking.id, type: 'COMMISSION' },
+        }),
+      ).toBe(0);
 
       const again = await post(h.token, `${booking.id}/approve-refund`).expect(
         409,
@@ -399,10 +405,18 @@ describe('Hotel bookings and refund decisions (e2e)', () => {
         paymentStatus: 'PARTIALLY_REFUNDED',
         refund: { status: 'PARTIALLY_REFUNDED', amount: 1400000 },
       });
+      // The 600,000 fee pays 8 % commission.
       expect(await balances(h.hotelId, me.id)).toEqual({
-        hotelPending: 600000,
+        hotelPending: 600000 - 48000,
         customerAvailable: 1400000,
       });
+      expect(
+        (
+          await t.prisma.walletTransaction.findFirstOrThrow({
+            where: { idempotencyKey: `commission:${booking.id}:platform` },
+          })
+        ).amount.toNumber(),
+      ).toBe(48000);
     });
 
     it('rejects with a BR-20 reason the customer sees, and allows a new request', async () => {
