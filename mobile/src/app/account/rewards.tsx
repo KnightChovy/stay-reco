@@ -15,6 +15,7 @@ const entryLabel: Record<LoyaltyEntry['kind'], string> = {
   EARNED: 'Tích điểm',
   SPENT: 'Dùng điểm',
   REFUNDED: 'Hoàn điểm',
+  REVOKED: 'Thu lại điểm',
 };
 
 const voucherValue = (v: Voucher) =>

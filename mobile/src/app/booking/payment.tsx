@@ -118,7 +118,7 @@ export default function PaymentScreen() {
 
   // Tách theo hoá đơn của backend: dịch vụ đặt kèm không được giảm giá nên không suy ra từ tổng.
   const { invoice } = booking;
-  const savings = (invoice.discount?.amount ?? 0) + (invoice.points?.amount ?? 0);
+  const savings = (invoice.promotion?.amount ?? 0) + (invoice.voucher?.amount ?? 0) + (invoice.points?.amount ?? 0);
   // W1: ví chỉ trả được cả đơn, không trả một phần.
   const walletCovers = (wallet.data?.balanceAvailable ?? 0) >= payment.amount;
   const mm = `${Math.floor(secondsLeft / 60)}`.padStart(2, '0');
