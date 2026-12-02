@@ -60,11 +60,19 @@ export function sniffMimeType(file: Buffer): string | null {
   return null;
 }
 
-/** Parses the multipart body into memory; any multer error (too large, unexpected field) is UPLOAD_INVALID_FILE. */
-function uploadInterceptor(kind: UploadKind) {
-  const parse = multer({
-    limits: { fileSize: UPLOAD_RULES[kind].maxBytes, files: 1 },
-  }).single('file');
+/**
+ * Parses the multipart body into memory; any multer error (too large, too many files, unexpected field) is
+ * UPLOAD_INVALID_FILE. With `maxFiles`, the files come in the repeated field `files` instead of `file`.
+ */
+function uploadInterceptor(kind: UploadKind, maxFiles?: number) {
+  const upload = multer({
+    limits: { fileSize: UPLOAD_RULES[kind].maxBytes, files: maxFiles ?? 1 },
+    // Browsers send file names as UTF-8 ("Giấy phép.pdf"); multer reads them as latin1 by default.
+    defParamCharset: 'utf8',
+  });
+  const parse = maxFiles
+    ? upload.array('files', maxFiles)
+    : upload.single('file');
 
   @Injectable()
   class UploadInterceptor implements NestInterceptor {
@@ -121,21 +129,70 @@ export function UploadFile(kind: UploadKind, fields?: z.ZodObject) {
   );
 }
 
+/** Throws unless the file's real type is allowed for `kind`; `name` tells which file when several were sent. */
+function assertFileType(kind: UploadKind, file: Buffer, name?: string) {
+  const allowed: readonly string[] = UPLOAD_RULES[kind].mimeTypes;
+  const which = name ? `${name}: ` : '';
+  const type = sniffMimeType(file);
+  if (!type || !allowed.includes(type)) {
+    throw invalidFile(`${which}allowed types: ${allowed.join(', ')}`);
+  }
+  if (type === XLSX) {
+    const problem = zipProblem(file, XLSX_LIMITS);
+    if (problem) throw invalidFile(`${which}unreadable workbook: ${problem}`);
+  }
+}
+
 /** The uploaded file's bytes, after checking that it exists and that its real type is allowed for `kind`. */
 export const UploadedFileOf = createParamDecorator(
   (kind: UploadKind, ctx: ExecutionContext): Buffer => {
     const { file } = ctx.switchToHttp().getRequest<Request>();
     if (!file) throw invalidFile('Missing file');
-
-    const allowed: readonly string[] = UPLOAD_RULES[kind].mimeTypes;
-    const type = sniffMimeType(file.buffer);
-    if (!type || !allowed.includes(type)) {
-      throw invalidFile(`Allowed types: ${allowed.join(', ')}`);
-    }
-    if (type === XLSX) {
-      const problem = zipProblem(file.buffer, XLSX_LIMITS);
-      if (problem) throw invalidFile(`Unreadable workbook: ${problem}`);
-    }
+    assertFileType(kind, file.buffer);
     return file.buffer;
+  },
+);
+
+/**
+ * Accepts up to `maxFiles` files in the repeated multipart field `files`. Read them with `@UploadedFilesOf(kind)`.
+ */
+export function UploadFiles(kind: UploadKind, maxFiles: number) {
+  const { mimeTypes, maxBytes } = UPLOAD_RULES[kind];
+  const schema = {
+    type: 'object',
+    required: ['files'],
+    properties: {
+      files: {
+        type: 'array',
+        maxItems: maxFiles,
+        items: { type: 'string', format: 'binary' },
+        description: `1 to ${maxFiles} files; ${mimeTypes.join(', ')}; at most ${maxBytes / 1024 / 1024} MB each`,
+      },
+    },
+  } as BodySchema;
+  return applyDecorators(
+    ApiConsumes('multipart/form-data'),
+    ApiBody({ schema }),
+    ApiExtension(EXT.upload, true),
+    UseInterceptors(uploadInterceptor(kind, maxFiles)),
+  );
+}
+
+export interface UploadedNamedFile {
+  buffer: Buffer;
+  /** As sent by the client: show it, never use it as a path. */
+  name: string;
+}
+
+/** The uploaded files in the order sent, each checked like `UploadedFileOf`. */
+export const UploadedFilesOf = createParamDecorator(
+  (kind: UploadKind, ctx: ExecutionContext): UploadedNamedFile[] => {
+    const { files } = ctx.switchToHttp().getRequest<Request>();
+    const list = Array.isArray(files) ? files : [];
+    if (!list.length) throw invalidFile('Missing files');
+    return list.map((file) => {
+      assertFileType(kind, file.buffer, file.originalname);
+      return { buffer: file.buffer, name: file.originalname };
+    });
   },
 );

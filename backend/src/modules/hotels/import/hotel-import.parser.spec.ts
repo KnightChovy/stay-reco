@@ -5,7 +5,7 @@ import {
   type CatalogIds,
 } from './hotel-import.parser';
 import { buildHotelTemplate } from './hotel-import.template';
-import { SHEET } from './hotel-workbook';
+import { CATALOG, SHEET } from './hotel-workbook';
 
 const AMENITIES = ['Wi-Fi miễn phí', 'Hồ bơi', 'Bãi đỗ xe'];
 const BEDS = ['Giường đôi', 'Giường đơn'];
@@ -17,7 +17,10 @@ const catalog: CatalogIds = {
 function uuid(kind: number, i: number) {
   return `0000000${kind}-0000-4000-8000-${String(i).padStart(12, '0')}`;
 }
-const names = { amenities: AMENITIES, bedTypes: BEDS };
+const names = {
+  amenities: AMENITIES.map((name) => ({ name, category: 'Chung' })),
+  bedTypes: BEDS,
+};
 
 /** The example workbook, changed by `edit` before it is read. */
 async function workbook(
@@ -70,6 +73,10 @@ describe('parseHotelWorkbook', () => {
     });
     expect(parsed!.roomConfig).toEqual({ totalRooms: 20, basePrice: 800000 });
     expect(parsed!.amenityIds).toEqual([uuid(1, 0), uuid(1, 1), uuid(1, 2)]);
+    expect(parsed!.roomTypes.map((t) => t.amenityIds)).toEqual([
+      [uuid(1, 0), uuid(1, 1)],
+      [uuid(1, 0), uuid(1, 1), uuid(1, 2)],
+    ]);
     expect(parsed!.cancellation).toEqual({
       freeCancellationDays: 1,
       feePercent: 100,
@@ -195,7 +202,8 @@ describe('parseHotelWorkbook', () => {
   it('points at the cell of each problem, in Vietnamese', async () => {
     const file = await workbook((book) => {
       setField(book, SHEET.hotel, 'email', 'not-an-email');
-      setField(book, SHEET.hotel, 'amenities', 'Wi-Fi miễn phí, Sân golf');
+      book.getWorksheet(SHEET.catalog)!.getCell('C2').value = 'maybe';
+      book.getWorksheet(SHEET.catalog)!.getCell('A3').value = 'Sân golf';
       setField(book, SHEET.hotel, 'starRating', '3.5');
       setField(book, SHEET.hotel, 'cancellationFeePercent', '');
       setField(book, SHEET.hotel, 'lateCutoffTime', '');
@@ -213,17 +221,55 @@ describe('parseHotelWorkbook', () => {
     );
     expect(at).toMatchObject({
       'Khách sạn!C11': 'Email khách sạn: Email không hợp lệ',
-      'Khách sạn!C17': 'Tiện ích không có trong Danh mục: Sân golf',
+      'Danh mục!C2': 'Chỉ đánh dấu ✓ hoặc để trống',
+      'Danh mục!A3':
+        'Tiện ích "Sân golf" không có trong hệ thống: không sửa tên ở cột này, hãy dùng file mẫu mới',
       'Khách sạn!C9': 'Hạng sao (1–5): Phải là số nguyên',
-      'Khách sạn!C19':
+      'Khách sạn!C18':
         'Phí huỷ sau hạn (%): cần nhập khi có số ngày huỷ miễn phí',
-      'Khách sạn!C21': 'Trả phòng muộn: mốc giờ (HH:mm): Bắt buộc nhập',
+      'Khách sạn!C20': 'Trả phòng muộn: mốc giờ (HH:mm): Bắt buộc nhập',
       'Xác minh!C3':
         'Mã số thuế: Mã số thuế gồm 10 số, hoặc 13 số dạng 0123456789-001',
-      'Loại phòng!F3': 'Loại giường không có trong Danh mục: Giường tròn',
+      'Loại phòng!F3':
+        'Loại giường không có trong Danh mục giường: Giường tròn',
       'Phòng!A4': 'Không có loại phòng "Penthouse" ở sheet Loại phòng',
       'Phòng!B5': 'Số phòng đã có ở dòng khác: 105',
     });
+  });
+
+  it('reads the ticks of the catalog sheet, however they were typed', async () => {
+    const file = await workbook((book) => {
+      const ws = book.getWorksheet(SHEET.catalog)!;
+      // Hotel: only the pool, ticked with an x; Deluxe Double: Wi-Fi, typed TRUE.
+      for (let n = 2; n <= 4; n++) {
+        for (let col = CATALOG.hotelColumn; col <= 6; col++) {
+          ws.getCell(n, col).value = null;
+        }
+      }
+      ws.getCell(3, CATALOG.hotelColumn).value = 'x';
+      ws.getCell(2, CATALOG.firstRoomTypeColumn).value = true;
+      // A column with no room type in its row of "Loại phòng".
+      ws.getCell(4, CATALOG.firstRoomTypeColumn + 5).value = '✓';
+    });
+    const { parsed, errors, warnings } = await parseHotelWorkbook(
+      file,
+      catalog,
+    );
+
+    expect(errors).toEqual([]);
+    expect(parsed!.amenityIds).toEqual([uuid(1, 1)]);
+    expect(parsed!.roomTypes.map((t) => t.amenityIds)).toEqual([
+      [uuid(1, 0)],
+      [],
+    ]);
+    expect(warnings).toEqual([
+      {
+        sheet: SHEET.catalog,
+        cell: 'I1',
+        message:
+          'Cột này có đánh dấu nhưng dòng 7 của sheet Loại phòng trống: các đánh dấu này bị bỏ qua',
+      },
+    ]);
   });
 
   it('refuses more rooms than the hotel declares', async () => {
