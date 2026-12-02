@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { QrScanner } from '@/features/staff/QrScanner';
-import { DeskList } from '@/features/staff/DeskList';
 import { Banner, Card, CardHead, CleanRoomButton, KV, StaffScreen, SuccessSheet, accent, s, useStaffHotel } from '@/features/staff/ui';
 import { bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
@@ -119,7 +118,6 @@ export default function StaffCheckInScreen() {
         </Text>
       </Card>
 
-      {!query && <DeskList hotelId={hotelId} mode="arrivals" onPick={(code) => search(code)} />}
       {lookup.isFetching && <ActivityIndicator color={colors.primary} />}
       {lookup.isError && <Banner icon="error" tone="danger" title="Không tìm thấy đơn" text={apiErrorMessage(lookup.error, 'Mã đơn hoặc token QR không hợp lệ.')} />}
 

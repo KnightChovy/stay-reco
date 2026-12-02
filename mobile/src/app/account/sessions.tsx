@@ -11,7 +11,6 @@ import { colors } from '@/constants/theme';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getSessions, revokeSession } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 /** Tên thiết bị đoán từ User-Agent; không nhận ra thì hiện nguyên chuỗi. */
 export function deviceName(userAgent: string | null) {
@@ -23,7 +22,6 @@ export function deviceName(userAgent: string | null) {
 const dateTime = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 export default function SessionsScreen() {
-  const refresh = usePullRefresh();
   const queryClient = useQueryClient();
   const logout = useAuthStore((st) => st.logout);
   const sessions = useQuery({ queryKey: ['auth', 'sessions'], queryFn: getSessions });
@@ -53,7 +51,7 @@ export default function SessionsScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Thiết Bị Đăng Nhập" />
-      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {sessions.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

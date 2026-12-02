@@ -29,17 +29,8 @@ export type PushTransport = (
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 /** Expo accepts at most 100 messages per request. */
 const BATCH = 100;
-/** About what an iPhone lock screen shows in a collapsed banner (4 lines); the app opens the notification for the rest. */
-const BODY_MAX = 120;
-
-/**
- * The push body: the first sentence of the in-app message (its gist; the rest is details the app shows), cut at
- * BODY_MAX. A sentence ends at `.`, `!` or `?` followed by a space, so amounts (`1.000.000 ₫`) and ratings (`4.5★`) stay whole.
- */
-export function pushBody(message: string): string {
-  const first = message.trim().split(/(?<=[.!?])\s/)[0];
-  return first.length > BODY_MAX ? `${first.slice(0, BODY_MAX - 1)}…` : first;
-}
+/** The body Expo shows under the title; longer text is cut, the app opens the notification for the rest. */
+const BODY_MAX = 180;
 
 const expoTransport: PushTransport = async (messages, accessToken) => {
   const res = await fetch(EXPO_PUSH_URL, {
@@ -112,7 +103,10 @@ export class PushService {
     const tokens = sessions.map((s) => s.pushToken!);
     if (!tokens.length) return;
 
-    const body = pushBody(push.body);
+    const body =
+      push.body.length > BODY_MAX
+        ? `${push.body.slice(0, BODY_MAX - 1)}…`
+        : push.body;
     const messages: PushMessage[] = tokens.map((to) => ({
       to,
       title: push.title,

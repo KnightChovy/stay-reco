@@ -25,11 +25,6 @@ export const AMENITIES = [
   { id: 'parking', label: 'Chỗ đậu xe' },
 ];
 
-/** Thanh kéo ngân sách mỗi đêm ở Sở thích du lịch. */
-export const BUDGET_MIN = 1_000_000;
-export const BUDGET_MAX = 10_000_000;
-export const BUDGET_STEP = 1_000_000;
-
 export const BUDGETS = [
   { id: '', label: 'Không giới hạn' },
   { id: '1000000', label: 'Dưới 1 triệu' },

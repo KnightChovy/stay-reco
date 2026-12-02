@@ -11,7 +11,6 @@ import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { apiErrorMessage } from '@/services/ApiService';
 import { cleanRoom, getMyHotels } from '@/services/staff.service';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 /** Màu nhấn của portal staff bên web (#934a33) cho nút chính. */
 export const accent = colors.secondary;
@@ -252,12 +251,11 @@ export function StickyBar({ children }: { children: ReactNode }) {
 
 /** Màn con: header quay lại + nội dung cuộn + thanh hành động dưới cùng (tuỳ chọn). */
 export function StaffScreen({ title, right, footer, children }: { title: string; right?: ReactNode; footer?: ReactNode; children: ReactNode }) {
-  const refresh = usePullRefresh();
   return (
     // Ô phí trả muộn, lý do… nằm sát thanh hành động: không đẩy lên thì bàn phím iOS che mất.
     <KeyboardAvoidingView className={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title={title} right={right} />
-      <ScrollView refreshControl={refresh} contentContainerClassName={s.content} contentContainerStyle={{ paddingBottom: footer ? 120 : 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName={s.content} contentContainerStyle={{ paddingBottom: footer ? 120 : 40 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
       {footer && <StickyBar>{footer}</StickyBar>}
@@ -273,7 +271,6 @@ export function useStaffHotel() {
 
 /** Màn tab: header khách sạn đang trực + nội dung cuộn chừa chỗ cho tab bar. */
 export function StaffTabScreen({ children }: { children: ReactNode }) {
-  const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const { hotel, isPending, isError } = useStaffHotel();
   return (
@@ -298,7 +295,7 @@ export function StaffTabScreen({ children }: { children: ReactNode }) {
           <Icon name="notifications" color={colors.primary} />
         </Pressable>
       </View>
-      <ScrollView refreshControl={refresh} contentContainerClassName={`${s.content} ${s.tabContent}`} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName={`${s.content} ${s.tabContent}`} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {/* Chưa có khách sạn thì các query của màn đều tắt (isPending mãi): báo rõ thay vì quay vòng. */}
         {hotel || isPending ? (
           children

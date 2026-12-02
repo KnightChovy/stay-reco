@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { router } from 'expo-router';
+import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { WalletTxnType } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
@@ -10,10 +9,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { usePagedList } from '@/lib/paged';
-import { formatDate, formatVnd } from '@/lib/stay';
-import { getMyBookings } from '@/services/bookings.service';
+import { formatVnd } from '@/lib/stay';
 import { getMyWallet, getWalletTransactions } from '@/services/rewards.service';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const txnLabel: Record<WalletTxnType, string> = {
   BOOKING_PAYMENT: 'Thanh toán đặt phòng',
@@ -25,25 +22,15 @@ const txnLabel: Record<WalletTxnType, string> = {
   SETTLEMENT: 'Đối soát',
 };
 
-// Ví khách có tiền hoàn và tiền nạp cho một đơn (W4) vào, tiền trả đơn ra; các loại khác thuộc ví khách sạn.
+// Ví khách chỉ có tiền hoàn vào và tiền trả đơn ra; các loại khác thuộc ví khách sạn.
 const filters: { label: string; type?: WalletTxnType }[] = [
   { label: 'Tất cả' },
   { label: 'Tiền hoàn', type: 'REFUND' },
-  { label: 'Nạp ví', type: 'TOPUP' },
   { label: 'Trả đặt phòng', type: 'BOOKING_PAYMENT' },
 ];
 
 export default function WalletScreen() {
-  const refresh = usePullRefresh();
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: getMyWallet });
-  // Như web: hoàn tiền đang chờ và đơn chờ thanh toán đều nằm trong "sắp tới"; 100 đơn đầu là đủ.
-  const upcoming = useQuery({ queryKey: ['bookings', 'mine', 'upcoming', 'wallet'], queryFn: () => getMyBookings({ tab: 'upcoming', page: 1, pageSize: 100 }) });
-  const upcomingBookings = upcoming.data?.bookings ?? [];
-  const waitingRefunds = upcomingBookings.filter((b) => b.paymentStatus === 'REFUND_PENDING');
-  const balance = wallet.data?.balanceAvailable ?? 0;
-  // Đơn chờ thanh toán ví trả được: ngay, hoặc sau khi nạp phần còn thiếu (W4).
-  const payable = balance > 0 ? upcomingBookings.find((b) => b.status === 'PENDING') : undefined;
-  const shortfall = payable ? payable.totalAmount - balance : 0;
   const [type, setType] = useState<WalletTxnType>();
   const txns = usePagedList(['wallet', 'transactions', type ?? 'all'], (page) =>
     getWalletTransactions({ page, pageSize: 20, ...(type ? { type: [type] } : {}) }).then((r) => ({
@@ -55,7 +42,7 @@ export default function WalletScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Ví StayReco" />
-      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {wallet.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>
@@ -74,66 +61,11 @@ export default function WalletScreen() {
           </View>
         )}
 
-        {payable && (
-          <View className="gap-2.5 rounded-lg bg-surface-container-lowest p-4 shadow-card">
-            <View className="flex-row gap-2.5">
-              <Icon name="payments" size={20} color={colors.primary} />
-              <View className="flex-1">
-                <Text variant="small" weight="semibold">
-                  Đơn #{payable.code} đang chờ thanh toán
-                </Text>
-                <Text variant="caption" color={colors.onSurfaceVariant}>
-                  {payable.hotel.name} · {formatVnd(payable.totalAmount)}.{' '}
-                  {shortfall > 0
-                    ? `Ví còn thiếu ${formatVnd(shortfall)}: nạp thêm số này với mã đơn, ví sẽ tự trả trọn đơn.`
-                    : 'Số dư ví của bạn đủ để trả toàn bộ đơn này.'}
-                </Text>
-              </View>
-            </View>
-            <Button
-              label={shortfall > 0 ? 'Nạp thêm và thanh toán' : 'Thanh toán bằng ví'}
-              leadingIcon="account_balance_wallet"
-              onPress={() => router.push({ pathname: '/booking/payment', params: { id: payable.id } })}
-            />
-          </View>
-        )}
-
-        {waitingRefunds.length > 0 && (
-          <View className="gap-2.5 rounded-lg bg-[#fff0d9] p-4">
-            <Text variant="small" weight="bold" color="#7a4600">
-              Đang chờ khách sạn duyệt hoàn tiền
-            </Text>
-            <Text variant="caption" color="#7a4600">
-              Tiền hoàn chưa vào số dư cho đến khi khách sạn duyệt. Nếu khách sạn chưa duyệt trước giờ nhận phòng, hệ thống tự duyệt.
-            </Text>
-            {waitingRefunds.map((b) => (
-              <Pressable
-                key={b.id}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/booking/detail', params: { id: b.id } })}
-                className="flex-row items-center justify-between gap-3 rounded-md bg-surface-container-lowest px-3 py-3"
-              >
-                <View className="flex-1">
-                  <Text variant="small" weight="semibold" numberOfLines={1}>
-                    {b.hotel.name}
-                  </Text>
-                  <Text variant="caption" color={colors.onSurfaceVariant}>
-                    #{b.code} · nhận phòng {formatDate(b.checkIn)}
-                  </Text>
-                </View>
-                <Text variant="caption" weight="semibold" color={colors.primary}>
-                  Xem số tiền hoàn ›
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
         <View className="flex-row gap-2.5 rounded-md bg-surface-container p-3.5">
           <Icon name="info" size={18} color={colors.primaryContainer} />
           <Text variant="caption" color={colors.onSurfaceVariant} className="flex-1">
-            Tiền hoàn từ các đơn đã hủy và tiền nạp thêm khi thanh toán một đơn được cộng vào ví. Số dư dùng để trả cả một đơn đặt
-            phòng ở bước thanh toán; chưa rút về tài khoản ngân hàng được.
+            Tiền hoàn từ các đơn đã hủy được cộng vào ví. Số dư dùng để trả cả một đơn đặt phòng ở bước thanh toán; chưa rút về
+            tài khoản ngân hàng được.
           </Text>
         </View>
 

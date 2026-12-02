@@ -8,10 +8,8 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
-import { openNotificationLink } from '@/lib/push';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '@/services/notifications.service';
 import { useAuthStore } from '@/stores/auth.store';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const typeIcon: Record<NotificationType, IconName> = {
   BOOKING: 'hotel',
@@ -22,8 +20,12 @@ const typeIcon: Record<NotificationType, IconName> = {
   SYSTEM: 'notifications',
 };
 
+// Link là đường dẫn của web ("/account/bookings/<id>"); mobile chưa có màn chi tiết đơn nên mở danh sách chuyến đi.
+const openLink = (link: string | null) => {
+  if (link?.startsWith('/account/bookings')) router.navigate('/trips');
+};
+
 export default function NotificationsScreen() {
-  const pullRefresh = usePullRefresh();
   const account = useAuthStore((s) => s.account);
   const queryClient = useQueryClient();
   // shortcut: chỉ lấy 50 thông báo mới nhất, thêm phân trang khi cần xem lại thông báo cũ hơn.
@@ -40,7 +42,7 @@ export default function NotificationsScreen() {
       await markNotificationRead(n.id).catch(() => undefined);
       void refresh();
     }
-    openNotificationLink(n.link);
+    openLink(n.link);
   };
 
   const readAll = async () => {
@@ -58,7 +60,7 @@ export default function NotificationsScreen() {
           hasUnread && <Button label="Đọc tất cả" leadingIcon="task_alt" variant="ghost" size="sm" onPress={() => void readAll()} />
         }
       />
-      <ScrollView refreshControl={pullRefresh} contentContainerClassName="gap-3 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-3 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {!account ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

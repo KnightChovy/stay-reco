@@ -16,11 +16,7 @@ const tileUrl = process.env.EXPO_PUBLIC_MAP_TILE_URL;
 const tiles = tileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const attribution = tileUrl ? (process.env.EXPO_PUBLIC_MAP_ATTRIBUTION ?? '© VietMap') : '© OpenStreetMap contributors';
 
-// Màu ghim của Google Maps.
-const PIN_RED = '#EA4335';
-const PIN_DARK = '#B31412';
-
-const clamp =(v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 /** Toạ độ Web Mercator chuẩn hoá về [0, 1]. */
 function project(lat: number, lng: number) {
@@ -116,32 +112,9 @@ export function HotelMap({ lat, lng, label }: { lat: number; lng: number; label:
             style={{ position: 'absolute', left: x * size - x0, top: y * size - y0, width: size, height: size }}
           />
         ))}
-        {/* Ghim đỏ kiểu Google Maps: hình vuông bo 3 góc xoay 45°, góc nhọn (đáy) chạm đúng toạ độ khách sạn. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: home.x * world - x0 - 20, top: home.y * world - y0 - 38, width: 40, height: 40 }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: 6,
-              top: 4,
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              borderBottomRightRadius: 0,
-              transform: [{ rotate: '45deg' }],
-              backgroundColor: PIN_RED,
-              borderWidth: 1.5,
-              borderColor: PIN_DARK,
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#000',
-              shadowOpacity: 0.3,
-              shadowRadius: 2,
-              shadowOffset: { width: 0, height: 1 },
-              elevation: 3,
-            }}
-          >
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: PIN_DARK }} />
-          </View>
+        {/* Mũi ghim chạm đúng toạ độ: đáy icon nằm ở điểm khách sạn. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: home.x * world - x0 - 18, top: home.y * world - y0 - 36 }}>
+          <Icon name="location_on" size={36} color={colors.primary} />
         </View>
       </View>
 

@@ -26,7 +26,7 @@ const tabs: TabItem[] = [
 ];
 
 // Màn ẩn khỏi tab bar vẫn sáng tab cha của nó.
-const parentTab: Record<string, string> = { confirmation: 'trips' };
+const parentTab: Record<string, string> = { search: 'index', confirmation: 'trips' };
 
 type Props = BottomTabBarProps & { items?: TabItem[]; parents?: Record<string, string> };
 

@@ -1,11 +1,4 @@
 import type {
-  AlertListQuery,
-  AlertSettings,
-  AssistantMessage,
-  HotelAlert,
-  HotelConversation,
-  HotelConversationListQuery,
-  HotelConversationSummary,
   ActionItemList,
   AddBookingAddOnInput,
   APIResponse,
@@ -180,50 +173,5 @@ export const addBookingAddOn = async (bookingId: string, input: AddBookingAddOnI
 /** Chỉ bỏ được dòng `FRONT_DESK`. */
 export const removeBookingAddOn = async (bookingId: string, lineId: string) => {
   const { data } = await apiService.delete<APIResponse<Booking>>(`/bookings/${bookingId}/add-ons/${lineId}`);
-  return data.data;
-};
-
-// ── Hộp thư khách (docs/api/assistant.md "Hand-over to hotel staff"), như frontend/src/services/inbox.service.ts ──
-const inbox = (hotelId: string) => `/hotels/${hotelId}/conversations`;
-
-export const getInbox = async (hotelId: string, params: Partial<HotelConversationListQuery>) => {
-  const { data } = await apiService.get<APIResponse<HotelConversationSummary[]>>(inbox(hotelId), { params });
-  return { conversations: data.data, meta: data.meta as PageMeta };
-};
-
-export const getInboxConversation = async (hotelId: string, conversationId: string) => {
-  const { data } = await apiService.get<APIResponse<HotelConversation>>(`${inbox(hotelId)}/${conversationId}`);
-  return data.data;
-};
-
-/** Nhận xử lý / trả lại trợ lý AI / kết thúc; chỉ nhân viên có quyền CUSTOMER_CARE. */
-export const inboxAction = async (hotelId: string, conversationId: string, action: "take-over" | "release" | "close") => {
-  const { data } = await apiService.post<APIResponse<HotelConversation>>(`${inbox(hotelId)}/${conversationId}/${action}`);
-  return data.data;
-};
-
-export const replyToConversation = async (hotelId: string, conversationId: string, content: string) => {
-  const { data } = await apiService.post<APIResponse<AssistantMessage>>(`${inbox(hotelId)}/${conversationId}/messages`, { content });
-  return data.data;
-};
-
-// ── Cảnh báo bất thường (SRS 3.8.4), như frontend/src/services/care.service.ts ──
-export const getAlerts = async (hotelId: string, params: Partial<AlertListQuery>) => {
-  const { data } = await apiService.get<APIResponse<HotelAlert[]>>(`/hotels/${hotelId}/alerts`, { params });
-  return { items: data.data, meta: data.meta as PageMeta };
-};
-
-export const getAlertSettings = async (hotelId: string) => {
-  const { data } = await apiService.get<APIResponse<AlertSettings>>(`/hotels/${hotelId}/alert-settings`);
-  return data.data;
-};
-
-export const takeAlert = async (alertId: string) => {
-  const { data } = await apiService.post<APIResponse<HotelAlert>>(`/alerts/${alertId}/take`);
-  return data.data;
-};
-
-export const resolveAlert = async (alertId: string, note: string) => {
-  const { data } = await apiService.post<APIResponse<HotelAlert>>(`/alerts/${alertId}/resolve`, { note });
   return data.data;
 };

@@ -96,7 +96,7 @@ export default function RegisterScreen() {
     return (
       <View className="flex-1 bg-surface">
         <ScreenHeader title="Xác thực email" />
-        <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" keyboardShouldPersistTaps="handled">
           <View className="gap-2">
             <Text variant="hero">Nhập mã xác thực</Text>
             <Text variant="body" color={colors.onSurfaceVariant}>
@@ -144,7 +144,7 @@ export default function RegisterScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Đăng ký" />
-      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center gap-1.5">
           <BrandMark size={36} />
           <Text variant="h2" color={colors.primary}>
