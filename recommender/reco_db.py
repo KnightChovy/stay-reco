@@ -112,20 +112,23 @@ def _age_group(dob, today):
     return "<25" if age < 25 else "25-34" if age < 35 else "35-44" if age < 45 else "45+"
 
 
-def load_customers(conn):
-    """Active customers with their demographic fields and content preferences."""
-    df = _frame(conn, """
+def load_customers(conn, customer_ids=None):
+    """Active customers with their demographic fields and content preferences; only these ids when given."""
+    only = customer_ids is not None
+    ids = [str(i) for i in customer_ids] if only else []
+    df = _frame(conn, f"""
         SELECT c.customer_id::text AS user_id, c.date_of_birth, c.nationality, c.gender::text AS gender
         FROM customer c JOIN user_account u ON u.user_account_id = c.customer_id
-        WHERE u.status = 'ACTIVE'
+        WHERE u.status = 'ACTIVE' {"AND c.customer_id = ANY(%(ids)s::uuid[])" if only else ""}
         ORDER BY c.customer_id
-    """)
-    prefs = _frame(conn, """
+    """, {"ids": ids} if only else None)
+    prefs = _frame(conn, f"""
         SELECT customer_id::text AS user_id, preference_key, preference_value
         FROM customer_preference
         WHERE preference_key IN ('likedHotels', 'favouriteCity', 'preferredCities', 'roomAmenities',
                                  'preferredViews', 'travelStyles', 'budgetPerNight')
-    """)
+              {"AND customer_id = ANY(%(ids)s::uuid[])" if only else ""}
+    """, {"ids": ids} if only else None)
     by_user = {u: dict(zip(g["preference_key"], g["preference_value"])) for u, g in prefs.groupby("user_id")}
 
     today = date.today()
@@ -212,6 +215,22 @@ def served_rerank_lambda(conn, algorithm):
         """, (algorithm,))
         row = cur.fetchone()
     return float(row[0]) if row and row[0] is not None else 0.0
+
+
+def data_version(conn):
+    """What a fitted scorer depends on, read cheaply: the visible reviews and the bookable hotels with their rooms.
+    service.py fits again when it changes; what it misses (an amenity ticked, a price) waits for its age limit.
+    """
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT (SELECT count(*) FROM review WHERE is_visible),
+                   (SELECT max(updated_at) FROM review),
+                   (SELECT count(*) FROM hotel WHERE status = 'ACTIVE'),
+                   (SELECT max(updated_at) FROM hotel),
+                   (SELECT max(updated_at) FROM hotel_partner),
+                   (SELECT max(updated_at) FROM room_type)
+        """)
+        return tuple(cur.fetchone())
 
 
 def latest_completed_run(conn, algorithm):

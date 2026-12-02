@@ -142,6 +142,22 @@ class Scorer:
             ratings[ratings["item_id"].isin(catalog)], self.head)
         self.rerank_lambda = 0.0
 
+    def set_customer(self, customer):
+        """Take in one customer's current demographic fields and preferences (a row of reco_db.load_customers), so a
+        fitted scorer scores them as one fitted with them would, without fitting again (service.py).
+
+        Exact for a customer with no ratings: the CF factors, the content model and the group means are fitted on
+        ratings alone, and the customer's fields only say which group and which preferences are theirs. A customer with
+        ratings whose demographic fields changed since the fit still counts in their old group's means until the next.
+        """
+        user = customer["user_id"]
+        self.prefs[user] = customer["preferences"]
+        group = tuple(customer[col] for col in DEMO_COLS)
+        if any(value is None or (isinstance(value, float) and np.isnan(value)) for value in group):
+            self.demographic.user_demo.pop(user, None)
+        else:
+            self.demographic.user_demo[user] = group
+
     def profile(self, prefs):
         """The preferences as a query in the hotel text's vocabulary."""
         return fold(" ".join(filter(None, [
