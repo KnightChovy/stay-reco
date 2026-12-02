@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck, Star } from 'lucide-react';
 import { postLoginPath, useAuthStore } from '@/lib/auth-store';
+import { GoogleSignInButton } from '@/features/auth/GoogleSignInButton';
 
 function LoginPageContent() {
   const { t } = useTranslation('auth');
@@ -21,6 +22,7 @@ function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const login = useAuthStore((state) => state.login);
+  const loginWithGoogle = useAuthStore((state) => state.loginWithGoogle);
   const next = searchParams.get('next');
   const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : '/register';
   const forgotPasswordHref = next ? `/forgot-password?next=${encodeURIComponent(next)}` : '/forgot-password';
@@ -46,6 +48,21 @@ function LoginPageContent() {
         return;
       }
 
+      router.replace(postLoginPath(result.user.role, next));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogle = async (idToken: string) => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const result = await loginWithGoogle(idToken);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
       router.replace(postLoginPath(result.user.role, next));
     } finally {
       setIsLoading(false);
@@ -137,6 +154,8 @@ function LoginPageContent() {
                   {!isLoading && <ArrowRight className="size-4" />}
                 </Button>
               </form>
+
+              <GoogleSignInButton onCredential={handleGoogle} disabled={isLoading} />
 
               <div className="mt-8 text-center text-xs sm:text-sm text-muted-foreground">
                 {t('login.noAccount')}{' '}

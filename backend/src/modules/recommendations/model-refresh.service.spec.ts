@@ -74,6 +74,55 @@ describe('ModelRefreshService', () => {
     expect(started.map((s) => s.args[2])).toEqual(['c1', 'c2', 'c3']);
   });
 
+  describe('with the recommender service (RECOMMENDER_URL)', () => {
+    const serviceHarness = (respond: () => Promise<Response>) => {
+      const { service, started } = harness({
+        RECOMMENDER_URL: 'https://reco.example.com/',
+        RECOMMENDER_TOKEN: 'secret-token-123456',
+        RECOMMENDER_PYTHON: 'python',
+      });
+      const calls: { url: string; init: RequestInit }[] = [];
+      service.useFetcher((url, init) => {
+        calls.push({ url, init });
+        return respond();
+      });
+      return { service, started, calls };
+    };
+    const flush = () => new Promise((done) => setImmediate(done));
+
+    it('asks the service to score the customer, with the token, instead of running Python', async () => {
+      const { service, started, calls } = serviceHarness(() =>
+        Promise.resolve(new Response('{"queued":true}', { status: 202 })),
+      );
+      service.refresh('c1');
+      await flush();
+      expect(service.enabled).toBe(true);
+      expect(started).toHaveLength(0);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe(
+        'https://reco.example.com/customers/c1/refresh',
+      );
+      expect(calls[0].init.method).toBe('POST');
+      expect(calls[0].init.headers).toEqual({
+        Authorization: 'Bearer secret-token-123456',
+      });
+    });
+
+    it('swallows a refusal or an unreachable service', async () => {
+      const refused = serviceHarness(() =>
+        Promise.resolve(new Response('no', { status: 401 })),
+      );
+      refused.service.refresh('c1');
+      const down = serviceHarness(() =>
+        Promise.reject(new Error('ECONNREFUSED')),
+      );
+      down.service.refresh('c1');
+      await flush();
+      expect(refused.calls).toHaveLength(1);
+      expect(down.calls).toHaveLength(1);
+    });
+  });
+
   it('moves on when the process cannot start', () => {
     const { service, started } = harness();
     service.refresh('c1');

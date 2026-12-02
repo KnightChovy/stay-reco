@@ -23,6 +23,7 @@ import {
 } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../../audit/audit.service';
+import { MailComposer } from '../../mail/mail-composer';
 import { MailService } from '../../mail/mail.service';
 import {
   AcceptInvitationDto,
@@ -39,6 +40,9 @@ import { PasswordService } from './password.service';
 import type { SocialIdentity } from './social-identity.service';
 import { TokenPair, TokenService } from './token.service';
 import { VerificationService } from './verification.service';
+
+/** What an account email needs: where to send it and whom to greet. */
+type MailedAccount = { userAccountId: string; email: string; fullName: string };
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
@@ -122,6 +126,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
     private readonly hotelAccess: HotelAccessService,
+    private readonly composer: MailComposer,
   ) {}
 
   // ── Registration ─────────────────────────────────────────
@@ -174,7 +179,7 @@ export class AuthService {
       ...roleData,
     });
 
-    await this.sendVerificationEmail(account.userAccountId, account.email);
+    await this.sendVerificationEmail(account);
     await this.audit.log(
       AuditAction.ACCOUNT_REGISTERED,
       account.userAccountId,
@@ -584,17 +589,31 @@ export class AuthService {
       where: { email },
     });
     if (account?.status !== AccountStatus.PENDING_VERIFICATION) return;
-    await this.sendVerificationEmail(account.userAccountId, account.email);
+    await this.sendVerificationEmail(account);
   }
 
-  private async sendVerificationEmail(accountId: string, email: string) {
-    const code = await this.verification.issueEmailOtp(accountId);
+  private async sendVerificationEmail(account: MailedAccount) {
+    const code = await this.verification.issueEmailOtp(account.userAccountId);
     const ttl = this.config.get('EMAIL_OTP_TTL_MINUTES', { infer: true });
-    await this.mail.send({
-      to: email,
-      subject: 'Your StayReco verification code',
-      text: `Your verification code is ${code}. It expires in ${ttl} minutes.\n\nIf you did not create a StayReco account, ignore this email.`,
-    });
+    await this.mail.send(
+      this.composer.compose(
+        account.email,
+        `${code} là mã xác thực tài khoản StayReco của bạn`,
+        {
+          greeting: `Xin chào ${account.fullName},`,
+          blocks: [
+            'Cảm ơn bạn đã đăng ký StayReco. Nhập mã dưới đây để xác thực địa chỉ email và kích hoạt tài khoản.',
+            { caption: 'Mã xác thực của bạn', code },
+            {
+              note: `Mã có hiệu lực trong ${ttl} phút và chỉ dùng được một lần. Không chia sẻ mã này với bất kỳ ai.`,
+            },
+            'Nếu bạn không đăng ký tài khoản StayReco, hãy bỏ qua email này: tài khoản sẽ không được kích hoạt.',
+          ],
+          reason:
+            'Bạn nhận email này vì địa chỉ email này vừa được dùng để đăng ký tài khoản StayReco.',
+        },
+      ),
+    );
   }
 
   // ── Passwords ────────────────────────────────────────────
@@ -610,11 +629,28 @@ export class AuthService {
       account.userAccountId,
       VerificationTokenType.PASSWORD_RESET,
     );
-    await this.mail.send({
-      to: account.email,
-      subject: 'Reset your password',
-      text: `Open this link to reset your password (valid 15 minutes):\n${this.link('reset-password', token)}\n\nIf you did not request this, ignore this email.`,
-    });
+    await this.mail.send(
+      this.composer.compose(
+        account.email,
+        'Đặt lại mật khẩu tài khoản StayReco',
+        {
+          greeting: `Xin chào ${account.fullName},`,
+          blocks: [
+            'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản StayReco của bạn. Bấm nút dưới đây để đặt mật khẩu mới.',
+            {
+              action: 'Đặt lại mật khẩu',
+              url: this.link('reset-password', token),
+            },
+            {
+              note: 'Liên kết có hiệu lực trong 15 phút và chỉ dùng được một lần.',
+            },
+            'Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này: mật khẩu hiện tại vẫn được giữ nguyên.',
+          ],
+          reason:
+            'Bạn nhận email này vì có yêu cầu đặt lại mật khẩu cho tài khoản StayReco dùng địa chỉ email này.',
+        },
+      ),
+    );
   }
 
   async resetPassword(dto: ResetPasswordDto, meta: RequestMeta) {
@@ -680,7 +716,7 @@ export class AuthService {
     // A partner's account id is also its hotel_partner id; one staff member works at one hotel.
     const hotel = await this.prisma.hotel.findFirst({
       where: { hotelId: dto.hotelId, hotelPartnerId: user.accountId },
-      select: { hotelId: true },
+      select: { hotelId: true, name: true },
     });
     if (!hotel) {
       throw new NotFoundException({
@@ -715,11 +751,7 @@ export class AuthService {
         },
       }));
 
-    await this.sendInvitation(
-      account.userAccountId,
-      account.email,
-      'hotel staff',
-    );
+    await this.sendInvitation(account, `nhân viên của khách sạn ${hotel.name}`);
     await this.audit.log(AuditAction.ACCOUNT_INVITED, user.accountId, meta, {
       invitedAccountId: account.userAccountId,
       role: UserRole.HOTEL_STAFF,
@@ -754,11 +786,7 @@ export class AuthService {
         platformManager: { create: {} },
       }));
 
-    await this.sendInvitation(
-      account.userAccountId,
-      account.email,
-      'platform manager',
-    );
+    await this.sendInvitation(account, 'quản lý nền tảng');
     await this.audit.log(AuditAction.ACCOUNT_INVITED, user.accountId, meta, {
       invitedAccountId: account.userAccountId,
       role: UserRole.PLATFORM_MANAGER,
@@ -800,20 +828,30 @@ export class AuthService {
     return { account: toAccountResponse(account), tokens };
   }
 
-  private async sendInvitation(
-    accountId: string,
-    email: string,
-    label: string,
-  ) {
+  /** `role` reads after "tham gia StayReco với vai trò", e.g. "quản lý nền tảng". */
+  private async sendInvitation(account: MailedAccount, role: string) {
     const token = await this.verification.issue(
-      accountId,
+      account.userAccountId,
       VerificationTokenType.ACCOUNT_INVITE,
     );
-    await this.mail.send({
-      to: email,
-      subject: `You are invited to StayReco as ${label}`,
-      text: `Open this link to set your password (valid 72 hours):\n${this.link('accept-invitation', token)}`,
-    });
+    await this.mail.send(
+      this.composer.compose(account.email, 'Lời mời tham gia StayReco', {
+        greeting: `Xin chào ${account.fullName},`,
+        blocks: [
+          `Bạn được mời tham gia StayReco với vai trò ${role}. Bấm nút dưới đây để đặt mật khẩu và bắt đầu sử dụng tài khoản.`,
+          {
+            action: 'Nhận lời mời và đặt mật khẩu',
+            url: this.link('accept-invitation', token),
+          },
+          {
+            note: 'Liên kết có hiệu lực trong 72 giờ. Nếu hết hạn, hãy nhờ người đã mời bạn gửi lại lời mời.',
+          },
+          'Nếu bạn không biết về lời mời này, hãy bỏ qua email này.',
+        ],
+        reason:
+          'Bạn nhận email này vì địa chỉ email này được mời tham gia StayReco.',
+      }),
+    );
   }
 
   // ── Helpers ──────────────────────────────────────────────

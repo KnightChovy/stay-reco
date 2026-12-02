@@ -310,7 +310,7 @@ describe('Hotel verification (e2e)', () => {
       expect(t.outbox).toContainEqual(
         expect.objectContaining({
           to: 'legal@annhien.test',
-          subject: 'Your hotel has been verified',
+          subject: 'Khách sạn Riverside đã được xác minh',
         }),
       );
 
@@ -383,7 +383,7 @@ describe('Hotel verification (e2e)', () => {
       expect(await hotelStatus(hotelId)).toBe('DRAFT');
       expect(t.outbox.at(-1)).toMatchObject({
         to: 'legal@annhien.test',
-        subject: 'Your hotel verification needs changes',
+        subject: 'Hồ sơ xác minh khách sạn Riverside cần bổ sung',
         text: expect.stringContaining('Blurry fire safety certificate'),
       });
 
@@ -410,6 +410,69 @@ describe('Hotel verification (e2e)', () => {
       ).toEqual([
         ['REJECTED', 'License does not match'],
         ['NEEDS_REVISION', 'Blurry fire safety certificate'],
+      ]);
+    });
+
+    it('a new request after changes can keep the files of the previous one, given back in its detail only', async () => {
+      const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      const { id, token, hotelId } = await partnerWithHotel();
+      const first = requestOf(await submitNew(token, hotelId));
+      await decide(
+        manager.token,
+        first.id,
+        'request-changes',
+        'Blurry fire safety certificate',
+      ).expect(200);
+
+      type Doc = { documentType: string; fileId?: string };
+      const detail = await t
+        .api()
+        .get(`/api/v1/verification-requests/${first.id}`)
+        .set(auth(token))
+        .expect(200);
+      const kept = detail.body.data.documents as Doc[];
+      for (const d of kept) {
+        expect(d.fileId).toMatch(new RegExp(`^stayreco/verification/${id}/`));
+      }
+      const history = await t
+        .api()
+        .get(`/api/v1/hotels/${hotelId}/verification-requests`)
+        .set(auth(token))
+        .expect(200);
+      for (const d of (history.body.data as { documents: Doc[] }[])[0]
+        .documents) {
+        expect(d).not.toHaveProperty('fileId');
+      }
+
+      // Only the fire safety certificate is uploaded again.
+      const fileOf = (type: string) =>
+        kept.find((d) => d.documentType === type)!.fileId!;
+      const newFire = await uploadDocument(token);
+      const res = await submit(
+        token,
+        hotelId,
+        await wizard(token, {
+          documents: [
+            {
+              documentType: 'BUSINESS_LICENSE',
+              fileId: fileOf('BUSINESS_LICENSE'),
+            },
+            {
+              documentType: 'SECURITY_CERTIFICATE',
+              fileId: fileOf('SECURITY_CERTIFICATE'),
+            },
+            { documentType: 'FIRE_SAFETY', fileId: newFire },
+          ],
+        }),
+      ).expect(201);
+      expect(
+        (res.body.data.documents as Doc[])
+          .map((d) => [d.documentType, d.fileId])
+          .sort(),
+      ).toEqual([
+        ['BUSINESS_LICENSE', fileOf('BUSINESS_LICENSE')],
+        ['FIRE_SAFETY', newFire],
+        ['SECURITY_CERTIFICATE', fileOf('SECURITY_CERTIFICATE')],
       ]);
     });
   });
@@ -443,7 +506,7 @@ describe('Hotel verification (e2e)', () => {
       expect(await hotelStatus(owner.hotelId)).toBe('ACTIVE');
       expect(t.outbox.at(-1)).toMatchObject({
         to: 'legal@annhien.test',
-        subject: 'Please verify your hotel again',
+        subject: 'Khách sạn Riverside cần xác minh lại',
       });
       const twice = await reverify().expect(409);
       expect(twice.body.code).toBe('VERIFICATION_PENDING');

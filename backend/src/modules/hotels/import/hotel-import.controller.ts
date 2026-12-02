@@ -105,7 +105,7 @@ export class HotelImportController {
   @ApiOperation({
     summary: 'The verification draft kept from the workbook',
     description:
-      'Legal entity, bank account and property as imported (the account number in full, for its owner), and the required fields still missing. Empty when nothing was imported.',
+      'Legal entity, bank account and property as imported (the account number in full, for its owner), the required fields still missing, the documents added with `POST .../verification-draft/documents` and the required document types still missing. Empty when nothing was imported; cleared when a verification request is submitted.',
   })
   @HotelAccessRequired('owner')
   @ApiData(verificationDraftResponseSchema)

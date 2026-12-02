@@ -16,6 +16,21 @@ Every row carries `explanation` (JSONB) beside `reason`: the weight and predicte
 
 `python train.py --customer <id>` (repeatable) fits the same formula on the same data and writes only that customer's list into the run the API already serves: no evaluation, no new `model_run`, everyone else's list untouched. The backend runs it (`ModelRefreshService`, when `RECOMMENDER_PYTHON` is set) when a customer finishes onboarding or saves preferences, so a new customer has the model's own list about 3 seconds later instead of after the nightly run; until then the API ranks them from their preferences (`PreferenceRanking`). Checked against the nightly list of a regular: the same 59 hotels, order, scores and reasons. Rows are upserted, so a booking that points at one keeps it.
 
+## As a service, for a host without Python beside the API (`service.py`)
+
+On Render the API runs on a Node runtime with no Python, so it cannot run `train.py --customer`. `service.py` does the same job as a long-running HTTP service: it fits the scorer once, keeps it in memory, and for each customer it is asked about reads their current demographic fields and preferences and writes their list into the served run (`Scorer.set_customer`, exact for a customer with no ratings: tested against a scorer fitted with them, and on the seeded data the same 100 rows as `train.py --customer`). It fits again when the served run, the visible reviews or the bookable hotels and rooms change, or after `RECO_MAX_MODEL_AGE_MIN` (360). A fit on the seeded data takes about 3 s and 150 MB; a customer about 200 ms.
+
+```
+POST /customers/<id>/refresh   Authorization: Bearer <RECOMMENDER_TOKEN>   -> 202, scored in the background
+GET  /health                                                              -> 200 {"fitted", "run", "queued", "lastError", ...}
+```
+
+The backend calls it when `RECOMMENDER_URL` and `RECOMMENDER_TOKEN` are set (they win over `RECOMMENDER_PYTHON`) and does not wait for it; the service queues customers and scores one at a time.
+
+Deploy on Render: **New → Web Service**, this repository, runtime **Docker**, **Root Directory** `recommender`, **Dockerfile Path** `service.Dockerfile`, the region of the database, **Health Check Path** `/health`. Environment: `DATABASE_URL` (the database's internal URL), `RECOMMENDER_TOKEN` (a long random string), `RECO_TOP_K=30`. Then on the API service set `RECOMMENDER_URL` to the service's URL and `RECOMMENDER_TOKEN` to the same string. A free service sleeps after 15 minutes idle and takes about a minute to wake: open `/health` before a demo.
+
+The nightly run is [.github/workflows/recommender-nightly.yml](../.github/workflows/recommender-nightly.yml) (02:00 in Vietnam, or **Run workflow** in the Actions tab), with the repository secret `RECOMMENDER_DATABASE_URL` set to the database's **external** URL. It stores 30 hotels per customer (`--top-k 30`), as does the service: two runs are kept and a third is written beside them, and at 100 per customer that does not fit a small database's disk.
+
 ## Evaluation
 
 Every run first evaluates the served formula with the paper's protocol (against content only, CF only, popularity and random, the mean of 30 draws; overall, by guest group `0-prefs` / `0-none` / `1-4` / `5+`, catalogue coverage and long-tail share, all stored in `hyperparameters.comparison` and shown on `/admin/recommender`), imported from `stayreco-experiment/` (`data/preprocessor.py` cold-start split: 20% of hotels hidden, 30% of guests cut to their first 0-19 stays; `evaluation/ranking.py` full-catalogue ranking, K = 10), against CF only, content only and popularity. The served method's numbers go on `model_run` (`rmse`, `mae`, `precision_at_k`, `recall_at_k`, `ndcg_at_k`, `coldstart_coverage`) and the whole comparison in `hyperparameters.comparison`. Below 50 ratings the evaluation is skipped and the list is still published.

@@ -49,3 +49,6 @@ Sent with Nodemailer over SMTP, so any provider works by changing `.env` only.
 - **SMTP set**: fill `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (see `.env.example` for Gmail and Mailtrap). The connection is checked at startup (`SMTP ready` or `SMTP connection failed` in the log).
 - A failed send is logged with the SMTP server's answer and does not fail the request; users can ask to resend.
 - With Gmail, `MAIL_FROM` must be the same Gmail address as `SMTP_USER`. Sending "from" a Gmail address through another provider (Brevo, SendGrid…) gets rejected or lands in spam.
+- **Content**: every email is written in Vietnamese through `MailComposer` (`src/modules/mail`): one branded HTML page and the same content as plain text, sent together, with a footer saying why the reader gets it and that StayReco never asks for passwords or codes. Callers give paragraphs, facts, a code or a button, never raw HTML; everything typed by users is escaped.
+- **`MAIL_REPLY_TO`** (optional): a support inbox the team reads. Replies go there and the footer says "reply to this email".
+- Landing in spam is mostly about the sender: a personal Gmail sending to many strangers scores low whatever the content. For a real launch, send from the team's own domain through a transactional provider with SPF, DKIM and DMARC set.

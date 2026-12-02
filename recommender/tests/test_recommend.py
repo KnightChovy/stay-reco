@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 import longtail
-from reco_pipeline import Scorer, evaluate, recommend
+from reco_pipeline import Scorer, cap_revisits, evaluate, recommend
 from weights import weights
 
 
@@ -218,6 +218,24 @@ class RecommenderTest(unittest.TestCase):
     def test_evaluate_skips_with_too_few_ratings(self):
         hotels = hotels_frame(["a", "b"])
         self.assertIsNone(evaluate(NO_RATINGS, hotels, customer({}), {}, log=lambda *_: None))
+
+    def test_cap_revisits_keeps_at_most_three_stayed_hotels_in_the_top(self):
+        stayed = [True, True, False, True, True, True, False, False, False, False, False, False, False]
+        order = cap_revisits(stayed, k=10, cap=3).tolist()
+        self.assertEqual(sorted(order), list(range(len(stayed))))
+        self.assertEqual(order[:10], [0, 1, 2, 3, 6, 7, 8, 9, 10, 11])
+        self.assertEqual(order[10:], [4, 5, 12])
+        # A short list, or one with few stays, is left as it is.
+        self.assertEqual(cap_revisits([True, False, True], k=10, cap=3).tolist(), [0, 1, 2])
+
+    def test_a_regular_sees_hotels_they_have_not_stayed_at(self):
+        hotels = hotels_frame([f"khu nghi duong ven bien ho boi spa villa {i}" for i in range(15)])
+        ratings = pd.DataFrame([
+            {"user_id": "guest", "item_id": f"hotel-{i}", "rating": 5.0, "timestamp": i} for i in range(8)
+        ])
+        rows = [row for row in run(ratings, hotels, customer({})) if row[0] == "guest"]
+        top = {row[1] for row in rows if row[3] <= 10}
+        self.assertLessEqual(len(top & {f"hotel-{i}" for i in range(8)}), 3)
 
 
 if __name__ == "__main__":

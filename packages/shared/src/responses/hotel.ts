@@ -195,6 +195,12 @@ export const verificationDocumentResponseSchema = z
     id: z.uuid(),
     documentType: z.enum(DocumentType),
     uploadedAt: isoDateTime(),
+    fileId: z
+      .string()
+      .optional()
+      .describe(
+        'Only in the request detail (GET /verification-requests/:id and the submit answer): send it back in `documents[].fileId` to keep this file when submitting again. Not a link: open the file with GET /verification-documents/:id/file.',
+      ),
   })
   .register(responseSchemas, { id: 'VerificationDocument' });
 export type VerificationDocument = z.infer<typeof verificationDocumentResponseSchema>;

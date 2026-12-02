@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MailComposer } from '../mail/mail-composer';
+import { blocksFromLines } from '../mail/mail-layout';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -28,7 +28,7 @@ export class AccountMailer {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly composer: MailComposer,
   ) {}
 
   send(...messages: AccountMessage[]) {
@@ -60,25 +60,29 @@ export class AccountMailer {
             link: m.link,
           });
         }
-        await this.mail.send({
-          to: account.email,
-          subject: m.subject,
-          text: [
-            `Xin chào ${account.fullName},`,
-            '',
-            ...m.lines,
-            ...(m.link ? ['', `Xem chi tiết: ${this.webApp()}${m.link}`] : []),
-          ].join('\n'),
-        });
+        await this.mail.send(
+          this.composer.compose(account.email, m.subject, {
+            greeting: `Xin chào ${account.fullName},`,
+            blocks: [
+              ...blocksFromLines(m.lines),
+              ...(m.link
+                ? [
+                    {
+                      action: 'Xem chi tiết',
+                      url: `${this.composer.webApp()}${m.link}`,
+                    },
+                  ]
+                : []),
+            ],
+            reason:
+              'Bạn nhận email này vì đây là thông báo về tài khoản StayReco dùng địa chỉ email này.',
+          }),
+        );
       } catch (err) {
         this.logger.error(
           `Account message to ${m.accountId} failed: ${String(err)}`,
         );
       }
     }
-  }
-
-  private webApp() {
-    return this.config.get('WEB_APP_URL', { infer: true }).replace(/\/$/, '');
   }
 }

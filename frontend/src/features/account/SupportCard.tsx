@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Headset, Mail, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import i18n from '@/i18n';
+import { SUPPORT_CONTACT } from './support-contact';
 
 /** StayReco's customer support, in one place so every page shows the same contacts. */
 export const SUPPORT = {
-  email: 'support@stayreco.vn',
-  hotline: '1900 6868',
-  hotlineHref: 'tel:19006868',
+  ...SUPPORT_CONTACT,
   get hours() {
     return i18n.t('account:shell.supportHours');
   },
