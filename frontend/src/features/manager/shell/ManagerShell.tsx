@@ -8,7 +8,6 @@ import {
   Building2,
   ChartNoAxesCombined,
   Handshake,
-  Landmark,
   LayoutDashboard,
   ShieldAlert,
   Wallet,
@@ -65,21 +64,16 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     section: "Tài chính nền tảng",
   },
   {
-    href: "/manager/cashflow",
-    label: "Dòng tiền & đối soát",
-    icon: Landmark,
+    // The cashflow / reconciliation report and the platform commission, one page with two tabs.
+    href: "/manager/transactions",
+    label: "Hoa hồng & đối soát",
+    icon: WalletCards,
     section: "Tài chính nền tảng",
   },
   {
     href: "/manager/payouts",
     label: "Rút tiền đối tác",
     icon: Banknote,
-    section: "Tài chính nền tảng",
-  },
-  {
-    href: "/manager/transactions",
-    label: "Hoa hồng nền tảng",
-    icon: WalletCards,
     section: "Tài chính nền tảng",
   },
 ];
@@ -94,7 +88,7 @@ const headerSearch: { path: string; placeholder: string; hash?: string }[] = [
   // The hotel table is below the totals and the chart, so the link scrolls to it.
   { path: "/manager/revenue", placeholder: "Tìm doanh thu theo khách sạn hoặc đối tác", hash: "#hotels" },
   { path: "/manager/payouts", placeholder: "Tìm yêu cầu rút tiền theo khách sạn hoặc đối tác" },
-  { path: "/manager/transactions", placeholder: "Tìm hoa hồng theo mã booking (SR-…)" },
+  { path: "/manager/transactions", placeholder: "Tìm hoa hồng nền tảng theo mã booking (SR-…)" },
 ];
 
 export function ManagerShell({ children }: { children: ReactNode }) {
@@ -108,7 +102,7 @@ export function ManagerShell({ children }: { children: ReactNode }) {
     "/manager/payouts": pendingPayouts,
   };
   // MGR-01: a new manager page starts at the top. Without this the window kept the previous page's scroll position
-  // (e.g. the bottom of /manager/revenue opened /manager/cashflow at its bottom too).
+  // (e.g. the bottom of /manager/revenue opened /manager/transactions at its bottom too).
   // A link to a section (`#unmatched`) is left to the page, which scrolls there once its data is in.
   useEffect(() => {
     if (window.location.hash) return;

@@ -182,7 +182,7 @@ function HotelDetail({ hotel }: { hotel: Hotel }) {
             <HotelSection
               id="policy-late-checkout"
               title="Trả phòng muộn"
-              description={`Phí thu tại quầy, không qua ví StayReco và không tính hoa hồng. Chính sách đang áp dụng lúc khách trả phòng được dùng, kể cả với booking đặt trước đó. Mốc giờ là giờ trả phòng (${hotel.checkOutTime ?? "12:00"}).`}
+              description={`Phí thu tại quầy, không qua ví StayReco và không tính hoa hồng nền tảng. Chính sách đang áp dụng lúc khách trả phòng được dùng, kể cả với booking đặt trước đó. Mốc giờ là giờ trả phòng (${hotel.checkOutTime ?? "12:00"}).`}
             >
               <LateCheckoutPolicyForm hotel={hotel} />
             </HotelSection>

@@ -26,7 +26,7 @@ function BucketTooltip({ point, granularity }: { point: RevenueSeriesPoint; gran
   const rows: [string, string][] = [
     ["Doanh thu gộp", formatMoney(point.grossRevenue)],
     ["Hoàn tiền", point.refunded ? `−${formatMoney(point.refunded)}` : formatMoney(0)],
-    ["Hoa hồng", point.commission ? `−${formatMoney(point.commission)}` : formatMoney(0)],
+    ["Hoa hồng nền tảng", point.commission ? `−${formatMoney(point.commission)}` : formatMoney(0)],
     ...(point.adjustments ? ([["Điều chỉnh", formatMoney(point.adjustments)]] as [string, string][]) : []),
   ];
   return (

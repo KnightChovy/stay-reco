@@ -33,7 +33,7 @@ type HotelSort = (typeof HOTEL_REVENUE_SORTS)[number];
 
 const sortLabels: Record<HotelSort, string> = {
   "gmv-desc": "GMV cao nhất",
-  "commission-desc": "Hoa hồng cao nhất",
+  "commission-desc": "Hoa hồng nền tảng cao nhất",
   "bookings-desc": "Nhiều booking nhất",
   "cancellationRate-desc": "Tỉ lệ huỷ cao nhất",
   "name-asc": "Tên A–Z",
@@ -55,7 +55,7 @@ export default function ManagerRevenue() {
     <div className="space-y-6">
       <ManagerTitle
         title="Doanh thu nền tảng"
-        description="GMV, giảm giá, hoàn tiền và hoa hồng của toàn mạng lưới, theo thời gian, theo vùng và theo từng khách sạn."
+        description="GMV, giảm giá, hoàn tiền và hoa hồng nền tảng của toàn mạng lưới, theo thời gian, theo vùng và theo từng khách sạn."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
@@ -150,8 +150,18 @@ type TotalCard = { label: string; metric: Metric; money?: boolean; good?: "up" |
 function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
   const primary: TotalCard[] = [
     { label: "GMV", metric: totals.gmv, money: true, hint: "Khách trả cho booking thanh toán trong kỳ" },
-    { label: "Hoa hồng", metric: totals.commission, money: true, hint: "Thu khi trả phòng hoặc không đến" },
-    { label: "Doanh thu nền tảng", metric: totals.platformRevenue, money: true, hint: "Hoa hồng trừ chi từ ví nền tảng" },
+    {
+      label: "Hoa hồng nền tảng",
+      metric: totals.commission,
+      money: true,
+      hint: "Thu khi trả phòng, không đến hoặc huỷ còn giữ phí",
+    },
+    {
+      label: "Doanh thu nền tảng",
+      metric: totals.platformRevenue,
+      money: true,
+      hint: "Hoa hồng nền tảng trừ chi từ ví nền tảng",
+    },
   ];
   const secondary: TotalCard[] = [
     { label: "Booking", metric: totals.bookings, hint: "Thanh toán trong kỳ" },
@@ -218,7 +228,7 @@ function RegionTable({ byRegion }: { byRegion: PlatformRevenue["byRegion"] }) {
               <th scope="col" className="px-3 py-2 text-right font-semibold">Khách sạn đang bán</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">Booking</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">GMV</th>
-              <th scope="col" className="px-5 py-2 text-right font-semibold">Hoa hồng</th>
+              <th scope="col" className="px-5 py-2 text-right font-semibold">Hoa hồng nền tảng</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -294,7 +304,7 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
     },
     { id: "bookings", header: "Booking", align: "right", cell: (row) => count(row.bookings) },
     { id: "gmv", header: "GMV", align: "right", cell: (row) => formatMoney(row.gmv) },
-    { id: "commission", header: "Hoa hồng", align: "right", cell: (row) => formatMoney(row.commission) },
+    { id: "commission", header: "Hoa hồng nền tảng", align: "right", cell: (row) => formatMoney(row.commission) },
     { id: "refunds", header: "Hoàn tiền", align: "right", cell: (row) => formatMoney(row.refunds) },
     {
       id: "cancellation",

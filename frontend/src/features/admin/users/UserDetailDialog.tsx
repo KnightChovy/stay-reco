@@ -81,7 +81,7 @@ function CommissionForm({ user }: { user: AdminUser & { partner: NonNullable<Adm
   return (
     <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3">
       <FormField
-        label="Tỉ lệ hoa hồng (%)"
+        label="Tỉ lệ hoa hồng nền tảng (%)"
         error={error}
         hint="Áp dụng cho đơn đặt từ bây giờ; đơn cũ giữ tỉ lệ lúc đặt."
         className="w-64"

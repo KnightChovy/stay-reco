@@ -78,7 +78,7 @@ export function MoneyOnPlatform({ overview }: { overview: PlatformOverview }) {
         <p className="text-xs font-semibold text-muted-foreground">Sắp ghi nhận</p>
         <p className="mt-0.5 text-xl font-bold tabular-nums text-primary">{formatMoney(onTheBooks.expectedCommission)}</p>
         <p className="text-xs text-muted-foreground">
-          Hoa hồng dự kiến của {formatCount(onTheBooks.bookings)} booking chưa trả phòng · GMV {formatMoney(onTheBooks.gmv)}
+          Hoa hồng nền tảng dự kiến của {formatCount(onTheBooks.bookings)} booking chưa trả phòng · GMV {formatMoney(onTheBooks.gmv)}
         </p>
       </div>
 
@@ -104,7 +104,7 @@ export function MoneyOnPlatform({ overview }: { overview: PlatformOverview }) {
       </dl>
 
       <Link
-        href="/manager/cashflow"
+        href="/manager/transactions"
         className="mt-auto inline-flex min-h-10 items-center justify-between border-t border-border pt-3 text-sm font-semibold text-primary hover:underline"
       >
         Dòng tiền & đối soát

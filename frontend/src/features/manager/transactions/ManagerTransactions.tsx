@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, WalletCards, X } from "lucide-react";
 import { COMMISSION_STATUSES, type CommissionRow, type CommissionStatus } from "@stayreco/shared";
 import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useCommissions } from "../api/manager-queries";
+import { CashflowReport } from "../cashflow/ManagerCashflow";
 import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
 import { addDays, formatShortDate, todayInVietnam } from "../lib/dates";
 import { commissionStatusLabels, formatDateTime, formatMoney } from "../lib/labels";
@@ -43,8 +45,46 @@ function periodRange(period: Period) {
 }
 
 type StatusTab = "all" | CommissionStatus;
+type FinanceView = "commissions" | "cashflow";
 
+/**
+ * "Hoa hồng & đối soát": the cashflow / bank reconciliation (first, since a mismatch blocks payouts) and the platform
+ * commission per booking, one page with two tabs (`?view=commissions`; `/manager/cashflow` redirects here). The
+ * header search (`?search=`) lands on the commission tab, the only one with a search box.
+ */
 export default function ManagerTransactions() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const view: FinanceView =
+    params.get("view") === "commissions" || (params.has("search") && params.get("view") !== "cashflow")
+      ? "commissions"
+      : "cashflow";
+
+  function changeView(next: FinanceView) {
+    router.replace(next === "commissions" ? `${pathname}?view=commissions` : pathname, { scroll: false });
+  }
+
+  return (
+    <div className="space-y-6">
+      <ManagerTitle
+        title="Hoa hồng & đối soát"
+        description="Số dư ngân hàng có khớp các ví hay không, tiền khách chuyển qua SePay đang nằm ở đâu, và hoa hồng nền tảng thu từ từng booking."
+      />
+
+      <Tabs value={view} onValueChange={(value) => changeView(value as FinanceView)}>
+        <TabsList>
+          <TabsTrigger value="cashflow">Dòng tiền & đối soát</TabsTrigger>
+          <TabsTrigger value="commissions">Hoa hồng nền tảng</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {view === "cashflow" ? <CashflowReport /> : <CommissionList />}
+    </div>
+  );
+}
+
+function CommissionList() {
   const [period, setPeriod] = useState<Period>("past30");
   const [tab, setTab] = useState<StatusTab>("all");
   const [page, setPage] = useState(1);
@@ -78,10 +118,22 @@ export default function ManagerTransactions() {
     },
     { id: "checkout", header: "Trả phòng", cell: (row) => formatShortDate(row.checkOutDate) },
     { id: "total", header: "Khách trả", align: "right", cell: (row) => formatMoney(row.total) },
+    {
+      id: "refunded",
+      header: "Đã hoàn",
+      align: "right",
+      // A cancellation's commission is on what the hotel kept, so its refund explains the amount; elsewhere it is "—".
+      cell: (row) =>
+        row.refunded > 0 ? (
+          <span className="tabular-nums text-muted-foreground">−{formatMoney(row.refunded)}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
+    },
     { id: "rate", header: "Tỉ lệ", align: "right", cell: (row) => `${percentFormat.format(row.rate)}%` },
     {
       id: "amount",
-      header: "Hoa hồng",
+      header: "Hoa hồng nền tảng",
       align: "right",
       cell: (row) => <strong className="tabular-nums">{formatMoney(row.amount)}</strong>,
     },
@@ -90,7 +142,14 @@ export default function ManagerTransactions() {
       header: "Trạng thái",
       cell: (row) => (
         <div>
-          <StatusBadge tone={commissionStatusLabels[row.status].tone}>{commissionStatusLabels[row.status].label}</StatusBadge>
+          <div className="flex items-center gap-1.5">
+            <StatusBadge tone={commissionStatusLabels[row.status].tone}>{commissionStatusLabels[row.status].label}</StatusBadge>
+            {row.booking.status === "CANCELLED" && (
+              <StatusBadge tone="info" className="whitespace-nowrap">
+                Phí huỷ
+              </StatusBadge>
+            )}
+          </div>
           {row.chargedAt && <span className="mt-1 block text-xs text-muted-foreground">{formatDateTime(row.chargedAt)}</span>}
         </div>
       ),
@@ -98,12 +157,12 @@ export default function ManagerTransactions() {
   ];
 
   return (
-    <div className="space-y-6">
-      <ManagerTitle
-        title="Hoa hồng nền tảng"
-        description="Hoa hồng từng booking theo ngày trả phòng: đã thu khi khách trả phòng hoặc không đến, dự kiến khi kỳ nghỉ đã xác nhận hoặc đang diễn ra. Tỉ lệ được chốt lúc khách đặt."
-        action={<ExportReportButton report="commissions" range={range} />}
-      />
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Hoa hồng nền tảng của từng booking theo ngày trả phòng: đã thu khi khách trả phòng, không đến, hoặc khi huỷ mà
+        khách sạn còn giữ phí (tính trên khách trả − đã hoàn); dự kiến khi kỳ nghỉ đã xác nhận hoặc đang diễn ra. Tỉ lệ
+        được chốt lúc khách đặt.
+      </p>
 
       <ManagerPanel className="overflow-hidden p-0">
         <div className="border-b px-5 pt-4">
@@ -153,6 +212,7 @@ export default function ManagerTransactions() {
               </Button>
             ))}
           </div>
+          <ExportReportButton report="commissions" range={range} />
         </div>
 
         <p className="border-b px-5 py-3 text-sm text-muted-foreground" aria-live="polite">
@@ -180,17 +240,21 @@ export default function ManagerTransactions() {
               empty={
                 <TableEmpty
                   icon={WalletCards}
-                  title={period === "next30" ? "Chưa có hoa hồng dự kiến trong 30 ngày tới" : "Không có hoa hồng nào trong kỳ"}
+                  title={
+                    period === "next30"
+                      ? "Chưa có hoa hồng nền tảng dự kiến trong 30 ngày tới"
+                      : "Không có hoa hồng nền tảng nào trong kỳ"
+                  }
                   description={
                     period === "next30"
-                      ? "Hoa hồng dự kiến là của các booking đã xác nhận có ngày trả phòng trong kỳ."
-                      : "Hoa hồng được tính khi khách trả phòng hoặc không đến. Thử chọn kỳ dài hơn."
+                      ? "Hoa hồng nền tảng dự kiến là của các booking đã xác nhận có ngày trả phòng trong kỳ."
+                      : "Hoa hồng nền tảng được tính khi khách trả phòng, không đến hoặc huỷ còn giữ phí. Thử chọn kỳ dài hơn."
                   }
                   onClearFilters={debouncedSearch ? () => update(setSearch)("") : undefined}
                 />
               }
               className="rounded-none border-0"
-              tableClassName="min-w-[780px]"
+              tableClassName="min-w-[880px]"
             />
           </div>
         )}

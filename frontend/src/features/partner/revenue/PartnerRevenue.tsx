@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { CalendarDays, RefreshCw } from "lucide-react";
 import {
   defaultGranularity,
   STATS_GRANULARITIES,
@@ -37,7 +37,7 @@ import { RevenueLines } from "./RevenueLines";
 import { FrontDeskPanel, RecognitionTypePanel, SettlementPanel } from "./RevenueSidePanels";
 import { RevenueStatementTable } from "./RevenueStatementTable";
 
-const presets: PeriodPreset[] = ["7d", "30d", "month", "lastMonth", "custom"];
+const presets: PeriodPreset[] = ["today", "7d", "30d", "month", "lastMonth", "custom"];
 
 const granularityLabels: Record<StatsGranularity, string> = { day: "Ngày", week: "Tuần", month: "Tháng" };
 
@@ -85,6 +85,8 @@ function RevenueWorkspace({ hotelId, hotelName }: { hotelId: string; hotelName: 
   const revenueQuery = useHotelRevenue(hotelId, range && { ...range, granularity: effectiveGranularity });
   const revenue = revenueQuery.data;
   const refreshing = useIsFetching({ queryKey: partnerKeys.revenueOf(hotelId) }) > 0;
+  // "Hôm nay", or a custom range of one day: compared with the day before, and a chart of one bar says nothing.
+  const singleDay = !!range && range.from === range.to;
 
   return (
     <section className="space-y-5">
@@ -107,12 +109,18 @@ function RevenueWorkspace({ hotelId, hotelName }: { hotelId: string; hotelName: 
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {revenue && (
-            <>
-              Kỳ {formatDate(revenue.period.from)} – {formatDate(revenue.period.to)}, so với{" "}
-              {formatDate(revenue.previous.from)} – {formatDate(revenue.previous.to)} ·{" "}
-            </>
-          )}
+          {revenue &&
+            (revenue.period.from === revenue.period.to ? (
+              <>
+                {revenue.period.from === today ? "Hôm nay" : "Ngày"} {formatDate(revenue.period.from)}, so với ngày trước{" "}
+                {formatDate(revenue.previous.from)} ·{" "}
+              </>
+            ) : (
+              <>
+                Kỳ {formatDate(revenue.period.from)} – {formatDate(revenue.period.to)}, so với{" "}
+                {formatDate(revenue.previous.from)} – {formatDate(revenue.previous.to)} ·{" "}
+              </>
+            ))}
           Giá đã gồm VAT
         </p>
       </div>
@@ -137,6 +145,17 @@ function RevenueWorkspace({ hotelId, hotelName }: { hotelId: string; hotelName: 
             <FrontDeskPanel revenue={revenue} />
           </div>
 
+          {singleDay ? (
+            <PartnerPanel className="flex items-start gap-3 p-5 text-sm">
+              <CalendarDays size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />
+              <p className="text-muted-foreground">
+                <strong className="block text-foreground">Kỳ chỉ có một ngày nên không vẽ biểu đồ</strong>
+                Doanh thu chỉ được ghi nhận khi booking có kết quả (trả phòng, không đến, huỷ còn giữ phí), nên đầu ngày số
+                liệu thường bằng 0. Các booking đã thanh toán mà chưa trả phòng nằm ở tab “Sắp ghi nhận” bên dưới. Chọn
+                “7 ngày” để xem diễn biến.
+              </p>
+            </PartnerPanel>
+          ) : (
           <PartnerPanel className="p-5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="mr-auto font-bold text-primary">Diễn biến theo thời gian</h2>
@@ -171,6 +190,7 @@ function RevenueWorkspace({ hotelId, hotelName }: { hotelId: string; hotelName: 
             </div>
             <RevenueChart revenue={revenue} metric={chartMetric} />
           </PartnerPanel>
+          )}
 
           <p className="text-xs text-muted-foreground">
             Mỗi booking được ghi nhận một lần, trọn vẹn, vào ngày có kết quả: khi khách trả phòng, khi đánh dấu không đến,
@@ -253,7 +273,7 @@ function Kpis({ revenue }: { revenue: HotelRevenue }) {
         label="Thực nhận"
         value={formatMoney(statement.netRevenue.value)}
         metric={statement.netRevenue}
-        hint={`${formatNumber(recognizedBookings)} booking ghi nhận, sau giảm giá, hoàn tiền và hoa hồng`}
+        hint={`${formatNumber(recognizedBookings)} booking ghi nhận, sau giảm giá, hoàn tiền và hoa hồng nền tảng`}
       />
       <Kpi
         label="Doanh thu gộp"
@@ -262,9 +282,9 @@ function Kpis({ revenue }: { revenue: HotelRevenue }) {
         hint="Tiền phòng và dịch vụ đặt kèm, trước giảm giá"
       />
       <Kpi
-        label="Hoa hồng StayReco"
+        label="Hoa hồng nền tảng"
         value={formatMoney(statement.commission.value)}
-        hint={`Tỷ lệ thực tế ${formatPercent(statement.effectiveCommissionRate.value)} trên tiền khách trả`}
+        hint={`Tỷ lệ thực tế ${formatPercent(statement.effectiveCommissionRate.value)} trên số tiền khách sạn giữ lại (khách trả − đã hoàn)`}
       />
       <Kpi
         label="Sắp ghi nhận"

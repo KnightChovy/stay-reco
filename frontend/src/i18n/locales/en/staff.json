@@ -340,7 +340,7 @@
     "viewBooking": "View booking details",
     "another": "Find another booking",
     "confirmTitle": "Check out {{name}}?",
-    "confirmDescription": "Booking {{code}} moves to “Checked out”, rooms {{rooms}} move to “Cleaning” and the commission is recorded. This cannot be undone.",
+    "confirmDescription": "Booking {{code}} moves to “Checked out”, rooms {{rooms}} move to “Cleaning” and the platform commission is recorded. This cannot be undone.",
     "collected": "Collected at the desk?",
     "lateFeeLabel": "Late check-out fee:",
     "addOnsLabel": "Extra services:",

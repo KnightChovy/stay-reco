@@ -14,7 +14,7 @@ const compactFormat = new Intl.NumberFormat("vi-VN", { notation: "compact", maxi
 
 export const revenueMetrics: Record<RevenueMetric, { label: string; format: (value: number) => string }> = {
   gmv: { label: "GMV", format: formatMoney },
-  commission: { label: "Hoa hồng", format: formatMoney },
+  commission: { label: "Hoa hồng nền tảng", format: formatMoney },
   bookings: { label: "Booking", format: (value) => countFormat.format(value) },
 };
 
