@@ -257,7 +257,7 @@ export default function SearchScreen() {
               <Icon name="close" color={colors.onSurface} />
             </Pressable>
           </View>
-          <ScrollView contentContainerClassName="gap-6 p-5" keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerClassName="gap-6 p-5" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             <View className="gap-2.5">
               <Text variant="label" weight="bold">
                 Phong cách

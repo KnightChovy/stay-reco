@@ -148,7 +148,7 @@ export default function PreferencesScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Sở thích du lịch" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {onboarding.data && onboarding.data.status !== 'COMPLETED' && (
           <View className="gap-2 rounded-lg border border-primary-fixed bg-surface-container-low p-4">
             <View className="flex-row items-center gap-2">

@@ -37,7 +37,7 @@ export default function ForgotPasswordScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Quên mật khẩu" />
-      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between gap-2">
           <Pressable onPress={() => router.replace('/login')} className="flex-row items-center gap-1.5">
             <Icon name="arrow_back" size={18} color={colors.primary} />

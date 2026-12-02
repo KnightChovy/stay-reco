@@ -104,7 +104,7 @@ export default function EditProfileScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Chỉnh sửa hồ sơ cá nhân" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <View className="gap-4 rounded-lg bg-surface-container-lowest p-4 shadow-card items-center">
           <Image source={account.avatarUrl ?? images.avatar} className="h-24 w-24 rounded-full" contentFit="cover" />
           <View className="flex-row gap-2">

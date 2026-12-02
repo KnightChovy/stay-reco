@@ -255,7 +255,7 @@ export default function HotelDetailScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Chi Tiết Nơi Lưu Trú" />
-      <ScrollView contentContainerClassName="pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <View>
           <ScrollView
             horizontal
