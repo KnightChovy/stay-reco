@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/auth.store';
 
 type Item = { icon: IconName; label: string; href: Href; tone?: Tone };
 
-// Cùng nhóm menu với StaffSidebar bên web, trừ Marketing (đang lên kế hoạch cho phần soạn bài, duyệt, lên lịch của staff).
+// Cùng nhóm menu với StaffSidebar bên web; Marketing chỉ có phần của staff (soạn, gửi duyệt, lên lịch, số liệu).
 const groups: { title: string; items: Item[] }[] = [
   {
     title: 'Tác vụ vận hành',
@@ -27,6 +27,11 @@ const groups: { title: string; items: Item[] }[] = [
       { icon: 'warning', label: 'Cảnh báo bất thường', href: '/staff/alerts', tone: 'danger' },
       { icon: 'sell', label: 'Ưu đãi của khách sạn', href: '/staff/promotions' },
     ],
+  },
+  {
+    // Kết nối trang Facebook, văn phong và duyệt bài là việc của chủ khách sạn trên web.
+    title: 'Marketing',
+    items: [{ icon: 'campaign', label: 'Bài viết & lịch đăng', href: '/staff/marketing' }],
   },
   {
     title: 'Tài khoản',

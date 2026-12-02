@@ -21,6 +21,7 @@ export function usePagedList<T>(
     loadingMore: q.isFetchingNextPage,
     loadMore: () => void q.fetchNextPage(),
     isError: q.isError,
+    error: q.error,
     refetch: () => void q.refetch(),
   };
 }

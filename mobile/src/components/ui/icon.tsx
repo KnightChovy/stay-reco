@@ -69,6 +69,8 @@ const IOS: Partial<Record<IconName, SFSymbol>> = {
   send: 'paperplane.fill',
   image: 'photo',
   lightbulb: 'lightbulb',
+  article: 'doc.text',
+  insights: 'chart.bar',
   report: 'exclamationmark.triangle',
   upload: 'square.and.arrow.up',
   mic: 'mic',
