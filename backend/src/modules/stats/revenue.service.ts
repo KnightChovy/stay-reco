@@ -39,7 +39,11 @@ import {
   ratio,
   resolvePeriod,
 } from './stats-math';
-import { BOOKING_CAMPAIGN, EARNINGS } from './stats.service';
+import {
+  BOOKING_CAMPAIGN,
+  BOOKING_PLATFORM_DISCOUNT,
+  EARNINGS,
+} from './stats.service';
 
 const DAY = 86_400_000;
 const ZERO = new Prisma.Decimal(0);
@@ -57,14 +61,16 @@ interface BookingColumns {
   commissionRate: Dec;
   /** `invoice.subtotal`: rooms + prepaid add-ons. */
   subtotal: Dec;
-  /** `invoice.discount_amount`: the promotion or voucher + the points. */
+  /** `invoice.discount_amount`: the promotion, the voucher and the points together. */
   discountAmount: Dec;
   totalAmount: Dec;
   roomSubtotal: Dec;
   hasPromotion: boolean;
   platformWide: boolean;
-  /** The `BOOKING_DISCOUNT_APPLIED` amount; null when there is none. */
+  /** The `BOOKING_DISCOUNT_APPLIED` amount (promotion + voucher); null when there is none. */
   discountApplied: Dec | null;
+  /** Its platform part, kept since discounts stack (2026-12-03); null on earlier bookings. */
+  platformApplied: Dec | null;
   frontDeskAddOns: Dec;
 }
 
@@ -189,6 +195,7 @@ const bookingColumns = Prisma.sql`
   (pp.promotion_id IS NOT NULL) AS "hasPromotion",
   (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
   (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS "discountApplied",
+  ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied",
   (SELECT coalesce(sum(ao.amount), 0) FROM booking_add_on ao
     WHERE ao.booking_id = b.booking_id AND ao.payment = 'FRONT_DESK') AS "frontDeskAddOns"`;
 
@@ -660,17 +667,18 @@ export class RevenueService {
     const commission = commissionAfterPlatformDiscount(
       r.totalAmount,
       r.commissionRate,
-      platformDiscountOf({
-        roomSubtotal: r.roomSubtotal,
-        terms:
-          r.platformWide && r.discountType && r.discountValue
-            ? {
-                discountType: r.discountType,
-                discountValue: r.discountValue,
-                maxDiscount: r.maxDiscount,
-              }
-            : null,
-      }),
+      r.platformApplied ??
+        platformDiscountOf({
+          roomSubtotal: r.roomSubtotal,
+          terms:
+            r.platformWide && r.discountType && r.discountValue
+              ? {
+                  discountType: r.discountType,
+                  discountValue: r.discountValue,
+                  maxDiscount: r.maxDiscount,
+                }
+              : null,
+        }),
     );
     const net = base.paid.minus(refunded).minus(commission);
     return {
@@ -709,9 +717,10 @@ export class RevenueService {
 }
 
 /**
- * The fixed money of a booking (money-rules §2.1). `discount_amount` holds the promotion or voucher and the points
- * together: the discount is its `BOOKING_DISCOUNT_APPLIED` amount, the points the rest - the split the booking screen
- * and the platform figures use. A platform campaign's discount is the platform's, any other the hotel's.
+ * The fixed money of a booking (money-rules §2.1). `discount_amount` holds the promotion, the voucher and the points
+ * together: the discounts are the `BOOKING_DISCOUNT_APPLIED` amount, the points the rest - the split the booking
+ * screen and the platform figures use. The platform's part is the one kept with the booking (a StayReco voucher);
+ * on a booking made before that was kept, a platform campaign's discount is the platform's, any other the hotel's.
  */
 function moneyOf(r: BookingColumns) {
   const deducted = r.discountAmount;
@@ -720,12 +729,18 @@ function moneyOf(r: BookingColumns) {
     : r.discountApplied === null
       ? deducted
       : Prisma.Decimal.min(r.discountApplied, deducted);
+  const platformDiscount =
+    r.platformApplied !== null
+      ? Prisma.Decimal.min(r.platformApplied, discount)
+      : r.platformWide
+        ? discount
+        : ZERO;
   return {
     room: r.roomSubtotal,
     addOns: r.subtotal.minus(r.roomSubtotal),
     gross: r.subtotal,
-    hotelDiscount: r.platformWide ? ZERO : discount,
-    platformDiscount: r.platformWide ? discount : ZERO,
+    hotelDiscount: discount.minus(platformDiscount),
+    platformDiscount,
     points: deducted.minus(discount),
     paid: r.totalAmount,
     deskAddOns: r.frontDeskAddOns,

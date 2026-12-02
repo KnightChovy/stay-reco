@@ -14,7 +14,8 @@
     "overBudget": "Giá cao hơn ngân sách bạn đặt.",
     "trigger": "Lý do gợi ý",
     "title": "Vì sao {{name}} hợp với bạn?",
-    "description": "Những lý do chúng tôi gợi ý nơi này cho riêng bạn."
+    "description": "Những lý do chúng tôi gợi ý nơi này cho riêng bạn.",
+    "slightlyOverBudget": "Giá cao hơn ngân sách bạn đặt một chút."
   },
   "home": {
     "eyebrowPersonal": "Dành riêng cho bạn",
@@ -36,7 +37,8 @@
     "perNight": "/ đêm",
     "overBudget": "Trên ngân sách bạn đặt",
     "seePriceByDate": "Xem giá theo ngày đi",
-    "viewRooms": "Xem phòng"
+    "viewRooms": "Xem phòng",
+    "slightlyOverBudget": "Hơi cao hơn ngân sách"
   },
   "profileStep": {
     "genderMale": "Nam",

@@ -16,7 +16,7 @@ type Reason = { icon: ReactNode; text: ReactNode };
  * phong cách Nghỉ dưỡng bạn chọn", the way large sites say "Because you watched…"; the shares and predicted ratings
  * stay on the admin's evaluation page.
  */
-function reasonsFor(hotel: RecommendedHotel, t: TFunction): Reason[] {
+function reasonsFor(hotel: RecommendedHotel, t: TFunction, slightlyOverBudget: boolean): Reason[] {
   const e = hotel.explanation;
   if (!e) return [];
   const reasons: Reason[] = [];
@@ -98,14 +98,26 @@ function reasonsFor(hotel: RecommendedHotel, t: TFunction): Reason[] {
       icon: <Wallet className="size-4 text-muted-foreground" aria-hidden />,
       text: t("why.overBudget"),
     });
+  } else if (slightlyOverBudget) {
+    reasons.push({
+      icon: <Wallet className="size-4 text-muted-foreground" aria-hidden />,
+      text: t("why.slightlyOverBudget"),
+    });
   }
   return reasons;
 }
 
 /** "Lý do gợi ý" on a recommended hotel: a short list of plain reasons why it suits this customer. */
-export function WhyRecommendedDialog({ hotel }: { hotel: RecommendedHotel }) {
+export function WhyRecommendedDialog({
+  hotel,
+  slightlyOverBudget = false,
+}: {
+  hotel: RecommendedHotel;
+  /** Above the customer's own budget, within the recommender's slack (`isSlightlyOverBudget`). */
+  slightlyOverBudget?: boolean;
+}) {
   const { t } = useTranslation("recommendations");
-  const reasons = reasonsFor(hotel, t);
+  const reasons = reasonsFor(hotel, t, slightlyOverBudget);
   if (!reasons.length) return null;
 
   return (

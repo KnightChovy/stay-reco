@@ -230,7 +230,8 @@
       "firstChoice": "(top priority)",
       "makeFirst": "Make {{city}} the top priority",
       "noMatch": "No city on StayReco matches this name.",
-      "loading": "Loading destinations…"
+      "loading": "Loading destinations…",
+      "noStyleInCity": "No {{styles}} hotel in {{city}} yet"
     },
     "budgetTitle": "Budget per night",
     "budgetHint": "Drag both ends or type amounts. Hotels slightly outside the range are still suggested, just ranked lower.",
@@ -320,7 +321,9 @@
       "widenMax": "Widen the range to {{price}}",
       "widenMin": "Lower the minimum to {{price}}",
       "changeStyle": "Change style",
-      "canStillSave": "You can still save: the list will put hotels of your style first, the closest to your range on top."
+      "canStillSave": "You can still save: the list will put hotels of your style first, the closest to your range on top.",
+      "cityMissingStyle": "{{city}} has no {{styles}} hotel yet, so it will not appear in your suggestions.",
+      "removeCity": "Remove {{city}}"
     },
     "summary": {
       "title": "Your preferences",
@@ -337,7 +340,8 @@
       "noChanges": "No changes to save."
     },
     "extrasTitle": "For closer suggestions",
-    "extrasHint": "Optional. Pick more if you have particular wishes."
+    "extrasHint": "Optional. Pick more if you have particular wishes.",
+    "styleJoin": " or "
   },
   "notifications": {
     "filters": {
