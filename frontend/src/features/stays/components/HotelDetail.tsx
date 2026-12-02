@@ -35,7 +35,9 @@ import { useHotelRatingSummary } from "@/features/account/api/rewards-queries";
 import { HotelReviews, ratingWord } from "@/features/reviews/components/HotelReviews";
 import { StarDisplay } from "@/features/reviews/components/StarRating";
 import { useHotelListing } from "../api/stays-queries";
-import { formatMoney } from "../lib/format";
+import { autoDiscount, formatMoney, type AutoCampaign } from "../lib/format";
+import { DiscountedPrice } from "./DiscountedPrice";
+import { usePublicPromotions } from "@/features/blog/blog-queries";
 import { bookingItemsParam } from "../lib/params";
 import { StaySearchBar } from "./StaySearchBar";
 import { HotelBlogPosts, HotelPromotions } from "./HotelExtras";
@@ -82,6 +84,7 @@ function RoomOffer({
   canAddType,
   canRemove,
   onPick,
+  campaigns,
 }: {
   room: RoomTypeListing;
   query: StayQuery;
@@ -93,6 +96,7 @@ function RoomOffer({
   /** False when this type holds the last room picked: a booking never drops to 0 rooms. */
   canRemove: boolean;
   onPick: (rooms: number) => void;
+  campaigns?: readonly AutoCampaign[];
 }) {
   const { t } = useTranslation("stays");
   const { roomType, offer } = room;
@@ -148,7 +152,7 @@ function RoomOffer({
             {offer ? (
               <div className="text-right">
                 <p className="text-xs text-muted-foreground">{t("units.nights", { count: stayNights(query) })} · {t("units.rooms", { count: 1 })}</p>
-                <p className="text-xl font-bold text-primary">{formatMoney(offer.perRoomTotal)}</p>
+                <p><DiscountedPrice before={offer.perRoomTotal} discount={autoDiscount(offer.perRoomTotal, campaigns)} className="text-xl" /></p>
                 <p className="text-xs text-muted-foreground">{t("price.taxesIncluded")}</p>
               </div>
             ) : (
@@ -179,6 +183,8 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   const router = useRouter();
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useHotelListing(hotelId, query);
   const rating = useHotelRatingSummary(hotelId).data;
+  // Same query as the "offers" box above the rooms, so it is fetched once.
+  const campaigns = usePublicPromotions({ hotelId, pageSize: 6 }).data?.promotions;
   // null until the guest changes a stepper: the default pick follows the listing (dates, free rooms) until then.
   const [ownPicks, setPicks] = useState<RoomPicks | null>(null);
 
@@ -368,6 +374,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                     canAddType={canAddType(room.roomType.id)}
                     canRemove={picked.rooms > 1}
                     onPick={(rooms) => setPicks({ ...picks, [room.roomType.id]: rooms })}
+                    campaigns={campaigns}
                   />
                 ))}
                 {roomTypes.length > 1 && (
@@ -501,16 +508,18 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                   </ul>
                   <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
                     <span className="text-sm font-semibold">{t("hotel.totalOf", { summary: pickedSummary })}</span>
-                    <span className="text-2xl font-bold text-primary">{formatMoney(picked.total)}</span>
+                    <DiscountedPrice before={picked.total} discount={autoDiscount(picked.total, campaigns)} className="text-2xl" />
                   </p>
-                  <p className="text-xs text-muted-foreground">{t("hotel.taxesDiscountLater")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {autoDiscount(picked.total, campaigns) > 0 ? t("price.taxesIncluded") : t("hotel.taxesDiscountLater")}
+                  </p>
                   {picked.problem && <p className="mt-2 text-xs font-medium text-amber-800">{picked.problem}</p>}
                   <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
                 </>
               ) : cheapest?.offer ? (
                 <>
                   <p className="mt-2 text-xs text-muted-foreground">{t("hotel.lowestPrice")}</p>
-                  <p className="text-2xl font-bold text-primary">{formatMoney(cheapest.offer.total)}</p>
+                  <p><DiscountedPrice before={cheapest.offer.total} discount={autoDiscount(cheapest.offer.total, campaigns)} className="text-2xl" /></p>
                   <p className="text-xs text-muted-foreground">{cheapest.roomType.name} · {t("hotel.taxesIncludedLower")}</p>
                   <CancellationLine offer={cheapest.offer} className="mt-3" />
                   <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
@@ -540,12 +549,12 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
           picked.rooms > 0 ? (
             <>
               <span className="block text-xs text-muted-foreground">{pickedSummary}</span>
-              <span className="text-lg font-bold text-primary">{formatMoney(picked.total)}</span>
+              <DiscountedPrice before={picked.total} discount={autoDiscount(picked.total, campaigns)} className="text-lg" />
             </>
           ) : cheapest?.offer ? (
             <>
               <span className="block text-xs text-muted-foreground">{t("hotel.from")}</span>
-              <span className="text-lg font-bold text-primary">{formatMoney(cheapest.offer.total)}</span>
+              <DiscountedPrice before={cheapest.offer.total} discount={autoDiscount(cheapest.offer.total, campaigns)} className="text-lg" />
             </>
           ) : (
             <span className="text-sm font-semibold">{t("hotel.noMatchShort")}</span>
