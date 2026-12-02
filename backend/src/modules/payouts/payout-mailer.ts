@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MailComposer } from '../mail/mail-composer';
+import { blocksFromLines } from '../mail/mail-layout';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -24,7 +24,7 @@ export class PayoutMailer {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly composer: MailComposer,
   ) {}
 
   paid(payoutId: string, bankReference: string) {
@@ -109,25 +109,23 @@ export class PayoutMailer {
         message: lines.join(' '),
         link: REVENUE_PATH,
       });
-      await this.mail.send({
-        to: owner.userAccount.email,
-        subject,
-        text: [
-          `Xin chào ${owner.userAccount.fullName},`,
-          '',
-          ...lines,
-          '',
-          `Xem ví khách sạn: ${this.webApp()}${REVENUE_PATH}`,
-        ].join('\n'),
-      });
+      await this.mail.send(
+        this.composer.compose(owner.userAccount.email, subject, {
+          greeting: `Xin chào ${owner.userAccount.fullName},`,
+          blocks: [
+            ...blocksFromLines(lines),
+            {
+              action: 'Xem ví khách sạn',
+              url: `${this.composer.webApp()}${REVENUE_PATH}`,
+            },
+          ],
+          reason: `Bạn nhận email này vì là chủ khách sạn ${hotel.name} trên StayReco.`,
+        }),
+      );
     } catch (err) {
       this.logger.error(
         `Withdrawal message for ${payoutId} failed: ${String(err)}`,
       );
     }
-  }
-
-  private webApp() {
-    return this.config.get('WEB_APP_URL', { infer: true }).replace(/\/$/, '');
   }
 }

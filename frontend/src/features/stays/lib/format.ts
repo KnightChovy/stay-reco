@@ -1,4 +1,4 @@
-import { usePreferencesStore, VND_PER_USD } from "@/lib/preferences-store";
+import { usePreferencesStore } from "@/lib/preferences-store";
 
 const moneyFormat = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -6,19 +6,12 @@ const moneyFormat = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 0,
 });
 
-const usdFormat = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 2,
-});
-
 /** Dates in the language picked in the header. */
 const dateLocale = () => (usePreferencesStore.getState().language === "en" ? "en-US" : "vi-VN");
 
-/** A VND amount in the currency picked in the header (USD at a fixed rate, for display only). */
+/** A VND amount, e.g. "2.600.000 ₫". */
 export function formatMoney(amount: number | null | undefined) {
   if (amount == null) return "—";
-  if (usePreferencesStore.getState().currency === "USD") return usdFormat.format(amount / VND_PER_USD);
   return moneyFormat.format(amount);
 }
 

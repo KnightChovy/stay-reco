@@ -99,6 +99,11 @@ const MB = 1024 * 1024;
 export const UPLOAD_RULES = {
   image: { maxBytes: 10 * MB, mimeTypes: ['image/jpeg', 'image/png', 'image/webp'] },
   document: { maxBytes: 10 * MB, mimeTypes: ['application/pdf', 'image/jpeg', 'image/png'] },
+  /** The onboarding workbook (`POST /hotels/import`): an Excel .xlsx file. */
+  spreadsheet: {
+    maxBytes: 2 * MB,
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  },
   /** Maximum images per hotel and per room type. */
   maxImages: 30,
 } as const;

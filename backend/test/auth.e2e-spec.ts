@@ -29,7 +29,7 @@ describe('Auth (e2e)', () => {
   /** Extracts the 6-digit verification code from the last email sent to `to`. */
   const lastCodeFor = (to: string) => {
     const mail = [...outbox].reverse().find((m) => m.to === to);
-    const match = mail?.text.match(/code is (\d{6})/);
+    const match = mail?.text.match(/Mã xác thực của bạn: (\d{6})/);
     if (!match) throw new Error(`No code mailed to ${to}`);
     return match[1];
   };

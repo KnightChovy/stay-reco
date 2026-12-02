@@ -15,6 +15,8 @@
 7. Verification wizard: for **each** document call `POST /uploads/verification-documents` → get a `fileId`; step 4 sends `POST /hotels/:id/verification-requests` with those `fileId`s → the hotel is `PENDING_VERIFICATION`.
 8. Follow the result: `GET /hotels/:id/verification-requests` (history, reasons). When rejected or asked for changes the hotel goes back to `DRAFT`: edit it and submit again (a new request). Every result is also emailed.
 
+**Shortcut: steps 2–6 from one Excel file** (see [Import from Excel](#import-from-excel)): the partner fills the onboarding workbook and uploads it; the hotel is created `DRAFT` with its rooms, and the verification information is kept as a draft that prefills steps 1–3 of the wizard. Images and documents are added afterwards.
+
 **File uploads**: `multipart/form-data`, the file field is named `file`; text fields sent with it are strings (`isCover: "true"`).
 
 ```ts
@@ -50,6 +52,31 @@ const { data } = await api.post(`/hotels/${hotelId}/images`, form);
 - `PUT .../amenities` and `PUT .../policies` **replace the whole list** (keys not sent are removed). Policy keys are snake_case (`cancellation`, `children`). Unknown amenity ids return `VALIDATION_ERROR` (field `amenityIds`).
 - `PUT .../room-config`: one config per hotel; a `totalRooms` below the current room count returns `ROOM_LIMIT_REACHED`.
 - **Images** (rules in `UPLOAD_RULES`): JPG/PNG/WebP, at most 10 MB, at most 30 images per hotel (`IMAGE_LIMIT_REACHED`). The file type is read from the content, not the file name. There is always exactly one cover: the first image becomes the cover, `isCover: true` moves the cover to that image, and deleting the cover promotes the next image (by `sortOrder`). An image that does not exist or is not in one of the caller's hotels returns `IMAGE_NOT_FOUND`. Without a Cloudinary config uploads return `503 UPLOAD_UNAVAILABLE`.
+
+## Import from Excel
+
+Decisions I1–I6 (02/12/2026): information first, documents later. The workbook replaces typing steps 2–6 by hand; it never submits the verification request.
+
+| Method | Path | Access | Query / body | Response |
+|---|---|---|---|---|
+| GET | `/hotels/import/template` | HOTEL_PARTNER | `example=true` fills it with a sample hotel | `.xlsx` file |
+| POST | `/hotels/import` | HOTEL_PARTNER | multipart `file` (.xlsx, at most 2 MB); `?dryRun=true` only checks | `HotelImportResult` (201) |
+| POST | `/hotels/:hotelId/import` | owner | same | `HotelImportResult` (201) |
+| GET | `/hotels/:hotelId/verification-draft` | owner | | `VerificationDraft` |
+
+- **Sheets**: `Hướng dẫn` (guide), `Khách sạn` (one field per row, value in column C), `Loại phòng` (one room type per row), `Phòng` (one range of rooms per row, e.g. `101-110, 115`), `Xác minh` (legal entity, bank account, property), `Danh mục` (the amenity and bed type names to use). Beds are written `Giường đôi x1; Giường đơn x2`. Value cells are text, so leading zeros stay.
+- **All or nothing**: the whole workbook is checked first. Any problem returns `400 VALIDATION_ERROR` with `details[]` = `{ field: "<sheet>!<cell>", message }`; messages are in Vietnamese, ready to show the partner as they are. Nothing is written.
+- **Warnings** do not block: required verification fields left empty (`draft.missing`), no room type yet, or a physical room count different from `totalRooms`.
+- **Verification draft**: what the `Xác minh` sheet gives is kept on the hotel. `GET .../verification-draft` returns it to prefill the wizard (the account number in full, for the owner; it is stored encrypted) with `missing` = required fields still empty. Documents and the submission stay in the wizard.
+- **Import again** (`POST /hotels/:hotelId/import`): only while the hotel is `DRAFT` and has no bookings, otherwise `409 HOTEL_STATUS_CONFLICT`. Hotel details, amenities, policies, cancellation and late check-out rules, rooms and the draft are replaced by the workbook (an empty cell clears the field). Room types are matched by name: a matched type keeps its id and photos; a type no longer in the workbook is removed with its photos. Hotel images are not touched.
+- A file that is not a real .xlsx (checked from its content), or an archive too large once unpacked, returns `400 UPLOAD_INVALID_FILE`.
+
+```ts
+const form = new FormData();
+form.append('file', file);                                  // the .xlsx from <input type="file">
+const check = await api.post('/hotels/import?dryRun=true', form);   // show errors / warnings
+const { data } = await api.post('/hotels/import', form);            // data.hotelId: the DRAFT hotel
+```
 
 ## Room types and rooms
 
@@ -341,6 +368,18 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
   "policies": { "cancellation": "…", "children": "…" },
   "roomConfig": { "totalRooms": 36, "basePrice": 2800000 },        // null until configured
   "createdAt": "…" }
+
+// HotelImportResult (POST /hotels/import)
+{ "dryRun": false, "hotelId": "uuid",            // null on a dry run
+  "hotelName": "StayReco Demo Riverside", "roomTypes": 2, "rooms": 15, "amenities": 3,
+  "draft": { "missing": ["legal.taxCode"] },
+  "warnings": [{ "sheet": "Xác minh", "cell": "C3", "message": "Mã số thuế: chưa nhập, cần bổ sung trước khi gửi duyệt" }] }
+
+// VerificationDraft
+{ "legal": { "legalName": "…", "representativeName": "…" },
+  "beneficiary": { "bankName": "Vietcombank", "accountNumber": "0041000123456", "accountHolder": "…" },
+  "property": { "tradeName": "…", "physicalRooms": 20 },
+  "missing": ["legal.taxCode"], "updatedAt": "…" }        // updatedAt null when nothing was imported
 
 // RoomType
 { "id": "uuid", "hotelId": "uuid", "name": "Deluxe River View", "description": "…",

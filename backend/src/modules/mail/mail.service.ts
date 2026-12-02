@@ -4,7 +4,9 @@ import { createTransport, type Transporter } from 'nodemailer';
 export interface MailMessage {
   to: string;
   subject: string;
+  /** Always sent; the HTML, when given, goes with it as the version mail apps show. */
   text: string;
+  html?: string;
 }
 
 /** Swap the provider in MailModule (SMTP, Resend, ...) without touching callers. */
@@ -31,6 +33,7 @@ export interface SmtpOptions {
   user: string;
   pass: string;
   from: string;
+  replyTo?: string;
 }
 
 /** Sends real emails through any SMTP server (Gmail, Mailtrap, Brevo...): switching provider only changes .env. */
@@ -75,8 +78,10 @@ export class SmtpMailService extends MailService {
       const info = await this.transporter.sendMail({
         from: this.options.from,
         to: message.to,
+        replyTo: this.options.replyTo,
         subject: message.subject,
         text: message.text,
+        html: message.html,
       });
       this.logger.log(
         `Sent "${message.subject}" to ${message.to} (${info.messageId})`,

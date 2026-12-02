@@ -10,7 +10,7 @@ import { CopyField } from './CopyField';
 
 const vndFormat = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
 
-/** Payment is always made in VND, whatever currency the header shows: transfer amounts use this, not `formatMoney`. */
+/** Transfer amounts are always shown in VND, with the currency sign. */
 export function formatVnd(amount: number) {
   return vndFormat.format(amount);
 }

@@ -1,45 +1,68 @@
 import { Injectable } from '@nestjs/common';
+import { MailComposer } from '../mail/mail-composer';
 import { MailService } from '../mail/mail.service';
 
 export type VerificationOutcome =
   'APPROVED' | 'REJECTED' | 'NEEDS_REVISION' | 'REVERIFICATION';
 
-const SUBJECT: Record<VerificationOutcome, string> = {
-  APPROVED: 'Your hotel has been verified',
-  REJECTED: 'Your hotel verification was rejected',
-  NEEDS_REVISION: 'Your hotel verification needs changes',
-  REVERIFICATION: 'Please verify your hotel again',
+const SUBJECT: Record<VerificationOutcome, (hotel: string) => string> = {
+  APPROVED: (hotel) => `Khách sạn ${hotel} đã được xác minh`,
+  REJECTED: (hotel) => `Hồ sơ xác minh khách sạn ${hotel} không được duyệt`,
+  NEEDS_REVISION: (hotel) => `Hồ sơ xác minh khách sạn ${hotel} cần bổ sung`,
+  REVERIFICATION: (hotel) => `Khách sạn ${hotel} cần xác minh lại`,
 };
 
-const BODY: Record<VerificationOutcome, string> = {
-  APPROVED: 'is now active on StayReco and visible to guests.',
-  REJECTED: 'was not approved.',
-  NEEDS_REVISION:
-    'needs changes before it can be approved. Update the request and submit it again.',
-  REVERIFICATION:
-    'must be verified again. It stays active meanwhile; submit an updated verification request.',
+const BODY: Record<VerificationOutcome, (hotel: string) => string[]> = {
+  APPROVED: (hotel) => [
+    `Hồ sơ xác minh của khách sạn ${hotel} đã được duyệt.`,
+    'Khách sạn đã hoạt động trên StayReco và khách có thể tìm thấy, đặt phòng ngay.',
+  ],
+  REJECTED: (hotel) => [
+    `Hồ sơ xác minh của khách sạn ${hotel} không được duyệt.`,
+  ],
+  NEEDS_REVISION: (hotel) => [
+    `Hồ sơ xác minh của khách sạn ${hotel} cần chỉnh sửa trước khi được duyệt.`,
+    'Hãy cập nhật thông tin hoặc giấy tờ theo lý do bên dưới rồi gửi lại hồ sơ.',
+  ],
+  REVERIFICATION: (hotel) => [
+    `Khách sạn ${hotel} cần được xác minh lại.`,
+    'Khách sạn vẫn hoạt động trong thời gian này; hãy gửi hồ sơ xác minh cập nhật.',
+  ],
 };
 
 /** Emails the partner each verification decision (decided 2026-10-20), with the reviewer's reason. */
 @Injectable()
 export class VerificationMailer {
-  constructor(private readonly mail: MailService) {}
+  constructor(
+    private readonly mail: MailService,
+    private readonly composer: MailComposer,
+  ) {}
 
-  /** MailService never throws, so a mail problem cannot undo a decision already saved. */
+  /**
+   * Goes to the notification email of the request, which may not be an account: no name to greet. MailService never
+   * throws, so a mail problem cannot undo a decision already saved.
+   */
   send(
     to: string,
     outcome: VerificationOutcome,
     hotelName: string,
     reason: string | null,
   ) {
-    return this.mail.send({
-      to,
-      subject: SUBJECT[outcome],
-      text: [
-        `The verification of "${hotelName}" ${BODY[outcome]}`,
-        reason ? `\nReason: ${reason}` : '',
-        '\nOpen the partner portal to see the details.',
-      ].join('\n'),
-    });
+    return this.mail.send(
+      this.composer.compose(to, SUBJECT[outcome](hotelName), {
+        greeting: 'Xin chào quý đối tác,',
+        blocks: [
+          ...BODY[outcome](hotelName),
+          ...(reason
+            ? [{ facts: [['Lý do', reason]] as [string, string][] }]
+            : []),
+          {
+            action: 'Xem hồ sơ xác minh',
+            url: `${this.composer.webApp()}/partner/verification`,
+          },
+        ],
+        reason: `Bạn nhận email này vì địa chỉ này là email nhận thông báo của khách sạn ${hotelName} trên StayReco.`,
+      }),
+    );
   }
 }
