@@ -70,7 +70,7 @@
       "refunds": "{{count}} yêu cầu hoàn tiền chờ xử lý",
       "changes": "{{count}} yêu cầu đổi booking chờ xử lý",
       "oldest": "Yêu cầu cũ nhất lúc {{time}}",
-      "highDemand": "{{count}} ngày tới công suất từ {{threshold}}%",
+      "highDemand": "{{count}} ngày tới lấp đầy từ {{threshold}}%",
       "highDemandDetail": "Sớm nhất {{date}}."
     },
     "actions": {
@@ -376,7 +376,7 @@
       "inHouse": "Đang lưu trú",
       "guests": "Số khách",
       "holds": "Giữ phòng",
-      "occupancy": "Công suất đêm nay",
+      "occupancy": "Lấp đầy đêm nay",
       "sold": "Đã bán",
       "available": "Còn trống"
     },
@@ -401,11 +401,11 @@
       "empty": "Không có việc nào cần xử lý."
     },
     "forecast": {
-      "title_one": "Công suất {{count}} ngày tới",
-      "title_other": "Công suất {{count}} ngày tới",
+      "title_one": "Tỉ lệ lấp đầy {{count}} ngày tới",
+      "title_other": "Tỉ lệ lấp đầy {{count}} ngày tới",
       "subtitle": "Số phòng đã đặt / phòng còn trống mỗi đêm",
-      "loading": "Đang tải dự báo công suất…",
-      "error": "Không tải được dự báo công suất",
+      "loading": "Đang tải dự báo tỉ lệ lấp đầy…",
+      "error": "Không tải được dự báo tỉ lệ lấp đầy",
       "cellTitle": "{{date}}: {{booked}} đã đặt, {{held}} đang giữ, {{free}} trống",
       "free_one": "{{count}} trống",
       "free_other": "{{count}} trống"
