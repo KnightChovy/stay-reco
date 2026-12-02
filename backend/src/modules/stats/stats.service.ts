@@ -49,10 +49,30 @@ const SOLD = Prisma.sql`('CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'NO_SHOW')`;
  */
 export const EARNINGS = Prisma.sql`(wt.type IN ('BOOKING_PAYMENT', 'COMMISSION', 'REFUND')
   OR (wt.type = 'ADJUSTMENT' AND wt.idempotency_key NOT LIKE 'payout:%'))`;
+/**
+ * The campaign (`promotion_id`) of the booking aliased `b`, also once a cancellation or an expired hold gave its code
+ * back: `DiscountService.release` clears `booking.promotion_id`, so the campaign is read from the
+ * `BOOKING_DISCOUNT_APPLIED` audit row written when the booking was made. Only a cancelled or expired booking without
+ * a campaign that still has something taken off its invoice looks it up. The JSON is only read inside CASE on the
+ * action: Postgres may test the WHERE terms in any order, and a row of another action is not bound to hold JSON.
+ */
+export const BOOKING_CAMPAIGN = Prisma.sql`(CASE
+  WHEN b.promotion_id IS NOT NULL THEN b.promotion_id
+  WHEN b.status IN ('CANCELLED', 'EXPIRED')
+    AND EXISTS (SELECT 1 FROM invoice di WHERE di.booking_id = b.booking_id AND di.discount_amount > 0)
+  THEN (
+    SELECT CASE WHEN a.action = 'BOOKING_DISCOUNT_APPLIED' THEN (a.new_value::jsonb ->> 'promotionId')::uuid END
+    FROM audit_log a
+    WHERE a.action = 'BOOKING_DISCOUNT_APPLIED' AND a.new_value LIKE '%"bookingId":"' || b.booking_id::text || '"%'
+    ORDER BY a.created_at
+    LIMIT 1
+  )
+END)`;
+
 /** `BookingSource` of the booking aliased `b` (an AI suggestion wins over a promotion). */
 export const BOOKING_SOURCE = Prisma.sql`CASE
           WHEN b.recommendation_id IS NOT NULL THEN 'AI_RECOMMENDATION'
-          WHEN b.promotion_id IS NOT NULL OR b.voucher_id IS NOT NULL THEN 'PROMOTION'
+          WHEN ${BOOKING_CAMPAIGN} IS NOT NULL THEN 'PROMOTION'
           ELSE 'DIRECT'
         END`;
 

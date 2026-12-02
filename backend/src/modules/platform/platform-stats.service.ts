@@ -46,7 +46,7 @@ import {
   rateMetric,
   ratio,
 } from '../stats/stats-math';
-import { BOOKING_SOURCE } from '../stats/stats.service';
+import { BOOKING_CAMPAIGN, BOOKING_SOURCE } from '../stats/stats.service';
 import { PLATFORM_WALLET_ID } from '../wallets/wallet-ledger';
 
 const ZERO = new Prisma.Decimal(0);
@@ -557,7 +557,8 @@ export class PlatformStatsService {
       FROM invoice i
       JOIN booking b ON b.booking_id = i.booking_id
       LEFT JOIN wallet_transaction c ON c.idempotency_key = 'commission:' || b.booking_id || ':platform'
-      LEFT JOIN promotion pp ON pp.promotion_id = b.promotion_id
+      -- The booking's campaign, also after a cancellation gave the code back: its discount stays the platform's.
+      LEFT JOIN promotion pp ON pp.promotion_id = ${BOOKING_CAMPAIGN}
       LEFT JOIN voucher v ON v.voucher_id = b.voucher_id
       WHERE ${where}`;
     return rows.map((r) => {

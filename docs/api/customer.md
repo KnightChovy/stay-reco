@@ -226,7 +226,7 @@ Every in-app notification is also **pushed to the phones** the account is signed
     "paymentMethod": "SEPAY",             // WALLET once paid from the wallet
     "subtotal": 4000000,                  // rooms + prepaid add-ons
     "addOnsTotal": 0,                     // prepaid add-ons inside subtotal, never discounted
-    "discount": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 400000 },   // null: none; code null for a PROMOTION
+    "discount": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 400000 },   // null: none; code null for a PROMOTION; still shown once a cancellation gave the code back
     "points": null,                       // { "used": 5000, "amount": 500000 } when points were spent
     "tax": 0,                             // always 0 for now: prices include tax
     "total": 3600000,                     // subtotal − discount − points + tax

@@ -39,7 +39,7 @@ import {
   ratio,
   resolvePeriod,
 } from './stats-math';
-import { EARNINGS } from './stats.service';
+import { BOOKING_CAMPAIGN, EARNINGS } from './stats.service';
 
 const DAY = 86_400_000;
 const ZERO = new Prisma.Decimal(0);
@@ -186,7 +186,7 @@ const bookingColumns = Prisma.sql`
   b.check_in_date::text AS "checkInDate", b.check_out_date::text AS "checkOutDate", items.room_types AS "roomTypes",
   b.commission_rate AS "commissionRate", i.subtotal, i.discount_amount AS "discountAmount",
   i.total_amount AS "totalAmount", items.room_subtotal AS "roomSubtotal",
-  (b.promotion_id IS NOT NULL) AS "hasPromotion",
+  (pp.promotion_id IS NOT NULL) AS "hasPromotion",
   (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
   (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS "discountApplied",
   (SELECT coalesce(sum(ao.amount), 0) FROM booking_add_on ao
@@ -195,7 +195,8 @@ const bookingColumns = Prisma.sql`
 /** The joins `bookingColumns` needs; `b` must be joined before. */
 const bookingJoins = Prisma.sql`
   JOIN invoice i ON i.booking_id = b.booking_id
-  LEFT JOIN promotion pp ON pp.promotion_id = b.promotion_id
+  -- The booking's campaign, also after a cancellation gave the code back.
+  LEFT JOIN promotion pp ON pp.promotion_id = ${BOOKING_CAMPAIGN}
   JOIN LATERAL (
     SELECT array_agg(DISTINCT rt.name ORDER BY rt.name) AS room_types,
       coalesce(sum(bi.subtotal), 0) AS room_subtotal

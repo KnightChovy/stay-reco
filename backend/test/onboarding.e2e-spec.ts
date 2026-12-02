@@ -637,4 +637,98 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     });
     expect(_sum.amount?.toNumber()).toBe(1840000);
   });
+
+  it('still shows the welcome code once a cancellation gave it back: invoice, statement and platform figures', async () => {
+    const h = await hotel();
+    const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'manager@mail.test');
+    const { code } = (
+      await complete(guest.token, {
+        cities: ['Đà Nẵng'],
+        hotelIds: [h.hotelId],
+        viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
+      }).expect(200)
+    ).body.data.voucher;
+    const booking = (
+      await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(guest.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          ...stay,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 1900000,
+          code,
+        })
+        .expect(201)
+    ).body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 1900000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+    // A 100 % fee (booked after the default deadline): cancelled at once, and the code goes back to the guest.
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/cancel`)
+      .set(auth(guest.token))
+      .send({ reason: 'Plans changed' })
+      .expect(200);
+    expect(
+      await t.prisma.booking.findUniqueOrThrow({
+        where: { bookingId: booking.id },
+        select: { promotionId: true, voucherId: true },
+      }),
+    ).toEqual({ promotionId: null, voucherId: null });
+
+    // The invoice still says what was taken off, and by which code: not points.
+    const discount = {
+      kind: 'VOUCHER',
+      name: 'Quà chào mừng thành viên mới',
+      code,
+      amount: 100000,
+    };
+    for (const token of [guest.token, h.token]) {
+      const { body } = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}`)
+        .set(auth(token))
+        .expect(200);
+      expect(body.data.invoice).toMatchObject({ discount, points: null });
+    }
+
+    // The statement keeps it as StayReco's discount.
+    const lines = await t
+      .api()
+      .get(`/api/v1/hotels/${h.hotelId}/revenue/bookings`)
+      .set(auth(h.token))
+      .expect(200);
+    expect(lines.body.data).toEqual([
+      expect.objectContaining({
+        recognitionType: 'CANCELLATION_FEE',
+        platformDiscount: 100000,
+        hotelDiscount: 0,
+        pointsRedeemed: 0,
+        amountPaid: 1900000,
+        commission: 60000,
+      }),
+    ]);
+
+    // The platform counts it as a booking from a promotion, with its discount.
+    const overview = await t
+      .api()
+      .get('/api/v1/platform/stats/overview')
+      .set(auth(manager.token))
+      .expect(200);
+    expect(overview.body.data.revenue.platformDiscounts.value).toBe(100000);
+    expect(overview.body.data.bySource).toContainEqual(
+      expect.objectContaining({ source: 'PROMOTION', bookings: 1 }),
+    );
+  });
 });
