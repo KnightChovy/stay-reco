@@ -12,6 +12,7 @@ import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
 import { formatDate, formatVnd, nightsBetween } from '@/lib/stay';
 import { getBooking, getVoucher } from '@/services/bookings.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const notes = [
   'Quý khách vui lòng xuất trình CCCD/Hộ chiếu gốc của tất cả khách lưu trú để khách sạn hoàn tất thủ tục đăng ký tạm trú.',
@@ -19,6 +20,7 @@ const notes = [
 ];
 
 export default function ConfirmationScreen() {
+  const refresh = usePullRefresh();
   const { id } = useLocalSearchParams<{ id: string }>();
   const voucher = useQuery({ queryKey: ['bookings', id, 'voucher'], queryFn: () => getVoucher(id), enabled: !!id });
   // Voucher không có ảnh và thành phố của khách sạn; lấy thêm từ booking (thường đã có trong cache).
@@ -48,7 +50,7 @@ export default function ConfirmationScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Chi Tiết Đặt Phòng" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         <View className="items-center gap-2">
           <View className="h-16 w-16 items-center justify-center rounded-full bg-tertiary-fixed">
             <Icon name="check_circle" size={36} color={colors.tertiaryContainer} />

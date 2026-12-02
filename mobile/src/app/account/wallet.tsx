@@ -13,6 +13,7 @@ import { usePagedList } from '@/lib/paged';
 import { formatDate, formatVnd } from '@/lib/stay';
 import { getMyBookings } from '@/services/bookings.service';
 import { getMyWallet, getWalletTransactions } from '@/services/rewards.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const txnLabel: Record<WalletTxnType, string> = {
   BOOKING_PAYMENT: 'Thanh toán đặt phòng',
@@ -33,6 +34,7 @@ const filters: { label: string; type?: WalletTxnType }[] = [
 ];
 
 export default function WalletScreen() {
+  const refresh = usePullRefresh();
   const wallet = useQuery({ queryKey: ['wallet'], queryFn: getMyWallet });
   // Như web: hoàn tiền đang chờ và đơn chờ thanh toán đều nằm trong "sắp tới"; 100 đơn đầu là đủ.
   const upcoming = useQuery({ queryKey: ['bookings', 'mine', 'upcoming', 'wallet'], queryFn: () => getMyBookings({ tab: 'upcoming', page: 1, pageSize: 100 }) });
@@ -53,7 +55,7 @@ export default function WalletScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Ví StayReco" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {wallet.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

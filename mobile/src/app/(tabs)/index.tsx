@@ -19,6 +19,7 @@ import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHote
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const quickFilters: { label: string; icon: IconName }[] = [
   { label: 'Gần biển', icon: 'waves' },
@@ -59,6 +60,7 @@ function SectionTitle({ title, subtitle, action }: { title: string; subtitle: st
 const featuredStay = defaultStay();
 
 export default function HomeScreen() {
+  const refresh = usePullRefresh();
   const accountId = useAuthStore((state) => state.account?.id);
   const hydrating = useAuthStore((state) => state.hydrating);
   const [stay, setStay] = useState<Stay>(defaultStay);
@@ -76,7 +78,7 @@ export default function HomeScreen() {
   return (
     <View className="flex-1 bg-surface">
       <AppHeader />
-      <ScrollView contentContainerClassName="pb-[120px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={refresh} contentContainerClassName="pb-[120px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View className="h-[300px] justify-end">
           <Image source={images.homeHero} className="absolute inset-0" contentFit="cover" />
           <View className="absolute inset-0 bg-[rgba(1,30,50,0.45)]" />

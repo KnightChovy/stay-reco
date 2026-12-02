@@ -11,11 +11,13 @@ import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/sta
 import { ReviewAction } from '@/features/booking/ReviewAction';
 import { DisputeCard } from '@/features/booking/DisputeCard';
 import { getBooking } from '@/services/bookings.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const card = 'gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card';
 
 /** Chi tiết đơn của khách (như /account/bookings/[id] bên web): thông tin lưu trú, hoá đơn và lịch sử. */
 export default function BookingDetailScreen() {
+  const refresh = usePullRefresh();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: b, isPending, isError, refetch } = useQuery({ queryKey: ['bookings', id], queryFn: () => getBooking(id), enabled: !!id });
 
@@ -43,7 +45,7 @@ export default function BookingDetailScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title={`Đơn #${b.code}`} />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         <View className={card}>
           <View className="flex-row items-start justify-between gap-2">
             <View className="flex-1">

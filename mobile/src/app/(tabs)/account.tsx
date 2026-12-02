@@ -17,6 +17,7 @@ import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList } from '@/features/rec
 import { getMyPreferences } from '@/services/recommendations.service';
 import { getMyLoyalty, getMyVouchers, getMyWallet } from '@/services/rewards.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const tiers = Object.values(LoyaltyTier);
 const genderLabel: Record<Gender, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
@@ -59,6 +60,7 @@ const baseMenu: MenuItem[] = [
 ];
 
 export default function AccountScreen() {
+  const refresh = usePullRefresh();
   const editProfile = () => router.push('/account/profile');
   const account = useAuthStore((s) => s.account);
   const hydrating = useAuthStore((s) => s.hydrating);
@@ -187,7 +189,7 @@ export default function AccountScreen() {
   return (
     <View className="flex-1 bg-surface">
       <AppHeader subtitle="Hồ sơ cá nhân" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-[120px]" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-[120px]" showsVerticalScrollIndicator={false}>
         <View className="gap-3.5 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center gap-2">
             <View>

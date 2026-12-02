@@ -18,6 +18,7 @@ import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay
 import { STYLES } from '@/features/recommendations/preference-options';
 import { getAmenities, getFilterSuggestions, searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 type Sort = (typeof HOTEL_SORTS)[number];
 
@@ -31,6 +32,7 @@ const sortLabels: Record<Sort, string> = {
 const STARS = [5, 4, 3];
 
 export default function SearchScreen() {
+  const refresh = usePullRefresh();
   const accountId = useAuthStore((state) => state.account?.id);
   const isCustomer = useAuthStore((state) => state.account?.role === 'CUSTOMER');
   const hydrating = useAuthStore((state) => state.hydrating);
@@ -214,7 +216,7 @@ export default function SearchScreen() {
         </ScrollView>
       )}
 
-      <ScrollView contentContainerClassName="gap-5 px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-5 px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text variant="label" weight="bold">
             {total !== undefined ? `${total} chỗ nghỉ phù hợp · ` : ''}

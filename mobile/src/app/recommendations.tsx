@@ -11,12 +11,14 @@ import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHote
 import { RecommendationProfileCard } from '@/features/recommendations/WhyRecommended';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 /**
  * Gợi ý khách sạn: khách hàng nhận danh sách riêng, người khác nhận danh sách chung. Lọc thành phố từ chính danh
  * sách (tối đa 20) nên không cần gọi lại API.
  */
 export default function RecommendationsScreen() {
+  const refresh = usePullRefresh();
   const account = useAuthStore((s) => s.account);
   const personal = account?.role === 'CUSTOMER';
   const query = useQuery(recommendationsQuery({ limit: 20 }, personal));
@@ -28,7 +30,7 @@ export default function RecommendationsScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Gợi ý cho bạn" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false}>
         {query.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

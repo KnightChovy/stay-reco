@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenHeader } from '@/components/layout/AppHeader';
@@ -76,13 +76,24 @@ function PreferencesForm({ initial }: { initial: Form }) {
         {STYLES.map((st) => {
           const on = form.styles.includes(st.id);
           return (
-            <Chip
+            <Pressable
               key={st.id}
-              label={`${st.title} · ${st.desc}`}
-              icon={st.icon}
-              tone={on ? 'selected' : 'outline'}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
               onPress={() => edit({ ...form, styles: toggle(form.styles, st.id) })}
-            />
+              className={`flex-row items-center gap-3 rounded-md border p-3 ${on ? 'border-primary bg-primary-fixed' : 'border-outline-variant'}`}
+            >
+              <Icon name={st.icon} size={20} color={on ? colors.primary : colors.onSurfaceVariant} />
+              <View className="flex-1">
+                <Text variant="small" weight="semibold">
+                  {st.title}
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant}>
+                  {st.desc}
+                </Text>
+              </View>
+              <Icon name={on ? 'check_circle' : 'radio_button_unchecked'} size={20} color={on ? colors.primary : colors.outline} />
+            </Pressable>
           );
         })}
       </View>

@@ -19,6 +19,7 @@ import { getRatingSummary } from '@/services/reviews.service';
 import { images } from '@/lib/mock-data';
 import { bookingItemsParam, formatVnd, nightsBetween, stayFromParams, type BookingItem } from '@/lib/stay';
 import { hotelListingQuery } from '@/services/stays.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 function Meta({ icon, label }: { icon: IconName; label: string }) {
   return (
@@ -214,6 +215,7 @@ function RoomCard({
 }
 
 export default function HotelDetailScreen() {
+  const refresh = usePullRefresh();
   const params = useLocalSearchParams<{ id: string }>();
   const stay = stayFromParams(params);
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
@@ -264,7 +266,7 @@ export default function HotelDetailScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Chi Tiết Nơi Lưu Trú" />
-      <ScrollView contentContainerClassName="pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={refresh} contentContainerClassName="pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <View>
           <ScrollView
             horizontal
