@@ -1,11 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { daysBetween } from '@stayreco/shared';
 import {
   toCalendarDate,
   vietnamDateTime,
 } from '../../common/http/calendar-date';
-import type { Env } from '../../config/env';
 import type { NotificationType, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -13,6 +11,8 @@ import {
   lateCheckoutPolicyOf,
   lateCheckoutRowsSelect,
 } from '../hotels/hotel.mapper';
+import { MailComposer } from '../mail/mail-composer';
+import { blocksFromLines } from '../mail/mail-layout';
 import { type MailMessage, MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { DEFAULT_CHECK_IN_TIME, DEFAULT_CHECK_OUT_TIME } from '../stays/offer';
@@ -95,7 +95,7 @@ export class BookingMailer {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
-    private readonly config: ConfigService<Env, true>,
+    private readonly composer: MailComposer,
   ) {
     // Emails still being sent at shutdown read the database: let them finish first.
     prisma.onBeforeDisconnect(() => this.idle());
@@ -395,13 +395,23 @@ export class BookingMailer {
     type: NotificationType = 'BOOKING',
   ) {
     await this.notify(b.customerId, type, subject, lines, customerPath(b));
-    out.push({
-      to: b.customer.userAccount.email,
-      subject,
-      // The email goes to the account that booked, who may have booked for another guest.
-      text: [`Xin chào ${b.customer.userAccount.fullName},`, '', ...lines].join(
-        '\n',
-      ),
+    out.push(
+      this.composer.compose(b.customer.userAccount.email, subject, {
+        // The email goes to the account that booked, who may have booked for another guest.
+        greeting: `Xin chào ${b.customer.userAccount.fullName},`,
+        blocks: blocksFromLines(lines),
+        reason:
+          'Bạn nhận email này vì đã đặt phòng qua StayReco bằng tài khoản dùng địa chỉ email này.',
+      }),
+    );
+  }
+
+  /** An email to the owner or a staff member of the booking's hotel. */
+  private hotelEmail(to: string, b: Details, subject: string, lines: string[]) {
+    return this.composer.compose(to, subject, {
+      greeting: `Xin chào khách sạn ${b.hotel.name},`,
+      blocks: blocksFromLines(lines),
+      reason: `Bạn nhận email này vì là chủ hoặc nhân viên của khách sạn ${b.hotel.name} trên StayReco.`,
     });
   }
 
@@ -414,11 +424,9 @@ export class BookingMailer {
   ) {
     const owner = b.hotel;
     await this.notify(owner.hotelPartnerId, type, subject, lines, PARTNER_PATH);
-    out.push({
-      to: owner.hotelPartner.userAccount.email,
-      subject,
-      text: [`Khách sạn ${owner.name}`, '', ...lines].join('\n'),
-    });
+    out.push(
+      this.hotelEmail(owner.hotelPartner.userAccount.email, b, subject, lines),
+    );
   }
 
   /** The owner and the active staff with `permission`: one notification and one email each. */
@@ -437,11 +445,7 @@ export class BookingMailer {
       await this.notify(s.hotelStaffId, type, subject, lines, staffPath(b));
       // A staff account sharing the owner's address gets the email once.
       if (s.userAccount.email === owner) continue;
-      out.push({
-        to: s.userAccount.email,
-        subject,
-        text: [`Khách sạn ${b.hotel.name}`, '', ...lines].join('\n'),
-      });
+      out.push(this.hotelEmail(s.userAccount.email, b, subject, lines));
     }
   }
 
@@ -474,15 +478,11 @@ export class BookingMailer {
   }
 
   private customerLink(b: Details) {
-    return `${this.webApp()}/account/bookings/${b.bookingId}`;
+    return `${this.composer.webApp()}/account/bookings/${b.bookingId}`;
   }
 
   private partnerLink() {
-    return `${this.webApp()}/partner/bookings`;
-  }
-
-  private webApp() {
-    return this.config.get('WEB_APP_URL', { infer: true }).replace(/\/$/, '');
+    return `${this.composer.webApp()}/partner/bookings`;
   }
 }
 

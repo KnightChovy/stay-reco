@@ -6,6 +6,7 @@ import {
   MailService,
   SmtpMailService,
 } from './mail.service';
+import { MailComposer } from './mail-composer';
 
 @Global()
 @Module({
@@ -25,12 +26,14 @@ import {
           user: config.get('SMTP_USER', { infer: true }),
           pass: config.get('SMTP_PASS', { infer: true }),
           from: config.get('MAIL_FROM', { infer: true }),
+          replyTo: config.get('MAIL_REPLY_TO', { infer: true }),
         });
         void smtp.verifyConnection();
         return smtp;
       },
     },
+    MailComposer,
   ],
-  exports: [MailService],
+  exports: [MailService, MailComposer],
 })
 export class MailModule {}
