@@ -69,7 +69,7 @@ function Line({
 export function BookingSummary(props: Props) {
   const { t } = useTranslation("booking");
   const { quote, requoting } = props;
-  const saving = (quote?.discount?.amount ?? 0) + (quote?.points?.amount ?? 0);
+  const saving = (quote?.promotion?.amount ?? 0) + (quote?.voucher?.amount ?? 0) + (quote?.points?.amount ?? 0);
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-md">
@@ -148,11 +148,20 @@ export function BookingSummary(props: Props) {
             </div>
           </details>
 
-          {quote?.discount && (
+          {/* Stacked (docs/api/promotions.md): the hotel's promotion off the rooms, then the code off what it left. */}
+          {quote?.promotion && (
             <Line
-              label={quote.discount.kind === "VOUCHER" ? `Voucher ${quote.discount.code ?? ""}`.trim() : t("summary.hotelPromotion")}
-              hint={quote.discount.name}
-              value={`−${formatMoney(quote.discount.amount)}`}
+              label={t("summary.hotelPromotion")}
+              hint={quote.promotion.name}
+              value={`−${formatMoney(quote.promotion.amount)}`}
+              tone="minus"
+            />
+          )}
+          {quote?.voucher && (
+            <Line
+              label={t("invoice.voucher")}
+              hint={quote.voucher.code ? t("invoice.discountCode", { name: quote.voucher.name, code: quote.voucher.code }) : quote.voucher.name}
+              value={`−${formatMoney(quote.voucher.amount)}`}
               tone="minus"
             />
           )}
