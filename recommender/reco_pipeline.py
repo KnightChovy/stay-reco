@@ -46,6 +46,10 @@ PREF_K = 3
 RANDOM_DRAWS = 30
 LIKED_AGAIN = 4.0
 DISLIKED = 3.0
+# At most this many hotels the guest already stayed at in the top K of their list: a regular who liked many places
+# would otherwise see little but them, and the list is there to find the next one. The others move just below the top
+# K, in their order. Not tuned on the evaluation: it scores (guest, hotel) pairs, which this order does not change.
+MAX_REVISITS = 3
 # Order of the "Gợi ý cho bạn" list once a guest has stays: their predicted rating, nudged by what they chose, the
 # nudge (in stars) shrinking as the history grows, by (1 - n/(n + K_USER)), the history's own weight. A new guest's
 # list is ordered by what they chose (budget, then style, then city), since that is all there is to go on; a regular's
@@ -261,6 +265,27 @@ class Scorer:
         return new + "Được khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
 
 
+def cap_revisits(stayed, k=K, cap=MAX_REVISITS):
+    """Indices into a ranked list that keep at most `cap` of the `stayed` positions in its top `k`: the extra ones move
+    to just below the top `k`, each kept in its order."""
+    stayed = np.asarray(stayed, dtype=bool)
+    n = len(stayed)
+    top, extra = [], []
+    kept = 0
+    for i in range(n):
+        if len(top) >= k:
+            break
+        if stayed[i]:
+            if kept >= cap:
+                extra.append(i)
+                continue
+            kept += 1
+        top.append(i)
+    placed = set(top) | set(extra)
+    rest = [i for i in range(n) if i not in placed]
+    return np.array(top + extra + rest, dtype=int)
+
+
 def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, before=None):
     """Yields (customer, hotel, score, rank, reason, explanation): the signed-out list (unless `include_public` is off), then the
     top-K per customer.
@@ -271,7 +296,8 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
 
     `booked` holds the hotels each customer has a stay coming up or under way at (reco_db.load_booked): those are left
     out, as are hotels they rated below DISLIKED. A hotel they stayed at and liked stays in the list and may come back
-    ("Bạn đã ở đây…"); the score decides its place, as for any other hotel. Search shows every hotel anyway. Nothing is
+    ("Bạn đã ở đây…"); the score decides its place, as for any other hotel, but no more than MAX_REVISITS of them
+    make the top K (cap_revisits). Search shows every hotel anyway. Nothing is
     removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels of none
     of the travel styles chosen after the ones that are, hotels outside the cities picked after the ones in them, and a
     hotel well over the budget per night after all of those. A customer with stays is ordered by the score, what they
@@ -315,7 +341,11 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             before.update(items[order[:K]].tolist())
         tail = ~np.isin(items[order], list(scorer.head))
         tendency = scorer.tendency.get(user, scorer.default_tendency)
-        order = order[longtail.rerank(key[order], tail, tendency, scorer.rerank_lambda, tiers=tiers)][:top_k]
+        order = order[longtail.rerank(key[order], tail, tendency, scorer.rerank_lambda, tiers=tiers)]
+        if user is not None:
+            stayed = np.array([(user, items[i]) in scorer.own for i in order], dtype=bool)
+            order = order[cap_revisits(stayed)]
+        order = order[:top_k]
         for rank, i in enumerate(order, 1):
             yield (user, items[i], float(c["served"][i]), rank,
                    scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i])),
