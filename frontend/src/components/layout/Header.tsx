@@ -41,15 +41,29 @@ import { roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 
-const navigation: { href: string; labelKey: string; badgeKey?: string }[] = [
+/** `highlight`: drawn as a gradient pill with a sparkle, to stand out from the plain text links. */
+const navigation: { href: string; labelKey: string; badgeKey?: string; highlight?: boolean }[] = [
   { href: '/', labelKey: 'header.nav.explore' },
   { href: '/promotions', labelKey: 'header.nav.promotions' },
-  { href: '/recommendations', labelKey: 'header.nav.recommendations' },
+  { href: '/recommendations', labelKey: 'header.nav.recommendations', highlight: true },
   { href: '/assistant', labelKey: 'header.nav.assistant' },
   { href: '/blog', labelKey: 'header.nav.blog' },
 ];
 
 const PARTNER_SIGNUP_HREF = '/register/partner';
+
+function HighlightPill({ label, active }: { label: string; active: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-primary/10 to-amber-100/70 px-3.5 py-1.5 font-semibold text-primary ring-1 transition-shadow group-hover:shadow-md group-hover:shadow-primary/15 dark:to-amber-400/15 ${
+        active ? 'shadow-sm shadow-primary/20 ring-primary/50' : 'ring-primary/20'
+      }`}
+    >
+      <Sparkles className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
 
 function NavBadge({ label }: { label: string }) {
   return (
@@ -132,21 +146,35 @@ export default function Header() {
           className="ml-3 hidden items-center gap-6 lg:flex"
           aria-label={t('header.mainNavAria')}
         >
-          {navigation.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
-              className={`relative py-6 text-base font-medium leading-6 transition-colors hover:text-primary focus-visible:outline-none ${
-                isNavigationItemActive(pathname, item.href)
-                  ? 'text-primary after:absolute after:inset-x-0 after:bottom-4.5 after:h-0.5 after:bg-primary'
-                  : 'text-muted-foreground'
-              }`}
-            >
-              {t(item.labelKey)}
-              {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
-            </Link>
-          ))}
+          {navigation.map((item) =>
+            item.highlight ? (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
+                className="group relative py-4 text-base leading-6 focus-visible:outline-none"
+              >
+                <HighlightPill
+                  label={t(item.labelKey)}
+                  active={isNavigationItemActive(pathname, item.href)}
+                />
+              </Link>
+            ) : (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
+                className={`relative py-6 text-base font-medium leading-6 transition-colors hover:text-primary focus-visible:outline-none ${
+                  isNavigationItemActive(pathname, item.href)
+                    ? 'text-primary after:absolute after:inset-x-0 after:bottom-4.5 after:h-0.5 after:bg-primary'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                {t(item.labelKey)}
+                {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
+              </Link>
+            ),
+          )}
         </nav>
 
         <div className="ml-auto hidden items-center gap-4 lg:flex">
@@ -382,13 +410,22 @@ export default function Header() {
                 href={item.href}
                 aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
                 onClick={() => setIsMenuOpen(false)}
-                className={`rounded-lg px-4 py-3 text-base font-medium transition-colors focus-visible:outline-none ${
-                  isNavigationItemActive(pathname, item.href)
-                    ? 'bg-accent text-primary'
-                    : 'text-foreground hover:bg-muted'
+                className={`group rounded-lg px-4 text-base font-medium transition-colors focus-visible:outline-none ${
+                  item.highlight
+                    ? 'py-2'
+                    : isNavigationItemActive(pathname, item.href)
+                      ? 'bg-accent py-3 text-primary'
+                      : 'py-3 text-foreground hover:bg-muted'
                 }`}
               >
-                {t(item.labelKey)}
+                {item.highlight ? (
+                  <HighlightPill
+                    label={t(item.labelKey)}
+                    active={isNavigationItemActive(pathname, item.href)}
+                  />
+                ) : (
+                  t(item.labelKey)
+                )}
                 {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
               </Link>
             ))}
