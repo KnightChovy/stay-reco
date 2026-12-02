@@ -217,7 +217,12 @@ export default function RecommendationsPage() {
                   )}
                 >
                   {items.map((hotel) => (
-                    <RecommendedHotelCard chosenStyles={chosenStyles} key={hotel.id} hotel={hotel} />
+                    <RecommendedHotelCard
+                      chosenStyles={chosenStyles}
+                      budgetPerNight={all.data?.profile?.preferences.budgetPerNight}
+                      key={hotel.id}
+                      hotel={hotel}
+                    />
                   ))}
                 </div>
               )}

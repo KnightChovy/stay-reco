@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { placeKey, type Destination } from '@stayreco/shared';
-import { Building2, Loader2, MapPin, Plus, Search, Star, X } from 'lucide-react';
+import { Building2, Loader2, MapPin, Plus, Search, Star, TriangleAlert, X } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { cn } from '@/lib/utils';
 import { useDestinations } from '@/features/stays/api/stays-queries';
@@ -53,6 +53,8 @@ export function DestinationPicker({
   labelledBy,
   describedBy,
   inline = false,
+  missingStyle = [],
+  styles = [],
 }: {
   value: string[];
   onChange: (cities: string[]) => void;
@@ -64,6 +66,10 @@ export function DestinationPicker({
    * scrolling container (the onboarding dialog), where a floating list would be cut off.
    */
   inline?: boolean;
+  /** Picked cities with no hotel of any chosen style (`useCitiesWithoutStyle`): marked, with the reason in words. */
+  missingStyle?: string[];
+  /** The chosen style ids, named in that reason. */
+  styles?: string[];
 }) {
   const { t } = useTranslation('account');
   const listId = useId();
@@ -80,6 +86,9 @@ export function DestinationPicker({
   const stayList = useMemo<Destination[]>(() => destinations.data ?? [], [destinations.data]);
   const stayCities = useMemo(() => stayList.map((item) => item.city), [stayList]);
   const typedKey = placeKey(query);
+  const missingKeys = new Set(missingStyle.map(placeKey));
+  const styleNames = styles.map((id) => t(`preferences.styles.${id}.title`)).join(t('preferences.styleJoin'));
+  const missingText = (city: string) => t('preferences.destinations.noStyleInCity', { styles: styleNames, city });
 
   const groups = useMemo(() => {
     const stay: Option[] = stayList
@@ -293,6 +302,11 @@ export function DestinationPicker({
               >
                 {index === 0 ? <Star className="size-3.5 fill-current" /> : index + 1}
               </span>
+              {missingKeys.has(placeKey(city)) && (
+                <TriangleAlert className="size-4 shrink-0 text-amber-600" aria-hidden>
+                  <title>{missingText(city)}</title>
+                </TriangleAlert>
+              )}
               <span>{city}</span>
               {index === 0 ? (
                 <span className="sr-only">{t('preferences.destinations.firstChoice')}</span>
@@ -318,6 +332,18 @@ export function DestinationPicker({
             </li>
           ))}
         </ol>
+      )}
+      {value.some((city) => missingKeys.has(placeKey(city))) && (
+        <ul className="space-y-1 text-xs text-amber-800">
+          {value
+            .filter((city) => missingKeys.has(placeKey(city)))
+            .map((city) => (
+              <li key={city} className="flex items-start gap-1.5">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-600" aria-hidden />
+                {missingText(city)}
+              </li>
+            ))}
+        </ul>
       )}
 
       <div className="relative">

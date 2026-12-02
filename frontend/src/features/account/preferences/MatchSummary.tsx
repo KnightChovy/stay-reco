@@ -15,6 +15,66 @@ export function MatchSummary({
   onWidenMax,
   onWidenMin,
   onChangeStyle,
+  missingStyle = [],
+  styles = [],
+  onRemoveCity,
+  className,
+}: {
+  matches: BudgetMatches;
+  onWidenMax: (value: number) => void;
+  onWidenMin: (value: number) => void;
+  onChangeStyle: () => void;
+  /** Picked cities with no hotel of any chosen style (`useCitiesWithoutStyle`). */
+  missingStyle?: string[];
+  /** The chosen style ids. */
+  styles?: string[];
+  onRemoveCity?: (city: string) => void;
+  className?: string;
+}) {
+  const { t } = useTranslation('account');
+  const box = 'flex items-start gap-2 rounded-xl border p-3 text-sm';
+  const summary = <Summary matches={matches} onWidenMax={onWidenMax} onWidenMin={onWidenMin} onChangeStyle={onChangeStyle} className={className} />;
+  // Every city missing is `noStyleHere` already: one warning, not two.
+  if (!missingStyle.length || (matches.state === 'ready' && matches.noStyleHere)) return summary;
+  const styleNames = styles.map((id) => t(`preferences.styles.${id}.title`)).join(t('preferences.styleJoin'));
+  return (
+    <div className={cn('space-y-2', className)}>
+      {summary}
+      {missingStyle.map((city) => (
+        <div key={city} className={cn(box, 'flex-col gap-2 border-amber-300 bg-amber-50 text-amber-950')} role="status">
+          <p className="flex items-start gap-2">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+            {t('preferences.matches.cityMissingStyle', { city, styles: styleNames })}
+          </p>
+          <div className="flex flex-wrap gap-2 pl-6">
+            {onRemoveCity && (
+              <button
+                type="button"
+                onClick={() => onRemoveCity(city)}
+                className="min-h-10 rounded-lg bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
+              >
+                {t('preferences.matches.removeCity', { city })}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onChangeStyle}
+              className="min-h-10 rounded-lg border border-amber-400 bg-card px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+            >
+              {t('preferences.matches.changeStyle')}
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Summary({
+  matches,
+  onWidenMax,
+  onWidenMin,
+  onChangeStyle,
   className,
 }: {
   matches: BudgetMatches;
