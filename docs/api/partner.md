@@ -15,7 +15,7 @@
 7. Verification wizard: for **each** document call `POST /uploads/verification-documents` → get a `fileId`; step 4 sends `POST /hotels/:id/verification-requests` with those `fileId`s → the hotel is `PENDING_VERIFICATION`.
 8. Follow the result: `GET /hotels/:id/verification-requests` (history, reasons). When rejected or asked for changes the hotel goes back to `DRAFT`: edit it and submit again (a new request). Every result is also emailed.
 
-**Shortcut: steps 2–6 from one Excel file** (see [Import from Excel](#import-from-excel)): the partner fills the onboarding workbook and uploads it; the hotel is created `DRAFT` with its rooms, and the verification information is kept as a draft that prefills steps 1–3 of the wizard. Images and documents are added afterwards.
+**Shortcut: steps 2–6 from one Excel file** (see [Import from Excel](#import-from-excel)): the partner fills the onboarding workbook and uploads it; the hotel is created `DRAFT` with its rooms, and the verification information is kept as a draft that prefills steps 1–3 of the wizard. Documents are then added to the draft, several files at a time, and the draft is submitted for review; images are added in the UI.
 
 **File uploads**: `multipart/form-data`, the file field is named `file`; text fields sent with it are strings (`isCover: "true"`).
 
@@ -55,7 +55,7 @@ const { data } = await api.post(`/hotels/${hotelId}/images`, form);
 
 ## Import from Excel
 
-Decisions I1–I6 (02/12/2026): information first, documents later. The workbook replaces typing steps 2–6 by hand; it never submits the verification request.
+Decisions I1–I6 (02/12/2026): information first, documents later. The workbook replaces typing steps 2–6 by hand; it never submits the verification request: the partner adds the documents to the draft and submits it.
 
 | Method | Path | Access | Query / body | Response |
 |---|---|---|---|---|
@@ -63,19 +63,31 @@ Decisions I1–I6 (02/12/2026): information first, documents later. The workbook
 | POST | `/hotels/import` | HOTEL_PARTNER | multipart `file` (.xlsx, at most 2 MB); `?dryRun=true` only checks | `HotelImportResult` (201) |
 | POST | `/hotels/:hotelId/import` | owner | same | `HotelImportResult` (201) |
 | GET | `/hotels/:hotelId/verification-draft` | owner | | `VerificationDraft` |
+| POST | `/hotels/:hotelId/verification-draft/documents` | owner | multipart `files` (repeated, 1–10 files) | `DraftDocumentUpload` (201) |
+| PATCH | `/hotels/:hotelId/verification-draft/documents/:documentId` | owner | `{ documentType }` (`updateDraftDocumentSchema`) | `DraftDocuments` |
+| DELETE | `/hotels/:hotelId/verification-draft/documents/:documentId` | owner | | `DraftDocuments` |
+| POST | `/hotels/:hotelId/verification-draft/submit` | owner | `{ commitment: true }` (`submitVerificationDraftSchema`) | `VerificationRequest` (201) |
 
 - **Sheets**: `Hướng dẫn` (guide), `Khách sạn` (one field per row, value in column C), `Loại phòng` (one room type per row), `Phòng` (one range of rooms per row, e.g. `101-110, 115`), `Xác minh` (legal entity, bank account, property), `Danh mục` (the amenity and bed type names to use). Beds are written `Giường đôi x1; Giường đơn x2`. Value cells are text, so leading zeros stay.
 - **All or nothing**: the whole workbook is checked first. Any problem returns `400 VALIDATION_ERROR` with `details[]` = `{ field: "<sheet>!<cell>", message }`; messages are in Vietnamese, ready to show the partner as they are. Nothing is written.
 - **Warnings** do not block: required verification fields left empty (`draft.missing`), no room type yet, or a physical room count different from `totalRooms`.
-- **Verification draft**: what the `Xác minh` sheet gives is kept on the hotel. `GET .../verification-draft` returns it to prefill the wizard (the account number in full, for the owner; it is stored encrypted) with `missing` = required fields still empty. Documents and the submission stay in the wizard.
+- **Verification draft**: what the `Xác minh` sheet gives is kept on the hotel. `GET .../verification-draft` returns it to prefill the wizard (the account number in full, for the owner; it is stored encrypted) with `missing` = required fields still empty, plus `documents` and `missingDocuments` (required types without a file). The wizard can still be used instead: any submitted request clears the draft.
 - **Import again** (`POST /hotels/:hotelId/import`): only while the hotel is `DRAFT` and has no bookings, otherwise `409 HOTEL_STATUS_CONFLICT`. Hotel details, amenities, policies, cancellation and late check-out rules, rooms and the draft are replaced by the workbook (an empty cell clears the field). Room types are matched by name: a matched type keeps its id and photos; a type no longer in the workbook is removed with its photos. Hotel images are not touched.
 - A file that is not a real .xlsx (checked from its content), or an archive too large once unpacked, returns `400 UPLOAD_INVALID_FILE`.
+- **Documents of the draft**: PDF/JPG/PNG, 10 MB each, only while the hotel is `DRAFT` (else `409 HOTEL_STATUS_CONFLICT`); add them as often as needed. The type of each file is guessed from its name, accents or not (`Giấy phép kinh doanh.pdf` / `GPKD` → `BUSINESS_LICENSE`, `PCCC` → `FIRE_SAFETY`, `ANTT` / `an ninh trật tự` → `SECURITY_CERTIFICATE`, `CCCD` → `ID_CARD`, `hạng sao` → `OTHER`); `uploaded[].guessed: false` means nothing matched and the file was kept as `OTHER`, so ask the partner to pick the type (`PATCH`). **One file per type**: a new file takes the place of the old one (its name is in `replaced`), and so does a `PATCH` to a type that already has a file; `OTHER` files add up; at most 10 files (`MAX_DRAFT_DOCUMENTS`, else `400 VALIDATION_ERROR` on `files`). Two files of one type in a single upload are refused (`400 VALIDATION_ERROR`, `details[].field` = `files.<index>`, Vietnamese message) and nothing is stored. A document id from another hotel is `404 VERIFICATION_NOT_FOUND`.
+- **Submit the draft** (`POST .../verification-draft/submit`): the same request as the wizard's, built from the draft. Required fields still empty return `400 VALIDATION_ERROR` with `details[].field` = `legal.taxCode` etc.; missing required documents return `400 VERIFICATION_DOCUMENTS_MISSING`. On success the hotel becomes `PENDING_VERIFICATION` and the draft is cleared.
 
 ```ts
 const form = new FormData();
 form.append('file', file);                                  // the .xlsx from <input type="file">
 const check = await api.post('/hotels/import?dryRun=true', form);   // show errors / warnings
 const { data } = await api.post('/hotels/import', form);            // data.hotelId: the DRAFT hotel
+
+const docs = new FormData();
+for (const f of input.files) docs.append('files', f);       // <input type="file" multiple>
+const added = await api.post(`/hotels/${hotelId}/verification-draft/documents`, docs);
+// added.data.uploaded[i].guessed === false → let the partner choose the type (PATCH)
+await api.post(`/hotels/${hotelId}/verification-draft/submit`, { commitment: true });
 ```
 
 ## Room types and rooms
@@ -379,7 +391,15 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
 { "legal": { "legalName": "…", "representativeName": "…" },
   "beneficiary": { "bankName": "Vietcombank", "accountNumber": "0041000123456", "accountHolder": "…" },
   "property": { "tradeName": "…", "physicalRooms": 20 },
-  "missing": ["legal.taxCode"], "updatedAt": "…" }        // updatedAt null when nothing was imported
+  "missing": ["legal.taxCode"], "updatedAt": "…",       // updatedAt null when nothing was imported
+  "documents": [{ "id": "uuid", "documentType": "FIRE_SAFETY", "fileName": "PCCC.pdf", "uploadedAt": "…" }],
+  "missingDocuments": ["BUSINESS_LICENSE", "SECURITY_CERTIFICATE"] }
+
+// DraftDocuments (PATCH / DELETE a draft document): { documents, missingDocuments } as above
+// DraftDocumentUpload (POST .../verification-draft/documents)
+{ "uploaded": [{ "id": "uuid", "documentType": "OTHER", "fileName": "scan_001.png", "uploadedAt": "…", "guessed": false }],
+  "replaced": ["Giấy phép kinh doanh.pdf"],      // files of the same type these took the place of
+  "documents": [ … ], "missingDocuments": [ … ] }
 
 // RoomType
 { "id": "uuid", "hotelId": "uuid", "name": "Deluxe River View", "description": "…",

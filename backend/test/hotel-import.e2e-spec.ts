@@ -348,4 +348,237 @@ describe('Hotel import from Excel (e2e)', () => {
     ).expect(409);
     expect(res.body.code).toBe('HOTEL_STATUS_CONFLICT');
   });
+
+  describe('documents of the draft', () => {
+    type Docs = {
+      documents: { id: string; documentType: string; fileName: string }[];
+      missingDocuments: string[];
+    };
+    const draftPath = (hotelId: string) =>
+      `/api/v1/hotels/${hotelId}/verification-draft`;
+    const addDocuments = (
+      token: string,
+      hotelId: string,
+      files: [Buffer, string][],
+    ) => {
+      const req = t
+        .api()
+        .post(`${draftPath(hotelId)}/documents`)
+        .set(auth(token));
+      for (const [content, name] of files)
+        void req.attach('files', content, name);
+      return req;
+    };
+    const getDraft = async (token: string, hotelId: string) =>
+      (await t.api().get(draftPath(hotelId)).set(auth(token)).expect(200)).body
+        .data as VerificationDraft;
+    const submitDraft = (token: string, hotelId: string, body: object) =>
+      t
+        .api()
+        .post(`${draftPath(hotelId)}/submit`)
+        .set(auth(token))
+        .send(body);
+    const importHotel = async (
+      token: string,
+      edit?: (book: ExcelJS.Workbook) => void,
+    ) =>
+      (await upload(token, await workbook(token, edit)).expect(201)).body.data
+        .hotelId as string;
+    const many = (count: number, from = 0) =>
+      Array.from({ length: count }, (_, i): [Buffer, string] => [
+        FILES.pdf,
+        `khac-${from + i}.pdf`,
+      ]);
+
+    it('takes several files at once, reads their type from the name, and submits the draft for review', async () => {
+      const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+      const hotelId = await importHotel(partner.token);
+      expect((await getDraft(partner.token, hotelId)).missingDocuments).toEqual(
+        ['BUSINESS_LICENSE', 'FIRE_SAFETY', 'SECURITY_CERTIFICATE'],
+      );
+
+      const first = await addDocuments(partner.token, hotelId, [
+        [FILES.pdf, 'Giấy phép kinh doanh.pdf'],
+        [FILES.pdf, 'PCCC.pdf'],
+        [FILES.png, 'scan_001.png'],
+      ]).expect(201);
+      expect(first.body.data).toMatchObject({
+        uploaded: [
+          {
+            documentType: 'BUSINESS_LICENSE',
+            fileName: 'Giấy phép kinh doanh.pdf',
+            guessed: true,
+          },
+          { documentType: 'FIRE_SAFETY', fileName: 'PCCC.pdf', guessed: true },
+          { documentType: 'OTHER', fileName: 'scan_001.png', guessed: false },
+        ],
+        replaced: [],
+        missingDocuments: ['SECURITY_CERTIFICATE'],
+      });
+      expect(t.storage.uploads).toEqual(
+        Array(3).fill({
+          folder: `stayreco/verification/${partner.id}`,
+          private: true,
+        }),
+      );
+
+      // Not complete yet: the security certificate is missing.
+      const early = await submitDraft(partner.token, hotelId, {
+        commitment: true,
+      }).expect(400);
+      expect(early.body.code).toBe('VERIFICATION_DOCUMENTS_MISSING');
+
+      // The scan was the security certificate.
+      const scan = (first.body.data as Docs).documents[2];
+      const patched = await t
+        .api()
+        .patch(`${draftPath(hotelId)}/documents/${scan.id}`)
+        .set(auth(partner.token))
+        .send({ documentType: 'SECURITY_CERTIFICATE' })
+        .expect(200);
+      expect((patched.body.data as Docs).missingDocuments).toEqual([]);
+
+      // A newer business license takes the place of the first one.
+      const again = await addDocuments(partner.token, hotelId, [
+        [FILES.jpg, 'GPKD mới.jpg'],
+      ]).expect(201);
+      expect(again.body.data.replaced).toEqual(['Giấy phép kinh doanh.pdf']);
+      expect(t.storage.deleted).toHaveLength(1);
+      expect(
+        (again.body.data as Docs).documents.map((d) => d.fileName),
+      ).toEqual(['PCCC.pdf', 'scan_001.png', 'GPKD mới.jpg']);
+
+      // Importing the workbook again keeps the documents.
+      await upload(
+        partner.token,
+        await workbook(partner.token),
+        `/api/v1/hotels/${hotelId}/import`,
+      ).expect(201);
+      expect((await getDraft(partner.token, hotelId)).documents).toHaveLength(
+        3,
+      );
+
+      await submitDraft(partner.token, hotelId, {}).expect(400);
+      const submitted = await submitDraft(partner.token, hotelId, {
+        commitment: true,
+      }).expect(201);
+      expect(submitted.body.data).toMatchObject({
+        requestType: 'INITIAL',
+        status: 'PENDING',
+      });
+      expect(
+        (
+          submitted.body.data as { documents: { documentType: string }[] }
+        ).documents
+          .map((d) => d.documentType)
+          .sort(),
+      ).toEqual(['BUSINESS_LICENSE', 'FIRE_SAFETY', 'SECURITY_CERTIFICATE']);
+      const hotel = await t.prisma.hotel.findUniqueOrThrow({
+        where: { hotelId },
+      });
+      expect(hotel.status).toBe('PENDING_VERIFICATION');
+
+      // The request holds everything now; the draft is gone and cannot be changed.
+      expect(await getDraft(partner.token, hotelId)).toMatchObject({
+        legal: {},
+        documents: [],
+      });
+      const late = await addDocuments(partner.token, hotelId, [
+        [FILES.pdf, 'PCCC.pdf'],
+      ]).expect(409);
+      expect(late.body.code).toBe('HOTEL_STATUS_CONFLICT');
+    });
+
+    it('refuses two files of one type at once, wrong files, more than ten files, and other partners', async () => {
+      const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+      const hotelId = await importHotel(partner.token);
+
+      const twice = await addDocuments(partner.token, hotelId, [
+        [FILES.pdf, 'PCCC tầng 1.pdf'],
+        [FILES.pdf, 'PCCC tầng 2.pdf'],
+      ]).expect(400);
+      expect(twice.body.details).toEqual([
+        {
+          field: 'files.1',
+          message:
+            'PCCC tầng 2.pdf và PCCC tầng 1.pdf cùng là "Giấy chứng nhận PCCC": tải từng tệp riêng hoặc đổi tên tệp.',
+        },
+      ]);
+      expect(t.storage.uploads).toEqual([]);
+
+      const text = await addDocuments(partner.token, hotelId, [
+        [FILES.text, 'GPKD.pdf'],
+      ]).expect(400);
+      expect(text.body.code).toBe('UPLOAD_INVALID_FILE');
+      await addDocuments(partner.token, hotelId, many(11)).expect(400);
+
+      // Ten files fill the draft.
+      await addDocuments(partner.token, hotelId, many(10)).expect(201);
+      const full = await addDocuments(
+        partner.token,
+        hotelId,
+        many(1, 10),
+      ).expect(400);
+      expect(full.body.details).toEqual([
+        {
+          field: 'files',
+          message: 'Hồ sơ giữ tối đa 10 tệp; xoá bớt tệp cũ rồi tải lại.',
+        },
+      ]);
+
+      const { documents } = await getDraft(partner.token, hotelId);
+      const removed = await t
+        .api()
+        .delete(`${draftPath(hotelId)}/documents/${documents[0].id}`)
+        .set(auth(partner.token))
+        .expect(200);
+      expect((removed.body.data as Docs).documents).toHaveLength(9);
+      expect(t.storage.deleted).toHaveLength(1);
+
+      const unknown = await t
+        .api()
+        .patch(`${draftPath(hotelId)}/documents/${documents[0].id}`)
+        .set(auth(partner.token))
+        .send({ documentType: 'FIRE_SAFETY' })
+        .expect(404);
+      expect(unknown.body.code).toBe('VERIFICATION_NOT_FOUND');
+      await t
+        .api()
+        .patch(`${draftPath(hotelId)}/documents/${documents[1].id}`)
+        .set(auth(partner.token))
+        .send({ documentType: 'PHOTO' })
+        .expect(400);
+
+      const other = await t.signIn('HOTEL_PARTNER', 'other@hotel.test');
+      await addDocuments(other.token, hotelId, [
+        [FILES.pdf, 'PCCC.pdf'],
+      ]).expect(404);
+      await t
+        .api()
+        .delete(`${draftPath(hotelId)}/documents/${documents[1].id}`)
+        .set(auth(other.token))
+        .expect(404);
+      await submitDraft(other.token, hotelId, { commitment: true }).expect(404);
+    });
+
+    it('names the fields still missing before submitting', async () => {
+      const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+      const hotelId = await importHotel(partner.token, (book) =>
+        setField(book, 'Xác minh', 'legal.taxCode', ''),
+      );
+      await addDocuments(partner.token, hotelId, [
+        [FILES.pdf, 'GPKD.pdf'],
+        [FILES.pdf, 'PCCC.pdf'],
+        [FILES.pdf, 'ANTT.pdf'],
+      ]).expect(201);
+
+      const res = await submitDraft(partner.token, hotelId, {
+        commitment: true,
+      }).expect(400);
+      expect(res.body).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [{ field: 'legal.taxCode' }],
+      });
+    });
+  });
 });

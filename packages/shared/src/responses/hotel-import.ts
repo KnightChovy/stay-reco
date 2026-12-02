@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DocumentType } from '../enums';
 import { responseSchemas } from './registry';
 
 const cellProblem = z.object({
@@ -32,6 +33,46 @@ export const hotelImportResultResponseSchema = z
   .register(responseSchemas, { id: 'HotelImportResult' });
 export type HotelImportResult = z.infer<typeof hotelImportResultResponseSchema>;
 
+const draftDocument = z.object({
+  id: z.uuid().describe('Used to change the type or remove the file.'),
+  documentType: z.enum(DocumentType),
+  fileName: z.string().describe('As uploaded, for the partner to recognise it.'),
+  uploadedAt: z.string(),
+});
+
+const draftDocuments = {
+  documents: z
+    .array(draftDocument)
+    .describe('Files kept for the request, oldest first; one per type, several for `OTHER`.'),
+  missingDocuments: z
+    .array(z.enum(DocumentType))
+    .describe('Required document types without a file yet.'),
+};
+
+export const draftDocumentsResponseSchema = z
+  .object(draftDocuments)
+  .register(responseSchemas, { id: 'DraftDocuments' });
+export type DraftDocuments = z.infer<typeof draftDocumentsResponseSchema>;
+
+export const draftDocumentUploadResponseSchema = z
+  .object({
+    uploaded: z.array(
+      draftDocument.extend({
+        guessed: z
+          .boolean()
+          .describe(
+            'false when the file name told nothing and the file was kept as `OTHER`: ask the partner to pick its type.',
+          ),
+      }),
+    ),
+    replaced: z
+      .array(z.string())
+      .describe('Names of the files these uploads took the place of (same type).'),
+    ...draftDocuments,
+  })
+  .register(responseSchemas, { id: 'DraftDocumentUpload' });
+export type DraftDocumentUpload = z.infer<typeof draftDocumentUploadResponseSchema>;
+
 export const verificationDraftResponseSchema = z
   .object({
     legal: z
@@ -51,6 +92,7 @@ export const verificationDraftResponseSchema = z
         'Required fields still empty, e.g. `beneficiary.accountNumber`.',
       ),
     updatedAt: z.string().nullable(),
+    ...draftDocuments,
   })
   .register(responseSchemas, { id: 'VerificationDraft' });
 export type VerificationDraft = z.infer<typeof verificationDraftResponseSchema>;

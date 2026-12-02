@@ -34,7 +34,14 @@ import {
   type ParsedHotel,
 } from './hotel-import.parser';
 import { buildHotelTemplate } from './hotel-import.template';
-import { DRAFT_PREFIX, fromDraftRows, toDraftRows } from './verification-draft';
+import {
+  DRAFT_DOCUMENT_PREFIX,
+  DRAFT_PREFIX,
+  draftRowSelect,
+  draftRowsWhere,
+  fromDraftRows,
+  toDraftRows,
+} from './verification-draft';
 
 /** The hotel fields a re-import may clear: an empty cell in the workbook means "none". */
 const CLEARABLE = [
@@ -172,12 +179,8 @@ export class HotelImportService {
   /** The verification draft for the wizard: what the workbook gave, and what is still missing. */
   async draft(hotelId: string): Promise<VerificationDraft> {
     const rows = await this.prisma.hotelProperties.findMany({
-      where: {
-        hotelId,
-        verificationRequestId: null,
-        propertyKey: { startsWith: DRAFT_PREFIX },
-      },
-      select: { propertyKey: true, propertyValue: true, createdAt: true },
+      where: draftRowsWhere(hotelId),
+      select: draftRowSelect,
     });
     return fromDraftRows(rows, this.cipher);
   }
@@ -199,14 +202,18 @@ export class HotelImportService {
       data: parsed.amenityIds.map((amenityId) => ({ hotelId, amenityId })),
     });
 
-    // Policies, cancellation and late check-out rows, and the draft: the workbook is the whole truth for them.
+    // Policies, cancellation and late check-out rows, and the draft: the workbook is the whole truth for them. The
+    // draft's documents are not in the workbook, so they stay.
     await tx.hotelProperties.deleteMany({
       where: {
         hotelId,
         verificationRequestId: null,
         OR: [
           { propertyKey: { startsWith: POLICY_PREFIX } },
-          { propertyKey: { startsWith: DRAFT_PREFIX } },
+          {
+            propertyKey: { startsWith: DRAFT_PREFIX },
+            NOT: { propertyKey: { startsWith: DRAFT_DOCUMENT_PREFIX } },
+          },
           { propertyKey: { in: Object.values(CANCELLATION_KEYS) } },
           { propertyKey: { in: Object.values(LATE_CHECKOUT_KEYS) } },
         ],

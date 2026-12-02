@@ -34,6 +34,11 @@ import type {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { StorageService } from '../storage/storage.service';
+import {
+  documentsOf,
+  draftRowSelect,
+  draftRowsWhere,
+} from '../hotels/import/verification-draft';
 import { isOwnVerificationFile } from './verification-documents';
 import {
   type VerificationOutcome,
@@ -112,7 +117,7 @@ export class VerificationService {
   ): Promise<VerificationRequest> {
     this.assertDocuments(user.accountId, input);
 
-    const requestId = await this.prisma.$transaction(async (tx) => {
+    const submitted = await this.prisma.$transaction(async (tx) => {
       // One submission at a time per hotel, so two clicks cannot create two pending requests.
       await lockHotel(tx, hotelId);
       const hotel = await tx.hotel.findUniqueOrThrow({
@@ -150,8 +155,22 @@ export class VerificationService {
           data: { status: 'PENDING_VERIFICATION' },
         });
       }
-      return verificationRequestId;
+      // The draft has served: the request now holds the information. Its files that did not go into the request
+      // (the wizard sent others) are no longer reachable.
+      const draftRows = await tx.hotelProperties.findMany({
+        where: draftRowsWhere(hotelId),
+        select: draftRowSelect,
+      });
+      await tx.hotelProperties.deleteMany({ where: draftRowsWhere(hotelId) });
+      const unusedFiles = documentsOf(draftRows)
+        .map((d) => d.fileId)
+        .filter((fileId) => !input.documents.some((d) => d.fileId === fileId));
+      return { verificationRequestId, unusedFiles };
     });
+    const requestId = submitted.verificationRequestId;
+    await Promise.all(
+      submitted.unusedFiles.map((fileId) => this.storage.deletePrivate(fileId)),
+    );
 
     await this.audit.log(
       AuditAction.VERIFICATION_SUBMITTED,
