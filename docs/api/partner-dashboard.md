@@ -351,7 +351,7 @@ The revenue statement, asked for by FE on 2026-11-30: from room revenue down to 
 |---|---|---|---|
 | Checked out | `STAY` | when the commission was charged at check-out | yes |
 | No-show | `NO_SHOW` | when the commission was charged at the no-show | yes |
-| Cancelled, the hotel keeps money | `CANCELLATION_FEE` | `cancelled_at` (the cancellation, or the partner's approval of a partial refund) | no |
+| Cancelled, the hotel keeps money | `CANCELLATION_FEE` | when the commission on the fee was charged: at the cancellation, or at the partner's approval of a partial refund (`cancelled_at` for a cancellation before 2026-12-02, which paid none) | yes, on what the hotel kept |
 | Cancelled, all refunded | not recognised | | |
 | `CONFIRMED`, `CHECKED_IN` | `upcoming` | | expected |
 
@@ -364,7 +364,7 @@ Money of a booking, all from what was fixed on it and the hotel wallet:
 | `roomRevenue` | Nightly prices × rooms | `booking_item.subtotal` |
 | `addOnRevenue` | Add-ons paid with the booking | `invoice.subtotal` − rooms |
 | `grossRevenue` | rooms + add-ons | `invoice.subtotal` |
-| `hotelDiscount` / `platformDiscount` | The discount of the booking's campaign: the platform's when the campaign has no hotel, the hotel's otherwise | `BOOKING_DISCOUNT_APPLIED` amount |
+| `hotelDiscount` / `platformDiscount` | The booking's discounts: the platform's part is a StayReco voucher, the hotel's its promotion and its own vouchers (they stack since 2026-12-03). Before that, the one discount was the platform's when its campaign had no hotel, the hotel's otherwise | `BOOKING_DISCOUNT_APPLIED` amount and `platformAmount` |
 | `pointsRedeemed` | The rest of `invoice.discount_amount` | |
 | `amountPaid` | gross − discounts − points | `invoice.total_amount` |
 | `refunded` | Refunds before or at the recognition | `REFUND` rows of the hotel wallet |
@@ -373,7 +373,7 @@ Money of a booking, all from what was fixed on it and the hotel wallet:
 
 Response `HotelRevenue`:
 
-- `statement`: each field of the table above summed over the period's lines, plus `adjustments` (negative) and `effectiveCommissionRate` (commission / amountPaid × 100), each a `Metric` / `RateMetric` against the previous period. `netRevenue` = `amountPaid` − `refunded` − `commission` + `adjustments`.
+- `statement`: each field of the table above summed over the period's lines, plus `adjustments` (negative) and `effectiveCommissionRate` (commission / (amountPaid − refunded) × 100: the rate on what the hotel kept, so a cancellation fee counts only its fee), each a `Metric` / `RateMetric` against the previous period. `netRevenue` = `amountPaid` − `refunded` − `commission` + `adjustments`.
 - `byRecognitionType`: `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, adding up to the statement without the adjustments.
 - `upcoming`: paid bookings not recognised yet, whatever the period: `amountPaid`, `refunded` (a dispute during the stay), `expectedCommission` (the check-out formula, money-rules §5.4), `expectedNetRevenue`, and `refundPending` (cancellations waiting for the hotel, with the refund they ask for).
 - `settlement`: the period's recognised bookings by where their money is: `settled` (the `SETTLEMENT` pair exists), `holding` (with `nextSettlementAt`, the earliest; the job runs every hour), `disputeHold` (an open dispute), `nothingToSettle` (the booking holds nothing in the hotel wallet any more: a dispute gave it back). Amounts are the lines' `netRevenue`.

@@ -462,7 +462,7 @@ describe('Revenue statement (e2e)', () => {
     });
   });
 
-  it('keeps a cancellation fee without commission and leaves out a full refund', async () => {
+  it('keeps a cancellation fee from before fees paid commission without one, and leaves out a full refund', async () => {
     const h = await hotel('owner@hotel.test');
     // 30% fee on 5,000,000: 3,500,000 refunded when the partner approved.
     const fee = await book(h, {
@@ -1059,12 +1059,14 @@ describe('Revenue statement (e2e)', () => {
         netRevenue: 2000000 - commission,
         settlement: { status: 'SETTLED' },
       });
+      // What the refund left the hotel pays commission like any cancellation fee.
+      const feeCommission = (500000 * rate) / 100;
       expect(of(noRoom, 'CANCELLATION_FEE')).toMatchObject({
         booking: { status: 'CANCELLED' },
         amountPaid: 2000000,
         refunded: 1500000,
-        commission: 0,
-        netRevenue: 500000,
+        commission: feeCommission,
+        netRevenue: 500000 - feeCommission,
         settlement: { status: 'HOLDING' },
       });
       // The no-room refund is the cancellation itself, not an adjustment of it.
@@ -1080,8 +1082,125 @@ describe('Revenue statement (e2e)', () => {
       const r = await revenue(h, '');
       expect(r.reconciliation.difference).toBe(0);
       expect(r.statement.netRevenue.value).toBe(
-        2 * (2000000 - commission) + 500000 - 2000000,
+        2 * (2000000 - commission) + 500000 - feeCommission - 2000000,
       );
+    });
+
+    it('charges commission on the fees cancellations leave, and rates it on what the hotel kept', async () => {
+      const h = await realHotel();
+      const guest = await t.signIn('CUSTOMER', 'real@mail.test');
+      const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      const policy = (feePercent: number) =>
+        t
+          .api()
+          .patch(`/api/v1/hotels/${h.hotelId}/cancellation-policy`)
+          .set(auth(h.token))
+          .send({ freeCancellationDays: null, feePercent })
+          .expect(200);
+      const cancel = (id: string) =>
+        t
+          .api()
+          .post(`/api/v1/bookings/${id}/cancel`)
+          .set(auth(guest.token))
+          .send({ reason: 'Plans changed' })
+          .expect(200);
+
+      // A 30 % fee, approved by the partner: 1,400,000 back, 600,000 kept.
+      await policy(30);
+      const partial = await paid(h, guest.token);
+      // A 100 % fee: cancelled at once, all 2,000,000 kept.
+      await policy(100);
+      const whole = await paid(h, guest.token);
+      await cancel(partial.id);
+      await t
+        .api()
+        .post(`/api/v1/bookings/${partial.id}/approve-refund`)
+        .set(auth(h.token))
+        .send({})
+        .expect(200);
+      await cancel(whole.id);
+
+      // 8 % of what each kept, as a hotel / platform pair with the keys of a stay's commission.
+      const rows = await t.prisma.walletTransaction.findMany({
+        where: { type: 'COMMISSION' },
+        select: { amount: true, idempotencyKey: true },
+      });
+      expect(
+        Object.fromEntries(
+          rows.map((w) => [w.idempotencyKey, w.amount.toNumber()]),
+        ),
+      ).toEqual({
+        [`commission:${partial.id}:hotel`]: -48000,
+        [`commission:${partial.id}:platform`]: 48000,
+        [`commission:${whole.id}:hotel`]: -160000,
+        [`commission:${whole.id}:platform`]: 160000,
+      });
+
+      const { items } = await lines(h, '');
+      const of = (b: { id: string }) =>
+        items.find((l) => l.booking.id === b.id);
+      expect(of(partial)).toMatchObject({
+        recognitionType: 'CANCELLATION_FEE',
+        amountPaid: 2000000,
+        refunded: 1400000,
+        commission: 48000,
+        netRevenue: 552000,
+        settlement: { status: 'HOLDING' },
+      });
+      expect(of(whole)).toMatchObject({
+        recognitionType: 'CANCELLATION_FEE',
+        refunded: 0,
+        commission: 160000,
+        netRevenue: 1840000,
+      });
+      const r = await revenue(h, '');
+      // 208,000 on the 2,600,000 kept: 8 %, not 5.2 % of the 4,000,000 paid.
+      expect(r.statement.effectiveCommissionRate.value).toBe(8);
+      expect(r.reconciliation.difference).toBe(0);
+
+      // The settlement moves what is left after the commission.
+      expect(
+        await t.app
+          .get(SettlementService)
+          .settleDue(new Date(Date.now() + 2 * DAY)),
+      ).toBe(2);
+      const wallet = await t.prisma.wallet.findUniqueOrThrow({
+        where: { hotelId: h.hotelId },
+      });
+      expect(wallet.balancePending.toNumber()).toBe(0);
+      expect(wallet.balanceAvailable.toNumber()).toBe(552000 + 1840000);
+
+      // The platform lists them as charged, with what went back to the guest.
+      const { body } = await t
+        .api()
+        .get(
+          `/api/v1/platform/commissions?from=${day(25)}&to=${day(35)}&status=CHARGED`,
+        )
+        .set(auth(manager.token))
+        .expect(200);
+      expect(body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            booking: expect.objectContaining({
+              id: partial.id,
+              status: 'CANCELLED',
+            }),
+            total: 2000000,
+            refunded: 1400000,
+            amount: 48000,
+            status: 'CHARGED',
+          }),
+          expect.objectContaining({
+            booking: expect.objectContaining({
+              id: whole.id,
+              status: 'CANCELLED',
+            }),
+            refunded: 0,
+            amount: 160000,
+          }),
+        ]),
+      );
+      expect(body.data).toHaveLength(2);
     });
   });
 });

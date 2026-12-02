@@ -566,20 +566,22 @@ describe('Platform figures (e2e)', () => {
     const res = (await get(`/commissions?${query}`)).body;
     expect(res.data).toEqual([
       {
-        booking: { id: ids.c, code: 'SR-C' },
+        booking: { id: ids.c, code: 'SR-C', status: 'CONFIRMED' },
         hotel: { id: ids.saigon, name: 'Sài Gòn Central' },
         checkOutDate: '2026-10-25',
         total: 500000,
+        refunded: 0,
         rate: 8,
         amount: 40000,
         status: 'EXPECTED',
         chargedAt: null,
       },
       {
-        booking: { id: ids.a, code: 'SR-A' },
+        booking: { id: ids.a, code: 'SR-A', status: 'COMPLETED' },
         hotel: { id: ids.annhien, name: 'An Nhiên Riverside' },
         checkOutDate: '2026-10-08',
         total: 2000000,
+        refunded: 0,
         rate: 8,
         amount: 160000,
         status: 'CHARGED',
@@ -668,7 +670,7 @@ describe('Platform figures (e2e)', () => {
     const commissions = await download('commissions');
     const sheet = commissions.getWorksheet('Hoa hồng')!;
     expect(sheet.getRow(2).getCell(1).value).toBe('SR-C');
-    expect(sheet.getRow(5).getCell(6).value).toBe(160000);
+    expect(sheet.getRow(5).getCell(7).value).toBe(160000);
 
     const cashflow = await download('cashflow');
     expect(cashflow.getWorksheet('Dòng tiền')!.getRow(9).values).toEqual([

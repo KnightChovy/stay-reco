@@ -48,6 +48,7 @@ export const ONBOARDING_KEYS = {
   travelStyles: 'travelStyles',
   roomAmenities: 'roomAmenities',
   budgetPerNight: 'budgetPerNight',
+  budgetMin: 'budgetMin',
   preferredCities: 'preferredCities',
   likedHotels: 'likedHotels',
   preferredViews: 'preferredViews',
@@ -114,6 +115,12 @@ export class OnboardingService {
       if ((await this.statusOf(tx, customerId)) === 'COMPLETED') {
         throw alreadyCompleted();
       }
+      // The range is answered here as a whole: a bottom saved before (on the preferences page) must not outlive it.
+      if (input.budgetMin === undefined) {
+        await tx.customerPreference.deleteMany({
+          where: { customerId, preferenceKey: ONBOARDING_KEYS.budgetMin },
+        });
+      }
       await writePreferences(tx, customerId, {
         [ONBOARDING_KEYS.favouriteCity]: input.cities?.[0],
         [ONBOARDING_KEYS.preferredCities]: list(input.cities),
@@ -122,6 +129,7 @@ export class OnboardingService {
         [ONBOARDING_KEYS.travelStyles]: list(input.travelStyles),
         [ONBOARDING_KEYS.roomAmenities]: list(input.roomAmenities),
         [ONBOARDING_KEYS.budgetPerNight]: input.budgetPerNight?.toString(),
+        [ONBOARDING_KEYS.budgetMin]: input.budgetMin?.toString(),
         [ONBOARDING_KEYS.status]: 'COMPLETED',
         [ONBOARDING_KEYS.at]: now.toISOString(),
       });

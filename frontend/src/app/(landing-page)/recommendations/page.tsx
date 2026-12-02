@@ -3,9 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Info, Loader2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
-import type { RecommendationQuery } from '@stayreco/shared';
-import { STYLES } from '@/features/account/lib/preference-options';
+import { CheckCircle2, Info, Loader2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
@@ -28,16 +26,11 @@ export default function RecommendationsPage() {
   const user = useAuthStore((state) => state.user);
   const isCustomer = user?.role === 'customer';
   const [city, setCity] = useState<string | null>(null);
-  const [style, setStyle] = useState<RecommendationQuery['style'] | null>(null);
 
   // The cities come from the whole list, so the filter keeps its choices while one city is shown.
   const all = useRecommendations({ limit: LIMIT });
-  const filtered = useRecommendations({
-    limit: LIMIT,
-    city: city ?? undefined,
-    style: style ?? undefined,
-  });
-  const query = city || style ? filtered : all;
+  const filtered = useRecommendations({ limit: LIMIT, city: city ?? undefined });
+  const query = city ? filtered : all;
   const cities = useMemo(() => [...new Set((all.data?.items ?? []).map((hotel) => hotel.city))], [all.data]);
   const items = query.data?.items ?? [];
   const personalized = !!query.data?.personalized;
@@ -161,29 +154,7 @@ export default function RecommendationsPage() {
               )}
 
               {isCustomer && all.data?.profile && (
-                <RecommendationProfileCard
-                  profile={all.data.profile}
-                  source={all.data.source}
-                  onShowStyle={(id) => {
-                    setStyle(id);
-                    setCity(null);
-                  }}
-                />
-              )}
-
-              {style && (
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="text-muted-foreground">{t('page.viewing')}</span>
-                  <button
-                    type="button"
-                    onClick={() => setStyle(null)}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary bg-primary/10 px-4 font-semibold text-primary hover:bg-primary/15"
-                  >
-                    {t('page.onlyStyle', { style: STYLES.find((s) => s.id === style)?.title ?? style })}
-                    <X className="size-4" aria-hidden />
-                    <span className="sr-only">{t('page.clearStyle')}</span>
-                  </button>
-                </div>
+                <RecommendationProfileCard profile={all.data.profile} source={all.data.source} />
               )}
 
               {cities.length > 1 && (
@@ -246,7 +217,12 @@ export default function RecommendationsPage() {
                   )}
                 >
                   {items.map((hotel) => (
-                    <RecommendedHotelCard chosenStyles={chosenStyles} key={hotel.id} hotel={hotel} />
+                    <RecommendedHotelCard
+                      chosenStyles={chosenStyles}
+                      budgetPerNight={all.data?.profile?.preferences.budgetPerNight}
+                      key={hotel.id}
+                      hotel={hotel}
+                    />
                   ))}
                 </div>
               )}

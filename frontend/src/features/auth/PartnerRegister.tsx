@@ -17,10 +17,9 @@ import {
   Sparkles,
   User,
   Wallet,
+  ArrowLeft,
 } from 'lucide-react';
 import { registerPartnerSchema } from '@stayreco/shared';
-import Footer from '@/components/layout/Footer';
-import Header from '@/components/layout/Header';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -48,7 +47,7 @@ const benefits = [
   },
 ];
 
-const steps = ['Tạo tài khoản', 'Xác thực email', 'Thêm khách sạn & gửi hồ sơ'];
+const steps = ['Tạo tài khoản', 'Xác thực email'];
 
 const fieldMessages: Record<string, string> = {
   fullName: 'Vui lòng nhập họ và tên (tối đa 100 ký tự).',
@@ -116,11 +115,10 @@ export default function PartnerRegister() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
-      <Header />
+    <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans text-foreground antialiased">
 
-      <main className="flex flex-1 items-center justify-center bg-muted/40 px-4 py-10 sm:px-6 lg:px-8">
-        <div className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-2xl border border-border bg-card shadow-sm lg:grid-cols-12">
+      <main className="flex min-h-0 flex-1">
+        <div className="grid w-full flex-1 grid-cols-1 bg-card lg:grid-cols-12">
           <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground lg:col-span-5 lg:flex">
             <Image
               src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80"
@@ -164,9 +162,12 @@ export default function PartnerRegister() {
             </p>
           </aside>
 
-          <section className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
-            <div className="mx-auto w-full max-w-md">
-              <ol className="mb-6 flex items-center gap-2 text-xs" aria-label="Các bước trở thành đối tác">
+          <section className="flex flex-col overflow-y-auto p-6 lg:col-span-7 relative pt-14 lg:pt-6">
+            <Link href="/" className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+              <ArrowLeft className="size-3.5" aria-hidden /> Về trang chủ
+            </Link>
+            <div className="mx-auto my-auto w-full max-w-md">
+              <ol className="mb-4 flex items-center gap-2 text-xs" aria-label="Các bước trở thành đối tác">
                 {steps.map((label, index) => {
                   const current = pendingEmail ? 1 : 0;
                   return (
@@ -199,11 +200,11 @@ export default function PartnerRegister() {
                 <OtpVerification email={pendingEmail} onVerified={() => router.replace('/partner/verification')} />
               ) : (
                 <>
-                  <div className="mb-6">
-                    <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <div className="mb-4">
+                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
                       <Building2 className="size-3.5" aria-hidden /> Dành cho chủ khách sạn
                     </span>
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
                       Đăng ký trở thành đối tác
                     </h1>
                     <p className="mt-1.5 text-sm text-muted-foreground">
@@ -211,7 +212,8 @@ export default function PartnerRegister() {
                     </p>
                   </div>
 
-                  <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+                  <form onSubmit={handleSubmit} noValidate className="space-y-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field id="fullName" label="Họ và tên người đại diện" icon={User} required error={errors.fullName}>
                       <Input
                         id="fullName"
@@ -221,7 +223,7 @@ export default function PartnerRegister() {
                         autoComplete="name"
                         aria-required
                         aria-invalid={!!errors.fullName}
-                        className="h-11 pl-10"
+                        className="h-10 pl-10"
                       />
                     </Field>
 
@@ -233,9 +235,12 @@ export default function PartnerRegister() {
                         placeholder="Công ty TNHH Du lịch An Nhiên"
                         autoComplete="organization"
                         aria-invalid={!!errors.companyName}
-                        className="h-11 pl-10"
+                        className="h-10 pl-10"
                       />
                     </Field>
+
+                    </div>
+
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field id="email" label="Email" icon={Mail} required error={errors.email}>
@@ -248,7 +253,7 @@ export default function PartnerRegister() {
                           autoComplete="email"
                           aria-required
                           aria-invalid={!!errors.email}
-                          className="h-11 pl-10"
+                          className="h-10 pl-10"
                         />
                       </Field>
                       <Field id="phone" label="Số điện thoại liên hệ" icon={Phone} required error={errors.phone}>
@@ -261,10 +266,12 @@ export default function PartnerRegister() {
                           autoComplete="tel"
                           aria-required
                           aria-invalid={!!errors.phone}
-                          className="h-11 pl-10"
+                          className="h-10 pl-10"
                         />
                       </Field>
                     </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
                     <Field id="password" label="Mật khẩu" icon={Lock} required error={errors.password}>
                       <Input
@@ -276,7 +283,7 @@ export default function PartnerRegister() {
                         autoComplete="new-password"
                         aria-required
                         aria-invalid={!!errors.password}
-                        className="h-11 pr-11 pl-10"
+                        className="h-10 pr-11 pl-10"
                       />
                       <button
                         type="button"
@@ -304,9 +311,12 @@ export default function PartnerRegister() {
                         autoComplete="new-password"
                         aria-required
                         aria-invalid={!!errors.confirmPassword}
-                        className="h-11 pl-10"
+                        className="h-10 pl-10"
                       />
                     </Field>
+
+                    </div>
+
 
                     <div className="space-y-1 pt-1">
                       <div className="flex items-start gap-2">
@@ -368,7 +378,6 @@ export default function PartnerRegister() {
         </div>
       </main>
 
-      <Footer />
     </div>
   );
 }

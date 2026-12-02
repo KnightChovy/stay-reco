@@ -39,7 +39,11 @@ import {
   ratio,
   resolvePeriod,
 } from './stats-math';
-import { EARNINGS } from './stats.service';
+import {
+  BOOKING_CAMPAIGN,
+  BOOKING_PLATFORM_DISCOUNT,
+  EARNINGS,
+} from './stats.service';
 
 const DAY = 86_400_000;
 const ZERO = new Prisma.Decimal(0);
@@ -57,14 +61,16 @@ interface BookingColumns {
   commissionRate: Dec;
   /** `invoice.subtotal`: rooms + prepaid add-ons. */
   subtotal: Dec;
-  /** `invoice.discount_amount`: the promotion or voucher + the points. */
+  /** `invoice.discount_amount`: the promotion, the voucher and the points together. */
   discountAmount: Dec;
   totalAmount: Dec;
   roomSubtotal: Dec;
   hasPromotion: boolean;
   platformWide: boolean;
-  /** The `BOOKING_DISCOUNT_APPLIED` amount; null when there is none. */
+  /** The `BOOKING_DISCOUNT_APPLIED` amount (promotion + voucher); null when there is none. */
   discountApplied: Dec | null;
+  /** Its platform part, kept since discounts stack (2026-12-03); null on earlier bookings. */
+  platformApplied: Dec | null;
   frontDeskAddOns: Dec;
 }
 
@@ -137,10 +143,11 @@ const sum = (lines: Line[], f: (l: Line) => Dec) =>
 const n = (v: Dec) => toNumber(v);
 
 /**
- * The hotel's recognised bookings (money-rules §5.6): each booking once, on its first outcome. A COMMISSION row on the
- * hotel wallet means a stay (checked out, no no-show dispute outcome) or a no-show, recognised when it was charged;
- * otherwise a cancellation the hotel kept money from, recognised at `cancelled_at`. A later status change (a no-show
- * dispute turning it into COMPLETED or CANCELLED) never moves it.
+ * The hotel's recognised bookings (money-rules §5.6): each booking once, on its first outcome, when its commission was
+ * charged: a stay (checked out), a cancellation the hotel kept money from (cancelled), or a no-show (marked no-show,
+ * or any booking a no-show dispute rewrote). A cancellation from before cancellation fees paid commission (2026-12-02)
+ * has no COMMISSION row and is recognised at `cancelled_at` with none. A later status change (a no-show dispute
+ * turning it into COMPLETED or CANCELLED) never moves it.
  */
 const recognitions = (hotelId: string) => Prisma.sql`
   hw AS (SELECT wallet_id FROM wallet WHERE hotel_id = ${hotelId}::uuid),
@@ -152,7 +159,10 @@ const recognitions = (hotelId: string) => Prisma.sql`
   ),
   rec AS (
     SELECT b.booking_id, c.at AS recognized_at, c.commission,
-      CASE WHEN b.status = 'COMPLETED' AND d.outcome IS NULL THEN 'STAY' ELSE 'NO_SHOW' END AS type
+      CASE WHEN d.outcome IS NOT NULL THEN 'NO_SHOW'
+        WHEN b.status = 'COMPLETED' THEN 'STAY'
+        WHEN b.status = 'CANCELLED' THEN 'CANCELLATION_FEE'
+        ELSE 'NO_SHOW' END AS type
     FROM comm c
     JOIN booking b ON b.booking_id = c.booking_id
     LEFT JOIN booking_dispute d ON d.booking_id = b.booking_id
@@ -182,16 +192,18 @@ const bookingColumns = Prisma.sql`
   b.check_in_date::text AS "checkInDate", b.check_out_date::text AS "checkOutDate", items.room_types AS "roomTypes",
   b.commission_rate AS "commissionRate", i.subtotal, i.discount_amount AS "discountAmount",
   i.total_amount AS "totalAmount", items.room_subtotal AS "roomSubtotal",
-  (b.promotion_id IS NOT NULL) AS "hasPromotion",
+  (pp.promotion_id IS NOT NULL) AS "hasPromotion",
   (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
   (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS "discountApplied",
+  ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied",
   (SELECT coalesce(sum(ao.amount), 0) FROM booking_add_on ao
     WHERE ao.booking_id = b.booking_id AND ao.payment = 'FRONT_DESK') AS "frontDeskAddOns"`;
 
 /** The joins `bookingColumns` needs; `b` must be joined before. */
 const bookingJoins = Prisma.sql`
   JOIN invoice i ON i.booking_id = b.booking_id
-  LEFT JOIN promotion pp ON pp.promotion_id = b.promotion_id
+  -- The booking's campaign, also after a cancellation gave the code back.
+  LEFT JOIN promotion pp ON pp.promotion_id = ${BOOKING_CAMPAIGN}
   JOIN LATERAL (
     SELECT array_agg(DISTINCT rt.name ORDER BY rt.name) AS room_types,
       coalesce(sum(bi.subtotal), 0) AS room_subtotal
@@ -232,10 +244,11 @@ export class RevenueService {
       ls.filter((l) => l.out.recognitionType !== 'ADJUSTMENT');
 
     const pair = (f: (ls: Line[]) => Dec) => metric(n(f(cur)), n(f(prev)));
+    // On what the hotel kept: a cancellation pays commission on its fee, not on what went back to the guest.
     const commissionRate = (ls: Line[]) =>
       ratio(
         sum(ls, (l) => l.commission),
-        sum(recognized(ls), (l) => l.paid),
+        sum(recognized(ls), (l) => l.paid.minus(l.refunded)),
         1,
         100,
       );
@@ -654,17 +667,18 @@ export class RevenueService {
     const commission = commissionAfterPlatformDiscount(
       r.totalAmount,
       r.commissionRate,
-      platformDiscountOf({
-        roomSubtotal: r.roomSubtotal,
-        terms:
-          r.platformWide && r.discountType && r.discountValue
-            ? {
-                discountType: r.discountType,
-                discountValue: r.discountValue,
-                maxDiscount: r.maxDiscount,
-              }
-            : null,
-      }),
+      r.platformApplied ??
+        platformDiscountOf({
+          roomSubtotal: r.roomSubtotal,
+          terms:
+            r.platformWide && r.discountType && r.discountValue
+              ? {
+                  discountType: r.discountType,
+                  discountValue: r.discountValue,
+                  maxDiscount: r.maxDiscount,
+                }
+              : null,
+        }),
     );
     const net = base.paid.minus(refunded).minus(commission);
     return {
@@ -703,9 +717,10 @@ export class RevenueService {
 }
 
 /**
- * The fixed money of a booking (money-rules §2.1). `discount_amount` holds the promotion or voucher and the points
- * together: the discount is its `BOOKING_DISCOUNT_APPLIED` amount, the points the rest - the split the booking screen
- * and the platform figures use. A platform campaign's discount is the platform's, any other the hotel's.
+ * The fixed money of a booking (money-rules §2.1). `discount_amount` holds the promotion, the voucher and the points
+ * together: the discounts are the `BOOKING_DISCOUNT_APPLIED` amount, the points the rest - the split the booking
+ * screen and the platform figures use. The platform's part is the one kept with the booking (a StayReco voucher);
+ * on a booking made before that was kept, a platform campaign's discount is the platform's, any other the hotel's.
  */
 function moneyOf(r: BookingColumns) {
   const deducted = r.discountAmount;
@@ -714,12 +729,18 @@ function moneyOf(r: BookingColumns) {
     : r.discountApplied === null
       ? deducted
       : Prisma.Decimal.min(r.discountApplied, deducted);
+  const platformDiscount =
+    r.platformApplied !== null
+      ? Prisma.Decimal.min(r.platformApplied, discount)
+      : r.platformWide
+        ? discount
+        : ZERO;
   return {
     room: r.roomSubtotal,
     addOns: r.subtotal.minus(r.roomSubtotal),
     gross: r.subtotal,
-    hotelDiscount: r.platformWide ? ZERO : discount,
-    platformDiscount: r.platformWide ? discount : ZERO,
+    hotelDiscount: discount.minus(platformDiscount),
+    platformDiscount,
     points: deducted.minus(discount),
     paid: r.totalAmount,
     deskAddOns: r.frontDeskAddOns,

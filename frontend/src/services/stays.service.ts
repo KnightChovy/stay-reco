@@ -52,6 +52,19 @@ export async function getAmenities() {
   return data.data;
 }
 
+export type PriceBounds = { min: number; max: number };
+
+/**
+ * Proposed contract, not served by the backend yet (plan "Sở thích du lịch và gợi ý", step 2): the cheapest and the
+ * dearest base price per night of a room type on sale at a bookable hotel, the two ends of the price range slider;
+ * null when nothing is on sale. Next to `GET /destinations`, so it cannot clash with `GET /hotels/:id`. Callers fall back
+ * to fixed ends while it answers 404 or null.
+ */
+export async function getPriceBounds() {
+  const { data } = await api.get<APIResponse<PriceBounds | null>>("/destinations/price-range");
+  return data.data;
+}
+
 /** Cities with hotels on sale, most hotels first (`GET /destinations`, public). */
 export async function getDestinations(limit = 8) {
   const { data } = await api.get<APIResponse<Destination[]>>("/destinations", { params: { limit } });

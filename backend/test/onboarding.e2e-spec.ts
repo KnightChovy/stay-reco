@@ -265,6 +265,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       hotelIds: [h.hotelId],
       viewIds: [seaView],
       travelStyles: ['resort'],
+      budgetMin: 500000,
       budgetPerNight: 2000000,
     }).expect(200);
     expect(res.body.data).toMatchObject({
@@ -296,6 +297,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       preferredViews: seaView,
       travelStyles: 'resort',
       budgetPerNight: '2000000',
+      budgetMin: '500000',
       onboardingStatus: 'COMPLETED',
     });
 
@@ -313,6 +315,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       hotelIds: [h.hotelId],
       viewIds: [seaView],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     };
 
     // Two at once: the account lock lets one through and the other sees it finished.
@@ -335,20 +339,38 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     );
   });
 
-  it('needs at least three picks, and only ones it offered', async () => {
+  it('needs a destination, a style and a price range, and only picks it offered', async () => {
     await hotel();
     const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
 
+    // Any three picks used to be enough; the three required answers are now.
     const few = await complete(guest.token, {
-      cities: ['Đà Nẵng'],
-      travelStyles: ['resort'],
+      viewIds: [seaView],
+      roomAmenities: ['pool', 'spa'],
+      budgetPerNight: 2000000,
     });
     expect(few.status).toBe(400);
+    expect(few.body.details).toEqual([
+      { field: 'cities', message: 'required' },
+      { field: 'travelStyles', message: 'required' },
+    ]);
+
+    const upsideDown = await complete(guest.token, {
+      cities: ['Đà Nẵng'],
+      travelStyles: ['resort'],
+      budgetMin: 3000000,
+      budgetPerNight: 2000000,
+    });
+    expect(upsideDown.status).toBe(400);
+    expect(upsideDown.body.details).toEqual([
+      { field: 'budgetMin', message: 'must be below budgetPerNight' },
+    ]);
 
     const unknown = await complete(guest.token, {
       cities: ['Hà Nội'],
       viewIds: [seaView],
       travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     });
     expect(unknown.status).toBe(400);
     expect(unknown.body.details).toEqual([
@@ -389,6 +411,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       viewIds: [seaView],
       roomAmenities: ['pool'],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     }).expect(200);
     expect((await onboarding(regular.token)).body.data.status).toBe(
       'COMPLETED',
@@ -420,6 +444,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       viewIds: [seaView],
       roomAmenities: ['pool'],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     }).expect(200);
     expect(done.body.data.voucher).not.toBeNull();
 
@@ -474,6 +500,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
         cities: ['Đà Nẵng'],
         hotelIds: [h.hotelId],
         viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
       }).expect(200)
     ).body.data.voucher;
 
@@ -546,5 +574,303 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       _sum: { amount: true },
     });
     expect(_sum.amount?.toNumber()).toBe(1840000);
+  });
+
+  it('pays for the welcome code out of the commission on a cancellation fee too', async () => {
+    const h = await hotel();
+    const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const { code } = (
+      await complete(guest.token, {
+        cities: ['Đà Nẵng'],
+        hotelIds: [h.hotelId],
+        viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
+      }).expect(200)
+    ).body.data.voucher;
+    const booking = (
+      await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(guest.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          ...stay,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 1900000,
+          code,
+        })
+        .expect(201)
+    ).body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 1900000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+
+    // Booked after the default free-cancellation deadline: a 100 % fee, so all 1,900,000 stay with the hotel.
+    const res = await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/cancel`)
+      .set(auth(guest.token))
+      .send({ reason: 'Plans changed' })
+      .expect(200);
+    expect(res.body.data).toMatchObject({
+      status: 'CANCELLED',
+      paymentStatus: 'PAID',
+    });
+
+    // 8 % of the 2,000,000 it was worth, less the 100,000 code: the hotel nets 1,840,000 as without the code.
+    const commission = await t.prisma.walletTransaction.findFirstOrThrow({
+      where: { idempotencyKey: `commission:${booking.id}:platform` },
+    });
+    expect(commission.amount.toNumber()).toBe(60000);
+    const wallet = await t.prisma.wallet.findFirstOrThrow({
+      where: { hotelId: h.hotelId },
+    });
+    const { _sum } = await t.prisma.walletTransaction.aggregate({
+      where: { walletId: wallet.walletId, bookingId: booking.id },
+      _sum: { amount: true },
+    });
+    expect(_sum.amount?.toNumber()).toBe(1840000);
+  });
+
+  it('still shows the welcome code once a cancellation gave it back: invoice, statement and platform figures', async () => {
+    const h = await hotel();
+    const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'manager@mail.test');
+    const { code } = (
+      await complete(guest.token, {
+        cities: ['Đà Nẵng'],
+        hotelIds: [h.hotelId],
+        viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
+      }).expect(200)
+    ).body.data.voucher;
+    const booking = (
+      await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(guest.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          ...stay,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 1900000,
+          code,
+        })
+        .expect(201)
+    ).body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 1900000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+    // A 100 % fee (booked after the default deadline): cancelled at once, and the code goes back to the guest.
+    await t
+      .api()
+      .post(`/api/v1/bookings/${booking.id}/cancel`)
+      .set(auth(guest.token))
+      .send({ reason: 'Plans changed' })
+      .expect(200);
+    expect(
+      await t.prisma.booking.findUniqueOrThrow({
+        where: { bookingId: booking.id },
+        select: { promotionId: true, voucherId: true },
+      }),
+    ).toEqual({ promotionId: null, voucherId: null });
+
+    // The invoice still says what was taken off, and by which code: not points.
+    const discount = {
+      kind: 'VOUCHER',
+      name: 'Quà chào mừng thành viên mới',
+      code,
+      amount: 100000,
+    };
+    for (const token of [guest.token, h.token]) {
+      const { body } = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}`)
+        .set(auth(token))
+        .expect(200);
+      expect(body.data.invoice).toMatchObject({ discount, points: null });
+    }
+
+    // The statement keeps it as StayReco's discount.
+    const lines = await t
+      .api()
+      .get(`/api/v1/hotels/${h.hotelId}/revenue/bookings`)
+      .set(auth(h.token))
+      .expect(200);
+    expect(lines.body.data).toEqual([
+      expect.objectContaining({
+        recognitionType: 'CANCELLATION_FEE',
+        platformDiscount: 100000,
+        hotelDiscount: 0,
+        pointsRedeemed: 0,
+        amountPaid: 1900000,
+        commission: 60000,
+      }),
+    ]);
+
+    // The platform counts it as a booking from a promotion, with its discount.
+    const overview = await t
+      .api()
+      .get('/api/v1/platform/stats/overview')
+      .set(auth(manager.token))
+      .expect(200);
+    expect(overview.body.data.revenue.platformDiscounts.value).toBe(100000);
+    expect(overview.body.data.bySource).toContainEqual(
+      expect.objectContaining({ source: 'PROMOTION', bookings: 1 }),
+    );
+  });
+
+  it("stacks the welcome code on the hotel's promotion; the platform pays back only its own part", async () => {
+    const h = await hotel();
+    const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+    const manager = await t.signIn('PLATFORM_MANAGER', 'manager@mail.test');
+    await t
+      .api()
+      .post(`/api/v1/hotels/${h.hotelId}/promotions`)
+      .set(auth(h.token))
+      .send({
+        name: 'Giảm 10% tháng 12',
+        discountType: 'PERCENTAGE',
+        discountValue: 10,
+      })
+      .expect(201);
+    const { code } = (
+      await complete(guest.token, {
+        cities: ['Đà Nẵng'],
+        hotelIds: [h.hotelId],
+        viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
+      }).expect(200)
+    ).body.data.voucher;
+
+    // The hotel's 10 % comes off the 2,000,000 rooms; the welcome 5 % off the 1,800,000 left.
+    const quote = await t
+      .api()
+      .post('/api/v1/bookings/discount-quote')
+      .set(auth(guest.token))
+      .send({ roomTypeId: h.roomTypeId, ...stay, code })
+      .expect(200);
+    expect(quote.body.data).toMatchObject({
+      promotion: { name: 'Giảm 10% tháng 12', amount: 200000 },
+      voucher: { code, amount: 90000 },
+      expectedTotal: 1710000,
+    });
+
+    const booking = (
+      await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(guest.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          ...stay,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 1710000,
+          code,
+        })
+        .expect(201)
+    ).body.data as { id: string; code: string };
+    await t.app.get(PaymentConfirmationService).confirm({
+      code: booking.code,
+      amount: 1710000,
+      transactionId: `txn-${booking.code}`,
+      paidAt: new Date(),
+    });
+
+    // (1,710,000 + 90,000) × 8 % − 90,000: the platform pays back its 90,000, not the hotel's 200,000.
+    const period = `from=${day(-1)}&to=${day(3)}`;
+    const expected = await t
+      .api()
+      .get(`/api/v1/platform/commissions?${period}`)
+      .set(auth(manager.token))
+      .expect(200);
+    expect(expected.body.data).toEqual([
+      expect.objectContaining({ status: 'EXPECTED', amount: 54000 }),
+    ]);
+    for (const action of ['check-in', 'check-out']) {
+      await t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/${action}`)
+        .set(auth(h.token))
+        .send({})
+        .expect(200);
+    }
+    const commission = await t.prisma.walletTransaction.findFirstOrThrow({
+      where: { idempotencyKey: `commission:${booking.id}:platform` },
+    });
+    expect(commission.amount.toNumber()).toBe(54000);
+
+    // The hotel nets 1,800,000 − 8 %, as with its promotion alone: the welcome code costs it nothing.
+    const wallet = await t.prisma.wallet.findFirstOrThrow({
+      where: { hotelId: h.hotelId },
+    });
+    const { _sum } = await t.prisma.walletTransaction.aggregate({
+      where: { walletId: wallet.walletId, bookingId: booking.id },
+      _sum: { amount: true },
+    });
+    expect(_sum.amount?.toNumber()).toBe(1656000);
+
+    // The statement splits the two: the hotel's promotion, StayReco's code.
+    const lines = await t
+      .api()
+      .get(`/api/v1/hotels/${h.hotelId}/revenue/bookings`)
+      .set(auth(h.token))
+      .expect(200);
+    expect(lines.body.data).toEqual([
+      expect.objectContaining({
+        recognitionType: 'STAY',
+        roomRevenue: 2000000,
+        hotelDiscount: 200000,
+        platformDiscount: 90000,
+        pointsRedeemed: 0,
+        amountPaid: 1710000,
+        commission: 54000,
+      }),
+    ]);
+
+    // The invoice shows them apart too.
+    const { body } = await t
+      .api()
+      .get(`/api/v1/bookings/${booking.id}`)
+      .set(auth(guest.token))
+      .expect(200);
+    expect(body.data.invoice).toMatchObject({
+      promotion: {
+        kind: 'PROMOTION',
+        name: 'Giảm 10% tháng 12',
+        amount: 200000,
+      },
+      voucher: {
+        kind: 'VOUCHER',
+        name: 'Quà chào mừng thành viên mới',
+        code,
+        amount: 90000,
+      },
+      points: null,
+      total: 1710000,
+    });
+
+    // The platform counts only its own part as its discount.
+    const overview = await t
+      .api()
+      .get('/api/v1/platform/stats/overview')
+      .set(auth(manager.token))
+      .expect(200);
+    expect(overview.body.data.revenue.platformDiscounts.value).toBe(90000);
   });
 });

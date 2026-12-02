@@ -165,6 +165,28 @@ describe('Search and listings (e2e)', () => {
       const after = await t.api().get('/api/v1/destinations').expect(200);
       expect(cities(after.body)).toEqual(['Đà Nẵng']);
     });
+
+    it('gives the ends of the budget slider from the cheapest night of each hotel on sale', async () => {
+      const none = await t
+        .api()
+        .get('/api/v1/destinations/price-range')
+        .expect(200);
+      expect(none.body.data).toBeNull();
+
+      // Each hotel counts with its cheapest room: the 3,000,000 suite does not widen the top.
+      await hotel({ city: 'Đà Nẵng' }, [
+        { basePrice: 900000, rooms: 1 },
+        { basePrice: 3000000, rooms: 1 },
+      ]);
+      await hotel({ city: 'Hà Nội' }, [{ basePrice: 2000000, rooms: 1 }]);
+      await hotel({ city: 'Huế' }, [{ basePrice: 400000, rooms: 1 }], 'DRAFT');
+
+      const res = await t
+        .api()
+        .get('/api/v1/destinations/price-range')
+        .expect(200);
+      expect(res.body.data).toEqual({ min: 900000, max: 2000000 });
+    });
   });
 
   describe('GET /hotels', () => {
@@ -410,7 +432,12 @@ describe('Search and listings (e2e)', () => {
         .put('/api/v1/me/preferences')
         .set(auth(customer.token))
         .send({
-          preferences: { travelStyles: 'resort', roomAmenities: 'pool' },
+          preferences: {
+            preferredCities: 'Đà Nẵng',
+            travelStyles: 'resort',
+            budgetPerNight: '2000000',
+            roomAmenities: 'pool',
+          },
         })
         .expect(200);
 

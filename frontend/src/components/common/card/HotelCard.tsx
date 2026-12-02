@@ -78,9 +78,6 @@ export default function HotelCard({
             alt={name}
             className="w-full h-full object-cover"
           />
-          {discountLabel && (
-            <span className="absolute right-3 top-3 rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-sm">{discountLabel}</span>
-          )}
           {starBadge && (
             <span className="absolute top-3 left-3 bg-[#1b4360] text-white text-[11px] font-medium px-2.5 py-1 rounded-md shadow-xs">
               {starBadge}
@@ -199,16 +196,21 @@ export default function HotelCard({
           {/* Price & CTA */}
           <div className="mt-3 pt-2 border-t border-gray-100 flex items-end justify-between">
             <div>
-              {originalPrice && <div className="text-xs text-gray-400 line-through">{originalPrice}</div>}
+              {originalPrice && (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-gray-400 line-through">{originalPrice}</span>
+                  {discountLabel && <span className="text-[11px] font-semibold text-red-600">{discountLabel}</span>}
+                </div>
+              )}
               {totalPrice ? (
                 <div className="flex items-baseline gap-1">
                   <span className="text-[11px] text-gray-500 font-medium">
                     {nights ? t('hotelCard.totalNights', { count: nights }) : t('hotelCard.total')}
                   </span>
-                  <span className="text-xl font-extrabold text-[#1b4360]">{totalPrice}</span>
+                  <span className={`text-xl font-extrabold ${originalPrice ? 'text-red-600' : 'text-[#1b4360]'}`}>{totalPrice}</span>
                 </div>
               ) : (
-                <div className="text-lg font-bold text-[#1b4360]">{price}</div>
+                <div className={`text-lg font-bold ${originalPrice ? 'text-red-600' : 'text-[#1b4360]'}`}>{price}</div>
               )}
               <div className="text-[10px] text-gray-400">{priceNote}</div>
             </div>
@@ -237,9 +239,6 @@ export default function HotelCard({
           alt={name}
           className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-400"
         />
-        {discountLabel && (
-          <span className="absolute right-3 top-3 rounded-md bg-rose-600 px-2 py-0.5 text-xs font-bold text-white shadow-sm">{discountLabel}</span>
-        )}
         {starBadge && (
           <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-xs font-semibold px-2.5 py-1 rounded-md text-gray-800">
             {starBadge}
@@ -292,8 +291,13 @@ export default function HotelCard({
             <span className="text-[10px] text-gray-400 block">{paymentPolicy}</span>
           </div>
           <div className="shrink-0 whitespace-nowrap text-right">
-            {originalPrice && <span className="block text-xs text-gray-400 line-through">{originalPrice}</span>}
-            <span className="text-lg font-bold text-[#1b4360]">{price}</span>
+            {originalPrice && (
+              <span className="flex items-center justify-end gap-1.5 text-xs">
+                <span className="text-gray-400 line-through">{originalPrice}</span>
+                {discountLabel && <span className="text-[11px] font-semibold text-red-600">{discountLabel}</span>}
+              </span>
+            )}
+            <span className={`text-lg font-bold ${originalPrice ? 'text-red-600' : 'text-[#1b4360]'}`}>{price}</span>
             <span className="ml-1 text-[11px] text-gray-500">{pricePeriod}</span>
           </div>
         </div>

@@ -107,6 +107,8 @@ Free-form key-value pairs stored in `customer_preference`, for the screens that 
 
 A `PUT` writes the keys it is given, **removes** the ones set to `null`, and **leaves the rest alone**, so a screen can save the one field it owns without reading the others first. At most 100 keys per call; a key is at most 100 characters and a value 2,000. An empty set is `400 VALIDATION_ERROR`.
 
+**Travel preferences, all or none** (plan "Sở thích du lịch và gợi ý", Q1/Q3). A call that touches `preferredCities`, `favouriteCity`, `travelStyles`, `budgetPerNight` or `budgetMin` is checked as the set would be once saved: a destination (`preferredCities`, else `favouriteCity`), a travel style and `budgetPerNight` (top of the price range) must be all there or all absent, and `budgetMin` (its bottom) must sit below `budgetPerNight`. Otherwise `400 VALIDATION_ERROR` and nothing is saved, with `details[].field` `preferences.preferredCities`, `preferences.travelStyles`, `preferences.budgetPerNight` (`required with the other travel preferences`) or `preferences.budgetMin` (`must be below budgetPerNight`). Clearing all of them at once is allowed. Other keys are not checked, and an older account with only some of them keeps them until it touches one.
+
 ## Common error codes
 
 | Code | Status | When |

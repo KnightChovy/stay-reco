@@ -4,6 +4,7 @@ import {
   destinationResponseSchema,
   hotelListingResponseSchema,
   hotelSearchResultResponseSchema,
+  priceRangeResponseSchema,
   roomTypeListingResponseSchema,
   z,
 } from '@stayreco/shared';
@@ -40,6 +41,17 @@ export class StaysController {
   @Get('destinations')
   destinations(@Query() query: DestinationListQueryDto) {
     return this.stays.destinations(query.limit);
+  }
+
+  @ApiOperation({
+    summary: 'The price range of hotels on sale',
+    description:
+      'Public. The two ends of the budget slider on the travel preferences: `min` is the cheapest base price per night of any hotel on sale, `max` the highest of the cheapest base prices per night (a budget is compared with the cheapest night of a hotel, so a range past it matches nothing more). Null when no hotel on sale has a price.',
+  })
+  @ApiData(priceRangeResponseSchema)
+  @Get('destinations/price-range')
+  priceRange() {
+    return this.stays.priceRange();
   }
 
   @ApiOperation({

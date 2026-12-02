@@ -58,11 +58,12 @@ A rate outside the bounds is `400 VALIDATION_ERROR` with the detail `{ "field": 
 
 ```
 final price = nightly prices
-            − promotion OR voucher      (one of them, never both)
+            − promotion                 (the hotel's, by itself)
+            − voucher                   (the code typed, on what the promotion left)
             − value of the points spent  ← this page
 ```
 
-Points are a **separate, third** subtraction: they stack on top of a discount. A stay can reach 0 ₫ but never goes below, and points beyond what the stay owes stay on the balance instead of being burnt.
+Points are the **last** subtraction: they come off what the promotion and the voucher left. A stay can reach 0 ₫ but never goes below, and points beyond what the stay owes stay on the balance instead of being burnt.
 
 ## Endpoints
 

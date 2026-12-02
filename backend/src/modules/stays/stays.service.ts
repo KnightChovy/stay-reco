@@ -2,6 +2,7 @@ import { toHotelAddOn } from '../add-ons/add-on.mapper';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
   Destination,
+  PriceRange,
   CancellationPolicy,
   HotelListing,
   HotelSearchQuery,
@@ -447,6 +448,35 @@ export class StaysService {
           b.hotelCount - a.hotelCount || a.city.localeCompare(b.city, 'vi'),
       )
       .slice(0, limit);
+  }
+
+  /**
+   * The ends of the budget slider (`GET /destinations/price-range`): each hotel on sale counts with its cheapest base
+   * price per night, as the recommender compares a budget with it. Null when none has a price.
+   */
+  async priceRange(): Promise<PriceRange | null> {
+    const hotels = await this.prisma.hotel.findMany({
+      where: { ...bookableHotel, roomTypes: { some: sellableRoomType } },
+      select: {
+        roomTypes: {
+          where: sellableRoomType,
+          select: {
+            prices: { where: basePriceWhere, select: { pricePerNight: true } },
+          },
+        },
+      },
+    });
+    const cheapest = hotels.flatMap((h) => {
+      const prices = h.roomTypes.flatMap((rt) =>
+        rt.prices.flatMap((p) => {
+          const value = toNumber(p.pricePerNight);
+          return value === null ? [] : [value];
+        }),
+      );
+      return prices.length ? [Math.min(...prices)] : [];
+    });
+    if (!cheapest.length) return null;
+    return { min: Math.min(...cheapest), max: Math.max(...cheapest) };
   }
 
   /** City, hotel name or address containing the text, ignoring case and Vietnamese accents (decision P9). */

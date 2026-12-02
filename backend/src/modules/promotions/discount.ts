@@ -6,9 +6,9 @@ import { toWholeDong } from '../pricing/price-engine';
  * What a promotion or voucher takes off a stay (BR-06, money-rules §2.1). Kept apart from the services so the
  * arithmetic that decides what a customer pays can be read and tested without a database.
  *
- * The final price is `subtotal − promotion or voucher discount − loyalty points`. "Or" is the rule: a booking takes
- * **one** discount, never a promotion stacked on a voucher. Loyalty points are a separate subtraction and come with
- * their own phase-4 branch.
+ * The final price is `rooms − promotion − voucher − loyalty points + prepaid add-ons`, each subtraction taken off what
+ * the one before it left (decided 2026-12-03): the best promotion off the rooms, a typed code off what the promotion
+ * left, the points last.
  */
 
 /** The campaign terms a discount is computed from, whether it came from a code or applied by itself. */
@@ -113,19 +113,14 @@ export function campaignUsable(
 }
 
 /**
- * Picks the discount the customer actually gets. Given the campaigns that apply by themselves and the one behind a
- * typed code, it takes **whichever saves more**: the customer is never worse off for having typed a code, and never
- * gets both (money-rules §2.1). A tie goes to the code, so a customer handed a personal voucher sees it used.
+ * The promotion a stay gets by itself: of the campaigns that apply, the one that saves most (the first on a tie). A
+ * typed code is not one of them: it comes off what this one left (money-rules §2.1).
  */
 export function bestDiscount<T extends { amount: Prisma.Decimal }>(
   automatic: T[],
-  fromCode: T | null,
 ): T | null {
-  const best = automatic.reduce<T | null>(
+  return automatic.reduce<T | null>(
     (top, c) => (top === null || c.amount.greaterThan(top.amount) ? c : top),
     null,
   );
-  if (!fromCode) return best;
-  if (!best) return fromCode;
-  return fromCode.amount.greaterThanOrEqualTo(best.amount) ? fromCode : best;
 }

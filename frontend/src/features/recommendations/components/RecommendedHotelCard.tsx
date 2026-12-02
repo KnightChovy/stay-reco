@@ -21,13 +21,17 @@ export function RecommendedHotelCard({
   hotel,
   className,
   chosenStyles,
+  budgetPerNight,
 }: {
   hotel: RecommendedHotel;
   className?: string;
   /** The customer's travel styles: badges of the same style are marked. */
   chosenStyles?: string[];
+  /** The customer's own top price (`profile.preferences.budgetPerNight`); none for a guest or without preferences. */
+  budgetPerNight?: number | null;
 }) {
   const { t } = useTranslation("recommendations");
+  const slightlyOver = isSlightlyOverBudget(hotel, budgetPerNight);
   return (
     <div className={cn("relative flex", className)}>
       <Link
@@ -119,6 +123,11 @@ export function RecommendedHotelCard({
                     {t("card.overBudget")}
                   </span>
                 )}
+                {slightlyOver && (
+                  <span className="block text-xs font-medium text-muted-foreground">
+                    {t("card.slightlyOverBudget")}
+                  </span>
+                )}
               </p>
             ) : (
               <span className="text-xs text-muted-foreground">
@@ -132,9 +141,23 @@ export function RecommendedHotelCard({
         </div>
       </Link>
       <div className="absolute top-3 right-3">
-        <WhyRecommendedDialog hotel={hotel} />
+        <WhyRecommendedDialog hotel={hotel} slightlyOverBudget={slightlyOver} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Above the price the customer typed but within the recommender's 20% slack, so `explanation.overBudget` is off: the
+ * label follows the number they entered, the ranking keeps its slack.
+ */
+export function isSlightlyOverBudget(hotel: RecommendedHotel, budgetPerNight?: number | null) {
+  return (
+    !hotel.explanation?.overBudget &&
+    budgetPerNight != null &&
+    budgetPerNight > 0 &&
+    hotel.pricePerNightFrom !== null &&
+    hotel.pricePerNightFrom > budgetPerNight
   );
 }
 

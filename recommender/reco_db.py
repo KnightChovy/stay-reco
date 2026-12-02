@@ -126,7 +126,7 @@ def load_customers(conn, customer_ids=None):
         SELECT customer_id::text AS user_id, preference_key, preference_value
         FROM customer_preference
         WHERE preference_key IN ('likedHotels', 'favouriteCity', 'preferredCities', 'roomAmenities',
-                                 'preferredViews', 'travelStyles', 'budgetPerNight')
+                                 'preferredViews', 'travelStyles', 'budgetPerNight', 'budgetMin')
               {"AND customer_id = ANY(%(ids)s::uuid[])" if only else ""}
     """, {"ids": ids} if only else None)
     by_user = {u: dict(zip(g["preference_key"], g["preference_value"])) for u, g in prefs.groupby("user_id")}
