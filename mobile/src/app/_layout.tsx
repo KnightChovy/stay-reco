@@ -1,6 +1,7 @@
 import "../../global.css";
 import "@/lib/nativewind";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import {
   BeVietnamPro_400Regular,
@@ -31,7 +32,8 @@ export default function RootLayout() {
 
   // Token gắn với phiên đăng nhập: đăng ký lại mỗi lần đăng nhập và khi token của máy đổi. Đăng xuất thì server tự ngừng push.
   useEffect(() => {
-    if (!accountId) return;
+    // Push chỉ có trên iOS/Android; bản web (xem thử khi dev) không có API này.
+    if (!accountId || Platform.OS === 'web') return;
     void registerPushToken();
     const sub = Notifications.addPushTokenListener(() => void registerPushToken());
     return () => sub.remove();
@@ -39,12 +41,14 @@ export default function RootLayout() {
 
   // Bấm vào push: lúc app đang chạy, hoặc app đã tắt và được mở bằng chính push đó (đợi Stack render xong mới điều hướng).
   useEffect(() => {
-    if (!fontsLoaded) return;
+    if (!fontsLoaded || Platform.OS === 'web') return;
     const open = (r: Notifications.NotificationResponse | null) => openNotificationLink(r?.notification.request.content.data?.link);
-    void Notifications.getLastNotificationResponseAsync().then((r) => {
-      open(r);
-      void Notifications.clearLastNotificationResponseAsync();
-    });
+    void Notifications.getLastNotificationResponseAsync()
+      .then((r) => {
+        open(r);
+        return Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch(() => {});
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
   }, [fontsLoaded]);

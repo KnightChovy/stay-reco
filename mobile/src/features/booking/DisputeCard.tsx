@@ -40,8 +40,14 @@ const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { hour: '2-d
 
 /** Mục "Báo sự cố" trên chi tiết đơn: nút báo khi được phép, hoặc khiếu nại đã gửi và kết quả. */
 export function DisputeCard({ booking, className }: { booking: Booking; className: string }) {
-  const { data: dispute, isPending } = useQuery({ queryKey: ['bookings', booking.id, 'dispute'], queryFn: () => getBookingDispute(booking.id) });
-  if (isPending) return null;
+  // Đơn chưa thanh toán (chờ, hết hạn) không thể có khiếu nại: khỏi hỏi backend.
+  const paid = booking.status !== 'PENDING' && booking.status !== 'EXPIRED';
+  const { data: dispute, isPending } = useQuery({
+    queryKey: ['bookings', booking.id, 'dispute'],
+    queryFn: () => getBookingDispute(booking.id),
+    enabled: paid,
+  });
+  if (!paid || isPending) return null;
   if (!dispute) {
     if (!canDispute(booking)) return null;
     return (
