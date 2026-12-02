@@ -37,10 +37,11 @@ import { StarDisplay } from "@/features/reviews/components/StarRating";
 import { useHotelListing } from "../api/stays-queries";
 import { autoDiscount, formatMoney, type AutoCampaign } from "../lib/format";
 import { DiscountedPrice } from "./DiscountedPrice";
+import { PickedTotal } from "./PickedTotal";
 import { usePublicPromotions } from "@/features/blog/blog-queries";
 import { bookingItemsParam } from "../lib/params";
 import { StaySearchBar } from "./StaySearchBar";
-import { HotelBlogPosts, HotelPromotions } from "./HotelExtras";
+import { HotelBlogPosts, HotelPromotions, HotelVouchers } from "./HotelExtras";
 import { HotelMap } from "@/components/common/map/HotelMap";
 import { StayGallery } from "./StayGallery";
 import {
@@ -337,6 +338,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
             <HotelPromotions hotelId={hotelId} />
+            <HotelVouchers hotelId={hotelId} />
 
             <section id="stay" aria-label={t("shared.yourStay")} className="scroll-mt-36">
               <h2 className="mb-2 flex items-center gap-2 text-sm font-bold">
@@ -506,13 +508,15 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-border pt-3">
-                    <span className="text-sm font-semibold">{t("hotel.totalOf", { summary: pickedSummary })}</span>
-                    <DiscountedPrice before={picked.total} discount={autoDiscount(picked.total, campaigns)} className="text-2xl" />
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {autoDiscount(picked.total, campaigns) > 0 ? t("price.taxesIncluded") : t("hotel.taxesDiscountLater")}
-                  </p>
+                  <PickedTotal
+                    hotelId={hotelId}
+                    items={picked.items}
+                    checkIn={query.checkIn}
+                    checkOut={query.checkOut}
+                    total={picked.total}
+                    label={t("hotel.totalOf", { summary: pickedSummary })}
+                    campaigns={campaigns}
+                  />
                   {picked.problem && <p className="mt-2 text-xs font-medium text-amber-800">{picked.problem}</p>}
                   <div className="mt-4 [&>a]:w-full">{primaryAction}</div>
                 </>

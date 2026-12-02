@@ -138,7 +138,7 @@ export default function PartnerRegister() {
               />
               <h2 className="mt-6 text-2xl font-bold leading-tight">Đưa khách sạn của bạn lên StayReco</h2>
               <p className="mt-3 text-sm leading-relaxed text-primary-foreground/80">
-                Miễn phí đăng ký. Bạn chỉ trả hoa hồng trên booking thành công.
+                Miễn phí đăng ký. Bạn chỉ trả hoa hồng nền tảng trên booking thành công.
               </p>
             </div>
 
@@ -335,7 +335,7 @@ export default function PartnerRegister() {
                           <Link href="/privacy" className="font-semibold text-primary hover:underline">
                             Chính sách bảo mật
                           </Link>{' '}
-                          của StayReco, gồm mức hoa hồng trên mỗi booking.
+                          của StayReco, gồm mức hoa hồng nền tảng trên mỗi booking.
                         </label>
                       </div>
                       {errors.agreeTerms && (

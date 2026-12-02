@@ -459,7 +459,7 @@
   "wallet": {
     "txnTypes": {
       "BOOKING_PAYMENT": "Thanh toán đặt phòng",
-      "COMMISSION": "Hoa hồng",
+      "COMMISSION": "Hoa hồng nền tảng",
       "PAYOUT": "Rút tiền",
       "REFUND": "Hoàn tiền huỷ phòng",
       "TOPUP": "Nạp tiền",

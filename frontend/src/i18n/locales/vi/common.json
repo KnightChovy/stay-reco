@@ -307,6 +307,7 @@
       "s36": "Ngày lọc chỉ dùng khi phát cho khách cũ."
     },
     "issues": {
+      "voucherBelowMinimum": "Đơn sau ưu đãi chưa đạt mức tối thiểu của mã.",
       "priceNotPositive": "Giá mỗi đêm sẽ bằng 0 hoặc âm (giá cơ bản {{base}} ₫).",
       "roomRangePrefix": "\"{{range}}\": hai đầu khoảng phải cùng tiền tố.",
       "roomRangeDown": "\"{{range}}\": số đầu phải nhỏ hơn số cuối.",

@@ -100,7 +100,7 @@ function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
       detail: `${formatMoney(unmatched.amount)} cần hoàn tay cho khách`,
       icon: ArrowLeftRight,
       tone: unmatched.count > 0 ? "warning" : "clear",
-      href: "/manager/cashflow#unmatched",
+      href: "/manager/transactions#unmatched",
     },
     {
       title: "Hoàn tiền khách sạn chưa duyệt",

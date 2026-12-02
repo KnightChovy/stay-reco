@@ -198,6 +198,13 @@ export function getApiErrorMessage(
   fallback = i18n.t('common:errors.issues.generic'),
 ): string {
   const code = getApiErrorCode(error);
+  // The code's minimum is checked on what the hotel's promotion left (discounts stack), so say so plainly.
+  if (
+    code === 'VOUCHER_NOT_APPLICABLE' &&
+    getErrorBody(error)?.details?.some((detail) => /minimum/i.test(detail.message))
+  ) {
+    return i18n.t('common:errors.issues.voucherBelowMinimum');
+  }
   if (code && errorCodes[code])
     return i18n.t(`common:errors.codes.${errorCodes[code]}`);
   if (

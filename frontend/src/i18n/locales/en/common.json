@@ -307,6 +307,7 @@
       "s36": "The date filter only applies when issuing to past guests."
     },
     "issues": {
+      "voucherBelowMinimum": "The booking after the hotel's promotion is below this code's minimum.",
       "priceNotPositive": "The nightly price would be 0 or less (base price {{base}} ₫).",
       "roomRangePrefix": "\"{{range}}\": both ends of the range need the same prefix.",
       "roomRangeDown": "\"{{range}}\": the first number must be lower than the last.",

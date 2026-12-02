@@ -116,11 +116,20 @@ export function BookingInvoice({ booking, className }: { booking: Booking; class
 
         <div className="space-y-2 border-t border-border pt-2">
           <Row label={t("invoice.subtotal")} value={formatMoney(invoice.subtotal)} />
-          {invoice.discount && (
+          {/* Stacked: the hotel's promotion off the rooms, then the code off what it left. */}
+          {invoice.promotion && (
             <Row
-              label={invoice.discount.kind === "VOUCHER" ? t("invoice.voucher") : t("invoice.promotion")}
-              hint={invoice.discount.code ? t("invoice.discountCode", { name: invoice.discount.name, code: invoice.discount.code }) : invoice.discount.name}
-              value={`−${formatMoney(invoice.discount.amount)}`}
+              label={t("invoice.promotion")}
+              hint={invoice.promotion.name}
+              value={`−${formatMoney(invoice.promotion.amount)}`}
+              tone="minus"
+            />
+          )}
+          {invoice.voucher && (
+            <Row
+              label={t("invoice.voucher")}
+              hint={invoice.voucher.code ? t("invoice.discountCode", { name: invoice.voucher.name, code: invoice.voucher.code }) : invoice.voucher.name}
+              value={`−${formatMoney(invoice.voucher.amount)}`}
               tone="minus"
             />
           )}
@@ -144,7 +153,7 @@ export function BookingInvoice({ booking, className }: { booking: Booking; class
           <span className="text-sm font-bold text-foreground">{paid ? t("invoice.paid") : t("invoice.totalDue")}</span>
           <span className="font-mono text-base font-bold text-primary">{formatMoney(invoice.total)}</span>
         </div>
-        {(invoice.discount || invoice.points) && invoice.addOnsTotal > 0 && (
+        {(invoice.promotion || invoice.voucher || invoice.points) && invoice.addOnsTotal > 0 && (
           <p className="text-[11px] text-muted-foreground">{t("invoice.discountNote")}</p>
         )}
       </div>

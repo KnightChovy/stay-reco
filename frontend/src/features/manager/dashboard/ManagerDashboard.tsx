@@ -87,7 +87,7 @@ export default function ManagerDashboard() {
                 Kiểm tra đối soát trước khi duyệt rút tiền cho đối tác.
               </p>
               <Link
-                href="/manager/cashflow"
+                href="/manager/transactions"
                 className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold underline underline-offset-2"
               >
                 Mở dòng tiền & đối soát
@@ -120,7 +120,7 @@ export default function ManagerDashboard() {
               </div>
               <RevenueChart revenue={data} metric={chartMetric} />
               <p className="mt-2 text-xs text-muted-foreground">
-                GMV và booking theo ngày thanh toán; hoa hồng theo ngày khách trả phòng hoặc không đến.
+                GMV và booking theo ngày thanh toán; hoa hồng nền tảng theo ngày thu (khách trả phòng, không đến hoặc huỷ còn giữ phí).
               </p>
             </ManagerPanel>
             <RegionPanel overview={data} />
