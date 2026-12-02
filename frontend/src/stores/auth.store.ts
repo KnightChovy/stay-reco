@@ -38,6 +38,8 @@ type AuthState = {
   hasHydrated: boolean;
   hydrate: () => Promise<void>;
   login: (email: string, password: string) => Promise<AuthResult>;
+  /** Customers only: the `credential` (ID token) returned by the Google button. */
+  loginWithGoogle: (idToken: string) => Promise<AuthResult>;
   register: (input: {
     name: string;
     email: string;
@@ -166,6 +168,14 @@ function getErrorMessage(error: unknown): string {
       return 'Liên kết xác thực hoặc mã token không hợp lệ hoặc đã hết hạn.';
     case 'AUTH_INVITATION_ACCEPTED':
       return 'Lời mời này đã được chấp nhận trước đó. Vui lòng đăng nhập.';
+    case 'AUTH_SOCIAL_TOKEN_INVALID':
+      return 'Không xác minh được đăng nhập Google. Vui lòng thử lại.';
+    case 'AUTH_SOCIAL_ACCOUNT_NOT_ALLOWED':
+      return 'Email này thuộc tài khoản khách sạn, nhân viên hoặc quản trị. Vui lòng đăng nhập bằng mật khẩu.';
+    case 'AUTH_SOCIAL_DISABLED':
+      return 'Đăng nhập bằng Google chưa được bật trên máy chủ.';
+    case 'AUTH_ACCOUNT_INACTIVE':
+      return 'Tài khoản này không còn hoạt động.';
     case 'TOO_MANY_REQUESTS':
       return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.';
     default:
@@ -213,6 +223,24 @@ export const useAuthStore = create<AuthState>()(
       login: async (email, password) => {
         try {
           const res = await authService.login({ email, password });
+          const user = accountToAuthUser(res.data.account);
+          const accessToken = res.data.accessToken;
+
+          setWindowAccessToken(accessToken);
+          set({ user, accessToken });
+          return { success: true, user };
+        } catch (err) {
+          return {
+            success: false,
+            message: getErrorMessage(err),
+            code: getErrorCode(err),
+          };
+        }
+      },
+
+      loginWithGoogle: async (idToken) => {
+        try {
+          const res = await authService.googleSignIn(idToken);
           const user = accountToAuthUser(res.data.account);
           const accessToken = res.data.accessToken;
 

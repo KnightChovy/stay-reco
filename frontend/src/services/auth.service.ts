@@ -27,6 +27,17 @@ export const login = async (
   return data;
 };
 
+/** Signs a customer in (or creates the account) from the ID token given by Google Identity Services. */
+export const googleSignIn = async (
+  idToken: string,
+): Promise<APIResponse<AuthResponse>> => {
+  const { data } = await api.post<APIResponse<AuthResponse>>(
+    "/auth/google",
+    { idToken },
+  );
+  return data;
+};
+
 /** Creates a PENDING_VERIFICATION account and mails a 6-digit code; no tokens are issued. */
 export const registerCustomer = async (
   payload: RegisterCustomerPayload,

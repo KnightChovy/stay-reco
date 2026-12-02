@@ -21,6 +21,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { postLoginPath, useAuthStore } from '@/lib/auth-store';
+import { GoogleSignInButton } from '@/features/auth/GoogleSignInButton';
 
 function RegisterPageContent() {
   const { t } = useTranslation('auth');
@@ -41,8 +42,25 @@ function RegisterPageContent() {
 
   const searchParams = useSearchParams();
   const register = useAuthStore((state) => state.register);
+  const loginWithGoogle = useAuthStore((state) => state.loginWithGoogle);
   const next = searchParams.get('next');
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : '/login';
+
+  // Google accounts are verified by Google, so no email code: the customer is signed in at once.
+  const handleGoogle = async (idToken: string) => {
+    setError('');
+    setIsLoading(true);
+    try {
+      const result = await loginWithGoogle(idToken);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+      router.replace(postLoginPath(result.user.role, next));
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -290,6 +308,8 @@ function RegisterPageContent() {
                       {!isLoading && <ArrowRight className="size-4" />}
                     </Button>
                   </form>
+
+                  <GoogleSignInButton onCredential={handleGoogle} text="signup_with" disabled={isLoading} />
 
                   <div className="mt-6 text-center text-xs sm:text-sm text-muted-foreground">
                     {t('register.haveAccount')}{' '}
