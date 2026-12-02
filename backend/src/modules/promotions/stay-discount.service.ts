@@ -2,7 +2,6 @@ import { AddOnsService } from '../add-ons/add-ons.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ErrorCode } from '../../common/errors/error-code';
 import {
-  type AppliedDiscount,
   type BookingItemInput,
   bookingItemsOf,
   type DiscountQuote,
@@ -17,6 +16,11 @@ import { roomTypeNotFound } from '../rooms/room-types.service';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { DiscountService } from './discount.service';
+import {
+  combinedDiscount,
+  publicDiscount,
+  type StayDiscounts,
+} from './stay-discounts';
 
 /**
  * Prices a stay and applies the discount to it, in one place, so `POST /bookings/discount-quote` and
@@ -40,14 +44,14 @@ export class StayDiscountService {
     const items = bookingItemsOf(input);
     const hotelId = await this.hotelOf(items.map((i) => i.roomTypeId));
     const subtotal = await this.subtotal(items, input.checkIn, input.checkOut);
-    const discount = await this.discounts.forStay(
+    const discounts = await this.discounts.forStay(
       customerId,
       hotelId,
       subtotal,
       input.code,
     );
-    // Points come off what is left after the discount, the third term of money-rules §2.1.
-    const afterDiscount = payable(subtotal, discount);
+    // Points come off what is left after the promotion and the voucher, the last term of money-rules §2.1.
+    const afterDiscount = payable(subtotal, discounts);
     const points = await this.points(
       customerId,
       hotelId,
@@ -57,7 +61,9 @@ export class StayDiscountService {
     const addOns = await this.addOns.price(hotelId, input.addOns, 'customer');
     return {
       subtotal: toNumber(subtotal),
-      discount,
+      promotion: publicDiscount(discounts.promotion),
+      voucher: publicDiscount(discounts.voucher),
+      discount: combinedDiscount(discounts),
       points,
       addOnsTotal: toNumber(addOns.total),
       expectedTotal: toNumber(
@@ -137,13 +143,12 @@ export class StayDiscountService {
   }
 }
 
-/** The stay total after the discount; never below 0, so a booking can be free but never pays the customer. */
+/** The rooms after the promotion and the voucher; never below 0, so a booking can be free but never pays the customer. */
 export function payable(
   subtotal: Prisma.Decimal,
-  discount: AppliedDiscount | null,
+  discounts: StayDiscounts,
 ): Prisma.Decimal {
-  if (!discount) return subtotal;
-  const total = subtotal.minus(discount.amount);
+  const total = subtotal.minus(discounts.amount);
   return total.isNegative() ? new Prisma.Decimal(0) : total;
 }
 

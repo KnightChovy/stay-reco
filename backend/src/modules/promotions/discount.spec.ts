@@ -124,40 +124,24 @@ describe('bestDiscount', () => {
   const offer = (name: string, amount: number) => ({ name, amount: d(amount) });
 
   it('takes the larger of the automatic campaigns', () => {
-    const picked = bestDiscount(
-      [offer('small', 100_000), offer('big', 300_000), offer('mid', 200_000)],
-      null,
-    );
+    const picked = bestDiscount([
+      offer('small', 100_000),
+      offer('big', 300_000),
+      offer('mid', 200_000),
+    ]);
     expect(picked?.name).toBe('big');
   });
 
-  it('never stacks: a code replaces the automatic campaign rather than adding to it', () => {
-    const picked = bestDiscount(
-      [offer('auto', 100_000)],
-      offer('code', 300_000),
-    );
-    expect(picked?.name).toBe('code');
-    expect(picked?.amount.toString()).toBe('300000');
-  });
-
-  it('leaves the customer on the better automatic campaign when their code saves less', () => {
-    const picked = bestDiscount(
-      [offer('auto', 500_000)],
-      offer('code', 100_000),
-    );
-    expect(picked?.name).toBe('auto');
-  });
-
-  it('gives a tie to the typed code, so a personal voucher is the one used', () => {
-    const picked = bestDiscount(
-      [offer('auto', 200_000)],
-      offer('code', 200_000),
-    );
-    expect(picked?.name).toBe('code');
+  it('keeps the first of two campaigns that save the same', () => {
+    const picked = bestDiscount([
+      offer('first', 200_000),
+      offer('second', 200_000),
+    ]);
+    expect(picked?.name).toBe('first');
   });
 
   it('answers nothing when there is nothing to apply', () => {
-    expect(bestDiscount([], null)).toBeNull();
+    expect(bestDiscount([])).toBeNull();
   });
 });
 

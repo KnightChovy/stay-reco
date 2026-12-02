@@ -46,7 +46,11 @@ import {
   rateMetric,
   ratio,
 } from '../stats/stats-math';
-import { BOOKING_CAMPAIGN, BOOKING_SOURCE } from '../stats/stats.service';
+import {
+  BOOKING_CAMPAIGN,
+  BOOKING_PLATFORM_DISCOUNT,
+  BOOKING_SOURCE,
+} from '../stats/stats.service';
 import { PLATFORM_WALLET_ID } from '../wallets/wallet-ledger';
 
 const ZERO = new Prisma.Decimal(0);
@@ -552,6 +556,7 @@ export class PlatformStatsService {
         coalesce(v.discount_type, pp.discount_type) AS "discountType",
         coalesce(v.discount_value, pp.discount_value) AS "discountValue",
         v.max_discount AS "maxDiscount",
+        ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied",
         (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS discount,
         EXISTS (SELECT 1 FROM proposed pr WHERE pr.booking_id = b.booking_id::text) AS "viaAssistant"
       FROM invoice i
@@ -562,9 +567,11 @@ export class PlatformStatsService {
       LEFT JOIN voucher v ON v.voucher_id = b.voucher_id
       WHERE ${where}`;
     return rows.map((r) => {
-      const platformDiscount = r.platformWide
-        ? (r.discount ?? platformDiscountOf(platformDiscountSourceOf(r)))
-        : ZERO;
+      const platformDiscount =
+        r.platformApplied ??
+        (r.platformWide
+          ? (r.discount ?? platformDiscountOf(platformDiscountSourceOf(r)))
+          : ZERO);
       const open = r.status === 'CONFIRMED' || r.status === 'CHECKED_IN';
       return {
         status: r.status,
@@ -765,6 +772,8 @@ interface CommissionSource {
   discountType: DiscountType | null;
   discountValue: Prisma.Decimal | null;
   maxDiscount: Prisma.Decimal | null;
+  /** The platform discount kept with the booking since discounts stack (2026-12-03); null on earlier bookings. */
+  platformApplied: Prisma.Decimal | null;
 }
 
 interface CommissionSqlRow extends CommissionSource {
@@ -819,7 +828,7 @@ const expectedCommission = (r: CommissionSource) =>
   commissionAfterPlatformDiscount(
     r.total,
     r.rate,
-    platformDiscountOf(platformDiscountSourceOf(r)),
+    r.platformApplied ?? platformDiscountOf(platformDiscountSourceOf(r)),
   );
 
 const commissionColumns = Prisma.sql`
@@ -832,7 +841,8 @@ const commissionColumns = Prisma.sql`
     (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
     coalesce(v.discount_type, pp.discount_type) AS "discountType",
     coalesce(v.discount_value, pp.discount_value) AS "discountValue",
-    v.max_discount AS "maxDiscount"`;
+    v.max_discount AS "maxDiscount",
+    ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied"`;
 
 const toCommissionRow = (r: CommissionSqlRow): CommissionRow => ({
   booking: { id: r.bookingId, code: r.code, status: r.status },

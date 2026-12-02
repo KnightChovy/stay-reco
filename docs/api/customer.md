@@ -226,10 +226,12 @@ Every in-app notification is also **pushed to the phones** the account is signed
     "paymentMethod": "SEPAY",             // WALLET once paid from the wallet
     "subtotal": 4000000,                  // rooms + prepaid add-ons
     "addOnsTotal": 0,                     // prepaid add-ons inside subtotal, never discounted
-    "discount": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 400000 },   // null: none; code null for a PROMOTION; still shown once a cancellation gave the code back
+    "promotion": { "kind": "PROMOTION", "name": "Giảm 5% tháng 11", "code": null, "amount": 200000 },  // null: none; taken off the rooms
+    "voucher": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 380000 },      // null: none; taken off what the promotion left
+    "discount": { "kind": "VOUCHER", "name": "Giảm 5% tháng 11 + Giảm 10%", "code": "SUMMER10", "amount": 580000 },   // deprecated, for older app builds: one part, or both as one line; all three still shown once a cancellation gave the code back
     "points": null,                       // { "used": 5000, "amount": 500000 } when points were spent
     "tax": 0,                             // always 0 for now: prices include tax
-    "total": 3600000,                     // subtotal − discount − points + tax
+    "total": 3420000,                     // subtotal − promotion − voucher − points + tax
     "frontDeskDue": 0,                    // front-desk add-ons, collected at check-out, not in total
     "currency": "VND" },
   "addOns": [],                           // BookingAddOn[], see api/add-ons.md

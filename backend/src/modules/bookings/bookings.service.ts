@@ -40,9 +40,10 @@ import {
   toTime,
 } from '../hotels/hotel.mapper';
 import { PriceEngine } from '../pricing/price-engine';
-import { AuditAction, AuditService } from '../audit/audit.service';
+import { AuditAction } from '../audit/audit.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { DiscountService } from '../promotions/discount.service';
+import { discountRecord } from '../promotions/stay-discounts';
 import {
   afterPoints,
   payable,
@@ -116,7 +117,6 @@ export class BookingsService {
     private readonly stayDiscount: StayDiscountService,
     private readonly loyalty: LoyaltyService,
     private readonly addOns: AddOnsService,
-    private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
     private readonly alerts: AlertDetectionService,
   ) {}
@@ -178,21 +178,22 @@ export class BookingsService {
         })) satisfies NightlyPrices,
       };
     });
-    // The stay subtotal adds up every room type of the booking; the discount and the points come off that
+    // The stay subtotal adds up every room type of the booking; the discounts and the points come off that
     // sum, not off one room type (money-rules §2.1).
     const subtotal = items.reduce(
       (sum, i) => sum.plus(i.subtotal),
       new Prisma.Decimal(0),
     );
     // A promotion or the typed code comes off the stay, never both (BR-06, money-rules §2.1).
-    const discount = await this.discounts.forStay(
+    // The promotion, then the code on what the promotion left (BR-06, money-rules §2.1).
+    const discounts = await this.discounts.forStay(
       user.accountId,
       hotelId,
       subtotal,
       input.code,
     );
-    const afterDiscount = payable(subtotal, discount);
-    // Points are the third subtraction (money-rules §2.1), taken off what the discount left.
+    const afterDiscount = payable(subtotal, discounts);
+    // Points are the last subtraction (money-rules §2.1), taken off what the discounts left.
     const points = await this.stayDiscount.points(
       user.accountId,
       hotelId,
@@ -252,7 +253,7 @@ export class BookingsService {
 
         // Taken inside the booking's transaction: two bookings racing for one code, or for a campaign's last use,
         // cannot both win. The loser is told the price changed rather than quietly paying more than it agreed to.
-        if (discount && !(await this.discounts.consume(tx, discount))) {
+        if (!(await this.discounts.consume(tx, discounts))) {
           throw new ConflictException({
             code: ErrorCode.BOOKING_PRICE_CHANGED,
             message: 'The discount is no longer available',
@@ -278,8 +279,10 @@ export class BookingsService {
             hotelId,
             recommendationId: recommendation?.id,
             loyaltyProgramId: points?.pointsUsed ? points.programId : null,
-            promotionId: discount?.promotionId ?? null,
-            voucherId: discount?.voucherId ?? null,
+            // The promotion that applied by itself, else the voucher's campaign; the voucher on its own column.
+            promotionId:
+              (discounts.promotion ?? discounts.voucher)?.promotionId ?? null,
+            voucherId: discounts.voucher?.voucherId ?? null,
             checkInDate: fromCalendarDate(checkIn),
             checkOutDate: fromCalendarDate(checkOut),
             numGuests: guests,
@@ -348,7 +351,7 @@ export class BookingsService {
             invoiceNumber: await this.unusedCode(tx, now),
             subtotal: subtotal.plus(addOns.total),
             taxAmount: 0,
-            discountAmount: (discount?.amount ?? 0) + (points?.amount ?? 0),
+            discountAmount: discounts.amount.plus(points?.amount ?? 0),
             totalAmount: total,
             paymentMethod: 'SEPAY',
           },
@@ -381,23 +384,25 @@ export class BookingsService {
           },
         });
         await tx.roomCalendars.createMany({ data: held });
+        // What each discount took, kept with the booking: the invoice holds only their sum with the points, and the
+        // commission pays back the platform's part as given, whatever a campaign's terms become later.
+        if (discounts.promotion || discounts.voucher) {
+          await tx.auditLog.create({
+            data: {
+              action: AuditAction.BOOKING_DISCOUNT_APPLIED,
+              customerId: user.accountId,
+              entityType: 'booking',
+              entityId: booking.bookingId,
+              newValue: JSON.stringify(
+                discountRecord(booking.bookingId, discounts),
+              ),
+              createdAt: now,
+            },
+          });
+        }
         return booking.bookingId;
       }),
     );
-    if (discount) {
-      await this.audit.log(
-        AuditAction.BOOKING_DISCOUNT_APPLIED,
-        user.accountId,
-        {},
-        {
-          bookingId,
-          kind: discount.kind,
-          promotionId: discount.promotionId,
-          code: discount.code,
-          amount: discount.amount,
-        },
-      );
-    }
     // Many bookings by one account at the hotel in a short time (3.8.5).
     await this.alerts.afterBooking(bookingId);
     return this.load(bookingId);
