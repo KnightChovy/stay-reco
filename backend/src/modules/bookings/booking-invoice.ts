@@ -15,26 +15,47 @@ export interface InvoiceParts {
   /** From `BOOKING_DISCOUNT_APPLIED`; null when the booking has no discount or the row was never written. */
   discountAmount: number | null;
   pointsUsed: number;
+  /**
+   * The campaign of a booking whose code was given back (a cancellation or an expired hold, `DiscountService.release`
+   * clears `promotion_id` and `voucher_id`), read from the same audit row; null otherwise.
+   */
+  released?: ReleasedDiscount | null;
 }
 
-type Db = Pick<Prisma.TransactionClient, 'auditLog'>;
+export interface ReleasedDiscount {
+  kind: 'PROMOTION' | 'VOUCHER';
+  name: string;
+  code: string | null;
+}
 
-const amountOf = (value: string | null, key: 'amount' | 'points') => {
-  const parsed = JSON.parse(value ?? '{}') as Record<string, unknown>;
-  return Math.abs(Number(parsed[key] ?? 0));
-};
+/** Statuses after which `DiscountService.release` may have taken the campaign off the booking. */
+const RELEASED_STATUSES: readonly string[] = ['CANCELLED', 'EXPIRED'];
+
+type Db = Pick<Prisma.TransactionClient, 'auditLog' | 'promotion'>;
+
+const parse = (value: string | null) =>
+  JSON.parse(value ?? '{}') as Record<string, unknown>;
+const amountOf = (value: string | null, key: 'amount' | 'points') =>
+  Math.abs(Number(parse(value)[key] ?? 0));
 
 export async function loadInvoiceParts(
   db: Db,
   booking: {
     bookingId: string;
+    status: string;
     promotionId: string | null;
     loyaltyProgramId: string | null;
+    invoice: { discountAmount: Prisma.Decimal } | null;
   },
 ): Promise<InvoiceParts> {
   const mentions = `"bookingId":"${booking.bookingId}"`;
+  // A cancelled or expired booking may have had its code given back: something was still taken off its invoice.
+  const maybeReleased =
+    !booking.promotionId &&
+    RELEASED_STATUSES.includes(booking.status) &&
+    !!booking.invoice?.discountAmount.gt(0);
   const [discount, spent] = await Promise.all([
-    booking.promotionId
+    booking.promotionId || maybeReleased
       ? db.auditLog.findFirst({
           where: {
             action: AuditAction.BOOKING_DISCOUNT_APPLIED,
@@ -58,6 +79,32 @@ export async function loadInvoiceParts(
   return {
     discountAmount: discount ? amountOf(discount.newValue, 'amount') : null,
     pointsUsed: spent ? amountOf(spent.newValue, 'points') : 0,
+    released:
+      maybeReleased && discount
+        ? await releasedDiscount(db, discount.newValue)
+        : null,
+  };
+}
+
+/** The campaign named by a `BOOKING_DISCOUNT_APPLIED` row, or null when it is not there any more. */
+async function releasedDiscount(
+  db: Db,
+  value: string | null,
+): Promise<ReleasedDiscount | null> {
+  const applied = parse(value);
+  const promotionId =
+    typeof applied.promotionId === 'string' ? applied.promotionId : null;
+  const promotion = promotionId
+    ? await db.promotion.findUnique({
+        where: { promotionId },
+        select: { name: true },
+      })
+    : null;
+  if (!promotion) return null;
+  return {
+    kind: applied.kind === 'VOUCHER' ? 'VOUCHER' : 'PROMOTION',
+    name: promotion.name,
+    code: typeof applied.code === 'string' ? applied.code : null,
   };
 }
 
@@ -77,7 +124,8 @@ export function toBookingInvoice(
 ): BookingInvoice {
   const invoice = b.invoice!;
   const subtracted = invoice.discountAmount;
-  const hasDiscount = b.promotionId !== null;
+  const released = b.promotionId === null ? (parts.released ?? null) : null;
+  const hasDiscount = b.promotionId !== null || released !== null;
   const hasPoints = parts.pointsUsed > 0;
 
   // One of the two alone takes the whole subtraction. With both, the discount amount comes from its audit row; if
@@ -110,7 +158,9 @@ export function toBookingInvoice(
             code: b.voucher?.code ?? null,
             amount: toNumber(discountAmount),
           }
-        : null,
+        : released
+          ? { ...released, amount: toNumber(discountAmount) }
+          : null,
     points: hasPoints
       ? { used: parts.pointsUsed, amount: toNumber(pointsAmount) }
       : null,
