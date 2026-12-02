@@ -12,9 +12,9 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { destinations, images } from '@/lib/mock-data';
+import { images } from '@/lib/mock-data';
 import { defaultStay, type Stay } from '@/lib/stay';
-import { HomeSearch } from '@/features/stays/HomeSearch';
+import { HomeSearch, destinationsQuery } from '@/features/stays/HomeSearch';
 import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHotelCard';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { searchHotels } from '@/services/stays.service';
@@ -66,6 +66,7 @@ export default function HomeScreen() {
   const [stay, setStay] = useState<Stay>(defaultStay);
   const personal = useAuthStore((st) => st.account?.role === 'CUSTOMER');
   // Ẩn hẳn khi chưa có gợi ý (recommender chưa chạy).
+  const places = useQuery(destinationsQuery).data ?? [];
   const recommended = useQuery(recommendationsQuery({ limit: 4 }, personal)).data?.items ?? [];
   const featured = useQuery({
     enabled: !hydrating,
@@ -156,19 +157,19 @@ export default function HomeScreen() {
           </View>
         )}
 
-        <View className="mx-4 mt-7">
-          <SectionTitle title="Điểm đến yêu thích" subtitle="Khám phá các miền di sản boutique trứ danh" action="Tất cả" />
-          <View className="gap-3">
-            <View className="flex-row items-center gap-2">
-              <DestinationCard {...destinations[0]} />
-              <DestinationCard {...destinations[1]} />
-            </View>
-            <View className="flex-row items-center gap-2">
-              <DestinationCard {...destinations[2]} />
-              <DestinationCard {...destinations[3]} />
+        {/* Thành phố thật đang có khách sạn mở bán, nhiều nhất trước (như trang chủ web), để bấm vào luôn có kết quả. */}
+        {places.length > 0 && (
+          <View className="mx-4 mt-7">
+            <SectionTitle title="Điểm đến yêu thích" subtitle="Những nơi đang có nhiều chỗ nghỉ nhất trên StayReco" action="Tất cả" />
+            <View className="flex-row flex-wrap justify-between gap-y-3">
+              {places.slice(0, 4).map((d) => (
+                <View key={d.city} style={{ width: '48.5%' }}>
+                  <DestinationCard name={d.city} count={d.hotelCount} image={d.coverImageUrl ?? images.daNang} />
+                </View>
+              ))}
             </View>
           </View>
-        </View>
+        )}
 
         <View className="mx-4 mt-7">
           <SectionTitle title="Khám phá cho chuyến đi của bạn" subtitle="Bộ sưu tập nơi lưu trú có thẩm mỹ & dịch vụ tận tâm" />

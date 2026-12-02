@@ -14,6 +14,15 @@ import { getDestinations } from '@/services/stays.service';
 /** Bỏ dấu và chữ hoa để "da nang" vẫn tìm ra "Đà Nẵng". */
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
 
+/** Thành phố có khách sạn đang mở bán (`GET /destinations`), dùng chung cho mọi ô chọn điểm đến. */
+export const destinationsQuery = { queryKey: ['stays', 'destinations'], queryFn: () => getDestinations(20), staleTime: 60 * 60_000 };
+
+/** Điểm đến gõ vào khớp (bỏ dấu, không phân biệt hoa thường) một thành phố có khách sạn; chưa tải được danh sách thì không chặn. */
+export function useKnownDestination(value: string) {
+  const { data = [] } = useQuery(destinationsQuery);
+  return !data.length || data.some((d) => fold(d.city) === fold(value));
+}
+
 const asDate = (d: string) => new Date(`${d}T00:00:00`);
 
 /** Khung tìm chỗ nghỉ ở trang chủ: điểm đến có trên hệ thống, lịch nhận/trả phòng, người lớn/trẻ em/phòng (như web). */
@@ -28,11 +37,12 @@ export function HomeSearch({
   onSearch: () => void;
   submitLabel?: string;
 }) {
+  const known = useKnownDestination(stay.destination);
   return (
     <View className="gap-2">
       <DestinationField value={stay.destination} onChange={(destination) => onChange({ ...stay, destination })} onSubmit={onSearch} />
       <StayFields stay={stay} onChange={onChange} />
-      <Button label={submitLabel} leadingIcon="search" disabled={!stay.destination.trim()} onPress={onSearch} />
+      <Button label={submitLabel} leadingIcon="search" disabled={!stay.destination.trim() || !known} onPress={onSearch} />
     </View>
   );
 }
@@ -97,10 +107,11 @@ export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: St
 
 function DestinationField({ value, onChange, onSubmit }: { value: string; onChange: (v: string) => void; onSubmit: () => void }) {
   const [focused, setFocused] = useState(false);
-  // Danh sách thành phố ít đổi: tải khi khách bấm vào ô, giữ 1 giờ.
-  const { data = [] } = useQuery({ queryKey: ['stays', 'destinations'], queryFn: () => getDestinations(20), staleTime: 60 * 60_000, enabled: focused });
+  // Danh sách thành phố ít đổi, giữ 1 giờ; tải sẵn để biết ngay điểm đến gõ vào có khách sạn hay không.
+  const { data = [] } = useQuery(destinationsQuery);
   const typed = fold(value);
   const matches = data.filter((d) => fold(d.city).includes(typed) && fold(d.city) !== typed);
+  const unknown = !!typed && data.length > 0 && !data.some((d) => fold(d.city) === typed);
 
   return (
     <View>
@@ -115,7 +126,7 @@ function DestinationField({ value, onChange, onSubmit }: { value: string; onChan
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           returnKeyType="search"
-          onSubmitEditing={onSubmit}
+          onSubmitEditing={() => !unknown && onSubmit()}
           className="flex-1 p-0 font-be-medium text-sm text-on-surface"
         />
         {!!value && (
@@ -146,6 +157,11 @@ function DestinationField({ value, onChange, onSubmit }: { value: string; onChan
             </Pressable>
           ))}
         </View>
+      )}
+      {unknown && (!focused || !matches.length) && (
+        <Text variant="caption" color={colors.error} className="mt-1">
+          Chưa có chỗ nghỉ ở “{value.trim()}”. Chọn một điểm đến trong danh sách gợi ý.
+        </Text>
       )}
     </View>
   );

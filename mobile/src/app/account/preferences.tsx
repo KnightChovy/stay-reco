@@ -6,13 +6,13 @@ import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { Slider } from '@expo/ui/community/slider';
 import { formatVnd } from '@/lib/stay';
 import { AMENITIES, BUDGET_MAX, BUDGET_MIN, BUDGET_STEP, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
 import { apiErrorMessage } from '@/services/ApiService';
+import { destinationsQuery } from '@/features/stays/HomeSearch';
 import { getMyPreferences, getOnboarding, updateMyPreferences, type PreferenceMap } from '@/services/recommendations.service';
 
 type Form = { styles: string[]; amenities: string[]; cities: string[]; budget: string };
@@ -46,7 +46,7 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 function PreferencesForm({ initial }: { initial: Form }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(initial);
-  const [cityInput, setCityInput] = useState('');
+  const places = useQuery(destinationsQuery).data ?? [];
   const save = useMutation({
     mutationFn: () => updateMyPreferences(toPayload(form)),
     onSuccess: (prefs) => {
@@ -62,13 +62,6 @@ function PreferencesForm({ initial }: { initial: Form }) {
   const edit = (next: Form) => {
     save.reset();
     setForm(next);
-  };
-  const addCity = () => {
-    // Dấu phẩy là ký tự ngăn cách trong chuỗi lưu nên bỏ đi.
-    const city = cityInput.replace(/,/g, ' ').trim();
-    setCityInput('');
-    if (!city || form.cities.length >= MAX_CITIES || form.cities.some((c) => c.toLowerCase() === city.toLowerCase())) return;
-    edit({ ...form, cities: [...form.cities, city] });
   };
 
   return (
@@ -118,12 +111,14 @@ function PreferencesForm({ initial }: { initial: Form }) {
             ))}
           </View>
         )}
+        {/* Chỉ chọn trong các thành phố đang có khách sạn, để gợi ý theo nơi muốn đến luôn có chỗ nghỉ. */}
         {form.cities.length < MAX_CITIES && (
-          <View className="flex-row items-end gap-2">
-            <View className="flex-1">
-              <Input value={cityInput} onChangeText={setCityInput} onSubmitEditing={addCity} returnKeyType="done" maxLength={100} placeholder="Ví dụ: Đà Nẵng" accessibilityLabel="Thêm thành phố" />
-            </View>
-            <Button label="Thêm" variant="secondary" style={{ minHeight: 52 }} disabled={!cityInput.trim()} onPress={addCity} />
+          <View className="flex-row flex-wrap gap-2">
+            {places
+              .filter((d) => !form.cities.includes(d.city))
+              .map((d) => (
+                <Chip key={d.city} label={`${d.city} · ${d.hotelCount}`} icon="add" tone="outline" onPress={() => edit({ ...form, cities: [...form.cities, d.city] })} />
+              ))}
           </View>
         )}
         <Text variant="label" weight="semibold">
