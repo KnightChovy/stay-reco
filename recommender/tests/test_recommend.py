@@ -73,6 +73,21 @@ class RecommenderTest(unittest.TestCase):
         personal = [row for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
         self.assertEqual([row[1] for row in personal], ["hotel-0", "hotel-1"])
 
+    def test_a_budget_no_hotel_of_the_style_meets_does_not_push_other_styles_first(self):
+        # Resorts all cost more than the budget, the café homestay is within it: the resorts still lead, nearest first.
+        hotels = hotels_frame(["khu nghi duong ven bien ho boi spa villa", "homestay ca phe goc chup anh",
+                               "khu nghi duong resort spa villa ven bien"],
+                              prices=[5_000_000, 400_000, 1_150_000])
+        prefs = {"travelStyles": "resort", "budgetPerNight": "350000"}
+        personal = [row[1] for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
+        self.assertEqual(personal, ["hotel-2", "hotel-0", "hotel-1"])
+
+    def test_hotels_under_the_bottom_of_the_range_come_after_the_ones_in_it(self):
+        hotels = hotels_frame(["ho boi ho boi ho boi", "khach san ho boi"], prices=[300_000, 1_500_000])
+        prefs = {"roomAmenities": "pool", "budgetMin": "1000000", "budgetPerNight": "2000000"}
+        personal = [row[1] for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
+        self.assertEqual(personal, ["hotel-1", "hotel-0"])
+
     def test_cities_picked_lead_the_list_and_the_rest_stay(self):
         # The beach hotel in Nha Trang fits the pool best, but the guest picked Đà Lạt and Hà Nội.
         hotels = hotels_frame(["ho boi ho boi ho boi", "khach san ho boi", "khach san trung tam"],

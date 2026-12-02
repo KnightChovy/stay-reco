@@ -265,6 +265,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       hotelIds: [h.hotelId],
       viewIds: [seaView],
       travelStyles: ['resort'],
+      budgetMin: 500000,
       budgetPerNight: 2000000,
     }).expect(200);
     expect(res.body.data).toMatchObject({
@@ -296,6 +297,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       preferredViews: seaView,
       travelStyles: 'resort',
       budgetPerNight: '2000000',
+      budgetMin: '500000',
       onboardingStatus: 'COMPLETED',
     });
 
@@ -313,6 +315,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       hotelIds: [h.hotelId],
       viewIds: [seaView],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     };
 
     // Two at once: the account lock lets one through and the other sees it finished.
@@ -335,20 +339,38 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     );
   });
 
-  it('needs at least three picks, and only ones it offered', async () => {
+  it('needs a destination, a style and a price range, and only picks it offered', async () => {
     await hotel();
     const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
 
+    // Any three picks used to be enough; the three required answers are now.
     const few = await complete(guest.token, {
-      cities: ['Đà Nẵng'],
-      travelStyles: ['resort'],
+      viewIds: [seaView],
+      roomAmenities: ['pool', 'spa'],
+      budgetPerNight: 2000000,
     });
     expect(few.status).toBe(400);
+    expect(few.body.details).toEqual([
+      { field: 'cities', message: 'required' },
+      { field: 'travelStyles', message: 'required' },
+    ]);
+
+    const upsideDown = await complete(guest.token, {
+      cities: ['Đà Nẵng'],
+      travelStyles: ['resort'],
+      budgetMin: 3000000,
+      budgetPerNight: 2000000,
+    });
+    expect(upsideDown.status).toBe(400);
+    expect(upsideDown.body.details).toEqual([
+      { field: 'budgetMin', message: 'must be below budgetPerNight' },
+    ]);
 
     const unknown = await complete(guest.token, {
       cities: ['Hà Nội'],
       viewIds: [seaView],
       travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     });
     expect(unknown.status).toBe(400);
     expect(unknown.body.details).toEqual([
@@ -389,6 +411,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       viewIds: [seaView],
       roomAmenities: ['pool'],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     }).expect(200);
     expect((await onboarding(regular.token)).body.data.status).toBe(
       'COMPLETED',
@@ -420,6 +444,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       cities: ['Đà Nẵng'],
       viewIds: [seaView],
       roomAmenities: ['pool'],
+      travelStyles: ['resort'],
+      budgetPerNight: 2000000,
     }).expect(200);
     expect(done.body.data.voucher).not.toBeNull();
 
@@ -474,6 +500,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
         cities: ['Đà Nẵng'],
         hotelIds: [h.hotelId],
         viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
       }).expect(200)
     ).body.data.voucher;
 
@@ -556,6 +584,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
         cities: ['Đà Nẵng'],
         hotelIds: [h.hotelId],
         viewIds: [seaView],
+        travelStyles: ['resort'],
+        budgetPerNight: 2000000,
       }).expect(200)
     ).body.data.voucher;
     const booking = (

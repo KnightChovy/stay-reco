@@ -48,7 +48,7 @@ def rerank(scores, is_tail, tendency, lam, depth=DEPTH, tiers=None):
     """Indices into `scores` in their new order. `scores`, `is_tail` and `tiers` are in the model's order already.
 
     `tiers` (lower first) are kept: a hotel is only picked among the remaining ones of the best tier left, so the order
-    by budget, travel style and city of `recommend` stands and only the order within a tier changes.
+    by travel style, city and price range of `recommend` stands and only the order within a tier changes.
     """
     n = len(scores)
     if n == 0 or lam <= 0:

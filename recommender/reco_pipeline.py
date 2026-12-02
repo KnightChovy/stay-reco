@@ -31,7 +31,8 @@ DEMO_COLS = ["gender", "age_group", "country"]
 SVDPP = dict(n_factors=50, n_epochs=30, lr=0.005, reg=0.02)
 # Hotels stored per customer. Search orders by this list; hotels past it fall back to the default order.
 TOP_K = 100
-# A hotel whose cheapest room is more than this over the stated budget per night is ranked after the others.
+# A hotel whose cheapest room is more than this over the top of the price range, or under its bottom by as much, is
+# ranked after the others.
 BUDGET_SLACK = 1.2
 # The paper's split: 20% of hotels lose every rating, 30% of guests keep only their first 0-19 stays.
 SPLIT = dict(test_ratio=0.2, cold_user_ratio=0.3, max_cold_n=19, cold_item_ratio=0.2)
@@ -52,7 +53,7 @@ DISLIKED = 3.0
 MAX_REVISITS = 3
 # Order of the "Gợi ý cho bạn" list once a guest has stays: their predicted rating, nudged by what they chose, the
 # nudge (in stars) shrinking as the history grows, by (1 - n/(n + K_USER)), the history's own weight. A new guest's
-# list is ordered by what they chose (budget, then style, then city), since that is all there is to go on; a regular's
+# list is ordered by what they chose (style, then city, then price range), since that is all there is to go on; a regular's
 # by what their stays say, as feeds of the large platforms do. Search filters are where a guest asks for something
 # else. Not tuned on the evaluation: it scores (guest, hotel) pairs, which this order does not change.
 NUDGE_STYLE = 0.5
@@ -90,9 +91,10 @@ def cities_of(prefs):
     return {fold(city) for city in picked}
 
 
-def budget_of(prefs):
+def budget_of(prefs, key="budgetPerNight"):
+    """The top of the price range per night (or, with key="budgetMin", its bottom); None when not given."""
     try:
-        value = float(prefs.get("budgetPerNight") or "")
+        value = float(prefs.get(key) or "")
         return value if value > 0 else None
     except ValueError:
         return None
@@ -315,8 +317,8 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
     ("Bạn đã ở đây…"); the score decides its place, as for any other hotel, but no more than MAX_REVISITS of them
     make the top K (cap_revisits). Search shows every hotel anyway. Nothing is
     removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels of none
-    of the travel styles chosen after the ones that are, hotels outside the cities picked after the ones in them, and a
-    hotel well over the budget per night after all of those. A customer with stays is ordered by the score, what they
+    of the travel styles chosen after the ones that are, then hotels outside the cities picked after the ones in them,
+    then within each of those the hotels well outside the price range after the others, the nearest to it first. A customer with stays is ordered by the score, what they
     chose only nudging it (NUDGE_*), less the more stays there are.
     """
     hotels = scorer.hotels
@@ -332,7 +334,13 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             continue
         c = scorer.components(user, items)
         budget = budget_of(prefs)
-        over = (min_price.reindex(items).fillna(0).to_numpy() > budget * BUDGET_SLACK) if budget else np.zeros(len(items))
+        price = min_price.reindex(items).fillna(0).to_numpy()
+        over = (price > budget * BUDGET_SLACK) if budget else np.zeros(len(items), dtype=bool)
+        budget_min = budget_of(prefs, "budgetMin")
+        under = ((price > 0) & (price * BUDGET_SLACK < budget_min)) if budget_min else np.zeros(len(items), dtype=bool)
+        outside = over | under
+        # How far outside the range, per night: the nearest come first among those outside it.
+        gap = np.where(over, price - (budget or 0), np.where(under, (budget_min or 0) - price, 0.0))
         cities = cities_of(prefs)
         away = ~city_of.reindex(items).isin(cities).to_numpy() if cities else np.zeros(len(items), dtype=bool)
         chosen = {s for s in _split(prefs.get("travelStyles")) if s in STYLE_LABELS}
@@ -340,16 +348,20 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
                      if chosen else np.zeros(len(items), dtype=bool))
         n = scorer.user_n.get(user, 0) if user is not None else 0
         if n == 0:
-            # No stay: what they chose is all there is. np.lexsort sorts by the last key first: within budget, then of
-            # a chosen style, then in a city picked, then by score. Style before city: a resort lover is better served
-            # by a resort elsewhere than a kids' club nearby.
+            # No stay: what they chose is all there is. np.lexsort sorts by the last key first: of a chosen style, then
+            # in a city picked, then within the price range (outside it, the nearest first), then by score. Style
+            # before city: a resort lover is better served by a resort elsewhere than a kids' club nearby. Style and
+            # city before price: a range no hotel of their style meets would otherwise fill the list with hotels of
+            # styles they never chose. Each hotel outside the range is its own tier, so the long-tail re-rank keeps
+            # the nearest first.
             key = c["served"]
-            order = np.lexsort((items, -key, away, off_style, over))
-            tiers = (over.astype(int) * 4 + off_style.astype(int) * 2 + away.astype(int))[order]
+            order = np.lexsort((items, -key, gap, outside, away, off_style))
+            group = (off_style.astype(int) * 4 + away.astype(int) * 2 + outside.astype(int))[order]
+            tiers = group * (len(order) + 1) + np.where(outside[order], np.arange(len(order)), 0)
         else:
             # Stays: the score leads, what they chose nudges it, less as the history grows (n / (n + K_USER)).
             nudge = (1 - n / (n + K_USER)) * (NUDGE_STYLE * ~off_style + NUDGE_CITY * ~away
-                                              - NUDGE_OVER_BUDGET * over.astype(bool))
+                                              - NUDGE_OVER_BUDGET * outside)
             key = c["served"] + nudge
             order = np.lexsort((items, -key))
             tiers = np.zeros(len(order), dtype=int)

@@ -394,6 +394,58 @@ describe('Customer wallet and preferences (e2e)', () => {
       });
     });
 
+    it('keeps the three travel answers together: all of them or none', async () => {
+      const guest = await t.signIn('CUSTOMER', 'answers@guest.test');
+      const put = (preferences: Record<string, string | null>) =>
+        t
+          .api()
+          .put('/api/v1/me/preferences')
+          .set(auth(guest.token))
+          .send({ preferences });
+
+      // A style alone is half an answer.
+      const half = await put({ travelStyles: 'resort' }).expect(400);
+      expect(half.body.details).toEqual([
+        {
+          field: 'preferences.preferredCities',
+          message: 'required with the other travel preferences',
+        },
+        {
+          field: 'preferences.budgetPerNight',
+          message: 'required with the other travel preferences',
+        },
+      ]);
+
+      await put({
+        preferredCities: 'Đà Nẵng,Hội An',
+        favouriteCity: 'Đà Nẵng',
+        travelStyles: 'resort',
+        budgetMin: '500000',
+        budgetPerNight: '2000000',
+      }).expect(200);
+
+      // Taking one answer away from a whole set, or a bottom above the top, is refused and changes nothing.
+      await put({ travelStyles: null }).expect(400);
+      const upsideDown = await put({ budgetMin: '3000000' }).expect(400);
+      expect(upsideDown.body.details).toEqual([
+        {
+          field: 'preferences.budgetMin',
+          message: 'must be below budgetPerNight',
+        },
+      ]);
+      // Keys outside the answers are not checked.
+      await put({ beds: 'king' }).expect(200);
+
+      const cleared = await put({
+        preferredCities: null,
+        favouriteCity: null,
+        travelStyles: null,
+        budgetMin: null,
+        budgetPerNight: null,
+      }).expect(200);
+      expect(cleared.body.data.preferences).toEqual({ beds: 'king' });
+    });
+
     it('keeps one customer out of another preferences', async () => {
       const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
       const other = await t.signIn('CUSTOMER', 'other@mail.test');

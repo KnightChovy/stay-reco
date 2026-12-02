@@ -6,7 +6,10 @@ import { fold, STYLE_PHRASES, tasteFit } from '../onboarding/onboarding-taste';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 
-/** A hotel whose cheapest night is more than this over the budget comes after the others (the recommender's). */
+/**
+ * A hotel whose cheapest night is more than this over the top of the price range, or under its bottom by as much,
+ * comes after the others (the recommender's).
+ */
 const BUDGET_SLACK = 1.2;
 
 /** The preference keys this ranking reads (written by onboarding and /account/preferences). */
@@ -17,6 +20,8 @@ const KEYS = [
   'preferredCities',
   'favouriteCity',
   'budgetPerNight',
+  'budgetMin',
+  'likedHotels',
 ] as const;
 
 export interface PreferenceRank {
@@ -42,8 +47,10 @@ const split = (value: string | undefined) =>
  *
  * For such a customer the model itself has nothing but the preferences: with no stays the paper's weights give
  * collaborative filtering nothing and content everything. So this uses what the model uses, in the order it uses it
- * (recommender/reco_pipeline.py `recommend`): within budget first, then hotels of a chosen travel style, then in the
- * cities picked, then by how much of the preferences the hotel's own text matches, then its guests' rating. A hotel's
+ * (recommender/reco_pipeline.py `recommend`): hotels of a chosen travel style first, then in the cities picked, then
+ * within the price range (outside it, the nearest to it first), then by how much of the preferences the hotel's own
+ * text matches, then the hotels ticked at onboarding, then its guests' rating. Style and city come before the price
+ * so that a range no hotel of the chosen style meets does not fill the list with hotels of styles never chosen. A hotel's
  * styles are read by the same phrases and rule as the onboarding hotel step and recommender/styles.py. Measured
  * against the model's lists for guests with no stays: 80% of the top 10 in common, 2 of the top 3 for 94% of them.
  * The next run replaces it with the model's own list.
@@ -76,7 +83,11 @@ export class PreferenceRanking {
       ).map(fold),
     );
     const budget = Number(prefs.budgetPerNight) || null;
+    const budgetMin = Number(prefs.budgetMin) || null;
+    // Hotels ticked at onboarding: a customer who picked only hotels (before the three required answers) is ranked too.
+    const picked = new Set(split(prefs.likedHotels));
     if (
+      !picked.size &&
       !travelStyles.length &&
       !roomAmenities.length &&
       !viewIds.length &&
@@ -168,12 +179,19 @@ export class PreferenceRanking {
       const from = prices.length ? Math.min(...prices) : null;
       const r = ratingOf.get(h.hotelId);
       const rating = toNumber(r?._avg.overallRating ?? null) ?? 0;
+      const over =
+        budget !== null && from !== null && from > budget * BUDGET_SLACK;
+      const under =
+        budgetMin !== null && from !== null && from * BUDGET_SLACK < budgetMin;
       return {
         hotel: h,
         fit,
         rating,
         reviews: r?._count ?? 0,
-        over: budget !== null && from !== null && from > budget * BUDGET_SLACK,
+        over,
+        under,
+        // How far outside the range, in dong: the nearest come first among those outside it.
+        gap: over ? from - budget : under ? budgetMin - from : 0,
         offStyle: travelStyles.length > 0 && fit.styles.length === 0,
         away: cities.size > 0 && !cities.has(fold(h.city)),
       };
@@ -181,10 +199,13 @@ export class PreferenceRanking {
 
     scored.sort(
       (a, b) =>
-        Number(a.over) - Number(b.over) ||
         Number(a.offStyle) - Number(b.offStyle) ||
         Number(a.away) - Number(b.away) ||
+        Number(a.over || a.under) - Number(b.over || b.under) ||
+        a.gap - b.gap ||
         b.fit.score - a.fit.score ||
+        Number(picked.has(b.hotel.hotelId)) -
+          Number(picked.has(a.hotel.hotelId)) ||
         b.rating - a.rating ||
         b.reviews - a.reviews ||
         a.hotel.name.localeCompare(b.hotel.name, 'vi'),
@@ -197,8 +218,10 @@ export class PreferenceRanking {
         !s.away && cities.size && `ở ${s.hotel.city}`,
       ].filter(Boolean);
       const reason = [
+        picked.has(s.hotel.hotelId) && 'Bạn đã chọn nơi này.',
         s.away && 'Ngoài điểm đến bạn chọn.',
         s.over && 'Trên ngân sách bạn đặt.',
+        s.under && 'Dưới khoảng giá bạn chọn.',
         parts.length
           ? `Hợp sở thích bạn vừa chọn: ${parts.join('; ')}.`
           : 'Gợi ý theo sở thích bạn vừa chọn.',
@@ -220,7 +243,9 @@ export class PreferenceRanking {
           hotelRatings: s.reviews,
           own: null,
           similar: null,
-          picked: null,
+          picked: picked.has(s.hotel.hotelId)
+            ? { hotelId: s.hotel.hotelId, name: s.hotel.name }
+            : null,
           styles: s.fit.styles.map(styleLabel),
           inCity: cities.size ? !s.away : null,
           overBudget: s.over,

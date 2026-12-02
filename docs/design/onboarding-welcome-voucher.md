@@ -11,7 +11,7 @@ Nothing here adds a table. One new kind of campaign, the platform's own, which u
 | # | Decision |
 |---|---|
 | W1 | **Who is asked:** every customer who has not finished it, the first time they sign in after this ships. A customer who has already completed a stay (an account from before onboarding) is not stopped by it: they read `SKIPPED` and the account page offers it. "Done" is a preference (`onboardingStatus`), so no column is needed. *(Revised 2026-11-26, W12: skipping was removed for newcomers.)* |
-| W2 | **What they pick**, all optional, **at least 3 picks in total** to finish: <br>• destinations (the cities of the bookable hotels); <br>• hotels they like, from a list of up to 12 bookable hotels with a photo and a price "from"; <br>• views (a new catalog category, W8); <br>• travel styles and room amenities, the same lists as `/account/preferences`; <br>• a budget per night. |
+| W2 | **Changed 2026-12-03** (plan "Sở thích du lịch và gợi ý"): a destination, a travel style and a price range (`budgetPerNight`, optional `budgetMin`) are **required together**; amenities, views and hotels stay optional. Before: **What they pick**, all optional, **at least 3 picks in total** to finish: <br>• destinations (the cities of the bookable hotels); <br>• hotels they like, from a list of up to 12 bookable hotels with a photo and a price "from"; <br>• views (a new catalog category, W8); <br>• travel styles and room amenities, the same lists as `/account/preferences`; <br>• a budget per night. |
 | W3 | **Stored in `customer_preference`, under the keys `/account/preferences` already uses** (`favouriteCity`, `travelStyles`, `roomAmenities`, `budgetPerNight`). Four keys are new: `likedHotels`, `preferredViews`, `onboardingStatus` (`COMPLETED` or `SKIPPED`) and `onboardingAt`. Lists are comma-separated, as the page already writes them. The customer can change everything later on that page. |
 | W4 | **The welcome voucher** is one personal code under the platform's **WELCOME** campaign: `hotel_id` null, `requires_code` true, with a fixed id like the platform wallet. It is issued when the customer **finishes** onboarding; a customer of before (`SKIPPED`) who finishes it later from the account page still earns it. **Once per customer, ever**, checked under a lock on the account. |
 | W5 | **Default terms** (all set in the environment): **5 %** of the rooms, at most **200 000 ₫**, on a stay of at least **500 000 ₫**, valid **30 days**. The percentage is refused at start-up above 8 % (W6). |
@@ -36,7 +36,7 @@ Nothing here adds a table. One new kind of campaign, the platform's own, which u
 - `options`: `destinations[]` (`city`, number of hotels, a cover photo), `hotels[]` (up to 12, as search results), `views[]` (catalog amenities of **Tầm nhìn**). Travel styles and room amenities stay the frontend's own lists, as on `/account/preferences`.
 - `voucher` is the welcome code once issued, otherwise null. It uses the same shape as `GET /me/vouchers`.
 - Errors:
-  - `400 VALIDATION_ERROR`: fewer than 3 picks, an unknown city, hotel or view, or `budgetPerNight` not a positive whole amount.
+  - `400 VALIDATION_ERROR`: a missing destination, travel style or `budgetPerNight`, a `budgetMin` not below it, an unknown city, hotel or view, or an amount not a positive whole number.
   - `409 ONBOARDING_ALREADY_COMPLETED`: posting again after finishing. To change the picks, use `PUT /me/preferences`.
 
 ## 3. Money rules (money-rules §2.1 and §5.4)
