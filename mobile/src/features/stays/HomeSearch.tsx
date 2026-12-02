@@ -17,7 +17,28 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
 const asDate = (d: string) => new Date(`${d}T00:00:00`);
 
 /** Khung tìm chỗ nghỉ ở trang chủ: điểm đến có trên hệ thống, lịch nhận/trả phòng, người lớn/trẻ em/phòng (như web). */
-export function HomeSearch({ stay, onChange, onSearch }: { stay: Stay; onChange: (stay: Stay) => void; onSearch: () => void }) {
+export function HomeSearch({
+  stay,
+  onChange,
+  onSearch,
+  submitLabel = 'Tìm kiếm chỗ nghỉ',
+}: {
+  stay: Stay;
+  onChange: (stay: Stay) => void;
+  onSearch: () => void;
+  submitLabel?: string;
+}) {
+  return (
+    <View className="gap-2">
+      <DestinationField value={stay.destination} onChange={(destination) => onChange({ ...stay, destination })} onSubmit={onSearch} />
+      <StayFields stay={stay} onChange={onChange} />
+      <Button label={submitLabel} leadingIcon="search" disabled={!stay.destination.trim()} onPress={onSearch} />
+    </View>
+  );
+}
+
+/** Hai ô ngày và khách & phòng, mỗi ô mở một bảng chọn; dùng ở trang chủ và trang khách sạn. */
+export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: Stay) => void }) {
   const [sheet, setSheet] = useState<'dates' | 'guests' | null>(null);
   // Backend chỉ nhận tổng `guests`; tách người lớn/trẻ em để khách khai rõ, gửi đi là tổng.
   const [children, setChildren] = useState(0);
@@ -25,8 +46,7 @@ export function HomeSearch({ stay, onChange, onSearch }: { stay: Stay; onChange:
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
 
   return (
-    <View className="gap-2">
-      <DestinationField value={stay.destination} onChange={(destination) => onChange({ ...stay, destination })} onSubmit={onSearch} />
+    <>
       <Field
         icon="calendar_month"
         label="Nhận phòng – Trả phòng"
@@ -39,8 +59,6 @@ export function HomeSearch({ stay, onChange, onSearch }: { stay: Stay; onChange:
         value={`${adults} người lớn${children ? `, ${children} trẻ em` : ''} · ${stay.rooms} phòng`}
         onPress={() => setSheet('guests')}
       />
-      <Button label="Tìm kiếm chỗ nghỉ" leadingIcon="search" disabled={!stay.destination.trim()} onPress={onSearch} />
-
       <Sheet title="Chọn ngày" open={sheet === 'dates'} onClose={() => setSheet(null)}>
         <DatesPicker stay={stay} onChange={onChange} />
       </Sheet>
@@ -73,7 +91,7 @@ export function HomeSearch({ stay, onChange, onSearch }: { stay: Stay; onChange:
           onChange={(rooms) => onChange({ ...stay, rooms })}
         />
       </Sheet>
-    </View>
+    </>
   );
 }
 

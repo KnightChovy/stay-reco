@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +9,8 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { formatDate, formatVnd } from '@/lib/stay';
+import { defaultStay, formatDate, formatVnd, type Stay } from '@/lib/stay';
+import { HomeSearch } from '@/features/stays/HomeSearch';
 import { getBooking } from '@/services/bookings.service';
 
 /** Ngày lưu trú cuộc trò chuyện đã chốt (từ đề xuất gần nhất), để mở khách sạn đúng ngày. */
@@ -302,6 +304,7 @@ export function MessageRow({
   cancellingId,
   onConfirmCancel,
   onReply,
+  onRate,
 }: {
   message: AssistantMessage;
   dates: StayDates;
@@ -312,6 +315,8 @@ export function MessageRow({
   onConfirmCancel: (proposalId: string) => void;
   /** Chỉ truyền cho câu trả lời mới nhất khi không đang gửi: chip gợi ý của nó còn bấm được, như bên web. */
   onReply?: (text: string) => void;
+  /** 👍/👎; null bỏ chọn. */
+  onRate?: (value: 'UP' | 'DOWN' | null) => void;
 }) {
   if (message.role === 'SYSTEM') {
     return (
@@ -347,6 +352,7 @@ export function MessageRow({
             onConfirm={() => onConfirmCancel(message.cancellation!.id)}
           />
         )}
+        {onReply && message.askTrip && <TripPicker ask={message.askTrip} onSend={onReply} />}
         {onReply && message.suggestions.length > 0 && (
           <View className="flex-row flex-wrap gap-2" accessibilityLabel="Gợi ý trả lời">
             {message.suggestions.map((text) => (
@@ -363,24 +369,83 @@ export function MessageRow({
             ))}
           </View>
         )}
-        <Text variant="caption" color={colors.onSurfaceVariant}>
-          Trợ lý StayReco · {time(message.createdAt)}
-        </Text>
+        <View className="flex-row items-center gap-3">
+          <Text variant="caption" color={colors.onSurfaceVariant} className="flex-1">
+            Trợ lý StayReco · {time(message.createdAt)}
+          </Text>
+          {onRate &&
+            (['UP', 'DOWN'] as const).map((v) => {
+              const on = message.feedback === v;
+              return (
+                <Pressable
+                  key={v}
+                  accessibilityRole="button"
+                  accessibilityLabel={v === 'UP' ? 'Câu trả lời hữu ích' : 'Câu trả lời chưa tốt'}
+                  accessibilityState={{ selected: on }}
+                  hitSlop={8}
+                  onPress={() => onRate(on ? null : v)}
+                >
+                  <Icon name={v === 'UP' ? 'thumb_up' : 'thumb_down'} size={16} color={on ? colors.primary : colors.outline} />
+                </Pressable>
+              );
+            })}
+        </View>
       </View>
     </View>
   );
 }
 
-export function TypingBubble() {
+/** Trợ lý hỏi điểm đến, ngày, số khách: khách chọn bằng khung tìm kiếm, gửi lại thành một câu (như TripPicker của web). */
+function TripPicker({ ask, onSend }: { ask: NonNullable<AssistantMessage['askTrip']>; onSend: (text: string) => void }) {
+  const [stay, setStay] = useState<Stay>(() => {
+    const d = defaultStay();
+    const valid = !!ask.checkIn && !!ask.checkOut && ask.checkOut > ask.checkIn;
+    return {
+      ...d,
+      destination: ask.destination ?? '',
+      ...(valid ? { checkIn: ask.checkIn!, checkOut: ask.checkOut! } : {}),
+      guests: ask.guests ?? d.guests,
+    };
+  });
   return (
-    <View className="flex-row items-center gap-2.5" accessibilityLiveRegion="polite">
+    <View className="rounded-lg bg-surface-container-lowest p-3 shadow-card">
+      <HomeSearch
+        stay={stay}
+        onChange={setStay}
+        submitLabel="Gửi cho trợ lý"
+        onSearch={() =>
+          onSend(
+            `Mình muốn ở ${stay.destination.trim()} từ ${formatDate(stay.checkIn)} đến ${formatDate(stay.checkOut)}, ${stay.guests} khách, ${stay.rooms} phòng.`,
+          )
+        }
+      />
+    </View>
+  );
+}
+
+/** Câu trả lời đang được viết: chữ tới đâu hiện tới đó; chưa có chữ thì hiện trợ lý đang làm gì. */
+export function TypingBubble({ status, text }: { status?: string; text?: string }) {
+  // Dòng gợi ý nhanh (">> …") và ghi chú nội bộ ("[…]") server bỏ khỏi câu đã lưu; khi đang viết thì ẩn luôn.
+  const visible = (text ?? '')
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('>>') && !(l.trim().startsWith('[') && l.trim().endsWith(']')))
+    .join('\n')
+    .trim();
+  return (
+    <View className="flex-row items-start gap-2.5" accessibilityLiveRegion="polite">
       <AssistantAvatar />
-      <View className="flex-row items-center gap-2 rounded-xl rounded-tl-sm bg-surface-container-lowest px-3.5 py-3 shadow-card">
-        <ActivityIndicator size="small" color={colors.primary} />
-        <Text variant="caption" color={colors.onSurfaceVariant}>
-          Trợ lý đang tìm phòng và tính giá…
-        </Text>
-      </View>
+      {visible ? (
+        <View className="flex-1 self-start rounded-xl rounded-tl-sm bg-surface-container-lowest p-3.5 shadow-card">
+          <ChatMarkdown content={visible} />
+        </View>
+      ) : (
+        <View className="flex-row items-center gap-2 rounded-xl rounded-tl-sm bg-surface-container-lowest px-3.5 py-3 shadow-card">
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {status || 'Trợ lý đang tìm phòng và tính giá…'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }

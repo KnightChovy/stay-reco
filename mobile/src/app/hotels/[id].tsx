@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -14,8 +14,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { HotelReviews } from '@/features/reviews/HotelReviews';
+import { StayFields } from '@/features/stays/HomeSearch';
+import { getRatingSummary } from '@/services/reviews.service';
 import { images } from '@/lib/mock-data';
-import { bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams, type BookingItem } from '@/lib/stay';
+import { bookingItemsParam, formatVnd, nightsBetween, stayFromParams, type BookingItem } from '@/lib/stay';
 import { hotelListingQuery } from '@/services/stays.service';
 
 function Meta({ icon, label }: { icon: IconName; label: string }) {
@@ -217,6 +219,8 @@ export default function HotelDetailScreen() {
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Cùng key với HotelReviews nên chỉ gọi một lần.
+  const rating = useQuery({ queryKey: ['reviews', params.id, 'summary'], queryFn: () => getRatingSummary(params.id), enabled: !!params.id });
   const [page, setPage] = useState(0);
   const { data, isPending, isError, refetch } = useQuery(hotelListingQuery(params.id, stay));
   const [picks, setPicks] = useState<Record<string, number>>({});
@@ -290,6 +294,17 @@ export default function HotelDetailScreen() {
             <Chip label={`Khách sạn ${hotel.starRating} sao`} icon="hotel_class" tone="secondary" className="self-start" />
           )}
           <Text variant="h1">{hotel.name}</Text>
+          {!!rating.data?.count && (
+            <View className="flex-row items-center gap-1.5">
+              <Icon name="star" size={16} color={colors.secondary} />
+              <Text variant="small" weight="semibold">
+                {rating.data.average.toFixed(1)}
+              </Text>
+              <Text variant="small" color={colors.onSurfaceVariant}>
+                · {rating.data.count} đánh giá
+              </Text>
+            </View>
+          )}
           <View className="flex-row flex-wrap items-center gap-1.5">
             <Icon name="location_on" size={16} color={colors.secondary} />
             <Text variant="small" color={colors.onSurfaceVariant} className="flex-1">
@@ -309,17 +324,17 @@ export default function HotelDetailScreen() {
           </View>
         )}
 
-        <View className="mx-4 mt-5 flex-row items-center gap-3 rounded-lg bg-surface-container-low p-4">
-          <Icon name="calendar_month" size={22} color={colors.primaryContainer} />
-          <View className="flex-1">
-            <Text variant="label" weight="bold">
-              {formatDate(stay.checkIn)} – {formatDate(stay.checkOut)}
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant}>
-              {nights} đêm • {stay.guests} khách • {stay.rooms} phòng
-              {hotel.checkInTime ? ` • Nhận phòng từ ${hotel.checkInTime}` : ''}
-            </Text>
-          </View>
+        <View className="mx-4 mt-5 gap-2 rounded-lg bg-surface-container-lowest p-3 shadow-card">
+          <Text variant="label" weight="bold">
+            Kỳ nghỉ của bạn
+          </Text>
+          {/* Đổi ngày/khách ngay trên trang: ghi vào route params nên giá và phòng trống tải lại theo kỳ ở mới. */}
+          <StayFields
+            stay={stay}
+            onChange={(next) =>
+              router.setParams({ checkIn: next.checkIn, checkOut: next.checkOut, guests: String(next.guests), rooms: String(next.rooms) })
+            }
+          />
         </View>
 
         {hotel.amenities.length > 0 && (
@@ -355,16 +370,62 @@ export default function HotelDetailScreen() {
 
         <HotelReviews hotelId={hotel.id} />
 
-        {Object.keys(hotel.policies).length > 0 && (
-          <View className="mx-4 mt-5 gap-2.5 rounded-lg bg-surface-container-low p-4">
-            <Text variant="h3">Chính sách</Text>
-            {Object.entries(hotel.policies).map(([key, text]) => (
-              <Text key={key} variant="small" color={colors.onSurfaceVariant}>
-                • {text}
-              </Text>
+        {hotel.addOns.length > 0 && (
+          <View className="mx-4 mt-5 gap-2.5 rounded-lg bg-surface-container-lowest p-4 shadow-card">
+            <Text variant="h3">Dịch vụ thêm</Text>
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              Đặt trước khi đặt phòng (trả cùng tiền phòng, hoàn đủ nếu huỷ), hoặc gọi tại khách sạn và trả khi trả phòng.
+            </Text>
+            {hotel.addOns.map((a) => (
+              <View key={a.id} className="flex-row items-start justify-between gap-3">
+                <View className="flex-1">
+                  <Text variant="small" weight="semibold">
+                    {a.name}
+                  </Text>
+                  {!!a.description && (
+                    <Text variant="caption" color={colors.onSurfaceVariant}>
+                      {a.description}
+                    </Text>
+                  )}
+                  <Text variant="caption" color={a.prebookable ? colors.tertiary : colors.onSurfaceVariant}>
+                    {a.prebookable ? 'Chọn khi đặt phòng' : 'Gọi tại khách sạn, trả khi trả phòng'}
+                  </Text>
+                </View>
+                <Text variant="small" weight="semibold">
+                  {formatVnd(a.price)}
+                </Text>
+              </View>
             ))}
           </View>
         )}
+
+        <View className="mx-4 mt-5 gap-2.5 rounded-lg bg-surface-container-low p-4">
+          <Text variant="h3">Chính sách lưu trú</Text>
+          {!!hotel.checkInTime && <PolicyLine label="Nhận phòng" text={`Từ ${hotel.checkInTime}`} />}
+          {!!hotel.checkOutTime && <PolicyLine label="Trả phòng" text={`Trước ${hotel.checkOutTime}`} />}
+          <PolicyLine
+            label="Huỷ phòng"
+            text={
+              hotel.cancellationPolicy.freeCancellationDays != null
+                ? `Miễn phí huỷ đến ${hotel.cancellationPolicy.freeCancellationDays} ngày trước ngày nhận phòng; sau đó phí huỷ ${hotel.cancellationPolicy.feePercent}% tiền phòng.`
+                : `Không huỷ miễn phí. Phí huỷ ${hotel.cancellationPolicy.feePercent}% tiền phòng.`
+            }
+          />
+          {hotel.lateCheckoutPolicy && (
+            <PolicyLine
+              label="Trả phòng muộn"
+              text={`Miễn phí ${hotel.lateCheckoutPolicy.graceMinutes} phút sau giờ trả phòng. Sau đó đến ${hotel.lateCheckoutPolicy.cutoffTime} tính ${hotel.lateCheckoutPolicy.beforeCutoffPercent}% giá đêm cuối, từ ${hotel.lateCheckoutPolicy.cutoffTime} tính ${hotel.lateCheckoutPolicy.afterCutoffPercent}%. Trả tại khách sạn.`}
+            />
+          )}
+          {Object.values(hotel.policies).map((text) => (
+            <Text key={text} variant="small" color={colors.onSurfaceVariant}>
+              • {text}
+            </Text>
+          ))}
+          {!!hotel.website && (
+            <Button label="Website khách sạn" leadingIcon="open_in_new" variant="ghost" size="sm" onPress={() => void Linking.openURL(hotel.website!)} />
+          )}
+        </View>
       </ScrollView>
 
       {picked.rooms > 0 ? (
@@ -417,5 +478,16 @@ export default function HotelDetailScreen() {
         </View>
       )}
     </View>
+  );
+}
+
+function PolicyLine({ label, text }: { label: string; text: string }) {
+  return (
+    <Text variant="small" color={colors.onSurfaceVariant}>
+      <Text variant="small" weight="semibold">
+        {label}:{' '}
+      </Text>
+      {text}
+    </Text>
   );
 }

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HOTEL_SORTS, type FilterSuggestion, type HotelSearchQuery, type TravelStyle } from '@stayreco/shared';
 import { HotelCard, HotelCardSkeleton } from '@/components/common/card/HotelCard';
+import { usePagedList } from '@/lib/paged';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -80,15 +81,14 @@ export default function SearchScreen() {
     queryFn: () => getFilterSuggestions(suggestQuery),
     staleTime: 60_000,
   });
-  // shortcut: chỉ lấy trang đầu 20 kết quả, thêm tải tiếp khi điểm đến có nhiều khách sạn hơn.
-  const { data, isPending, isPlaceholderData, isError, refetch } = useQuery({
-    enabled: !hydrating,
-    queryKey: ['stays', 'search', accountId, query],
-    queryFn: () => searchHotels(query),
-    placeholderData: (previous, source) => source?.queryKey[2] === accountId ? previous : undefined,
-  });
-  // Đổi bộ lọc thì vẫn giữ số kết quả cũ ở tiêu đề, nhưng danh sách hiện skeleton tới khi có kết quả mới.
-  const loading = isPending || isPlaceholderData;
+  // Tải tiếp từng trang 20 kết quả khi khách bấm "Xem thêm", như phân trang của web.
+  const list = usePagedList(
+    ['stays', 'search', accountId, query],
+    (page) => searchHotels({ ...query, page }).then((r) => ({ items: r.hotels, meta: r.meta })),
+    !hydrating,
+  );
+  const loading = !list.items && !list.isError;
+  const total = list.total;
 
   const toggleStar = (star: number) =>
     setStarRating((s) => (s.includes(star) ? s.filter((x) => x !== star) : [...s, star]));
@@ -217,30 +217,39 @@ export default function SearchScreen() {
       <ScrollView contentContainerClassName="gap-5 px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text variant="label" weight="bold">
-            {data ? `${data.meta.total} chỗ nghỉ phù hợp · ` : ''}
+            {total !== undefined ? `${total} chỗ nghỉ phù hợp · ` : ''}
             <Text variant="label" color={colors.onSurfaceVariant}>
               {stay.destination}
             </Text>
           </Text>
         </View>
         {loading && [0, 1, 2].map((i) => <HotelCardSkeleton key={i} />)}
-        {isError && (
+        {list.isError && (
           <View className="items-center gap-2.5">
             <Text variant="small" color={colors.onSurfaceVariant} center>
               Không tải được kết quả. Vui lòng kiểm tra kết nối.
             </Text>
-            <Button label="Thử lại" leadingIcon="refresh" variant="secondary" size="sm" onPress={() => refetch()} />
+            <Button label="Thử lại" leadingIcon="refresh" variant="secondary" size="sm" onPress={list.refetch} />
           </View>
         )}
-        {!loading && data?.hotels.length === 0 && (
+        {!loading && list.items?.length === 0 && (
           <Text variant="small" color={colors.onSurfaceVariant} center>
             Chưa có chỗ nghỉ còn phòng cho lựa chọn này. Thử đổi ngày hoặc bỏ bớt bộ lọc.
           </Text>
         )}
         {!loading &&
-          data?.hotels.map((h, i) => (
+          list.items?.map((h, i) => (
             <HotelCard key={h.id} hotel={h} stay={stay} index={i} />
           ))}
+        {list.hasMore && (
+          <Button
+            label={list.loadingMore ? 'Đang tải…' : 'Xem thêm chỗ nghỉ'}
+            leadingIcon="expand_more"
+            variant="secondary"
+            disabled={list.loadingMore}
+            onPress={list.loadMore}
+          />
+        )}
       </ScrollView>
 
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={closeFilter}>
@@ -355,7 +364,7 @@ export default function SearchScreen() {
               }}
             />
             <Button
-              label={data ? `Xem ${data.meta.total} chỗ nghỉ` : 'Áp dụng'}
+              label={total !== undefined ? `Xem ${total} chỗ nghỉ` : 'Áp dụng'}
               className="flex-[2]"
               onPress={closeFilter}
             />

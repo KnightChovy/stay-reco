@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { alert } from '@/lib/alert';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AxiosError } from 'axios';
 import { ADD_ON_LIMITS, createBookingSchema, type ErrorDetail } from '@stayreco/shared';
@@ -23,6 +23,15 @@ import { createBooking } from '@/services/bookings.service';
 import { getDiscountQuote, getMyVouchers } from '@/services/rewards.service';
 import { hotelListingQuery } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
+
+/** Khung giờ đến một tiếng từ giờ nhận phòng tới 23:00, như arrivalWindows của web; giá trị là giờ bắt đầu "HH:mm". */
+function arrivalWindows(checkInTime: string | null | undefined) {
+  const start = Number((checkInTime ?? '14:00').slice(0, 2)) || 14;
+  return Array.from({ length: Math.max(1, 24 - start) }, (_, i) => {
+    const hour = String(start + i).padStart(2, '0');
+    return { value: `${hour}:00`, label: `${hour}:00 – ${String((start + i + 1) % 24).padStart(2, '0')}:00` };
+  });
+}
 
 function CardTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
@@ -94,7 +103,8 @@ export default function BookingInfoScreen() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [codeInput, setCodeInput] = useState('');
-  const [code, setCode] = useState<string>();
+  const [arrivalTime, setArrivalTime] = useState('');
+  const [pickedCode, setCode] = useState<string>();
   const [codeError, setCodeError] = useState('');
   const [applying, setApplying] = useState(false);
   const [usePoints, setUsePoints] = useState(false);
@@ -106,7 +116,7 @@ export default function BookingInfoScreen() {
   const setQty = (id: string, q: number) => setAddOnQty((prev) => ({ ...prev, [id]: Math.max(0, Math.min(ADD_ON_LIMITS.maxQuantity, q)) }));
 
   // Backend tính giảm giá và điểm (BR-06, BR-11); app chỉ hiển thị và gửi lại đúng expectedTotal.
-  const quoteQuery = (pointsToUse: number, withCode = code) => ({
+  const quoteQuery = (pointsToUse: number, withCode: string | undefined = code) => ({
     queryKey: ['discount-quote', itemsKey, stay.checkIn, stay.checkOut, withCode ?? null, pointsToUse, addOns ?? null],
     queryFn: () =>
       getDiscountQuote({
@@ -118,6 +128,27 @@ export default function BookingInfoScreen() {
         ...(addOns ? { addOns } : {}),
       }),
   });
+  // shortcut: gợi ý 20 voucher còn dùng được đầu tiên, đủ cho màn đặt phòng; danh sách đầy đủ ở Điểm thưởng.
+  const myVouchers = useQuery({
+    queryKey: ['vouchers', 'active', 'suggest'],
+    queryFn: () => getMyVouchers({ active: true, page: 1, pageSize: 20 }),
+    enabled: !!account,
+  });
+  // Voucher của khách sạn khác sẽ bị từ chối (VOUCHER_NOT_APPLICABLE), nên chỉ gợi ý voucher dùng được ở đây.
+  const suggestions = myVouchers.data?.vouchers.filter((v) => v.hotelId === null || v.hotelId === params.hotelId) ?? [];
+  // Như VoucherPicker của web: báo giá từng mã (tối đa 10), chọn sẵn mã giảm nhiều nhất cho tới khi khách tự chọn.
+  const voucherQuotes = useQueries({
+    queries: suggestions.slice(0, 10).map((v) => ({ ...quoteQuery(0, v.code), enabled: !!account && allFound, retry: false, staleTime: 30_000 })),
+  });
+  const savingOf = (i: number) => {
+    const q = voucherQuotes[i]?.data;
+    return q?.discount?.code === suggestions[i].code ? q.discount.amount : 0;
+  };
+  const bestIndex = suggestions.slice(0, 10).reduce((best, _, i) => (savingOf(i) > (best < 0 ? 0 : savingOf(best)) ? i : best), -1);
+  const bestCode = bestIndex >= 0 ? suggestions[bestIndex].code : undefined;
+  const [voucherTouched, setVoucherTouched] = useState(false);
+  // Khách chưa tự chọn thì dùng mã tốt nhất; đã chọn (kể cả bỏ mã) thì giữ lựa chọn đó.
+  const code: string | undefined = voucherTouched ? pickedCode : bestCode;
   const baseQuote = useQuery({ ...quoteQuery(0), enabled: !!account && allFound });
   const maxPoints = baseQuote.data?.points?.maxPointsUsable ?? 0;
   // Mặc định dùng tối đa; khách gõ số khác thì giữ số đó nhưng không vượt mức tối đa của báo giá hiện tại.
@@ -134,16 +165,9 @@ export default function BookingInfoScreen() {
     setPointsInput(undefined);
   };
 
-  // shortcut: gợi ý 20 voucher còn dùng được đầu tiên, đủ cho màn đặt phòng; danh sách đầy đủ ở Điểm thưởng.
-  const myVouchers = useQuery({
-    queryKey: ['vouchers', 'active', 'suggest'],
-    queryFn: () => getMyVouchers({ active: true, page: 1, pageSize: 20 }),
-    enabled: !!account,
-  });
-  // Voucher của khách sạn khác sẽ bị từ chối (VOUCHER_NOT_APPLICABLE), nên chỉ gợi ý voucher dùng được ở đây.
-  const suggestions = myVouchers.data?.vouchers.filter((v) => v.hotelId === null || v.hotelId === params.hotelId) ?? [];
 
   const applyCode = async (raw = codeInput) => {
+    setVoucherTouched(true);
     const typed = raw.trim().toUpperCase();
     if (!typed) return;
     setCodeError('');
@@ -159,6 +183,7 @@ export default function BookingInfoScreen() {
     }
   };
   const removeCode = () => {
+    setVoucherTouched(true);
     setCode(undefined);
     setCodeInput('');
     setCodeError('');
@@ -173,6 +198,7 @@ export default function BookingInfoScreen() {
       guestName: name,
       contactPhone: phone,
       ...(requests.trim() ? { specialRequests: requests } : {}),
+      ...(arrivalTime ? { arrivalTime } : {}),
       ...(code ? { code } : {}),
       ...(usePoints && quote?.points?.pointsUsed ? { pointsToUse: quote.points.pointsUsed } : {}),
       ...(addOns ? { addOns } : {}),
@@ -351,6 +377,23 @@ export default function BookingInfoScreen() {
         </View>
 
         <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
+          <CardTitle icon="schedule" title="Giờ đến dự kiến" />
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            Không bắt buộc. Giúp khách sạn chuẩn bị phòng đúng lúc bạn tới.
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            {arrivalWindows(hotel.checkInTime).map((w) => (
+              <Chip
+                key={w.value}
+                label={w.label}
+                tone={arrivalTime === w.value ? 'selected' : 'outline'}
+                onPress={() => setArrivalTime(arrivalTime === w.value ? '' : w.value)}
+              />
+            ))}
+          </ScrollView>
+        </View>
+
+        <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <CardTitle icon="hotel_class" title="Yêu cầu đặc biệt" />
           <TextInput
             multiline
@@ -490,7 +533,7 @@ export default function BookingInfoScreen() {
                   <Chip
                     key={v.id}
                     icon="confirmation_number"
-                    label={`${v.code} • ${v.discountType === 'PERCENTAGE' ? `${v.discountValue}%` : formatVnd(v.discountValue)}`}
+                    label={`${v.code} • ${v.discountType === 'PERCENTAGE' ? `${v.discountValue}%` : formatVnd(v.discountValue)}${v.code === bestCode ? ' • Tốt nhất' : ''}`}
                     tone="outline"
                     onPress={
                       applying

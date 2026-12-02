@@ -9,6 +9,7 @@ import { colors } from '@/constants/theme';
 import { BookingInvoice, bookingEventLabel } from '@/features/booking/BookingInvoice';
 import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { ReviewAction } from '@/features/booking/ReviewAction';
+import { DisputeCard } from '@/features/booking/DisputeCard';
 import { getBooking } from '@/services/bookings.service';
 
 const card = 'gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card';
@@ -112,6 +113,7 @@ export default function BookingDetailScreen() {
           )}
         </View>
 
+        <DisputeCard booking={b} className={card} />
         <View className={card}>
           <Text variant="h3">Hoá đơn</Text>
           <BookingInvoice booking={b} />

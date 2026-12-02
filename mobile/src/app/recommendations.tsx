@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHotelCard';
+import { RecommendationProfileCard } from '@/features/recommendations/WhyRecommended';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -59,6 +60,7 @@ export default function RecommendationsScreen() {
                 <Button label="Cập nhật sở thích" variant="secondary" size="sm" className="self-start" onPress={() => router.push('/account/preferences')} />
               </View>
             )}
+            {personal && query.data.profile && <RecommendationProfileCard profile={query.data.profile} source={query.data.source} />}
             {cities.length > 1 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
                 <Chip label="Tất cả" tone={city === null ? 'selected' : 'outline'} onPress={() => setCity(null)} />
