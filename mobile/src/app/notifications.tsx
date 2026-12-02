@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
+import { openNotificationLink } from '@/lib/push';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '@/services/notifications.service';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -18,11 +19,6 @@ const typeIcon: Record<NotificationType, IconName> = {
   REVIEW: 'star',
   ALERT: 'info',
   SYSTEM: 'notifications',
-};
-
-// Link là đường dẫn của web ("/account/bookings/<id>"); mobile chưa có màn chi tiết đơn nên mở danh sách chuyến đi.
-const openLink = (link: string | null) => {
-  if (link?.startsWith('/account/bookings')) router.navigate('/trips');
 };
 
 export default function NotificationsScreen() {
@@ -42,7 +38,7 @@ export default function NotificationsScreen() {
       await markNotificationRead(n.id).catch(() => undefined);
       void refresh();
     }
-    openLink(n.link);
+    openNotificationLink(n.link);
   };
 
   const readAll = async () => {

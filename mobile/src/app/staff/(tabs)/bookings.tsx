@@ -63,7 +63,7 @@ export default function StaffBookingsScreen() {
   return (
     <StaffTabScreen>
       <Text variant="h1">Đặt phòng</Text>
-      <Input icon="search" placeholder="Tìm mã đơn hoặc tên khách…" value={query} onChangeText={setQuery} accessibilityLabel="Tìm đặt phòng" />
+      <Input icon="search" placeholder="Tìm mã đơn, tên khách hoặc SĐT…" value={query} onChangeText={setQuery} accessibilityLabel="Tìm đặt phòng" />
       <FilterChips items={filters} value={filter} onChange={setFilter} />
 
       {isPending ? (
