@@ -44,3 +44,26 @@ export function discountLabel(amount: number | null | undefined, before: number 
   if (!amount || !before) return undefined;
   return `-${Math.max(1, Math.round((amount / before) * 100))}%`;
 }
+
+/** The campaign terms the automatic discount is worked out from (`GET /promotions?hotelId=`). */
+export type AutoCampaign = {
+  discountType: "PERCENTAGE" | "FIXED_AMOUNT";
+  discountValue: number;
+  maxDiscountPercent?: number | null;
+  minBookingAmount?: number | null;
+};
+
+/**
+ * What the campaigns that apply by themselves take off `subtotal`, by the backend's own rule (discount.ts): the one
+ * that saves most, once the stay reaches its minimum, a platform campaign capped at its percent, never below 0.
+ */
+export function autoDiscount(subtotal: number, campaigns: readonly AutoCampaign[] | undefined) {
+  let best = 0;
+  for (const c of campaigns ?? []) {
+    if (c.minBookingAmount != null && subtotal < c.minBookingAmount) continue;
+    let amount = c.discountType === "PERCENTAGE" ? Math.round((subtotal * c.discountValue) / 100) : c.discountValue;
+    if (c.maxDiscountPercent != null) amount = Math.min(amount, Math.floor((subtotal * c.maxDiscountPercent) / 100));
+    best = Math.max(best, Math.min(amount, subtotal));
+  }
+  return best;
+}
