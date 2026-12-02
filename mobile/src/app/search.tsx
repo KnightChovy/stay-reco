@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HOTEL_SORTS, type FilterSuggestion, type HotelSearchQuery, type TravelStyle } from '@stayreco/shared';
 import { HotelCard, HotelCardSkeleton } from '@/components/common/card/HotelCard';
-import { AppHeader } from '@/components/layout/AppHeader';
+import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -147,7 +147,7 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-surface">
-      <AppHeader />
+      <ScreenHeader title="Tìm chỗ nghỉ" />
       <View className="mx-4 flex-row items-center gap-2.5 rounded-lg bg-surface-container-lowest p-3 shadow-card">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-fixed">
           <Icon name="location_on" size={20} color={colors.primaryContainer} />
@@ -214,7 +214,7 @@ export default function SearchScreen() {
         </ScrollView>
       )}
 
-      <ScrollView contentContainerClassName="gap-5 px-4 pb-[120px]" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-5 px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text variant="label" weight="bold">
             {data ? `${data.meta.total} chỗ nghỉ phù hợp · ` : ''}

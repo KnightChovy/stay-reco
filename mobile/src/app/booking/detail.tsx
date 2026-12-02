@@ -7,7 +7,8 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { BookingInvoice, bookingEventLabel } from '@/features/booking/BookingInvoice';
-import { itemsLabel, bookingStatusLabel, formatDate } from '@/lib/stay';
+import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
+import { ReviewAction } from '@/features/booking/ReviewAction';
 import { getBooking } from '@/services/bookings.service';
 
 const card = 'gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card';
@@ -60,6 +61,55 @@ export default function BookingDetailScreen() {
           </Text>
           {b.status === 'PENDING' && <Button label="Tiếp tục thanh toán" leadingIcon="payments" onPress={() => router.push({ pathname: '/booking/payment', params: { id: b.id } })} />}
           {hasVoucher && <Button label="Voucher check-in" leadingIcon="qr_code_2" variant="secondary" onPress={() => router.push({ pathname: '/confirmation', params: { id: b.id } })} />}
+          {b.status === 'COMPLETED' && <ReviewAction bookingId={b.id} />}
+          {b.status === 'CONFIRMED' && b.paymentStatus !== 'REFUND_PENDING' && (
+            <View className="flex-row gap-2">
+              <Button label="Đổi thông tin" leadingIcon="edit_note" variant="ghost" size="sm" className="flex-1" onPress={() => router.push({ pathname: '/booking/change', params: { id: b.id } })} />
+              <Button label="Huỷ đặt phòng" leadingIcon="cancel" variant="ghost" size="sm" className="flex-1" onPress={() => router.push({ pathname: '/booking/cancel', params: { id: b.id } })} />
+            </View>
+          )}
+        </View>
+        <View className={card}>
+          <Text variant="h3">Thông tin khách lưu trú</Text>
+          <Info label="Khách nhận phòng" value={b.guestName} />
+          <Info label="Số điện thoại" value={b.contactPhone} />
+          <Info label="Giờ đến dự kiến" value={b.arrivalTime ?? 'Chưa chọn'} />
+          <Info label="Yêu cầu đặc biệt" value={b.specialRequests ?? 'Không có'} />
+          {b.assignedRooms.length > 0 && <Info label="Phòng" value={b.assignedRooms.map((r) => r.roomNumber).join(', ')} />}
+        </View>
+        <View className={card}>
+          <Text variant="h3">Chính sách huỷ</Text>
+          <Text variant="small" color={colors.onSurfaceVariant}>
+            {b.cancellation.freeUntil
+              ? `Miễn phí huỷ trước ${new Date(b.cancellation.freeUntil).toLocaleString('vi-VN')}. Sau đó phí huỷ là ${b.cancellation.feePercent}% tiền phòng.`
+              : `Đơn không huỷ miễn phí. Phí huỷ là ${b.cancellation.feePercent}% tiền phòng.`}
+            {b.invoice.addOnsTotal > 0 && ' Dịch vụ đặt kèm luôn được hoàn đủ.'}
+          </Text>
+          {!!b.cancelReason && (
+            <Text variant="small" color={colors.onSurfaceVariant}>
+              Lý do huỷ: {b.cancelReason}
+            </Text>
+          )}
+          {b.refundRejection && (
+            <Text variant="small" color={colors.error}>
+              Khách sạn từ chối hoàn tiền ({new Date(b.refundRejection.at).toLocaleString('vi-VN')}): {b.refundRejection.reason}
+            </Text>
+          )}
+          {b.refund && (
+            <View className="gap-2 rounded-md bg-surface-container-low p-3">
+              <Text variant="small" weight="semibold">
+                Hoàn tiền {formatVnd(b.refund.amount)}
+              </Text>
+              <Text variant="caption" color={colors.onSurfaceVariant}>
+                {b.refund.status === 'REFUND_PENDING'
+                  ? 'Đang chờ khách sạn duyệt. Tiền về Ví StayReco ngay khi được duyệt.'
+                  : 'Tiền đã vào Ví StayReco của bạn.'}
+              </Text>
+              {b.refund.status !== 'REFUND_PENDING' && (
+                <Button label="Xem ví" leadingIcon="account_balance_wallet" variant="secondary" size="sm" onPress={() => router.push('/account/wallet')} />
+              )}
+            </View>
+          )}
         </View>
 
         <View className={card}>
@@ -84,6 +134,19 @@ export default function BookingDetailScreen() {
           ))}
         </View>
       </ScrollView>
+    </View>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row justify-between gap-3">
+      <Text variant="small" color={colors.onSurfaceVariant}>
+        {label}
+      </Text>
+      <Text variant="small" weight="semibold" className="flex-1 text-right">
+        {value}
+      </Text>
     </View>
   );
 }

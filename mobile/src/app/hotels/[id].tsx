@@ -191,9 +191,14 @@ function RoomCard({
             {/* Ghép được nhiều hạng nên chỉ hết phòng mới chặn; số khách so với tổng các phòng đã chọn (summarizePicks). */}
             {offer.available > 0 ? (
               <View className="flex-row items-center justify-between gap-2">
-                <Text variant="small" weight="semibold">
-                  Số phòng
-                </Text>
+                <View>
+                  <Text variant="small" weight="semibold">
+                    Số phòng
+                  </Text>
+                  <Text variant="caption" color={offer.available <= 3 ? colors.error : colors.onSurfaceVariant}>
+                    Còn {offer.available} phòng trống
+                  </Text>
+                </View>
                 <Stepper name={roomType.name} value={picked} canAdd={picked < offer.available && canAdd} onChange={onPick} />
               </View>
             ) : (
