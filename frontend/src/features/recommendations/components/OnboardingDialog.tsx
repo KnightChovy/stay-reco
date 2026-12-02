@@ -1,12 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Copy, Gift, Loader2, MapPin, Star } from "lucide-react";
 import {
-  ONBOARDING_LIMITS,
+  Building2,
+  Check,
+  Compass,
+  Copy,
+  Gift,
+  Loader2,
+  MapPin,
+  Sparkles,
+  Star,
+  UserRound,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import {
   type CompleteOnboardingInput,
   type Onboarding,
   type OnboardingHotelsQuery,
@@ -23,12 +35,21 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/features/stays/lib/format";
-import {
-  AMENITIES,
-  BUDGETS,
-  STYLES,
-} from "@/features/account/lib/preference-options";
+import { AMENITIES, STYLES } from "@/features/account/lib/preference-options";
 import { describeVoucherDiscount } from "@/features/account/lib/rewards-labels";
+import { useUpdatePreferences } from "@/features/account/api/rewards-queries";
+import { BudgetRange } from "@/features/account/preferences/BudgetRange";
+import { DestinationPicker } from "@/features/account/preferences/DestinationPicker";
+import { MatchSummary } from "@/features/account/preferences/MatchSummary";
+import { ChipPicker, StylePicker } from "@/features/account/preferences/PreferencePickers";
+import {
+  EMPTY_FORM,
+  MAX_CITIES,
+  PREFERENCE_KEYS,
+  toggleItem,
+  type PreferenceForm,
+} from "@/features/account/preferences/preference-model";
+import { useBudgetMatches, usePriceBounds } from "@/features/account/preferences/price-queries";
 import {
   useCompleteOnboarding,
   useSkipOnboarding,
@@ -39,72 +60,77 @@ import { ProfileStep } from "./ProfileStep";
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80";
 
-type Picks = {
-  cities: string[];
-  hotelIds: string[];
-  viewIds: string[];
-  travelStyles: string[];
-  roomAmenities: string[];
-  budget: string;
+type StepKey = "profile" | "destinations" | "styles" | "budget" | "extras" | "hotels";
+
+const STEPS: StepKey[] = ["profile", "destinations", "styles", "budget", "extras", "hotels"];
+
+/** The three preference answers that lock "Tiếp tục" (Q3); the profile step has its own required fields. */
+const REQUIRED_STEPS: StepKey[] = ["destinations", "styles", "budget"];
+
+const STEP_ICONS: Record<StepKey, LucideIcon> = {
+  profile: UserRound,
+  destinations: MapPin,
+  styles: Compass,
+  budget: Wallet,
+  extras: Sparkles,
+  hotels: Building2,
 };
 
-const EMPTY: Picks = {
-  cities: [],
-  hotelIds: [],
-  viewIds: [],
-  travelStyles: [],
-  roomAmenities: [],
-  budget: "",
+const TITLE_KEYS: Record<StepKey, string> = {
+  profile: "onboarding.titleProfile",
+  destinations: "onboarding.titleDestinations",
+  styles: "onboarding.titleStyles",
+  budget: "onboarding.titleBudget",
+  extras: "onboarding.titleExtras",
+  hotels: "onboarding.titleHotels",
 };
 
-const toggle = (list: string[], id: string) =>
-  list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
-
-function countPicks(picks: Picks) {
-  return (
-    picks.cities.length +
-    picks.hotelIds.length +
-    picks.viewIds.length +
-    picks.travelStyles.length +
-    picks.roomAmenities.length +
-    (picks.budget ? 1 : 0)
-  );
-}
+const DESC_KEYS: Record<StepKey, string> = {
+  profile: "onboarding.descProfile",
+  destinations: "onboarding.descDestinations",
+  styles: "onboarding.descStyles",
+  budget: "onboarding.descBudget",
+  extras: "onboarding.descExtras",
+  hotels: "onboarding.descHotels",
+};
 
 /** The answers the hotel step is chosen from: everything but the hotels themselves. */
-function toHotelsQuery(picks: Picks): OnboardingHotelsQuery {
+function toHotelsQuery(picks: PreferenceForm): OnboardingHotelsQuery {
   const list = (items: string[]) => (items.length ? items : undefined);
   return {
     cities: list(picks.cities),
-    travelStyles: list(picks.travelStyles),
-    roomAmenities: list(picks.roomAmenities),
-    viewIds: list(picks.viewIds),
-    budgetPerNight: picks.budget ? Number(picks.budget) : undefined,
-  };
-}
-
-/** Lists left empty are left out, so the backend keeps whatever the customer had saved before. */
-function toInput(picks: Picks): CompleteOnboardingInput {
-  const list = (items: string[]) => (items.length ? items : undefined);
-  return {
-    cities: list(picks.cities),
-    hotelIds: list(picks.hotelIds),
-    viewIds: list(picks.viewIds),
-    travelStyles: list(picks.travelStyles),
-    roomAmenities: list(picks.roomAmenities),
-    budgetPerNight: picks.budget ? Number(picks.budget) : undefined,
+    travelStyles: list(picks.styles),
+    roomAmenities: list(picks.amenities),
+    viewIds: list(picks.views),
+    budgetPerNight: picks.budgetMax ? Number(picks.budgetMax) : undefined,
   };
 }
 
 /**
- * First-login profile and preferences (docs/api/onboarding.md): the profile (`ProfileStep`: phone and date of birth
- * required, saved at once with `PATCH /me/profile`), destinations, then style, amenities, views and budget, then the
- * hotels that fit those answers (`GET /me/onboarding/hotels`). Hotels come last so a customer cannot pick one that
- * contradicts what they just said: changing an earlier answer clears the hotels picked, since they were offered for
- * the old answers. At least `ONBOARDING_LIMITS.minPicks` picks finish it and earn the platform's welcome voucher,
- * shown at once. A new customer sees it on sign-in (`required`): Escape does not close it, but "Bỏ qua" skips it
- * (`POST /me/onboarding/skip`, their list then comes from guests of their group until they stay somewhere); opened
- * again from /account/preferences it can be closed with "Để sau".
+ * Lists left empty are left out, so the backend keeps whatever the customer had saved before. `POST /me/onboarding`
+ * takes the top of the price range only (`budgetPerNight`); the bottom is saved right after with `PUT /me/preferences`.
+ */
+function toInput(picks: PreferenceForm): CompleteOnboardingInput {
+  const list = (items: string[]) => (items.length ? items : undefined);
+  return {
+    cities: list(picks.cities),
+    hotelIds: list(picks.hotels),
+    viewIds: list(picks.views),
+    travelStyles: list(picks.styles),
+    roomAmenities: list(picks.amenities),
+    budgetPerNight: picks.budgetMax ? Number(picks.budgetMax) : undefined,
+  };
+}
+
+/**
+ * First-login profile and preferences (docs/api/onboarding.md; plan "Sở thích du lịch và gợi ý", Q1–Q8), the same
+ * questions as /account/preferences: the profile (`ProfileStep`: phone and date of birth required, saved at once with
+ * `PATCH /me/profile`), then one step per required answer, each locking "Tiếp tục" until it is given: destinations,
+ * travel styles, the price range (with how many hotels fit, Q7). Then amenities and views and last the hotels that fit
+ * the answers (`GET /me/onboarding/hotels`), both optional. Hotels come last so a customer cannot pick one that
+ * contradicts what they just said: changing an earlier answer clears the hotels picked. Finishing earns the platform's
+ * welcome voucher, shown at once. A new customer sees it on sign-in (`required`): Escape does not close it, "Bỏ qua"
+ * skips every question (`POST /me/onboarding/skip`, Q1); opened again from /account/preferences it closes with "Để sau".
  */
 export function OnboardingDialog({
   onboarding,
@@ -119,30 +145,40 @@ export function OnboardingDialog({
   required?: boolean;
 }) {
   const options = onboarding.options;
-  const steps = [
-    { key: "profile", show: true },
-    { key: "destinations", show: !!options?.destinations.length },
-    { key: "taste", show: true },
-    { key: "hotels", show: true },
-  ].filter((step) => step.show);
-
   const { t } = useTranslation("recommendations");
-  const [stepIndex, setStepIndex] = useState(0);
-  const [picks, setPicks] = useState<Picks>(EMPTY);
+  const { t: tAccount } = useTranslation("account");
+  const [stepIndex, setStepIndexState] = useState(0);
+  // The furthest step reached: the rail lets the customer jump back to any step up to it.
+  const [furthest, setFurthest] = useState(0);
+  const setStepIndex = (next: number | ((index: number) => number)) =>
+    setStepIndexState((index) => {
+      const value = typeof next === "function" ? next(index) : next;
+      setFurthest((reached) => Math.max(reached, value));
+      return value;
+    });
+  const [picks, setPicks] = useState<PreferenceForm>(EMPTY_FORM);
   const [voucher, setVoucher] = useState<Voucher | null>(null);
   const [done, setDone] = useState(false);
   const complete = useCompleteOnboarding();
   const skip = useSkipOnboarding();
+  const savePreferences = useUpdatePreferences();
+  const bounds = usePriceBounds();
 
-  const step = steps[Math.min(stepIndex, steps.length - 1)].key;
-  const isLast = stepIndex >= steps.length - 1;
-  const picked = countPicks(picks);
-  const enough = picked >= ONBOARDING_LIMITS.minPicks;
-  const busy = complete.isPending || skip.isPending;
-  const suggestions = useOnboardingHotels(
-    toHotelsQuery(picks),
-    open && step === "hotels",
-  );
+  const step = STEPS[Math.min(stepIndex, STEPS.length - 1)];
+  const isLast = stepIndex >= STEPS.length - 1;
+  const busy = complete.isPending || skip.isPending || savePreferences.isPending;
+  const matches = useBudgetMatches(picks, open && step === "budget");
+  const suggestions = useOnboardingHotels(toHotelsQuery(picks), open && step === "hotels");
+
+  // Q3: a step with a required answer locks "Tiếp tục" until it is given.
+  const blocker =
+    step === "destinations" && !picks.cities.length
+      ? t("onboarding.needDestination")
+      : step === "styles" && !picks.styles.length
+        ? t("onboarding.needStyle")
+        : step === "budget" && !picks.budgetMax
+          ? t("onboarding.needBudget")
+          : null;
 
   // Opened again from /account/preferences: closing records nothing.
   const later = () => {
@@ -153,22 +189,59 @@ export function OnboardingDialog({
     if (!busy) skip.mutate(undefined, { onSuccess: onClose });
   };
 
+  const showDone = (result: { voucher: Voucher | null }) => {
+    setVoucher(result.voucher);
+    setDone(true);
+  };
   const finish = () => {
     complete.mutate(toInput(picks), {
       onSuccess: (result) => {
-        setVoucher(result.voucher);
-        setDone(true);
+        if (!picks.budgetMin) return showDone(result);
+        // The bottom of the range: a free-form preference the onboarding endpoint does not take. Its failure does not
+        // undo the onboarding; the range then starts at the cheapest stay and the account page can set it again.
+        savePreferences.mutate(
+          { [PREFERENCE_KEYS.budgetMin]: picks.budgetMin },
+          { onSettled: () => showDone(result) },
+        );
       },
     });
   };
 
-  const edit = (next: (prev: Picks) => Picks) => {
+  const edit = (next: (prev: PreferenceForm) => PreferenceForm) => {
     complete.reset();
     setPicks(next);
   };
   /** An earlier answer changed: the hotels picked were offered for the old answers, so they go. */
-  const answer = (next: (prev: Picks) => Picks) =>
-    edit((prev) => ({ ...next(prev), hotelIds: [] }));
+  const answer = (next: (prev: PreferenceForm) => PreferenceForm) =>
+    edit((prev) => ({ ...next(prev), hotels: [] }));
+  const goTo = (key: StepKey) => setStepIndex(STEPS.indexOf(key));
+
+  /** Whether each step's question is answered, and what was answered, for the rail. */
+  const answered: Record<StepKey, boolean> = {
+    profile: furthest > 0,
+    destinations: picks.cities.length > 0,
+    styles: picks.styles.length > 0,
+    budget: picks.budgetMax !== "",
+    extras: picks.amenities.length + picks.views.length > 0,
+    hotels: picks.hotels.length > 0,
+  };
+  const summaries: Partial<Record<StepKey, string>> = {
+    destinations: picks.cities.join(", "),
+    styles: picks.styles.map((id) => STYLES.find((style) => style.id === id)?.title ?? id).join(", "),
+    budget: picks.budgetMax
+      ? picks.budgetMin
+        ? `${formatMoney(Number(picks.budgetMin))} – ${formatMoney(Number(picks.budgetMax))}`
+        : t("onboarding.upTo", { price: formatMoney(Number(picks.budgetMax)) })
+      : "",
+    extras: picks.amenities.length + picks.views.length
+      ? t("onboarding.pickedCount", { count: picks.amenities.length + picks.views.length })
+      : "",
+    hotels: picks.hotels.length ? t("onboarding.pickedCount", { count: picks.hotels.length }) : "",
+  };
+  /** A step can be opened from the rail once reached, and only while every required answer before it is given. */
+  const canOpen = (index: number) =>
+    index <= furthest &&
+    STEPS.slice(1, index).every((key) => !REQUIRED_STEPS.includes(key) || answered[key]);
 
   return (
     <Dialog
@@ -182,86 +255,209 @@ export function OnboardingDialog({
     >
       <DialogContent
         showCloseButton={false}
-        // On a very short window the whole dialog scrolls rather than squeezing the choices to nothing.
-        className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-0 overflow-y-auto p-0 sm:max-w-2xl"
+        // A fixed height so the frame does not jump between steps; only the step's own content scrolls.
+        className={cn(
+          "gap-0 overflow-hidden p-0",
+          done
+            ? "sm:max-w-lg"
+            : "grid h-[min(44rem,calc(100dvh-2rem))] grid-rows-1 sm:max-w-4xl md:grid-cols-[17rem_minmax(0,1fr)]",
+        )}
       >
         {done ? (
           <WelcomeDone voucher={voucher} onClose={onClose} />
         ) : (
           <>
-            <DialogHeader className="gap-1 border-b border-border px-5 pt-5 pb-4">
-              <p className="text-xs font-semibold text-primary">
-                {t("onboarding.step", { current: stepIndex + 1, total: steps.length })}
-              </p>
-              <DialogTitle className="text-lg font-bold">
-                {step === "profile"
-                  ? t("onboarding.titleProfile")
-                  : step === "destinations"
-                    ? t("onboarding.titleDestinations")
-                    : step === "hotels"
-                      ? t("onboarding.titleHotels")
-                      : t("onboarding.titleTaste")}
-              </DialogTitle>
-              <DialogDescription className="text-sm">
-                {step === "profile" ? (
-                  t("onboarding.descProfile")
-                ) : (
-                  <>
-                    {step === "hotels" &&
-                      `${t("onboarding.descHotels")} `}
-                    <Trans
-                      ns="recommendations"
-                      i18nKey="onboarding.descPicks"
-                      values={{ count: ONBOARDING_LIMITS.minPicks }}
-                      components={{
-                        b: <strong className="font-semibold text-foreground" />,
-                      }}
-                    />
-                  </>
-                )}
-              </DialogDescription>
-              <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
-                aria-hidden
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{
-                    width: `${((stepIndex + 1) / steps.length) * 100}%`,
-                  }}
-                />
+            {/* The steps, on a wide screen: where the customer is, what is required, what they answered. */}
+            <aside className="hidden min-h-0 flex-col border-r border-border bg-muted/40 md:flex">
+              <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                  <Sparkles className="size-4.5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-foreground">{t("onboarding.railTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("onboarding.railSubtitle")}</p>
+                </div>
               </div>
+              <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3" aria-label={t("onboarding.stepsAria")}>
+                {STEPS.map((key, index) => {
+                  const Icon = STEP_ICONS[key];
+                  const current = index === stepIndex;
+                  const isDone = index !== stepIndex && answered[key] && index <= furthest;
+                  const isRequired = REQUIRED_STEPS.includes(key) || key === "profile";
+                  const openable = !current && canOpen(index) && !busy;
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        disabled={!openable}
+                        aria-current={current ? "step" : undefined}
+                        onClick={() => setStepIndex(index)}
+                        className={cn(
+                          "flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors",
+                          current ? "bg-card shadow-xs ring-1 ring-border" : openable ? "hover:bg-card/70" : "",
+                          !openable && !current && "cursor-default",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
+                            isDone
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : current
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-card text-muted-foreground",
+                          )}
+                          aria-hidden
+                        >
+                          {isDone ? <Check className="size-4" /> : <Icon className="size-4" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={cn(
+                              "block text-sm font-semibold",
+                              current || isDone ? "text-foreground" : "text-muted-foreground",
+                            )}
+                          >
+                            {t(`onboarding.stepLabel.${key}`)}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {summaries[key] ||
+                              (isRequired ? tAccount("preferences.required") : tAccount("preferences.optional"))}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="m-3 flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3">
+                <Gift className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                <p className="text-xs leading-relaxed text-foreground">
+                  <span className="font-semibold">{t("onboarding.voucherTitle")}</span>{" "}
+                  <span className="text-muted-foreground">{t("onboarding.voucherHint")}</span>
+                </p>
+              </div>
+            </aside>
+
+            <section className="flex min-h-0 min-w-0 flex-col">
+            <DialogHeader className="gap-1 px-5 pt-5 pb-4 sm:px-6">
+              {/* On a small screen the rail is hidden: a segmented bar says where the customer is. */}
+              <div className="mb-2 flex gap-1 md:hidden" aria-hidden>
+                {STEPS.map((key, index) => (
+                  <span
+                    key={key}
+                    className={cn("h-1.5 flex-1 rounded-full", index <= stepIndex ? "bg-primary" : "bg-muted")}
+                  />
+                ))}
+              </div>
+              <p className="flex items-center gap-2 text-xs font-semibold text-primary">
+                {t("onboarding.step", { current: stepIndex + 1, total: STEPS.length })}
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-xs font-semibold",
+                    REQUIRED_STEPS.includes(step) || step === "profile"
+                      ? "bg-amber-100 text-amber-900"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {REQUIRED_STEPS.includes(step) || step === "profile"
+                    ? tAccount("preferences.required")
+                    : tAccount("preferences.optional")}
+                </span>
+              </p>
+              {/* `leading-snug`: the title's default `leading-none` clips Vietnamese marks at this size. */}
+              <DialogTitle className="text-xl leading-snug font-bold tracking-tight">{t(TITLE_KEYS[step])}</DialogTitle>
+              <DialogDescription className="text-sm">{t(DESC_KEYS[step])}</DialogDescription>
             </DialogHeader>
 
             {step === "profile" ? (
               <ProfileStep onDone={() => setStepIndex((index) => index + 1)} />
             ) : (
               <>
-                <div className="min-h-48 flex-1 overflow-y-auto px-5 py-4">
-                  {step === "destinations" && options && (
-                    <div
-                      className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-                      role="group"
-                      aria-label={t("onboarding.destinationsAria")}
-                    >
-                      {options.destinations.map((destination) => {
-                        const active = picks.cities.includes(destination.city);
-                        return (
-                          <PickTile
-                            key={destination.city}
-                            active={active}
-                            onClick={() =>
-                              answer((prev) => ({
-                                ...prev,
-                                cities: toggle(prev.cities, destination.city),
-                              }))
-                            }
-                            image={destination.imageUrl}
-                            title={destination.city}
-                            subtitle={t("onboarding.hotelCount", { count: destination.hotels })}
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+                  {step === "destinations" && (
+                    <>
+                      <span id="onboarding-destinations" className="sr-only">
+                        {t("onboarding.destinationsAria")}
+                      </span>
+                      {/* The same search as /account/preferences (cities with hotels, VietMap places), its list shown
+                          inline because a dropdown would be cut off by this scrolling area. */}
+                      <DestinationPicker
+                        inline
+                        value={picks.cities}
+                        onChange={(cities) => answer((prev) => ({ ...prev, cities }))}
+                        max={MAX_CITIES}
+                        labelledBy="onboarding-destinations"
+                      />
+                    </>
+                  )}
+
+                  {step === "styles" && (
+                    <>
+                      <span id="onboarding-styles" className="sr-only">
+                        {t("onboarding.travelStyles")}
+                      </span>
+                      <StylePicker
+                        value={picks.styles}
+                        onChange={(styles) => answer((prev) => ({ ...prev, styles }))}
+                        labelledBy="onboarding-styles"
+                        className="xl:grid-cols-2"
+                      />
+                    </>
+                  )}
+
+                  {step === "budget" && (
+                    <div className="space-y-4">
+                      <span id="onboarding-budget" className="sr-only">
+                        {t("onboarding.budget")}
+                      </span>
+                      <BudgetRange
+                        min={picks.budgetMin}
+                        max={picks.budgetMax}
+                        onChange={(budgetMin, budgetMax) => answer((prev) => ({ ...prev, budgetMin, budgetMax }))}
+                        bounds={bounds}
+                        labelledBy="onboarding-budget"
+                      />
+                      <MatchSummary
+                        matches={matches}
+                        onWidenMax={(value) =>
+                          answer((prev) => ({ ...prev, budgetMax: String(Math.ceil(value / 10_000) * 10_000) }))
+                        }
+                        onWidenMin={(value) => {
+                          const bottom = Math.floor(value / 10_000) * 10_000;
+                          answer((prev) => ({ ...prev, budgetMin: bottom <= bounds.min ? "" : String(bottom) }));
+                        }}
+                        onChangeStyle={() => goTo("styles")}
+                      />
+                    </div>
+                  )}
+
+                  {step === "extras" && (
+                    <div className="space-y-5">
+                      <div className="space-y-2">
+                        <h3 id="onboarding-amenities" className="text-sm font-bold text-foreground">
+                          {t("onboarding.amenities")}
+                        </h3>
+                        <ChipPicker
+                          items={AMENITIES}
+                          value={picks.amenities}
+                          onChange={(amenities) => answer((prev) => ({ ...prev, amenities }))}
+                          labelledBy="onboarding-amenities"
+                        />
+                      </div>
+                      {!!options?.views.length && (
+                        <div className="space-y-2">
+                          <h3 id="onboarding-views" className="text-sm font-bold text-foreground">
+                            {t("onboarding.views")}
+                          </h3>
+                          <ChipPicker
+                            items={options.views.map((view) => ({ id: view.id, label: view.name }))}
+                            value={picks.views}
+                            onChange={(views) => answer((prev) => ({ ...prev, views }))}
+                            labelledBy="onboarding-views"
                           />
-                        );
-                      })}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -299,7 +495,7 @@ export function OnboardingDialog({
                         aria-label={t("onboarding.hotelsAria")}
                       >
                         {suggestions.data.map((hotel) => {
-                          const active = picks.hotelIds.includes(hotel.id);
+                          const active = picks.hotels.includes(hotel.id);
                           return (
                             <PickTile
                               key={hotel.id}
@@ -307,7 +503,7 @@ export function OnboardingDialog({
                               onClick={() =>
                                 edit((prev) => ({
                                   ...prev,
-                                  hotelIds: toggle(prev.hotelIds, hotel.id),
+                                  hotels: toggleItem(prev.hotels, hotel.id),
                                 }))
                               }
                               image={hotel.imageUrl}
@@ -350,88 +546,9 @@ export function OnboardingDialog({
                         })}
                       </div>
                     ))}
-
-                  {step === "taste" && (
-                    <div className="space-y-5">
-                      <ChipGroup
-                        label={t("onboarding.travelStyles")}
-                        items={STYLES.map((style) => ({
-                          id: style.id,
-                          label: style.title,
-                        }))}
-                        selected={picks.travelStyles}
-                        onToggle={(id) =>
-                          answer((prev) => ({
-                            ...prev,
-                            travelStyles: toggle(prev.travelStyles, id),
-                          }))
-                        }
-                      />
-                      <ChipGroup
-                        label={t("onboarding.amenities")}
-                        items={AMENITIES}
-                        selected={picks.roomAmenities}
-                        onToggle={(id) =>
-                          answer((prev) => ({
-                            ...prev,
-                            roomAmenities: toggle(prev.roomAmenities, id),
-                          }))
-                        }
-                      />
-                      {!!options?.views.length && (
-                        <ChipGroup
-                          label={t("onboarding.views")}
-                          items={options.views.map((view) => ({
-                            id: view.id,
-                            label: view.name,
-                          }))}
-                          selected={picks.viewIds}
-                          onToggle={(id) =>
-                            answer((prev) => ({
-                              ...prev,
-                              viewIds: toggle(prev.viewIds, id),
-                            }))
-                          }
-                        />
-                      )}
-                      <fieldset className="space-y-2">
-                        <legend className="text-sm font-bold text-foreground">
-                          {t("onboarding.budget")}
-                        </legend>
-                        <div
-                          className="flex flex-wrap gap-2"
-                          role="radiogroup"
-                          aria-label={t("onboarding.budget")}
-                        >
-                          {BUDGETS.map((budget) => (
-                            <button
-                              key={budget.id || "none"}
-                              type="button"
-                              role="radio"
-                              aria-checked={picks.budget === budget.id}
-                              onClick={() =>
-                                answer((prev) => ({
-                                  ...prev,
-                                  budget: budget.id,
-                                }))
-                              }
-                              className={cn(
-                                "min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors",
-                                picks.budget === budget.id
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
-                              )}
-                            >
-                              {budget.label}
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    </div>
-                  )}
                 </div>
 
-                <div className="border-t border-border px-5 py-3">
+                <div className="border-t border-border px-5 py-3 sm:px-6">
                   {(complete.error ?? skip.error) && (
                     <p role="alert" className="mb-2 text-sm text-destructive">
                       {getApiErrorMessage(complete.error ?? skip.error)}
@@ -451,32 +568,25 @@ export function OnboardingDialog({
                       className="ml-auto hidden text-xs text-muted-foreground sm:inline"
                       aria-live="polite"
                     >
-                      {t("onboarding.picked", { count: picked })}
-                      {!enough &&
-                        ` · ${t("onboarding.needMore", { count: ONBOARDING_LIMITS.minPicks - picked })}`}
+                      {blocker ?? (step === "extras" || step === "hotels" ? tAccount("preferences.optional") : null)}
                     </span>
-                    {stepIndex > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="ml-auto h-10 px-4 sm:ml-0"
-                        onClick={() => setStepIndex((index) => index - 1)}
-                        disabled={busy}
-                      >
-                        {t("onboarding.back")}
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ml-auto h-10 px-4 sm:ml-0"
+                      onClick={() => setStepIndex((index) => index - 1)}
+                      disabled={busy}
+                    >
+                      {t("onboarding.back")}
+                    </Button>
                     {isLast ? (
                       <Button
                         type="button"
-                        className={cn(
-                          "h-10 gap-1.5 px-4",
-                          stepIndex === 0 && "ml-auto sm:ml-0",
-                        )}
+                        className="h-10 gap-1.5 px-4"
                         onClick={finish}
-                        disabled={!enough || busy}
+                        disabled={busy}
                       >
-                        {complete.isPending ? (
+                        {busy ? (
                           <Loader2
                             className="size-4 animate-spin"
                             aria-hidden
@@ -484,27 +594,28 @@ export function OnboardingDialog({
                         ) : (
                           <Gift className="size-4" aria-hidden />
                         )}
-                        {enough
-                          ? t("onboarding.finish")
-                          : t("onboarding.pickMore", { count: ONBOARDING_LIMITS.minPicks - picked })}
+                        {t("onboarding.finish")}
                       </Button>
                     ) : (
                       <Button
                         type="button"
-                        className={cn(
-                          "h-10 px-5",
-                          stepIndex === 0 && "ml-auto sm:ml-0",
-                        )}
+                        className="h-10 px-5"
                         onClick={() => setStepIndex((index) => index + 1)}
-                        disabled={busy}
+                        disabled={busy || blocker !== null}
                       >
                         {t("onboarding.continue")}
                       </Button>
                     )}
                   </div>
+                  {blocker && (
+                    <p className="mt-2 text-right text-xs text-muted-foreground sm:hidden" aria-hidden>
+                      {blocker}
+                    </p>
+                  )}
                 </div>
               </>
             )}
+            </section>
           </>
         )}
       </DialogContent>
@@ -538,7 +649,7 @@ function PickTile({
           : "border-transparent ring-1 ring-border hover:ring-primary/40",
       )}
     >
-      <div className="relative aspect-[4/3] bg-muted">
+      <div className="relative aspect-4/3 bg-muted">
         <Image
           src={image ?? FALLBACK_IMAGE}
           alt=""
@@ -559,46 +670,6 @@ function PickTile({
         <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>
       </div>
     </button>
-  );
-}
-
-function ChipGroup({
-  label,
-  items,
-  selected,
-  onToggle,
-}: {
-  label: string;
-  items: { id: string; label: string }[];
-  selected: string[];
-  onToggle: (id: string) => void;
-}) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-bold text-foreground">{label}</legend>
-      <div className="flex flex-wrap gap-2">
-        {items.map((item) => {
-          const active = selected.includes(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onToggle(item.id)}
-              className={cn(
-                "flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-muted/40 text-muted-foreground hover:bg-muted",
-              )}
-            >
-              {active && <Check className="size-3.5" aria-hidden />}{" "}
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
   );
 }
 

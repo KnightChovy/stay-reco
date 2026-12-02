@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import { EyeOff, History, Sparkles, TriangleAlert } from "lucide-react";
-import type { RecommendationProfile, RecommendationQuery, Recommendations } from "@stayreco/shared";
-import { Button, buttonVariants } from "@/components/ui/button";
+import type { RecommendationProfile, Recommendations } from "@stayreco/shared";
+import { buttonVariants } from "@/components/ui/button";
+import { useMyPreferences } from "@/features/account/api/rewards-queries";
 import { AMENITIES, STYLES } from "@/features/account/lib/preference-options";
+import { PREFERENCE_KEYS } from "@/features/account/preferences/preference-model";
 import { formatMoney } from "@/features/stays/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -26,21 +28,27 @@ const PARTY = {
 export function RecommendationProfileCard({
   profile,
   source,
-  onShowStyle,
 }: {
   profile: RecommendationProfile;
   source: Recommendations["source"];
-  /** Shows only hotels of this style (the "Xem khách sạn đúng gu" button). */
-  onShowStyle?: (style: NonNullable<RecommendationQuery["style"]>) => void;
 }) {
   const { t } = useTranslation("recommendations");
   const { stays, weights, preferences, excluded, budgetConflict, learned } = profile;
+  // The bottom of the price range is a preference the profile does not carry (yet): read from the saved preferences.
+  const budgetMin = Number(useMyPreferences().data?.[PREFERENCE_KEYS.budgetMin]) || null;
+  const budget = preferences.budgetPerNight
+    ? budgetMin
+      ? t("profile.priceRange", { from: formatMoney(budgetMin), to: formatMoney(preferences.budgetPerNight) })
+      : t("profile.under", { price: formatMoney(preferences.budgetPerNight) })
+    : null;
   const liked = [
     ...preferences.travelStyles.map(styleLabel),
     ...preferences.cities,
     ...preferences.roomAmenities.map(amenityLabel),
-    ...(preferences.budgetPerNight ? [t("profile.under", { price: formatMoney(preferences.budgetPerNight) })] : []),
+    ...(budget ? [budget] : []),
   ];
+  // Hotels ticked at onboarding are a choice too: someone who only ticked hotels has chosen something.
+  const choseAnything = liked.length > 0 || preferences.pickedHotels > 0;
   const left = [
     excluded.disliked > 0 && t("profile.disliked", { count: excluded.disliked }),
     excluded.upcoming > 0 && t("profile.upcoming", { count: excluded.upcoming }),
@@ -49,12 +57,12 @@ export function RecommendationProfileCard({
   // a customer who chose nothing only their trips and guests like them.
   const basis =
     stays === 0
-      ? liked.length
+      ? choseAnything
         ? t("profile.basisNewWithPrefs")
         : t("profile.basisNewNoPrefs")
       : weights.history >= 0.5
         ? t("profile.basisHistory", { count: stays })
-        : liked.length
+        : choseAnything
           ? t("profile.basisMixed", { count: stays })
           : t("profile.basisNoPrefs", { count: stays });
 
@@ -117,14 +125,6 @@ export function RecommendationProfileCard({
             </span>
           </p>
           <div className="flex flex-wrap gap-2 pl-6">
-            {budgetConflict.cheapest !== null && onShowStyle && (
-              <Button
-                className="h-10"
-                onClick={() => onShowStyle(budgetConflict.styles[0] as NonNullable<RecommendationQuery["style"]>)}
-              >
-                {t("profile.showStyle")}
-              </Button>
-            )}
             <Link href="/account/preferences" className={cn(buttonVariants({ variant: "outline" }), "h-10 bg-card")}>
               {t("profile.editBudget")}
             </Link>
@@ -167,7 +167,7 @@ export function RecommendationProfileCard({
         ) : (
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">{t("profile.chosenTitle")}</p>
-            {liked.length ? (
+            {choseAnything ? (
               <ul className="mt-1.5 flex flex-wrap gap-1.5">
                 {liked.map((item) => (
                   <li key={item} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">

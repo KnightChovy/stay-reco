@@ -37,17 +37,4 @@ const amenity = (id: string) => ({
 
 export const AMENITIES = ["pool", "view", "breakfast", "spa", "quiet", "tub", "shuttle", "parking"].map(amenity);
 
-const budget = (id: string, key: string) => ({
-  id,
-  get label() {
-    return t(`budgets.${key}`);
-  },
-});
-
-export const BUDGETS = [
-  budget("", "none"),
-  budget("150000", "under150k"),
-  budget("200000", "under200k"),
-  budget("250000", "under250k"),
-  budget("350000", "under350k"),
-];
+// The budget is a price range picked on a slider (`BudgetRange` in @/features/account/preferences), not a fixed list.

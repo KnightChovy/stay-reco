@@ -92,8 +92,10 @@ function ProfileForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
-      <div className="grid flex-1 gap-4 px-5 py-4 sm:grid-cols-2">
+    <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+      {/* `content-start`: the rows keep their own height at the top; stretched over the dialog's fixed height they
+          drifted apart with a large gap between them. */}
+      <div className="grid min-h-0 flex-1 content-start gap-x-4 gap-y-5 overflow-y-auto px-5 py-4 sm:grid-cols-2 sm:px-6">
         <Field id="phone" label={t("profileStep.phone")} error={errors.phone}>
           <Input
             id="phone"
@@ -153,7 +155,7 @@ function ProfileForm({
           />
         </Field>
       </div>
-      <div className="border-t border-border px-5 py-3">
+      <div className="border-t border-border px-5 py-3 sm:px-6">
         {update.error && (
           <p role="alert" className="mb-2 text-sm text-destructive">
             {getApiErrorMessage(update.error)}
