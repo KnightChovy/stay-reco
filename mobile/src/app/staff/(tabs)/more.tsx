@@ -6,12 +6,15 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import type { Tone } from '@/features/staff/data';
-import { Avatar, Card, StaffTabScreen, s } from '@/features/staff/ui';
+import { Avatar, Card, StaffTabScreen, s, useStaffHotel } from '@/features/staff/ui';
+import { getUnreadCount } from '@/services/notifications.service';
+import { getAlertSettings } from '@/services/staff.service';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth.store';
 
-type Item = { icon: IconName; label: string; href: Href; badge?: number; tone?: Tone };
+type Item = { icon: IconName; label: string; href: Href; tone?: Tone };
 
-// Cùng nhóm menu với StaffSidebar bên web, trừ Marketing: chỉ làm trên web (quyết định 2026-11-29).
+// Cùng nhóm menu với StaffSidebar bên web, trừ Marketing (đang lên kế hoạch cho phần soạn bài, duyệt, lên lịch của staff).
 const groups: { title: string; items: Item[] }[] = [
   {
     title: 'Tác vụ vận hành',
@@ -21,13 +24,14 @@ const groups: { title: string; items: Item[] }[] = [
       { icon: 'bed', label: 'Tình trạng phòng', href: '/staff/rooms' },
       { icon: 'calendar_month', label: 'Phòng trống & giá', href: '/staff/availability' },
       { icon: 'currency_exchange', label: 'Yêu cầu hoàn tiền', href: '/staff/refunds' },
+      { icon: 'warning', label: 'Cảnh báo bất thường', href: '/staff/alerts', tone: 'danger' },
       { icon: 'sell', label: 'Ưu đãi của khách sạn', href: '/staff/promotions' },
     ],
   },
   {
     title: 'Tài khoản',
     items: [
-      { icon: 'notifications', label: 'Thông báo', href: '/notifications' },
+      { icon: 'notifications', label: 'Thông báo', href: '/notifications', tone: 'primary' },
       { icon: 'lock', label: 'Đổi mật khẩu', href: '/account/password' },
     ],
   },
@@ -51,6 +55,14 @@ export default function StaffMoreScreen() {
   const account = useAuthStore((st) => st.account);
   const logout = useAuthStore((st) => st.logout);
   const [signingOut, setSigningOut] = useState(false);
+  const { hotelId } = useStaffHotel();
+  // Số trên menu như sidebar web: cảnh báo đang mở và thông báo chưa đọc (cùng key với tab bar nên không gọi thêm).
+  const alerts = useQuery({ queryKey: ['staff', 'alert-settings', hotelId], queryFn: () => getAlertSettings(hotelId!), enabled: !!hotelId });
+  const unread = useQuery({ queryKey: ['notifications', 'unread-count'], queryFn: getUnreadCount });
+  const badges: Record<string, number | undefined> = {
+    '/staff/alerts': (alerts.data?.open ?? 0) + (alerts.data?.inProgress ?? 0) || undefined,
+    '/notifications': unread.data?.count || undefined,
+  };
 
   const signOut = async () => {
     if (signingOut) return;
@@ -89,7 +101,7 @@ export default function StaffMoreScreen() {
                   onPress={() => router.push(i.href)}
                   right={
                     <View className={s.row}>
-                      {!!i.badge && <Chip label={`${i.badge}`} tone={i.tone} />}
+                      {!!badges[String(i.href)] && <Chip label={`${badges[String(i.href)]}`} tone={i.tone} />}
                       <Icon name="chevron_right" size={18} color={colors.outline} />
                     </View>
                   }

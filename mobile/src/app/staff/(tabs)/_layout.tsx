@@ -5,7 +5,7 @@ import { BottomTabBar, type TabItem } from '@/components/layout/BottomTabBar';
 import { colors } from '@/constants/theme';
 import { useStaffHotel } from '@/features/staff/ui';
 import { getUnreadCount } from '@/services/notifications.service';
-import { getActionItems } from '@/services/staff.service';
+import { getActionItems, getInbox } from '@/services/staff.service';
 
 // Những việc đặt phòng mà sidebar staff của web đếm: hoàn tiền chờ, trả phòng quá hạn, yêu cầu đổi thông tin.
 const BOOKING_WORK = ['REFUND_REQUESTS_PENDING', 'OVERDUE_CHECKOUTS', 'CHANGE_REQUESTS_PENDING'];
@@ -23,9 +23,15 @@ export default function StaffTabsLayout() {
   const { hotelId } = useStaffHotel();
   // Cùng key với Tổng quan nên không gọi thêm; hỏi lại mỗi phút để số trên tab bar không cũ.
   const actions = useQuery({ queryKey: ['staff', 'action-items', hotelId], queryFn: () => getActionItems(hotelId!), enabled: !!hotelId, refetchInterval: 60_000 });
+  // Khách đang chờ nhân viên nhận (sidebar web đếm số này); 403 khi chưa có quyền Chăm sóc khách hàng thì không hiện số.
+  const waiting = useQuery({ queryKey: ['staff', 'inbox', hotelId, 'waiting-count'], queryFn: () => getInbox(hotelId!, { tab: 'waiting', pageSize: 1 }), enabled: !!hotelId, refetchInterval: 30_000, retry: false });
   const unread = useQuery({ queryKey: ['notifications', 'unread-count'], queryFn: getUnreadCount, refetchInterval: 60_000 });
   const bookingWork = (actions.data?.items ?? []).filter((i) => BOOKING_WORK.includes(i.type)).reduce((n, i) => n + i.count, 0);
-  const badges: Record<string, number | undefined> = { bookings: bookingWork || undefined, more: unread.data?.count || undefined };
+  const badges: Record<string, number | undefined> = {
+    bookings: bookingWork || undefined,
+    inbox: waiting.data?.meta.total || undefined,
+    more: unread.data?.count || undefined,
+  };
   const withBadges = items.map((i) => ({ ...i, badge: badges[i.name] }));
 
   return (
