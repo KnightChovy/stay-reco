@@ -14,7 +14,8 @@
     "overBudget": "Priced above your budget.",
     "trigger": "Why recommended",
     "title": "Why {{name}} suits you",
-    "description": "The reasons we recommend this place for you."
+    "description": "The reasons we recommend this place for you.",
+    "slightlyOverBudget": "Priced a little above your budget."
   },
   "home": {
     "eyebrowPersonal": "Just for you",
@@ -36,7 +37,8 @@
     "perNight": "/ night",
     "overBudget": "Above your budget",
     "seePriceByDate": "See prices for your dates",
-    "viewRooms": "View rooms"
+    "viewRooms": "View rooms",
+    "slightlyOverBudget": "Slightly above budget"
   },
   "profileStep": {
     "genderMale": "Male",

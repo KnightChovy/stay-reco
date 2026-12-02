@@ -53,7 +53,7 @@ import {
   type PreferenceForm,
   type RequiredAnswer,
 } from '@/features/account/preferences/preference-model';
-import { useBudgetMatches, usePriceBounds, type BudgetMatches } from '@/features/account/preferences/price-queries';
+import { useBudgetMatches, useCitiesWithoutStyle, usePriceBounds, type BudgetMatches } from '@/features/account/preferences/price-queries';
 import { useLeaveGuard } from '@/features/account/preferences/useLeaveGuard';
 import { OnboardingOffer } from '@/features/recommendations/components/OnboardingGate';
 
@@ -269,6 +269,7 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
   const bounds = usePriceBounds();
   const views = useViewOptions();
   const matches = useBudgetMatches(form);
+  const missingStyle = useCitiesWithoutStyle(form);
 
   const dirty = !sameForm(form, initial);
   const missing = missingAnswers(form);
@@ -303,6 +304,9 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
         edit((prev) => ({ ...prev, budgetMin: bottom <= bounds.min ? '' : String(bottom) }));
       }}
       onChangeStyle={() => scrollToSection('styles-title')}
+      missingStyle={missingStyle}
+      styles={form.styles}
+      onRemoveCity={(city) => edit((prev) => ({ ...prev, cities: prev.cities.filter((item) => item !== city) }))}
     />
   );
 
@@ -336,6 +340,8 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
               max={Math.max(MAX_CITIES, initial.cities.length)}
               labelledBy="cities-title"
               describedBy="cities-title-hint"
+              missingStyle={missingStyle}
+              styles={form.styles}
             />
           </PreferenceSection>
 

@@ -49,7 +49,7 @@ import {
   toggleItem,
   type PreferenceForm,
 } from "@/features/account/preferences/preference-model";
-import { useBudgetMatches, usePriceBounds } from "@/features/account/preferences/price-queries";
+import { useBudgetMatches, useCitiesWithoutStyle, usePriceBounds } from "@/features/account/preferences/price-queries";
 import {
   useCompleteOnboarding,
   useSkipOnboarding,
@@ -168,6 +168,7 @@ export function OnboardingDialog({
   const isLast = stepIndex >= STEPS.length - 1;
   const busy = complete.isPending || skip.isPending || savePreferences.isPending;
   const matches = useBudgetMatches(picks, open && step === "budget");
+  const missingStyle = useCitiesWithoutStyle(picks, open);
   const suggestions = useOnboardingHotels(toHotelsQuery(picks), open && step === "hotels");
 
   // Q3: a step with a required answer locks "Tiếp tục" until it is given.
@@ -388,6 +389,8 @@ export function OnboardingDialog({
                         onChange={(cities) => answer((prev) => ({ ...prev, cities }))}
                         max={MAX_CITIES}
                         labelledBy="onboarding-destinations"
+                        missingStyle={missingStyle}
+                        styles={picks.styles}
                       />
                     </>
                   )}
@@ -428,6 +431,11 @@ export function OnboardingDialog({
                           answer((prev) => ({ ...prev, budgetMin: bottom <= bounds.min ? "" : String(bottom) }));
                         }}
                         onChangeStyle={() => goTo("styles")}
+                        missingStyle={missingStyle}
+                        styles={picks.styles}
+                        onRemoveCity={(city) =>
+                          answer((prev) => ({ ...prev, cities: prev.cities.filter((item) => item !== city) }))
+                        }
                       />
                     </div>
                   )}

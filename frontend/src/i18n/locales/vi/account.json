@@ -230,7 +230,8 @@
       "firstChoice": "(ưu tiên nhất)",
       "makeFirst": "Đặt {{city}} làm nơi ưu tiên nhất",
       "noMatch": "Không có thành phố nào trên StayReco khớp với tên này.",
-      "loading": "Đang tải điểm đến…"
+      "loading": "Đang tải điểm đến…",
+      "noStyleInCity": "Chưa có khách sạn {{styles}} ở {{city}}"
     },
     "budgetTitle": "Ngân sách mỗi đêm",
     "budgetHint": "Kéo hai đầu hoặc nhập số. Khách sạn lệch khoảng giá một chút vẫn được gợi ý nhưng xếp sau.",
@@ -320,7 +321,9 @@
       "widenMax": "Nới khoảng giá tới {{price}}",
       "widenMin": "Hạ mức thấp nhất xuống {{price}}",
       "changeStyle": "Đổi phong cách",
-      "canStillSave": "Bạn vẫn lưu được: danh sách sẽ ưu tiên khách sạn đúng gu, nơi gần khoảng giá nhất lên trước."
+      "canStillSave": "Bạn vẫn lưu được: danh sách sẽ ưu tiên khách sạn đúng gu, nơi gần khoảng giá nhất lên trước.",
+      "cityMissingStyle": "{{city}} chưa có khách sạn {{styles}}, nên sẽ không có trong gợi ý.",
+      "removeCity": "Bỏ {{city}}"
     },
     "summary": {
       "title": "Tóm tắt sở thích",
@@ -337,7 +340,8 @@
       "noChanges": "Chưa có thay đổi nào để lưu."
     },
     "extrasTitle": "Để gợi ý sát hơn",
-    "extrasHint": "Không bắt buộc. Chọn thêm nếu bạn có yêu cầu riêng."
+    "extrasHint": "Không bắt buộc. Chọn thêm nếu bạn có yêu cầu riêng.",
+    "styleJoin": " hay "
   },
   "notifications": {
     "filters": {
