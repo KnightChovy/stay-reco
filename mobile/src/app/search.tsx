@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HOTEL_SORTS, type FilterSuggestion, type HotelSearchQuery, type TravelStyle } from '@stayreco/shared';
 import { HotelCard, HotelCardSkeleton } from '@/components/common/card/HotelCard';
-import { AppHeader } from '@/components/layout/AppHeader';
+import { usePagedList } from '@/lib/paged';
+import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -13,10 +14,12 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { alert } from '@/lib/alert';
-import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { formatDate, formatVnd, nightsBetween, stayFromParams, type Stay } from '@/lib/stay';
+import { HomeSearch } from '@/features/stays/HomeSearch';
 import { STYLES } from '@/features/recommendations/preference-options';
 import { getAmenities, getFilterSuggestions, searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 type Sort = (typeof HOTEL_SORTS)[number];
 
@@ -30,6 +33,7 @@ const sortLabels: Record<Sort, string> = {
 const STARS = [5, 4, 3];
 
 export default function SearchScreen() {
+  const refresh = usePullRefresh();
   const accountId = useAuthStore((state) => state.account?.id);
   const isCustomer = useAuthStore((state) => state.account?.role === 'CUSTOMER');
   const hydrating = useAuthStore((state) => state.hydrating);
@@ -37,6 +41,13 @@ export default function SearchScreen() {
   const stay = stayFromParams(useLocalSearchParams());
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // Bản nháp kỳ ở khi đang sửa; mở lại khung thì lấy lại từ kết quả đang hiện.
+  const [draft, setDraft] = useState<Stay | null>(null);
+  const toggleEdit = (open: boolean) => {
+    setDraft(open ? stay : null);
+    setEditing(open);
+  };
   const [sort, setSort] = useState<Sort>('recommended');
   const [freeCancellation, setFreeCancellation] = useState(false);
   const [starRating, setStarRating] = useState<number[]>([]);
@@ -79,16 +90,18 @@ export default function SearchScreen() {
     queryKey: ['stays', 'filter-suggestions', accountId, suggestQuery],
     queryFn: () => getFilterSuggestions(suggestQuery),
     staleTime: 60_000,
+    // Đổi kỳ ở hoặc giá: chip cũ đứng yên tới khi có gợi ý mới, không biến mất rồi hiện lại.
+    placeholderData: keepPreviousData,
   });
-  // shortcut: chỉ lấy trang đầu 20 kết quả, thêm tải tiếp khi điểm đến có nhiều khách sạn hơn.
-  const { data, isPending, isPlaceholderData, isError, refetch } = useQuery({
-    enabled: !hydrating,
-    queryKey: ['stays', 'search', accountId, query],
-    queryFn: () => searchHotels(query),
-    placeholderData: (previous, source) => source?.queryKey[2] === accountId ? previous : undefined,
-  });
-  // Đổi bộ lọc thì vẫn giữ số kết quả cũ ở tiêu đề, nhưng danh sách hiện skeleton tới khi có kết quả mới.
-  const loading = isPending || isPlaceholderData;
+  // Tải tiếp từng trang 20 kết quả khi khách bấm "Xem thêm", như phân trang của web.
+  const list = usePagedList(
+    ['stays', 'search', accountId, query],
+    (page) => searchHotels({ ...query, page }).then((r) => ({ items: r.hotels, meta: r.meta })),
+    !hydrating,
+  );
+  // Như trước: giữ số kết quả cũ ở tiêu đề, danh sách hiện khung chờ tới khi có kết quả của bộ lọc mới.
+  const loading = (!list.items && !list.isError) || list.isPlaceholderData;
+  const total = list.total;
 
   const toggleStar = (star: number) =>
     setStarRating((s) => (s.includes(star) ? s.filter((x) => x !== star) : [...s, star]));
@@ -147,7 +160,7 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-surface">
-      <AppHeader />
+      <ScreenHeader title="Tìm chỗ nghỉ" />
       <View className="mx-4 flex-row items-center gap-2.5 rounded-lg bg-surface-container-lowest p-3 shadow-card">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-fixed">
           <Icon name="location_on" size={20} color={colors.primaryContainer} />
@@ -160,8 +173,22 @@ export default function SearchScreen() {
             {nights} đêm · {stay.guests} khách · {stay.rooms} phòng
           </Text>
         </View>
-        <Button label="Sửa" leadingIcon="tune" variant="secondary" size="sm" onPress={() => router.back()} />
+        <Button label={editing ? 'Đóng' : 'Sửa'} leadingIcon={editing ? 'close' : 'tune'} variant="secondary" size="sm" onPress={() => toggleEdit(!editing)} />
       </View>
+      {/* Sửa điểm đến, ngày, khách ngay tại đây (không quay về trang chủ); ghi vào route params nên kết quả tải lại. */}
+      {editing && draft && (
+        <View className="mx-4 mt-2 rounded-lg bg-surface-container-lowest p-3 shadow-card">
+          <HomeSearch
+            stay={draft}
+            onChange={setDraft}
+            submitLabel="Cập nhật kết quả"
+            onSearch={() => {
+              router.setParams({ ...draft, guests: String(draft.guests), rooms: String(draft.rooms) });
+              toggleEdit(false);
+            }}
+          />
+        </View>
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-center gap-2 px-4 py-3.5" className="shrink-0 grow-0">
         <Pressable onPress={() => setFilterOpen(true)} className="flex-row items-center gap-1.5 rounded-full bg-primary-container px-3.5 py-2">
@@ -214,33 +241,42 @@ export default function SearchScreen() {
         </ScrollView>
       )}
 
-      <ScrollView contentContainerClassName="gap-5 px-4 pb-[120px]" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-5 px-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center justify-between">
           <Text variant="label" weight="bold">
-            {data ? `${data.meta.total} chỗ nghỉ phù hợp · ` : ''}
+            {total !== undefined ? `${total} chỗ nghỉ phù hợp · ` : ''}
             <Text variant="label" color={colors.onSurfaceVariant}>
               {stay.destination}
             </Text>
           </Text>
         </View>
         {loading && [0, 1, 2].map((i) => <HotelCardSkeleton key={i} />)}
-        {isError && (
+        {list.isError && (
           <View className="items-center gap-2.5">
             <Text variant="small" color={colors.onSurfaceVariant} center>
               Không tải được kết quả. Vui lòng kiểm tra kết nối.
             </Text>
-            <Button label="Thử lại" leadingIcon="refresh" variant="secondary" size="sm" onPress={() => refetch()} />
+            <Button label="Thử lại" leadingIcon="refresh" variant="secondary" size="sm" onPress={list.refetch} />
           </View>
         )}
-        {!loading && data?.hotels.length === 0 && (
+        {!loading && list.items?.length === 0 && (
           <Text variant="small" color={colors.onSurfaceVariant} center>
             Chưa có chỗ nghỉ còn phòng cho lựa chọn này. Thử đổi ngày hoặc bỏ bớt bộ lọc.
           </Text>
         )}
         {!loading &&
-          data?.hotels.map((h, i) => (
+          list.items?.map((h, i) => (
             <HotelCard key={h.id} hotel={h} stay={stay} index={i} />
           ))}
+        {list.hasMore && (
+          <Button
+            label={list.loadingMore ? 'Đang tải…' : 'Xem thêm chỗ nghỉ'}
+            leadingIcon="expand_more"
+            variant="secondary"
+            disabled={list.loadingMore}
+            onPress={list.loadMore}
+          />
+        )}
       </ScrollView>
 
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={closeFilter}>
@@ -257,7 +293,7 @@ export default function SearchScreen() {
               <Icon name="close" color={colors.onSurface} />
             </Pressable>
           </View>
-          <ScrollView contentContainerClassName="gap-6 p-5" keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerClassName="gap-6 p-5" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             <View className="gap-2.5">
               <Text variant="label" weight="bold">
                 Phong cách
@@ -355,7 +391,7 @@ export default function SearchScreen() {
               }}
             />
             <Button
-              label={data ? `Xem ${data.meta.total} chỗ nghỉ` : 'Áp dụng'}
+              label={total !== undefined ? `Xem ${total} chỗ nghỉ` : 'Áp dụng'}
               className="flex-[2]"
               onPress={closeFilter}
             />

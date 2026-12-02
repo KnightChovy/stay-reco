@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -54,9 +55,14 @@ export function AppHeader({ subtitle = 'BOUTIQUE TRAVEL' }: { subtitle?: string 
         <Pressable
           accessibilityLabel="Tài khoản"
           onPress={() => router.push('/account')}
-          className="h-9 w-9 items-center justify-center rounded-full bg-primary-container"
+          className="h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-primary-container"
         >
-          <Icon name="person" size={20} color={colors.onPrimary} />
+          {/* Cùng ảnh với Hồ sơ cá nhân: đổi ảnh thì store cập nhật nên header đổi theo ngay. */}
+          {account?.avatarUrl ? (
+            <Image source={account.avatarUrl} className="h-9 w-9" contentFit="cover" transition={150} />
+          ) : (
+            <Icon name="person" size={20} color={colors.onPrimary} />
+          )}
         </Pressable>
       </View>
     </View>

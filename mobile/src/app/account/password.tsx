@@ -50,7 +50,7 @@ export default function ChangePasswordScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Đổi mật khẩu" />
-      <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <Input
           label="Mật khẩu hiện tại"
           icon="lock"

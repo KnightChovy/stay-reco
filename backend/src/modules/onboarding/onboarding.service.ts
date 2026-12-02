@@ -464,11 +464,12 @@ export class OnboardingService {
         userAccountId: customerId,
         type: 'PROMOTION',
         title: 'Quà chào mừng: mã giảm giá của bạn',
+        // The push shows only the first sentence: the code and the discount come first.
         message: [
-          `Cảm ơn bạn đã chia sẻ sở thích! Mã ${voucher.code} giảm ${off}% tiền phòng`,
+          `Mã ${voucher.code} giảm ${off}%`,
           cap ? ` (tối đa ${cap.toLocaleString('vi-VN')} ₫)` : '',
-          ' ở mọi khách sạn trên StayReco',
-          until ? `, dùng đến hết ngày ${until}.` : '.',
+          until ? `, dùng đến ${until.split('-').reverse().join('/')}.` : '.',
+          ' Áp dụng ở mọi khách sạn trên StayReco.',
         ].join(''),
         link: '/account/rewards',
       });

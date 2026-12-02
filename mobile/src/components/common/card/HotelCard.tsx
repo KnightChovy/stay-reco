@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
+import { STYLES } from '@/features/recommendations/preference-options';
 import { images } from '@/lib/mock-data';
 import { formatVnd, type Stay } from '@/lib/stay';
 
@@ -62,9 +63,14 @@ export function HotelCard({ hotel, stay, index = 0 }: HotelCardProps) {
             </View>
           )}
         </View>
-        {hotel.freeCancellation && (
+        {(hotel.freeCancellation || hotel.styles.length > 0) && (
           <View className="flex-row flex-wrap gap-2">
-            <Chip label="Miễn phí hủy phòng" tone="tertiary" />
+            {hotel.freeCancellation && <Chip label="Miễn phí hủy phòng" tone="tertiary" />}
+            {/* Phong cách du lịch của khách sạn (như StyleBadges của web), tên ngắn trước dấu "&". */}
+            {hotel.styles.map((id) => {
+              const st = STYLES.find((x) => x.id === id);
+              return st ? <Chip key={id} label={st.title.split(' &')[0]} icon={st.icon} tone="outline" /> : null;
+            })}
           </View>
         )}
         <View className="flex-row items-end justify-between gap-3">

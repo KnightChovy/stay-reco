@@ -68,7 +68,8 @@
           "speechRecognitionPermission": "StayReco chuyển lời bạn nói thành chữ để gửi cho Trợ lý AI."
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,
