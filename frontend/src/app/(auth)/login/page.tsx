@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck, Star } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, ArrowRight, ShieldCheck, Star } from 'lucide-react';
 import { postLoginPath, useAuthStore } from '@/lib/auth-store';
 import { GoogleSignInButton } from '@/features/auth/GoogleSignInButton';
 
@@ -70,13 +70,16 @@ function LoginPageContent() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <main className="flex-1 flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans antialiased text-foreground">
+      <main className="flex min-h-0 flex-1">
+        <div className="grid w-full flex-1 grid-cols-1 bg-white lg:grid-cols-12">
           
           {/* Left Form Section */}
-          <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
-            <div className="max-w-md mx-auto w-full">
+          <div className="lg:order-2 lg:col-span-7 overflow-y-auto p-6 sm:p-8 flex flex-col relative pt-14 lg:pt-6">
+            <Link href="/" className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+              <ArrowLeft className="size-3.5" aria-hidden /> {t('errorPage.home', { ns: 'common' })}
+            </Link>
+            <div className="max-w-md mx-auto my-auto w-full">
               <div className="mb-8">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-3">
                   <ShieldCheck className="size-3.5" /> {t('login.badge')}
@@ -167,7 +170,7 @@ function LoginPageContent() {
           </div>
 
           {/* Right Hero Image Section */}
-          <div className="hidden lg:col-span-5 bg-gradient-to-br from-primary/95 to-[#0b1f30] text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden lg:flex">
+          <div className="hidden lg:order-1 lg:col-span-5 bg-gradient-to-br from-primary/95 to-[#0b1f30] text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden lg:flex">
             <Image
               src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80"
               alt="Hero Resort Background"
