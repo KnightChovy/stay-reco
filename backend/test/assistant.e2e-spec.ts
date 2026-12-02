@@ -368,12 +368,21 @@ describe('Recommendations and assistant (e2e)', () => {
           description: 'Homestay cà phê, góc chụp ảnh, decor vintage.',
         },
       });
+      // The café homestay is within budget, the family hotel is not.
+      await t.prisma.price.updateMany({
+        where: {
+          roomType: { hotelId: cafe.hotelId },
+          roomId: null,
+          ruleType: 'BASE',
+        },
+        data: { pricePerNight: 400000 },
+      });
       const me = await t.signIn('CUSTOMER', 'me@guest.test');
       await t.prisma.customerPreference.createMany({
         data: [
           ['travelStyles', 'family'],
           ['preferredCities', 'Đà Nẵng'],
-          // Every room of the test hotels is 1,000,000 a night: over 500,000 with its 20% slack.
+          // The family hotel is 1,000,000 a night: over 500,000 with its 20% slack; the café one, 400,000, is not.
           ['budgetPerNight', '500000'],
         ].map(([preferenceKey, preferenceValue]) => ({
           customerId: me.id,
@@ -396,6 +405,8 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(
         (res.body.data.items as { styles: string[] }[]).map((h) => h.styles),
       ).toEqual(expect.arrayContaining([['family'], ['chill']]));
+      // Style before budget: the family hotel leads although it is over budget, the café one does not jump it.
+      expect(res.body.data.items[0].id).toBe(kids.hotelId);
 
       const family = await t
         .api()

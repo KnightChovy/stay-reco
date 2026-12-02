@@ -18,7 +18,7 @@ Sources: the SRS business rules (Report 3, section 5.1, BR-01 to BR-29), the pre
 | Refund approver | The partner (hotel owner), after staff with the Refund permission check it | Slide 08 |
 | Refund destination | The customer's StayReco wallet | Slide 08 |
 | Disputes | The customer reports a hotel's fault (no room, wrong no-show, refused refund); the money is held, StayReco decides and refunds from the hotel wallet | Decision 2026-11-28 (§7.4) |
-| Commission | Rate at booking time, default 8%, admin can set 8–15%; a platform discount (at most 8 % of the rooms) is paid out of it | BR-13, decision 2026-11-22 |
+| Commission | Rate at booking time, default 8%, admin can set 8–15%, VAT included; charged on stays, no-shows and the cancellation fee a hotel keeps; a platform discount (at most 8 % of the rooms) is paid out of it | BR-13, decisions 2026-11-22 and 2026-12-02 |
 | Hotel share on payment | The **full** amount goes to the hotel wallet's pending balance; the commission is taken at check-out | BR-22, team decision |
 | Platform revenue | Kept in the **platform wallet**; the sum of all wallets reconciles with the platform's bank account | Team decision |
 | Late check-out fee | Set by each hotel (none by default); a percent of the last night's price; paid at the front desk, outside StayReco's wallets and commission | Team decision (L1–L8) |
@@ -107,9 +107,9 @@ There is **no** payment-transaction table and no refund-request table.
 | Customer pays from their wallet (W1) | `CONFIRMED` | `PAID`, method `WALLET` | customer wallet available −total; booking payment into the hotel wallet's **pending** balance, as a transfer would |
 | SePay reports a transfer **below** the total (W4) | stays `PENDING`; `CONFIRMED` once the wallet covers the total | `UNPAID`; then `PAID`, method `WALLET` | customer wallet available +amount (`TOPUP`, key `sepay:<transaction>`); once it covers the total, the row above in the same step |
 | 15 minutes without payment | `EXPIRED` | `FAILED` | none (rooms released) |
-| Customer cancels, nothing to refund | `CANCELLED` | stays `PAID` | none (rooms released; the hotel keeps the money as the cancellation fee, settled after the holding period) |
+| Customer cancels, nothing to refund | `CANCELLED` | stays `PAID` | commission on the fee as a pair, as at check-out (§5.4); rooms released; the hotel keeps the rest, settled after the holding period |
 | Customer cancels, money to refund | stays `CONFIRMED` | `REFUND_PENDING` | none (waiting for the decision, section 7) |
-| Partner approves the refund | `CANCELLED` | `REFUNDED` or `PARTIALLY_REFUNDED` | hotel wallet debited, customer wallet credited (rooms released) |
+| Partner approves the refund | `CANCELLED` | `REFUNDED` or `PARTIALLY_REFUNDED` | hotel wallet debited, customer wallet credited (rooms released); after a partial refund, commission on the fee kept (§5.4) |
 | Partner rejects the refund | stays `CONFIRMED` | back to `PAID` | none |
 | Staff check the guest in | `CHECKED_IN` | unchanged | none |
 | Staff check the guest out (also early) | `COMPLETED` | unchanged | commission as a pair: hotel wallet **pending** −commission, **platform wallet available** +commission (BR-13); leaving early refunds nothing (BR-09); a late check-out fee is only recorded, paid at the front desk (§5.5) |
@@ -121,19 +121,20 @@ There is **no** payment-transaction table and no refund-request table.
 StayReco's own money is tracked like a party of its own, so revenue is managed precisely:
 
 - On payment the hotel wallet gets the **full** amount in its pending balance. The platform takes nothing yet, so a refund before check-out only moves money between the hotel and the customer.
-- At check-out (or no-show) the commission moves as a pair of transactions: hotel wallet pending −commission, platform wallet available +commission.
+- At check-out, at a no-show, or at a cancellation that leaves the hotel a fee, the commission moves as a pair of transactions: hotel wallet pending −commission, platform wallet available +commission.
 - Costs or compensations the platform bears (goodwill credits to a customer, bank fees) are debited from the platform wallet. A platform-funded discount is not a debit: it is taken out of the commission of the booking that used it (§5.4), so the platform wallet simply receives less.
 - Platform revenue for a period = the platform wallet's commission transactions minus its debits; its balance is always at hand.
 - Reconciliation: money in the platform's bank account = money received through SePay for bookings + wallet top-ups (W4) − withdrawals paid = sum of all wallet balances (hotels, customers, platform), each counted as **available + pending + reserved** (an amount waiting to be paid out is still in the bank). SePay transfers that confirmed nothing, or came late, are in the bank but in no wallet until they are refunded by hand, so they are shown apart.
 
 ### 5.4 Commission and payouts
 
-- The platform commission is charged on every **completed** booking and every **no-show** (the hotel keeps that money), at the partner's rate **at booking time** (fixed on the booking). Default 8%, the admin can set 8–15% (BR-13). Cancelled bookings pay no commission.
-- Commission = booking total × rate, rounded half up to whole dong, recorded once at check-out or no-show (keys `commission:<bookingId>:hotel` and `commission:<bookingId>:platform`).
+- The platform commission is charged on every **completed** booking, every **no-show** (the hotel keeps that money) and every **cancellation that leaves the hotel money** (decision 2026-12-02), at the partner's rate **at booking time** (fixed on the booking). Default 8%, the admin can set 8–15% (BR-13). The rate **includes VAT**: nothing is added on top, and the guest pays exactly the price the hotel set, minus discounts (BR-05). A cancellation refunded in full pays none.
+- Commission = booking total × rate, rounded half up to whole dong, recorded once at check-out, no-show or cancellation (keys `commission:<bookingId>:hotel` and `commission:<bookingId>:platform`, so a booking pays commission once whatever ends it).
 - **With a platform discount** (§2.1): commission = (booking total + platform discount) × rate, rounded half up, − platform discount. The rate applies to what the stay was worth before the platform's discount, and the discount comes off what the platform keeps, so the hotel nets the same as without it. The cap of 8 % of the rooms keeps this at 0 or more. Example: rooms 2,000,000 ₫, rate 10 %, welcome code 5 % (100,000 ₫): the guest pays 1,900,000 ₫, the commission is 200,000 − 100,000 = 100,000 ₫, and the hotel nets 1,800,000 ₫ as it would have from 2,000,000 ₫. The platform discount is worked out again from the room subtotal and the code's terms, both fixed at booking time. The commission the platform screens forecast for a stay not yet checked out uses the same formula.
-- Refunds happen only before check-in, so they never meet a commission. Should one ever correct a commission later, it is a new adjustment entry; the original entry is never edited (SRS 3.5.7).
+- **On a cancellation fee**: commission = what the hotel kept (paid − refunded) × rate, rounded half up, charged in the same step as the cancellation: when the customer cancels with nothing to refund, when the partner (or the check-in job) approves a partial refund, or when a dispute's partial refund cancels a booking still `CONFIRMED`. With a platform discount, the platform pays its discount in the share the fee is of the room part (paid − prepaid add-ons), with the formula above, so the hotel nets what it would have kept without the code. Examples at 8 %: 5,000,000 ₫ paid, 30 % fee → 1,500,000 ₫ kept, commission 120,000 ₫, the hotel nets 1,380,000 ₫. Rooms 2,000,000 ₫ with a 5 % platform code (100,000 ₫), 100 % fee → 1,900,000 ₫ kept, commission 2,000,000 × 8 % − 100,000 = 60,000 ₫, the hotel nets 1,840,000 ₫ = 2,000,000 × 92 %. Cancellations before 2026-12-02 paid none and are not charged afterwards.
+- A refund after a commission (a dispute decided for the customer) does not reduce it: the hotel at fault keeps paying it (§7.4). Should a commission ever be corrected, it is a new adjustment entry; the original entry is never edited (SRS 3.5.7).
 - **Settlement** (BR-22): `WALLET_HOLD_DAYS` after the check-out or no-show (default 1 day, an env setting until the admin screen exists), a job moves the hotel's net amount (payment − commission) from pending to available as a pair of `SETTLEMENT` transactions (keys `settlement:<bookingId>:pending` and `settlement:<bookingId>:available`). The total balance does not change; only the available part grows.
-- A **cancelled** booking that left the hotel money (the whole payment with nothing to refund, or the fee of a partial refund) is settled the same way, `WALLET_HOLD_DAYS` after the cancellation, with no commission: net = payment − refund. Example: 5,000,000 ₫ paid, 30% fee, refund 3,500,000 ₫ approved → 1,500,000 ₫ becomes available one day after the approval. A full refund leaves nothing to settle.
+- A **cancelled** booking that left the hotel money (the whole payment with nothing to refund, or the fee of a partial refund) is settled the same way, `WALLET_HOLD_DAYS` after the cancellation: net = payment − refund − commission. Example: 5,000,000 ₫ paid, 30% fee, refund 3,500,000 ₫ approved, 8 % commission on the 1,500,000 ₫ fee → 1,380,000 ₫ becomes available one day after the approval. A full refund leaves nothing to settle.
 - **Withdrawals** (BR-22, decisions M1–M3 of the reporting and administration phase; built 2026-11-12): a partner withdraws at most the available balance, more than 0, in whole dong, only to the beneficiary account of the hotel's latest approved verification, with one pending request per hotel at a time; a suspended partner cannot request one. Platform managers process it within 2 working days (Monday–Friday). There is no withdrawal table: a request is a `PAYOUT` transaction on the hotel wallet (key `payout:<id>`), and its state comes from its audit events.
 
 | Event | Hotel wallet | Wallet transaction |
@@ -169,7 +170,7 @@ The partner's revenue statement ([partner-dashboard.md §4.9](api/partner-dashbo
 |---|---|---|---|
 | Checked out (early check-out included) | `STAY` | when the commission was charged at check-out | yes |
 | Marked no-show (by staff or the job) | `NO_SHOW` | when the commission was charged at the no-show | yes |
-| Cancelled, the hotel keeps money (nothing refunded, or the fee of a partial refund) | `CANCELLATION_FEE` | `cancelled_at`: at the cancellation when nothing is refunded, at the partner's approval otherwise | no |
+| Cancelled, the hotel keeps money (nothing refunded, or the fee of a partial refund) | `CANCELLATION_FEE` | when the commission on the fee was charged: at the cancellation when nothing is refunded, at the partner's approval otherwise (`cancelled_at` for a cancellation before 2026-12-02, which paid none) | yes, on the fee |
 | Cancelled with everything refunded | not recognised | | |
 | `CONFIRMED`, `CHECKED_IN` | not yet: shown as expected | | expected |
 
@@ -269,7 +270,7 @@ Without this, a hotel that sold rooms it does not have could turn a guest away a
 - BR-17: the password reset link expires after **15 minutes** (the SRS says 30).
 - BR-29: nightly prices and booking totals are rounded to whole dong (the SRS says 2 decimals), so the transfer amount is exact.
 - UC27 (phase 3): bookings are confirmed automatically on payment; staff do not confirm or reject them.
-- BR-13 (phase 3): commission is also charged on no-shows, not only completed stays.
+- BR-13 (phase 3): commission is also charged on no-shows, not only completed stays; since 2026-12-02 also on the cancellation fee a hotel keeps. The rate includes VAT.
 - BR-22 (phase 3): holding period of 1 day after check-out (`WALLET_HOLD_DAYS`) until the admin setting exists; the cancellation fee a hotel keeps is settled 1 day after the cancellation.
 - UC39 / BR-09 (phase 3): a late check-out fee set by each hotel, computed by StayReco and paid at the front desk (§5.5); staff may lower it with a reason.
 
@@ -312,3 +313,4 @@ Without this, a hotel that sold rooms it does not have could turn a guest away a
 | 2026-11-29 | Disputes take evidence files from both sides (private, SHA-256), a manager can ask one side for more within 48 hours, and desk lookups count only before the no-show, by visit (§7.4) |
 | 2026-11-28 | Refund rejection reasons fixed to the BR-20 list (`DUPLICATE`, `FRAUD_SUSPECTED`) with details (§7.3). Disputes (§7.4): the customer reports a hotel's fault, the booking is not settled meanwhile, a platform manager decides; for the customer the refund comes from the hotel wallet (pending first, then available, possibly below zero) and a compliance case is opened |
 | 2026-12-01 | Revenue statement (§5.6): each booking recognised once, in full, on its first outcome (commission at check-out or no-show, or the cancellation that left the hotel a fee); a dispute refund decided later is an adjustment of the period of the decision, past periods never change; net = paid − refunded − commission + adjustments, checked against the hotel wallet. A reporting rule: no money moves differently |
+| 2026-12-02 | Commission on cancellation fees (§1, §4, §5.3, §5.4, §5.6): the money a hotel keeps from a cancellation (paid − refunded) pays commission at the booking's rate, charged with the cancellation; the platform pays its own discount in the share of the fee; settlement nets it; a full refund pays none; earlier cancellations are not charged. The commission rate includes VAT. The revenue statement's effective commission rate is now commission / (paid − refunded) |

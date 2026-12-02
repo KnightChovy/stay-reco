@@ -756,3 +756,16 @@ export const destinationResponseSchema = z
   })
   .register(responseSchemas, { id: "Destination" });
 export type Destination = z.infer<typeof destinationResponseSchema>;
+
+/**
+ * The two ends of the price range a customer picks their budget on (`GET /destinations/price-range`): the cheapest
+ * night of the cheapest hotel on sale, and the cheapest night of the dearest one. A budget is compared with a hotel's
+ * cheapest night, so a range past the dearest of those would match nothing more.
+ */
+export const priceRangeResponseSchema = z
+  .object({
+    min: z.number().describe("The cheapest base price per night of any hotel on sale."),
+    max: z.number().describe("The highest of the hotels' cheapest base prices per night."),
+  })
+  .register(responseSchemas, { id: "PriceRange" });
+export type PriceRange = z.infer<typeof priceRangeResponseSchema>;

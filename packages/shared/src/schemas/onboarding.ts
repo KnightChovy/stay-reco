@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { repeatedQuery } from './common';
 
-/** What onboarding asks for, and the least a customer must pick to finish it (docs/design/onboarding-welcome-voucher.md, W2). */
+/** What onboarding asks for (docs/design/onboarding-welcome-voucher.md, W2; plan "Sở thích du lịch và gợi ý", Q1/Q3). */
 export const ONBOARDING_LIMITS = {
-  /** Picks in total, over every list, to finish (and earn the welcome voucher). */
+  /**
+   * Picks in total under the former rule (any 3). Finishing now needs the three required answers instead
+   * (`requiredPreferenceAnswers`); kept for screens not yet moved to that rule.
+   */
   minPicks: 3,
   /** At most this many of each list. */
   maxPerList: 20,
@@ -21,9 +24,30 @@ const unique = <T extends z.ZodType>(item: T) =>
     .refine((v) => new Set(v).size === v.length, 'items must be different')
     .optional();
 
+/** A price per night in whole dong, as the budget is stored. */
+const amount = z.number().int().positive().max(1_000_000_000);
+
 /**
- * `POST /me/onboarding`: what the customer picked on their first sign-in. Every list is optional; together they must
- * hold at least `ONBOARDING_LIMITS.minPicks` picks. A budget counts as one pick.
+ * The answers travel preferences cannot do without, all three or none (plan Q1/Q3): at least one destination, at
+ * least one travel style, and the top of the price range. Returns the ones missing from these answers, in the order
+ * the screens ask them.
+ */
+export function requiredPreferenceAnswers(answers: {
+  cities: number;
+  travelStyles: number;
+  budgetPerNight: boolean;
+}): ('cities' | 'travelStyles' | 'budgetPerNight')[] {
+  return [
+    answers.cities === 0 && ('cities' as const),
+    answers.travelStyles === 0 && ('travelStyles' as const),
+    !answers.budgetPerNight && ('budgetPerNight' as const),
+  ].filter((v): v is 'cities' | 'travelStyles' | 'budgetPerNight' => Boolean(v));
+}
+
+/**
+ * `POST /me/onboarding`: what the customer picked on their first sign-in. A destination, a travel style and the top
+ * of the price range are required (`requiredPreferenceAnswers`); the bottom of the range, room amenities, views and
+ * hotels are optional. Skipping everything is `POST /me/onboarding/skip`.
  *
  * Cities, hotels and views are checked against what `GET /me/onboarding` offered. Travel styles and room amenities are
  * the frontend's own lists, the same ones `/account/preferences` saves, so they are only checked for shape.
@@ -35,20 +59,23 @@ export const completeOnboardingSchema = z
     viewIds: unique(z.uuid()),
     travelStyles: unique(listId),
     roomAmenities: unique(listId),
-    /** The most the customer wants to pay a night, in whole dong. */
-    budgetPerNight: z.number().int().positive().max(1_000_000_000).optional(),
+    /** The top of the price range: the most the customer wants to pay a night, in whole dong. */
+    budgetPerNight: amount.optional(),
+    /** The bottom of the price range, in whole dong; left out when it starts at the cheapest stay. */
+    budgetMin: amount.optional(),
   })
-  .refine(
-    (v) =>
-      (v.cities?.length ?? 0) +
-        (v.hotelIds?.length ?? 0) +
-        (v.viewIds?.length ?? 0) +
-        (v.travelStyles?.length ?? 0) +
-        (v.roomAmenities?.length ?? 0) +
-        (v.budgetPerNight === undefined ? 0 : 1) >=
-      ONBOARDING_LIMITS.minPicks,
-    `pick at least ${ONBOARDING_LIMITS.minPicks}`,
-  );
+  .superRefine((v, ctx) => {
+    for (const field of requiredPreferenceAnswers({
+      cities: v.cities?.length ?? 0,
+      travelStyles: v.travelStyles?.length ?? 0,
+      budgetPerNight: v.budgetPerNight !== undefined,
+    })) {
+      ctx.addIssue({ code: 'custom', path: [field], message: 'required' });
+    }
+    if (v.budgetMin !== undefined && v.budgetPerNight !== undefined && v.budgetMin >= v.budgetPerNight) {
+      ctx.addIssue({ code: 'custom', path: ['budgetMin'], message: 'must be below budgetPerNight' });
+    }
+  });
 export type CompleteOnboardingInput = z.infer<typeof completeOnboardingSchema>;
 
 const atMost = (n: number) => (v: unknown[]) => v.length <= n;

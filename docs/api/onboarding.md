@@ -2,7 +2,7 @@
 
 > Rules for every API: [api-guide.md](../api-guide.md). Design and decisions W1–W12: [design/onboarding-welcome-voucher.md](../design/onboarding-welcome-voucher.md). Money: [money-rules.md §2.1, §5.4](../money-rules.md).
 
-When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then travel styles, room amenities, views and a budget, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform. A new customer cannot skip it (W12).
+When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then travel styles and a price range (these three are required, together), then the optional room amenities and views, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform. A new customer cannot skip it (W12).
 
 ```
 NEW ──────────────finish──────────────→ COMPLETED
@@ -39,9 +39,10 @@ SKIPPED (an account from before) ──finish──┘
     "matches": ["Nghỉ dưỡng & thư giãn", "Hồ bơi"],   // what of the answers it fits, for the card
     "pricePerNightFrom": 2600000, "overBudget": false } ]   // up to 12, best fit first
 
-// POST /me/onboarding  (every list optional, at least 3 picks in total; a budget counts as one)
+// POST /me/onboarding  (cities, travelStyles and budgetPerNight required; the rest optional)
 { "cities": ["Đà Nẵng"], "hotelIds": ["…"], "viewIds": ["…"],
-  "travelStyles": ["resort"], "roomAmenities": ["pool", "breakfast"], "budgetPerNight": 2000000 }
+  "travelStyles": ["resort"], "roomAmenities": ["pool", "breakfast"],
+  "budgetMin": 500000, "budgetPerNight": 2000000 }   // the price range; budgetMin left out when it starts at the cheapest
 ```
 
 ## What the frontend needs to know
@@ -56,6 +57,7 @@ SKIPPED (an account from before) ──finish──┘
   - Ranked by fit: style phrases matched, then each amenity and view picked that the hotel has, then rating, reviews and name. `matches` lists them in words for the card.
   - A hotel whose cheapest night is more than 20% over `budgetPerNight` comes last with `overBudget: true` (the recommender's `BUDGET_SLACK`).
   - At most 12. An empty list means nothing fits: say so and let the customer finish without a hotel.
+- **Three required answers** (plan "Sở thích du lịch và gợi ý", Q1/Q3, 2026-12-03; replaced "any 3 picks"): at least one city, at least one travel style and `budgetPerNight` (the top of the price range). A missing one is `400 VALIDATION_ERROR` with `details[].field` `cities`, `travelStyles` or `budgetPerNight` (`message: "required"`). `budgetMin` (the bottom of the range) is optional and must be below `budgetPerNight` (`field: "budgetMin"`). Room amenities, views and hotels stay optional. The rule is `requiredPreferenceAnswers` in `@stayreco/shared`, the one `PUT /me/preferences` applies too.
 - **What is offered.** Destinations, hotels and views come from `options`: only bookable hotels and their cities, and the catalog amenities of the **Tầm nhìn** category. Sending anything else is `400 VALIDATION_ERROR`, with `details[].field` such as `cities.0`. Travel styles and room amenities are the frontend's own lists, the same ids `/account/preferences` uses (`resort`, `pool`, …); lowercase letters, digits and hyphens.
 - **Where the picks go** (`customer_preference`, comma-separated lists as `/account/preferences` writes them):
 
@@ -66,7 +68,8 @@ SKIPPED (an account from before) ──finish──┘
   | `likedHotels` | `hotelIds` | |
   | `preferredViews` | `viewIds` | amenity ids |
   | `travelStyles`, `roomAmenities` | as sent | same keys as `/account/preferences` |
-  | `budgetPerNight` | `budgetPerNight` | whole dong, like that page's budget |
+  | `budgetPerNight` | `budgetPerNight` | top of the price range, whole dong |
+  | `budgetMin` | `budgetMin` | bottom of the price range, whole dong; removed when left out |
   | `onboardingStatus`, `onboardingAt` | | `COMPLETED` / `SKIPPED`, and when |
 
   A list left out leaves its key as it was.

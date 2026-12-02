@@ -200,11 +200,23 @@ describe('Booking cancellation (e2e)', () => {
     ).toEqual(['CREATED', 'PAID', 'CANCEL_REQUESTED', 'CANCELLED']);
     expect(await nights(booking.id)).toBe(0);
 
-    // The hotel keeps the money; the room can be booked again.
+    // The hotel keeps the money as the fee and pays 8 % commission on it; the room can be booked again.
     const wallet = await t.prisma.wallet.findUniqueOrThrow({
       where: { hotelId: h.hotelId },
     });
-    expect(wallet.balancePending.toNumber()).toBe(2000000);
+    expect(wallet.balancePending.toNumber()).toBe(2000000 - 160000);
+    const commission = await t.prisma.walletTransaction.findMany({
+      where: { bookingId: booking.id, type: 'COMMISSION' },
+      select: { idempotencyKey: true, amount: true },
+    });
+    expect(
+      Object.fromEntries(
+        commission.map((w) => [w.idempotencyKey, w.amount.toNumber()]),
+      ),
+    ).toEqual({
+      [`commission:${booking.id}:hotel`]: -160000,
+      [`commission:${booking.id}:platform`]: 160000,
+    });
     const other = await t.signIn('CUSTOMER', 'other@mail.test');
     await book(other.token, h.roomTypeId, false);
   });

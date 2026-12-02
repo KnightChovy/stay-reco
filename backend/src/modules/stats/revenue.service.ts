@@ -137,10 +137,11 @@ const sum = (lines: Line[], f: (l: Line) => Dec) =>
 const n = (v: Dec) => toNumber(v);
 
 /**
- * The hotel's recognised bookings (money-rules §5.6): each booking once, on its first outcome. A COMMISSION row on the
- * hotel wallet means a stay (checked out, no no-show dispute outcome) or a no-show, recognised when it was charged;
- * otherwise a cancellation the hotel kept money from, recognised at `cancelled_at`. A later status change (a no-show
- * dispute turning it into COMPLETED or CANCELLED) never moves it.
+ * The hotel's recognised bookings (money-rules §5.6): each booking once, on its first outcome, when its commission was
+ * charged: a stay (checked out), a cancellation the hotel kept money from (cancelled), or a no-show (marked no-show,
+ * or any booking a no-show dispute rewrote). A cancellation from before cancellation fees paid commission (2026-12-02)
+ * has no COMMISSION row and is recognised at `cancelled_at` with none. A later status change (a no-show dispute
+ * turning it into COMPLETED or CANCELLED) never moves it.
  */
 const recognitions = (hotelId: string) => Prisma.sql`
   hw AS (SELECT wallet_id FROM wallet WHERE hotel_id = ${hotelId}::uuid),
@@ -152,7 +153,10 @@ const recognitions = (hotelId: string) => Prisma.sql`
   ),
   rec AS (
     SELECT b.booking_id, c.at AS recognized_at, c.commission,
-      CASE WHEN b.status = 'COMPLETED' AND d.outcome IS NULL THEN 'STAY' ELSE 'NO_SHOW' END AS type
+      CASE WHEN d.outcome IS NOT NULL THEN 'NO_SHOW'
+        WHEN b.status = 'COMPLETED' THEN 'STAY'
+        WHEN b.status = 'CANCELLED' THEN 'CANCELLATION_FEE'
+        ELSE 'NO_SHOW' END AS type
     FROM comm c
     JOIN booking b ON b.booking_id = c.booking_id
     LEFT JOIN booking_dispute d ON d.booking_id = b.booking_id
@@ -232,10 +236,11 @@ export class RevenueService {
       ls.filter((l) => l.out.recognitionType !== 'ADJUSTMENT');
 
     const pair = (f: (ls: Line[]) => Dec) => metric(n(f(cur)), n(f(prev)));
+    // On what the hotel kept: a cancellation pays commission on its fee, not on what went back to the guest.
     const commissionRate = (ls: Line[]) =>
       ratio(
         sum(ls, (l) => l.commission),
-        sum(recognized(ls), (l) => l.paid),
+        sum(recognized(ls), (l) => l.paid.minus(l.refunded)),
         1,
         100,
       );
