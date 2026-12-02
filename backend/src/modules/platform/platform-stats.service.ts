@@ -27,7 +27,11 @@ import { Paginated } from '../../common/http/api-response';
 import { toNumber } from '../../common/http/decimal';
 import { escapeLike } from '../../common/db/like';
 import { isUuid } from '../../common/hotel-access/hotel-access.service';
-import { type DiscountType, Prisma } from '../../generated/prisma/client';
+import {
+  type BookingStatus,
+  type DiscountType,
+  Prisma,
+} from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   commissionAfterPlatformDiscount,
@@ -333,7 +337,8 @@ export class PlatformStatsService {
 
   /**
    * Commission per booking (SRS 3.15.3, M6), by check-out date: `CHARGED` when the platform's commission movement
-   * exists, `EXPECTED` for a stay still confirmed or under way. Cancelled bookings pay none and are not listed.
+   * exists (a stay, a no-show, or a cancellation that left the hotel a fee), `EXPECTED` for a stay still confirmed or
+   * under way. A cancellation refunded in full, or made before cancellation fees paid commission, is not listed.
    */
   async commissions(
     query: CommissionListQuery,
@@ -764,9 +769,11 @@ interface CommissionSource {
 interface CommissionSqlRow extends CommissionSource {
   bookingId: string;
   code: string;
+  status: BookingStatus;
   hotelId: string;
   hotelName: string;
   checkOutDate: string;
+  refunded: Prisma.Decimal;
   charged: Prisma.Decimal | null;
   chargedAt: Date | null;
 }
@@ -815,8 +822,10 @@ const expectedCommission = (r: CommissionSource) =>
   );
 
 const commissionColumns = Prisma.sql`
-  SELECT b.booking_id AS "bookingId", i.invoice_number AS code, h.hotel_id AS "hotelId", h.name AS "hotelName",
-    b.check_out_date::text AS "checkOutDate", i.total_amount AS total, b.commission_rate AS rate,
+  SELECT b.booking_id AS "bookingId", i.invoice_number AS code, b.status::text AS status, h.hotel_id AS "hotelId",
+    h.name AS "hotelName", b.check_out_date::text AS "checkOutDate", i.total_amount AS total, b.commission_rate AS rate,
+    (SELECT coalesce(sum(wt.amount), 0) FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
+      WHERE wt.booking_id = b.booking_id AND wt.type = 'REFUND' AND w.owner_type = 'CUSTOMER') AS refunded,
     c.amount AS charged, c.created_at AS "chargedAt",
     (SELECT coalesce(sum(bi.subtotal), 0) FROM booking_item bi WHERE bi.booking_id = b.booking_id) AS "roomSubtotal",
     (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
@@ -825,10 +834,11 @@ const commissionColumns = Prisma.sql`
     v.max_discount AS "maxDiscount"`;
 
 const toCommissionRow = (r: CommissionSqlRow): CommissionRow => ({
-  booking: { id: r.bookingId, code: r.code },
+  booking: { id: r.bookingId, code: r.code, status: r.status },
   hotel: { id: r.hotelId, name: r.hotelName },
   checkOutDate: r.checkOutDate,
   total: money(r.total),
+  refunded: money(r.refunded),
   rate: money(r.rate),
   amount: money(r.charged ?? expectedCommission(r)),
   status: r.charged ? 'CHARGED' : 'EXPECTED',

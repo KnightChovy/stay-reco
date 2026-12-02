@@ -49,6 +49,7 @@ import { DiscountService } from '../promotions/discount.service';
 import { StorageService } from '../storage/storage.service';
 import { WalletLedger } from '../wallets/wallet-ledger';
 import { bookingNotFound } from './booking-access';
+import { chargeCancellationCommission } from './commission';
 import {
   closePendingChange,
   loadBookingHistory,
@@ -915,6 +916,9 @@ export class DisputesService {
       });
       await tx.roomCalendars.deleteMany({ where: { bookingId } });
       await closePendingChange(tx, bookingId, now);
+      // What the refund left the hotel pays commission, like any cancellation fee (money-rules §5.4); before the code
+      // goes back, since the platform's share of the discount is read from it.
+      await chargeCancellationCommission(tx, this.ledger, bookingId);
       await this.discounts.release(tx, bookingId);
       await this.loyalty.refund(tx, bookingId);
     }

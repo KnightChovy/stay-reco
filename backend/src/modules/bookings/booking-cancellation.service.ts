@@ -23,7 +23,9 @@ import { LoyaltyService } from '../loyalty/loyalty.service';
 import { DiscountService } from '../promotions/discount.service';
 import { closePendingChange, recordBookingEvent } from './booking-history';
 import { addOnsOf } from './booking-invoice';
+import { WalletLedger } from '../wallets/wallet-ledger';
 import { cancellationAmounts } from './cancellation';
+import { chargeCancellationCommission } from './commission';
 
 const bookingNotFound = () =>
   new NotFoundException({
@@ -64,6 +66,7 @@ export class BookingCancellationService {
     private readonly mailer: BookingMailer,
     private readonly discounts: DiscountService,
     private readonly loyalty: LoyaltyService,
+    private readonly ledger: WalletLedger,
   ) {}
 
   /** What cancelling now would cost (MSG11). */
@@ -146,6 +149,9 @@ export class BookingCancellationService {
         if (!count) throw notCancellable('changed');
         // Nothing to refund: the hotel keeps the money as the fee, and the nights go back on sale.
         await tx.roomCalendars.deleteMany({ where: { bookingId } });
+        // The fee pays commission like a stay (money-rules §5.4), before the code goes back: the platform's share of
+        // the discount is read from it.
+        await chargeCancellationCommission(tx, this.ledger, bookingId);
         // The stay never happened, so the campaign got no business: the code goes back to the customer.
         await this.discounts.release(tx, bookingId);
         await this.loyalty.refund(tx, bookingId);

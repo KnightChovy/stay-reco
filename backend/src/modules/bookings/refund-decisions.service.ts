@@ -37,6 +37,7 @@ import {
   recordBookingEvent,
 } from './booking-history';
 import { BookingMailer } from './booking-mailer';
+import { chargeCancellationCommission } from './commission';
 import { BookingsService } from './bookings.service';
 
 const EVERY_MINUTE = 60_000;
@@ -235,9 +236,6 @@ export class RefundDecisionsService extends PeriodicJob {
     });
     await tx.roomCalendars.deleteMany({ where: { bookingId } });
     await closePendingChange(tx, bookingId, now);
-    // The stay never happened, so the campaign got no business: the code goes back to the customer.
-    await this.discounts.release(tx, bookingId);
-    await this.loyalty.refund(tx, bookingId);
 
     const code = booking.invoice!.invoiceNumber;
     const hotelWallet = await this.ledger.hotelWallet(tx, booking.hotelId);
@@ -263,6 +261,12 @@ export class RefundDecisionsService extends PeriodicJob {
       bookingId,
       description: `Refund of ${code}`,
     });
+    // The fee the hotel keeps from a partial refund pays commission (money-rules §5.4); a full refund leaves none.
+    // Before the code goes back: the platform's share of the discount is read from it.
+    await chargeCancellationCommission(tx, this.ledger, bookingId);
+    // The stay never happened, so the campaign got no business: the code goes back to the customer.
+    await this.discounts.release(tx, bookingId);
+    await this.loyalty.refund(tx, bookingId);
 
     await recordBookingEvent(tx, {
       action: decider

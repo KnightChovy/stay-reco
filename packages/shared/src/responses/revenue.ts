@@ -41,7 +41,9 @@ export const revenueStatementResponseSchema = z
       'Corrections decided in the period on bookings recognised earlier (a dispute refund): negative.',
     ),
     netRevenue: metricResponseSchema.describe('amountPaid − refunded − commission + adjustments.'),
-    effectiveCommissionRate: rateMetricResponseSchema.describe('commission / amountPaid × 100.'),
+    effectiveCommissionRate: rateMetricResponseSchema.describe(
+      'commission / (amountPaid − refunded) × 100: the rate on what the hotel kept, the recognised lines only.',
+    ),
   })
   .register(responseSchemas, { id: 'RevenueStatement' });
 export type RevenueStatement = z.infer<typeof revenueStatementResponseSchema>;

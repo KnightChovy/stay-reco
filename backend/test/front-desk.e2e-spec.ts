@@ -1108,7 +1108,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       });
     });
 
-    it('makes the money kept from a cancellation available, without commission', async () => {
+    it('makes the money kept from a cancellation available, after the commission on it', async () => {
       // 30% after a 3-day free period; and non-refundable.
       const h = await hotel('owner@hotel.test', {
         freeCancellationDays: 3,
@@ -1138,9 +1138,9 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       await approve(h.token, free.id); // REFUNDED: nothing kept
       const late = await paidBooking(me.token, h.roomTypeId);
       await cancel(late.id);
-      await approve(h.token, late.id); // PARTIALLY_REFUNDED: 600,000 kept
+      await approve(h.token, late.id); // PARTIALLY_REFUNDED: 600,000 kept, 48,000 commission
       const kept = await paidBooking(me.token, strict.roomTypeId);
-      await cancel(kept.id); // cancelled at once: 2,000,000 kept
+      await cancel(kept.id); // cancelled at once: 2,000,000 kept, 160,000 commission
 
       const settlement = t.app.get(SettlementService);
       expect(await settlement.settleDue(new Date(Date.now() + 3_600_000))).toBe(
@@ -1151,17 +1151,17 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       expect(await settlement.settleDue(later)).toBe(0);
 
       expect((await ledger(late.id)).slice(-2)).toEqual([
-        ['SETTLEMENT', -600000, `settlement:${late.id}:pending`],
-        ['SETTLEMENT', 600000, `settlement:${late.id}:available`],
+        ['SETTLEMENT', -552000, `settlement:${late.id}:pending`],
+        ['SETTLEMENT', 552000, `settlement:${late.id}:available`],
       ]);
-      expect(await ledger(free.id)).toHaveLength(3); // payment and the two refund rows
+      expect(await ledger(free.id)).toHaveLength(3); // payment and the two refund rows: no commission
       expect(await balances(h.hotelId)).toEqual({
-        hotel: { pending: 0, available: 600000 },
-        platform: 0,
+        hotel: { pending: 0, available: 552000 },
+        platform: 48000 + 160000,
       });
       expect(await balances(strict.hotelId)).toEqual({
-        hotel: { pending: 0, available: 2000000 },
-        platform: 0,
+        hotel: { pending: 0, available: 1840000 },
+        platform: 48000 + 160000,
       });
     });
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PartnerStatus, HotelStatus } from '../enums';
+import { BookingStatus, PartnerStatus, HotelStatus } from '../enums';
 import { REGIONS } from '../regions';
 import { COMMISSION_STATUSES } from '../schemas/platform';
 import { STATS_GRANULARITIES } from '../schemas/stats';
@@ -116,18 +116,28 @@ export type HotelRevenueDetail = z.infer<typeof hotelRevenueDetailResponseSchema
 
 export const commissionRowResponseSchema = z
   .object({
-    booking: z.object({ id: z.uuid(), code: z.string() }),
+    booking: z.object({
+      id: z.uuid(),
+      code: z.string(),
+      status: z.enum(BookingStatus).describe('`CANCELLED`: the commission is on the cancellation fee the hotel kept.'),
+    }),
     hotel: z.object({ id: z.uuid(), name: z.string() }),
     checkOutDate: z.iso.date(),
     total: z.number().describe('What the customer paid (`invoice.totalAmount`).'),
+    refunded: z.number().describe('What went back to the customer wallet so far.'),
     rate: z.number().describe('Percent fixed when the booking was made.'),
-    amount: z.number().describe('Charged, or expected: total × rate rounded half up to whole dong.'),
+    amount: z
+      .number()
+      .describe(
+        'Charged, or expected: total × rate rounded half up to whole dong; for a cancellation, (total − refunded) × rate.',
+      ),
     status: z.enum(COMMISSION_STATUSES),
     chargedAt: isoDateTime().nullable(),
   })
   .register(responseSchemas, {
     id: 'CommissionRow',
-    description: 'Commission of one booking. There is no refund adjustment (M6).',
+    description:
+      'Commission of one booking: a stay, a no-show, or a cancellation that left the hotel a fee. A later refund does not adjust it (M6).',
   });
 export type CommissionRow = z.infer<typeof commissionRowResponseSchema>;
 
