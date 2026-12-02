@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
+import { usePreferencesStore } from '@/lib/preferences-store';
 
 const footerGroups = [
   {
@@ -10,19 +12,19 @@ const footerGroups = [
     titleKey: 'footer.about.title',
     links: [
       { href: '/about', labelKey: 'footer.about.about' },
-      { href: '/careers', labelKey: 'footer.about.careers' },
-      { href: '/press', labelKey: 'footer.about.press' },
-      { href: '/partners', labelKey: 'footer.about.partners' },
+      { href: '/about#careers', labelKey: 'footer.about.careers' },
+      { href: '/blog', labelKey: 'footer.about.press' },
+      { href: '/register/partner', labelKey: 'footer.about.partners' },
     ],
   },
   {
     id: 'footer-explore',
     titleKey: 'footer.explore.title',
     links: [
-      { href: '/destinations', labelKey: 'footer.explore.destinations' },
+      { href: '/search', labelKey: 'footer.explore.destinations' },
       { href: '/recommendations', labelKey: 'footer.explore.recommendations' },
-      { href: '/boutique-hotels', labelKey: 'footer.explore.boutique' },
-      { href: '/travel-guide', labelKey: 'footer.explore.guide' },
+      { href: '/search?sort=star-desc', labelKey: 'footer.explore.boutique' },
+      { href: '/blog', labelKey: 'footer.explore.guide' },
     ],
   },
   {
@@ -32,7 +34,7 @@ const footerGroups = [
       { href: '/support', labelKey: 'footer.support.help' },
       { href: '/privacy-policy', labelKey: 'footer.support.privacy' },
       { href: '/terms-of-service', labelKey: 'footer.support.terms' },
-      { href: '/contact', labelKey: 'footer.support.contact' },
+      { href: '/support#contact', labelKey: 'footer.support.contact' },
     ],
   },
 ];
@@ -40,6 +42,8 @@ const footerGroups = [
 export default function Footer() {
   const { t } = useTranslation('common');
   const currentYear = new Date().getFullYear();
+  const language = usePreferencesStore((state) => state.language);
+  const setLanguage = usePreferencesStore((state) => state.setLanguage);
 
   return (
     <footer className="border-t border-border bg-white text-foreground">
@@ -77,7 +81,7 @@ export default function Footer() {
               </h2>
               <ul className="mt-4 space-y-2.5">
                 {group.links.map((link) => (
-                  <li key={link.href}>
+                  <li key={link.labelKey}>
                     <Link
                       href={link.href}
                       className="rounded-sm text-sm leading-5 text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none"
@@ -91,27 +95,26 @@ export default function Footer() {
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col gap-4 border-t border-border pt-5 text-sm text-muted-foreground lg:mt-11 lg:flex-row lg:items-center lg:justify-between">
+        {/* Right padding keeps the language buttons clear of the floating AI button (fixed bottom-right). */}
+        <div className="mt-10 flex flex-col gap-4 border-t border-border pt-5 pr-20 text-sm text-muted-foreground sm:pr-24 lg:mt-11 lg:flex-row lg:items-center lg:justify-between">
           <p className="leading-6">
             {t('footer.copyright', { year: currentYear })}
           </p>
-          <div
-            className="flex shrink-0 items-center gap-4"
-            aria-label={t('footer.localeAria')}
-          >
-            <button
-              type="button"
-              className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none"
-            >
-              Tiếng Việt (VN)
-            </button>
-            <span aria-hidden="true">•</span>
-            <button
-              type="button"
-              className="rounded-sm transition-colors hover:text-primary focus-visible:outline-none"
-            >
-              VND (₫)
-            </button>
+          <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('footer.localeAria')}>
+            {(['vi', 'en'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLanguage(code)}
+                aria-pressed={language === code}
+                className={cn(
+                  'min-h-10 rounded-md px-2 transition-colors hover:text-primary focus-visible:outline-none',
+                  language === code && 'font-semibold text-foreground',
+                )}
+              >
+                {code === 'vi' ? 'Tiếng Việt (VN)' : 'English (EN)'}
+              </button>
+            ))}
           </div>
         </div>
       </div>

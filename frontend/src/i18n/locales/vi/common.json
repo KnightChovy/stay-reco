@@ -22,8 +22,6 @@
     "becomePartner": "Trở thành đối tác",
     "languageAria": "Chọn ngôn ngữ, hiện tại là {{current}}",
     "language": "Ngôn ngữ",
-    "currencyAria": "Chọn đơn vị tiền tệ, hiện tại là {{current}}",
-    "currency": "Tiền tệ",
     "accountMenuAria": "Mở menu tài khoản của {{name}}",
     "menu": {
       "trips": "Chuyến đi của tôi",
@@ -64,7 +62,7 @@
     },
     "tagline": "Nền tảng đặt phòng khách sạn và boutique stay hàng đầu Việt Nam. Tận hưởng kỳ nghỉ với trải nghiệm chân thực, minh bạch giá cả và dịch vụ chăm sóc tận tâm.",
     "copyright": "© {{year}} StayReco Hospitality Platform. Bản quyền thuộc về StayReco. Nền tảng đặt phòng khách sạn boutique Việt Nam.",
-    "localeAria": "Ngôn ngữ và tiền tệ"
+    "localeAria": "Ngôn ngữ"
   },
   "notFound": {
     "badge": "Lỗi 404 - Not Found",
