@@ -19,8 +19,8 @@ import {
   getConversation,
   getConversations,
   isConversationNotFound,
-  rateMessage,
-  streamReply,
+  sendMessage,
+  startConversation,
 } from '@/services/assistant.service';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -100,19 +100,9 @@ export default function AssistantScreen() {
     return p ? { checkIn: p.checkIn, checkOut: p.checkOut, guests: p.guests, rooms: p.rooms } : null;
   }, [messages]);
 
-  // Câu trả lời đang được viết (stream): trạng thái công cụ và phần chữ đã tới.
-  const [streamStatus, setStreamStatus] = useState('');
-  const [streamText, setStreamText] = useState('');
   const send = useMutation({
-    mutationFn: ({ conversationId, content }: { conversationId: string | null; content: string }) => {
-      setStreamStatus('');
-      setStreamText('');
-      return streamReply(conversationId, content, {
-        onStatus: setStreamStatus,
-        onDelta: (t) => setStreamText((x) => x + t),
-        onReset: () => setStreamText(''),
-      });
-    },
+    mutationFn: ({ conversationId, content }: { conversationId: string | null; content: string }) =>
+      conversationId ? sendMessage(conversationId, content) : startConversation(content),
     onSuccess: (reply: AssistantReply) => {
       // Ghi thẳng câu trả lời vào cache, không đọc lại.
       queryClient.setQueryData<Conversation>(keys.one(reply.conversationId), (current) =>
@@ -141,17 +131,6 @@ export default function AssistantScreen() {
       void queryClient.invalidateQueries({ queryKey: ['bookings'] });
     },
     onError: (e) => setError(chatErrorMessage(e)),
-  });
-
-  // 👍/👎 hiện ngay rồi lưu; lỗi thì đọc lại cuộc trò chuyện.
-  const rate = useMutation({
-    mutationFn: ({ conversationId, messageId, value }: { conversationId: string; messageId: string; value: 'UP' | 'DOWN' | null }) =>
-      rateMessage(conversationId, messageId, value),
-    onMutate: ({ conversationId, messageId, value }) =>
-      queryClient.setQueryData<Conversation>(keys.one(conversationId), (c) =>
-        c ? { ...c, messages: c.messages.map((m) => (m.id === messageId ? { ...m, feedback: value } : m)) } : c,
-      ),
-    onError: (_e, { conversationId }) => void queryClient.invalidateQueries({ queryKey: keys.one(conversationId) }),
   });
 
   const cancel = useMutation({
@@ -299,13 +278,12 @@ export default function AssistantScreen() {
             onConfirm={(proposalId) => activeId && !confirm.isPending && confirm.mutate({ conversationId: activeId, proposalId })}
             cancellingId={cancel.isPending ? (cancel.variables?.proposalId ?? null) : null}
             onConfirmCancel={(proposalId) => activeId && !cancel.isPending && cancel.mutate({ conversationId: activeId, proposalId })}
-            onRate={m.role === 'ASSISTANT' && activeId ? (value) => rate.mutate({ conversationId: activeId, messageId: m.id, value }) : undefined}
           />
         ))}
         {pendingText && (
           <>
             <UserBubble text={pendingText} note="Đang gửi…" />
-            <TypingBubble status={streamStatus} text={streamText} />
+            <TypingBubble />
           </>
         )}
       </ScrollView>

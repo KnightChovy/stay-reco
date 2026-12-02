@@ -12,7 +12,6 @@ import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
-import { CopyLine } from '@/features/booking/CopyLine';
 import { images } from '@/lib/mock-data';
 import { itemsLabel, bookingStatusLabel, formatDate, formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
@@ -122,8 +121,6 @@ export default function PaymentScreen() {
   const savings = (invoice.discount?.amount ?? 0) + (invoice.points?.amount ?? 0);
   // W1: ví chỉ trả được cả đơn, không trả một phần.
   const walletCovers = (wallet.data?.balanceAvailable ?? 0) >= payment.amount;
-  // W4: ví có một phần thì backend đưa thêm cách nạp phần thiếu (cùng nội dung), ví sẽ tự trả cả đơn.
-  const topUp = walletCovers ? null : payment.walletTopUp;
   const mm = `${Math.floor(secondsLeft / 60)}`.padStart(2, '0');
   const ss = `${secondsLeft % 60}`.padStart(2, '0');
 
@@ -217,52 +214,28 @@ export default function PaymentScreen() {
         <View className="rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center justify-between gap-2">
             <Text variant="label" weight="bold" style={{ fontSize: 15, flexShrink: 1 }}>
-              {topUp ? 'Cách 1: Chuyển khoản cả đơn' : 'Chuyển khoản qua VietQR'}
+              Chuyển khoản qua VietQR
             </Text>
             <Chip label="SePay" tone="neutral" />
           </View>
           <View className="mt-3.5 gap-3 rounded-md border border-surface-container-high p-3.5">
             <Image source={payment.qrImageUrl} className="h-60 w-60 self-center rounded-lg bg-surface-container-lowest p-3 shadow-card" contentFit="contain" accessibilityLabel="Mã VietQR" />
             <PriceLine label="Ngân hàng" value={payment.bankName} />
-            <CopyLine label="Số tài khoản" value={payment.accountNumber} />
+            <PriceLine label="Số tài khoản" value={payment.accountNumber} />
             <PriceLine label="Chủ tài khoản" value={payment.accountName} />
-            <CopyLine label="Số tiền" value={formatVnd(payment.amount)} copyValue={String(payment.amount)} />
             <View className="rounded-md bg-surface-container-low p-3">
-              <CopyLine label="Nội dung (ghi chính xác)" value={payment.transferContent} strong />
+              <Text variant="caption" color={colors.onSurfaceVariant}>
+                Nội dung chuyển khoản (ghi chính xác)
+              </Text>
+              <Text variant="label" weight="bold" selectable>
+                {payment.transferContent}
+              </Text>
             </View>
             <Text variant="caption" color={colors.onSurfaceVariant} center>
               Quét mã bằng ứng dụng ngân hàng. Đơn tự xác nhận khi nhận đúng số tiền và nội dung.
             </Text>
           </View>
         </View>
-        {topUp && (
-          <View className="gap-3 rounded-lg bg-surface-container-lowest p-4 shadow-card">
-            <Text variant="label" weight="bold" style={{ fontSize: 15 }}>
-              Cách 2: Nạp phần còn thiếu vào ví
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant}>
-              Ví đang có {formatVnd(topUp.walletBalance)}. Chỉ cần chuyển thêm {formatVnd(topUp.amount)}:
-            </Text>
-            {[
-              `Chuyển ${formatVnd(topUp.amount)} tới cùng tài khoản, cùng nội dung ${payment.transferContent}.`,
-              'Số tiền được cộng vào ví StayReco của bạn.',
-              'Ví tự thanh toán trọn đơn và đơn được xác nhận.',
-            ].map((step, i) => (
-              <View key={step} className="flex-row gap-2">
-                <View className="h-5 w-5 items-center justify-center rounded-full bg-primary-fixed">
-                  <Text variant="caption" weight="bold" color={colors.primary}>
-                    {i + 1}
-                  </Text>
-                </View>
-                <Text variant="small" className="flex-1">
-                  {step}
-                </Text>
-              </View>
-            ))}
-            <Image source={topUp.qrImageUrl} className="h-52 w-52 self-center rounded-lg bg-surface-container-lowest p-3" contentFit="contain" accessibilityLabel="Mã VietQR nạp phần còn thiếu" />
-            <CopyLine label="Số tiền nạp" value={formatVnd(topUp.amount)} copyValue={String(topUp.amount)} strong />
-          </View>
-        )}
       </ScrollView>
 
       <View className="gap-2.5 border-t border-surface-container-high bg-surface-container-lowest px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { BOOKING_LIMITS } from '@stayreco/shared';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { DestinationCard } from '@/components/common/card/DestinationCard';
 import { HotelCard } from '@/components/common/card/HotelCard';
@@ -12,14 +13,12 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { images } from '@/lib/mock-data';
-import { defaultStay, type Stay } from '@/lib/stay';
-import { HomeSearch, destinationsQuery } from '@/features/stays/HomeSearch';
+import { destinations, images } from '@/lib/mock-data';
+import { addDays, dateInput, defaultStay, formatDate, nightsBetween, type Stay } from '@/lib/stay';
 import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHotelCard';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { searchHotels } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const quickFilters: { label: string; icon: IconName }[] = [
   { label: 'Gần biển', icon: 'waves' },
@@ -34,6 +33,28 @@ const commitments: { title: string; desc: string; icon: IconName }[] = [
   { title: 'Minh bạch giá trọn gói', desc: 'Giá hiển thị đã gồm thuế & phí, tuyệt đối không phụ thu ẩn', icon: 'receipt_long' },
   { title: 'Hỗ trợ 24/7 đồng hành', desc: 'Người bản địa hỗ trợ check-in và giải quyết thắc mắc tức thì', icon: 'support_agent' },
 ];
+
+function Stepper({ icon, label, value, onMinus, onPlus }: { icon: IconName; label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  return (
+    <View className="flex-row items-center gap-2 rounded-md bg-surface-container-low px-3 py-2">
+      <Icon name={icon} size={18} color={colors.primaryContainer} />
+      <View className="flex-1">
+        <Text variant="caption" weight="semibold" color={colors.outline} style={{ fontSize: 11 }}>
+          {label.toUpperCase()}
+        </Text>
+        <Text variant="small" weight="semibold" numberOfLines={1}>
+          {value}
+        </Text>
+      </View>
+      <Pressable accessibilityLabel={`Giảm ${label}`} hitSlop={10} onPress={onMinus}>
+        <Icon name="remove" size={18} color={colors.primary} />
+      </Pressable>
+      <Pressable accessibilityLabel={`Tăng ${label}`} hitSlop={10} onPress={onPlus} className="ml-2">
+        <Icon name="add" size={18} color={colors.primary} />
+      </Pressable>
+    </View>
+  );
+}
 
 function SectionTitle({ title, subtitle, action }: { title: string; subtitle: string; action?: string }) {
   return (
@@ -60,13 +81,12 @@ function SectionTitle({ title, subtitle, action }: { title: string; subtitle: st
 const featuredStay = defaultStay();
 
 export default function HomeScreen() {
-  const refresh = usePullRefresh();
   const accountId = useAuthStore((state) => state.account?.id);
   const hydrating = useAuthStore((state) => state.hydrating);
   const [stay, setStay] = useState<Stay>(defaultStay);
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const personal = useAuthStore((st) => st.account?.role === 'CUSTOMER');
   // Ẩn hẳn khi chưa có gợi ý (recommender chưa chạy).
-  const places = useQuery(destinationsQuery).data ?? [];
   const recommended = useQuery(recommendationsQuery({ limit: 4 }, personal)).data?.items ?? [];
   const featured = useQuery({
     enabled: !hydrating,
@@ -74,12 +94,21 @@ export default function HomeScreen() {
     queryFn: () => searchHotels({ ...featuredStay, sort: 'recommended', page: 1, pageSize: 3 }),
   });
 
+  // Nhận phòng từ hôm nay (backend kiểm tra giới hạn 365 ngày); đổi ngày nhận giữ nguyên số đêm.
+  const shiftCheckIn = (days: number) => {
+    const checkIn = addDays(stay.checkIn, days);
+    if (checkIn < dateInput(0)) return;
+    setStay({ ...stay, checkIn, checkOut: addDays(checkIn, nights) });
+  };
+  const setNights = (n: number) =>
+    n >= 1 && n <= BOOKING_LIMITS.maxNights && setStay({ ...stay, checkOut: addDays(stay.checkIn, n) });
+  const setGuests = (n: number) => n >= 1 && n <= BOOKING_LIMITS.maxGuests && setStay({ ...stay, guests: n });
   const search = () => router.push({ pathname: '/search', params: stay });
 
   return (
     <View className="flex-1 bg-surface">
       <AppHeader />
-      <ScrollView refreshControl={refresh} contentContainerClassName="pb-[120px]" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="pb-[120px]" showsVerticalScrollIndicator={false}>
         <View className="h-[300px] justify-end">
           <Image source={images.homeHero} className="absolute inset-0" contentFit="cover" />
           <View className="absolute inset-0 bg-[rgba(1,30,50,0.45)]" />
@@ -101,7 +130,29 @@ export default function HomeScreen() {
 
         {/* No entering animation: iOS measured the card mid-spring, leaving the date row empty and the button outside the card. */}
         <View className="mx-4 -mt-10 gap-2 rounded-lg bg-surface-container-lowest p-3 shadow-floating">
-          <HomeSearch stay={stay} onChange={setStay} onSearch={search} />
+          <View className="flex-row items-center gap-2 rounded-md bg-surface-container-low px-3 py-2.5">
+            <Icon name="near_me" size={18} color={colors.primaryContainer} />
+            <TextInput
+              accessibilityLabel="Điểm đến"
+              placeholder="Đà Nẵng, Hội An, Phú Quốc..."
+              placeholderTextColor={colors.outline}
+              value={stay.destination}
+              onChangeText={(destination) => setStay({ ...stay, destination })}
+              returnKeyType="search"
+              onSubmitEditing={search}
+              className="flex-1 p-0 font-be-medium text-sm text-on-surface"
+            />
+          </View>
+          <Stepper
+            icon="calendar_month"
+            label="Nhận phòng"
+            value={formatDate(stay.checkIn)}
+            onMinus={() => shiftCheckIn(-1)}
+            onPlus={() => shiftCheckIn(1)}
+          />
+          <Stepper icon="dark_mode" label="Số đêm" value={`${nights} đêm`} onMinus={() => setNights(nights - 1)} onPlus={() => setNights(nights + 1)} />
+          <Stepper icon="group" label="Số khách" value={`${stay.guests} khách`} onMinus={() => setGuests(stay.guests - 1)} onPlus={() => setGuests(stay.guests + 1)} />
+          <Button label="Tìm kiếm chỗ nghỉ" leadingIcon="search" disabled={!stay.destination.trim()} onPress={search} />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 pt-5">
@@ -157,19 +208,19 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Thành phố thật đang có khách sạn mở bán, nhiều nhất trước (như trang chủ web), để bấm vào luôn có kết quả. */}
-        {places.length > 0 && (
-          <View className="mx-4 mt-7">
-            <SectionTitle title="Điểm đến yêu thích" subtitle="Những nơi đang có nhiều chỗ nghỉ nhất trên StayReco" action="Tất cả" />
-            <View className="flex-row flex-wrap justify-between gap-y-3">
-              {places.slice(0, 4).map((d) => (
-                <View key={d.city} style={{ width: '48.5%' }}>
-                  <DestinationCard name={d.city} count={d.hotelCount} image={d.coverImageUrl ?? images.daNang} />
-                </View>
-              ))}
+        <View className="mx-4 mt-7">
+          <SectionTitle title="Điểm đến yêu thích" subtitle="Khám phá các miền di sản boutique trứ danh" action="Tất cả" />
+          <View className="gap-3">
+            <View className="flex-row items-center gap-2">
+              <DestinationCard {...destinations[0]} />
+              <DestinationCard {...destinations[1]} />
+            </View>
+            <View className="flex-row items-center gap-2">
+              <DestinationCard {...destinations[2]} />
+              <DestinationCard {...destinations[3]} />
             </View>
           </View>
-        )}
+        </View>
 
         <View className="mx-4 mt-7">
           <SectionTitle title="Khám phá cho chuyến đi của bạn" subtitle="Bộ sưu tập nơi lưu trú có thẩm mỹ & dịch vụ tận tâm" />

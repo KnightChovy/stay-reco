@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ADD_ON_LIMITS, type AddOnPayment, type Booking, type BookingStatus, type PaymentStatus } from '@stayreco/shared';
@@ -116,15 +116,10 @@ export default function StaffBookingDetailScreen() {
         <Text variant="h3">Thông tin khách lưu trú</Text>
         <KV label="Họ và tên khách" value={b.guestName} strong />
         <KV label="Số điện thoại" value={b.contactPhone} />
-        <KV
-          label="Người đặt"
-          value={b.bookedBy.name === b.guestName ? 'Chính khách lưu trú' : `${b.bookedBy.name}${b.bookedBy.phone ? ` · ${b.bookedBy.phone}` : ''}`}
-        />
         <KV label="Giờ đến dự kiến" value={b.arrivalTime ?? 'Chưa cung cấp'} />
         <View className={s.box}>
           <Text variant="small">{b.specialRequests || 'Khách không ghi yêu cầu đặc biệt.'}</Text>
         </View>
-        <Button label={`Gọi ${b.contactPhone}`} leadingIcon="call" variant="secondary" size="sm" onPress={() => void Linking.openURL(`tel:${b.contactPhone.replace(/[^\d+]/g, '')}`)} />
       </Card>
 
       <Card>
@@ -135,7 +130,6 @@ export default function StaffBookingDetailScreen() {
         <KV label="Số khách" value={`${b.guests} khách`} />
         <KV label="Số phòng đặt" value={`${b.rooms} phòng`} />
         <KV label="Hạng phòng" value={itemsLabel(b.items)} strong />
-        <KV label="Phòng đã xếp" value={b.assignedRooms.length ? b.assignedRooms.map((r) => r.roomNumber).join(', ') : 'Chưa xếp (xếp khi check-in)'} />
       </Card>
 
       <Card>

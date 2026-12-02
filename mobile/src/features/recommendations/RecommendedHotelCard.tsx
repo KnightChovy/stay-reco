@@ -9,7 +9,6 @@ import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
 import { defaultStay, formatVnd } from '@/lib/stay';
-import { WhyRecommendedButton } from './WhyRecommended';
 
 /** Một khách sạn mô hình gợi ý: lý do chọn, nhãn "Mới" (chưa có đánh giá), giá cơ bản mỗi đêm. */
 export function RecommendedHotelCard({ hotel }: { hotel: RecommendedHotel }) {
@@ -50,7 +49,6 @@ export function RecommendedHotelCard({ hotel }: { hotel: RecommendedHotel }) {
             </Text>
           </View>
         )}
-        <WhyRecommendedButton hotel={hotel} />
         <Text variant="label" weight="bold" color={colors.primary}>
           {hotel.pricePerNightFrom != null ? `Từ ${formatVnd(hotel.pricePerNightFrom)} / đêm` : 'Xem giá theo ngày'}
         </Text>

@@ -13,11 +13,10 @@ import { colors } from '@/constants/theme';
 import { tierLabel, tierThreshold } from '@/features/rewards/tier';
 import { images } from '@/lib/mock-data';
 import { formatDate, formatVnd } from '@/lib/stay';
-import { AMENITIES, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
+import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
 import { getMyPreferences } from '@/services/recommendations.service';
 import { getMyLoyalty, getMyVouchers, getMyWallet } from '@/services/rewards.service';
 import { useAuthStore } from '@/stores/auth.store';
-import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const tiers = Object.values(LoyaltyTier);
 const genderLabel: Record<Gender, string> = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' };
@@ -60,7 +59,6 @@ const baseMenu: MenuItem[] = [
 ];
 
 export default function AccountScreen() {
-  const refresh = usePullRefresh();
   const editProfile = () => router.push('/account/profile');
   const account = useAuthStore((s) => s.account);
   const hydrating = useAuthStore((s) => s.hydrating);
@@ -85,8 +83,7 @@ export default function AccountScreen() {
             ? [preferences[PREF_KEYS.city]]
             : []
         ).map((city) => ({ label: city, icon: 'location_on' as IconName })),
-        // Ngân sách là số tuỳ ý (thanh kéo), không còn chỉ các mức có sẵn.
-        ...(Number(preferences[PREF_KEYS.budget]) > 0 ? [{ label: `Dưới ${formatVnd(Number(preferences[PREF_KEYS.budget]))} / đêm`, icon: 'payments' as IconName }] : []),
+        ...BUDGETS.filter((b) => b.id && b.id === preferences[PREF_KEYS.budget]).map((b) => ({ label: b.label + ' / đêm', icon: 'payments' as IconName })),
       ]
     : [];
   const l = loyalty.data;
@@ -190,7 +187,7 @@ export default function AccountScreen() {
   return (
     <View className="flex-1 bg-surface">
       <AppHeader subtitle="Hồ sơ cá nhân" />
-      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-[120px]" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-[120px]" showsVerticalScrollIndicator={false}>
         <View className="gap-3.5 rounded-lg bg-surface-container-lowest p-4 shadow-card">
           <View className="flex-row items-center gap-2">
             <View>

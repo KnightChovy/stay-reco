@@ -49,8 +49,6 @@ export function BirthdayInput({ label, value, onChange }: { label: string; value
           // iOS: vòng quay (lướt năm nhanh hơn lịch). Android "spinner" lại là ô gõ tay, nên để lịch mặc định.
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
           locale="vi_VN"
-          // App chỉ có giao diện sáng; máy để Dark Mode thì chữ vòng quay thành trắng trên nền sáng.
-          themeVariant="light"
           accentColor={colors.primary}
           positiveButton={{ label: 'Chọn' }}
           negativeButton={{ label: 'Huỷ' }}
