@@ -106,11 +106,13 @@ export function BookingInvoice({ booking }: { booking: Booking }) {
 
       {divider}
       <Row label="Tạm tính" value={formatVnd(invoice.subtotal)} />
-      {invoice.discount && (
+      {/* Khuyến mãi và voucher cộng dồn (PR #204): mỗi phần một dòng, theo thứ tự backend trừ. */}
+      {invoice.promotion && <Row label="Khuyến mãi" hint={invoice.promotion.name} value={`−${formatVnd(invoice.promotion.amount)}`} minus />}
+      {invoice.voucher && (
         <Row
-          label={invoice.discount.kind === 'VOUCHER' ? 'Voucher' : 'Khuyến mãi'}
-          hint={invoice.discount.code ? `${invoice.discount.name} · mã ${invoice.discount.code}` : invoice.discount.name}
-          value={`−${formatVnd(invoice.discount.amount)}`}
+          label="Voucher"
+          hint={invoice.voucher.code ? `${invoice.voucher.name} · mã ${invoice.voucher.code}` : invoice.voucher.name}
+          value={`−${formatVnd(invoice.voucher.amount)}`}
           minus
         />
       )}
@@ -125,7 +127,7 @@ export function BookingInvoice({ booking }: { booking: Booking }) {
           {formatVnd(invoice.total)}
         </Text>
       </View>
-      {(invoice.discount || invoice.points) && invoice.addOnsTotal > 0 && (
+      {(invoice.promotion || invoice.voucher || invoice.points) && invoice.addOnsTotal > 0 && (
         <Text variant="caption" color={colors.onSurfaceVariant}>
           Giảm giá và điểm chỉ trừ vào tiền phòng, không trừ vào dịch vụ.
         </Text>

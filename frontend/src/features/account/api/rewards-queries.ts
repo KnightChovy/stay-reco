@@ -47,11 +47,12 @@ export function useMyLoyaltyEntries(params: PageParams) {
   });
 }
 
-export function useMyVouchers(params: PageParams & { active?: boolean }) {
+export function useMyVouchers(params: PageParams & { active?: boolean }, enabled = true) {
   return useQuery({
     queryKey: rewardsKeys.vouchers(params),
     queryFn: () => rewardsService.getMyVouchers(params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -138,12 +139,10 @@ export function useVoucherOptions(stay: Omit<DiscountQuoteInput, "code" | "point
   };
 }
 
-/** What a code takes off the stay; 0 when the hotel's own campaign saves more and the code would not be spent. */
+/** What a code takes off the stay, on top of the hotel's promotion (they stack); 0 when it takes nothing. */
 export function voucherSaving(option: VoucherOption) {
-  const discount = option.quote?.discount;
-  return discount?.kind === "VOUCHER" && discount.code?.toUpperCase() === option.voucher.code.toUpperCase()
-    ? discount.amount
-    : 0;
+  const voucher = option.quote?.voucher;
+  return voucher?.code?.toUpperCase() === option.voucher.code.toUpperCase() ? voucher.amount : 0;
 }
 
 // ── Wallet ──────────────────────────────────────────────────
