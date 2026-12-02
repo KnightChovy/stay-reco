@@ -19,6 +19,7 @@ import {
   UPLOAD_RULES,
   type Hotel,
   type SubmitVerificationInput,
+  type VerificationDraft,
   type VerificationRequest,
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
@@ -124,22 +125,25 @@ type Values = {
 
 type DocumentSlot = { fileId?: string; fileName?: string; uploading?: boolean; error?: string };
 
-/** Starts from the previous request (full detail) when re-submitting, otherwise from the hotel's own data. */
-function initialValues(hotel: Hotel, email: string, previous?: VerificationRequest): Values {
+/**
+ * Starts from the previous request (full detail) when re-submitting, otherwise from the verification draft imported
+ * from Excel, then from the hotel's own data for what neither gives.
+ */
+function initialValues(hotel: Hotel, email: string, previous?: VerificationRequest, draft?: VerificationDraft): Values {
   const pick = <K extends string>(keys: K[], source: Record<string, unknown> | null | undefined, fallback: Partial<Record<K, string>>) =>
     Object.fromEntries(
       keys.map((key) => [key, source?.[key] != null ? String(source[key]) : (fallback[key] ?? "")]),
     ) as Record<K, string>;
 
   return {
-    legal: pick(legalFields.map((field) => field.key), previous?.legal, {
+    legal: pick(legalFields.map((field) => field.key), previous?.legal ?? draft?.legal, {
       contactPhone: hotel.phone ?? "",
       notificationEmail: email,
     }),
-    beneficiary: pick(beneficiaryFields.map((field) => field.key), previous?.beneficiary, {}),
+    beneficiary: pick(beneficiaryFields.map((field) => field.key), previous?.beneficiary ?? draft?.beneficiary, {}),
     property: pick(
       [...propertyFields.map((field) => field.key), "starRating", "surveyNotes"] as PropertyKey[],
-      previous?.property,
+      previous?.property ?? draft?.property,
       {
         tradeName: hotel.name,
         propertyType: "Khách sạn",
@@ -162,16 +166,19 @@ export function VerificationWizard({
   hotel,
   email,
   previous,
+  draft,
   onSubmitted,
 }: {
   hotel: Hotel;
   email: string;
   previous?: VerificationRequest;
+  /** Imported from the Excel workbook; used only when there is no previous request. */
+  draft?: VerificationDraft;
   onSubmitted: () => void;
 }) {
   const { showNotice } = usePartnerActions();
   const [step, setStep] = useState(0);
-  const [initial] = useState(() => initialValues(hotel, email, previous));
+  const [initial] = useState(() => initialValues(hotel, email, previous, draft));
   const [values, setValues] = useState(initial);
   const [documents, setDocuments] = useState<Partial<Record<DocumentType, DocumentSlot>>>({});
   const [commitment, setCommitment] = useState(false);

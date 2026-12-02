@@ -7,6 +7,7 @@ import {
   Clock3,
   ExternalLink,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   Landmark,
   PencilLine,
@@ -15,14 +16,24 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { REQUIRED_VERIFICATION_DOCUMENTS, type Hotel, type VerificationRequest } from '@stayreco/shared';
+import {
+  REQUIRED_VERIFICATION_DOCUMENTS,
+  type Hotel,
+  type VerificationDraft,
+  type VerificationRequest,
+} from '@stayreco/shared';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuthStore } from '@/lib/auth-store';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import * as partnerService from '@/services/partner.service';
-import { useHotel, useVerificationRequest, useVerificationRequests } from '../api/partner-queries';
+import {
+  useHotel,
+  useVerificationDraft,
+  useVerificationRequest,
+  useVerificationRequests,
+} from '../api/partner-queries';
 import {
   EmptyPanel,
   ErrorPanel,
@@ -38,16 +49,19 @@ import {
   documentTypeLabels,
   formatDateTime,
   hotelStatusLabels,
+  verificationFieldLabel,
   verificationStatusLabels,
   verificationTypeLabels,
 } from '../lib/labels';
 import { CreateHotelDialog } from './CreateHotelDialog';
+import { ImportHotelDialog } from './ImportHotelDialog';
 import { ListingJourney } from './ListingJourney';
 import { VerificationWizard } from './VerificationWizard';
 
 export default function PartnerVerification() {
   const { hotel, hotels, isLoading, error, refetch, isSuspended } = usePartnerHotel();
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   // Any partner may add a hotel; one who is only staff of every listed hotel is not a hotel owner.
   const canCreate = !isSuspended && (hotels.length === 0 || hotels.some((item) => item.myRole === 'OWNER'));
 
@@ -59,10 +73,16 @@ export default function PartnerVerification() {
         action={
           canCreate &&
           hotels.length > 0 && (
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus />
-              Thêm khách sạn
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet />
+                Nhập từ Excel
+              </Button>
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus />
+                Thêm khách sạn
+              </Button>
+            </div>
           )
         }
       />
@@ -72,11 +92,16 @@ export default function PartnerVerification() {
       ) : error ? (
         <ErrorPanel error={error} onRetry={refetch} />
       ) : !hotel || hotels.length === 0 ? (
-        <OnboardingPanel canCreate={canCreate} onCreate={() => setCreateOpen(true)} />
+        <OnboardingPanel
+          canCreate={canCreate}
+          onCreate={() => setCreateOpen(true)}
+          onImport={() => setImportOpen(true)}
+        />
       ) : (
         <VerificationWorkspace key={hotel.id} hotelId={hotel.id} />
       )}
       <CreateHotelDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <ImportHotelDialog open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }
@@ -88,7 +113,15 @@ const onboardingSteps: Array<{ icon: LucideIcon; title: string; description: str
 ];
 
 /** First visit: explains the whole path before asking for anything. */
-function OnboardingPanel({ canCreate, onCreate }: { canCreate: boolean; onCreate: () => void }) {
+function OnboardingPanel({
+  canCreate,
+  onCreate,
+  onImport,
+}: {
+  canCreate: boolean;
+  onCreate: () => void;
+  onImport: () => void;
+}) {
   return (
     <PartnerPanel className="overflow-hidden p-0">
       <div className="bg-primary/5 px-5 py-8 text-center sm:px-8">
@@ -101,10 +134,21 @@ function OnboardingPanel({ canCreate, onCreate }: { canCreate: boolean; onCreate
           được duyệt.
         </p>
         {canCreate && (
-          <Button size="lg" className="mt-5" onClick={onCreate}>
-            <Plus />
-            Thêm khách sạn đầu tiên
-          </Button>
+          <>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <Button size="lg" onClick={onCreate}>
+                <Plus />
+                Thêm khách sạn đầu tiên
+              </Button>
+              <Button size="lg" variant="outline" onClick={onImport}>
+                <FileSpreadsheet />
+                Nhập từ file Excel
+              </Button>
+            </div>
+            <p className="mx-auto mt-3 max-w-md text-xs text-muted-foreground">
+              Có nhiều loại phòng? Điền một file Excel để tạo khách sạn, loại phòng, phòng và hồ sơ xác minh cùng lúc.
+            </p>
+          </>
         )}
       </div>
       <ol className="grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
@@ -136,6 +180,11 @@ function VerificationWorkspace({ hotelId }: { hotelId: string }) {
   // The history masks account and ID numbers; the detail is fetched to pre-fill a re-submission.
   const needsResubmit = latest && (latest.status === 'NEEDS_REVISION' || latest.status === 'REJECTED');
   const previousQuery = useVerificationRequest(needsResubmit ? latest.id : undefined);
+  const [importOpen, setImportOpen] = useState(false);
+  // What an Excel import kept for the wizard; only for a first request, a re-submission starts from the previous one.
+  const isDraftHotel = hotelQuery.data?.status === 'DRAFT';
+  const draftQuery = useVerificationDraft(canEdit && isDraftHotel && !needsResubmit ? hotelId : undefined);
+  const draft = draftQuery.data?.updatedAt ? draftQuery.data : undefined;
 
   if (hotelQuery.isLoading || requestsQuery.isLoading) return <LoadingPanel rows={4} />;
   if (hotelQuery.error || !hotelQuery.data) {
@@ -156,16 +205,21 @@ function VerificationWorkspace({ hotelId }: { hotelId: string }) {
         <div className="min-w-0 space-y-5">
           <StatusPanel hotel={hotel} latest={latest} canEdit={canEdit} />
           {showWizard ? (
-            needsResubmit && previousQuery.isLoading ? (
+            (needsResubmit && previousQuery.isLoading) || draftQuery.isLoading ? (
               <LoadingPanel rows={4} />
             ) : (
-              <VerificationWizard
-                key={latest?.id ?? 'first'}
-                hotel={hotel}
-                email={email}
-                previous={previousQuery.data}
-                onSubmitted={() => setWizardOpen(false)}
-              />
+              <>
+                {!needsResubmit && draft && <ImportedDraftNotice draft={draft} />}
+                <VerificationWizard
+                  // A new import replaces the draft: start the form again from it.
+                  key={`${latest?.id ?? 'first'}-${draft?.updatedAt ?? ''}`}
+                  hotel={hotel}
+                  email={email}
+                  previous={previousQuery.data}
+                  draft={needsResubmit ? undefined : draft}
+                  onSubmitted={() => setWizardOpen(false)}
+                />
+              </>
             )
           ) : (
             canSubmit &&
@@ -183,11 +237,52 @@ function VerificationWorkspace({ hotelId }: { hotelId: string }) {
           )}
         </div>
         <aside className="space-y-5">
+          {canEdit && hotel.status === 'DRAFT' && <ReimportPanel onOpen={() => setImportOpen(true)} />}
           {(hotel.status === 'DRAFT' || needsResubmit) && <PreparePanel />}
           <HistoryPanel requests={requests} />
         </aside>
       </section>
+      {canEdit && hotel.status === 'DRAFT' && (
+        <ImportHotelDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          hotel={{ id: hotel.id, name: hotel.name }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Says where the prefilled answers come from, and what the workbook left empty. */
+function ImportedDraftNotice({ draft }: { draft: VerificationDraft }) {
+  return (
+    <StatusMessage tone="info" icon={FileSpreadsheet} title="Đã điền sẵn từ file Excel">
+      Thông tin pháp nhân, tài khoản và cơ sở được lấy từ file nhập lúc {formatDateTime(draft.updatedAt)}. Kiểm tra lại,
+      tải giấy tờ lên rồi gửi hồ sơ.
+      {draft.missing.length > 0 && (
+        <span className="mt-1 block">
+          Còn thiếu: <strong>{draft.missing.map(verificationFieldLabel).join(', ')}</strong>.
+        </span>
+      )}
+    </StatusMessage>
+  );
+}
+
+/** While the hotel is a draft, the workbook can be corrected and imported again over it. */
+function ReimportPanel({ onOpen }: { onOpen: () => void }) {
+  return (
+    <PartnerPanel className="p-5">
+      <FileSpreadsheet className="text-primary" size={20} />
+      <h2 className="mt-3 font-bold text-primary">Sửa hàng loạt bằng Excel</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Khi khách sạn còn là bản nháp, bạn có thể sửa file Excel và nhập lại để cập nhật thông tin, loại phòng, phòng
+        và hồ sơ xác minh cùng lúc.
+      </p>
+      <Button variant="outline" size="sm" className="mt-4" onClick={onOpen}>
+        <FileSpreadsheet />
+        Nhập lại từ Excel
+      </Button>
+    </PartnerPanel>
   );
 }
 

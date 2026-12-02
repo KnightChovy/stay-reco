@@ -39,6 +39,7 @@ import type {
   CreateRoomTypeInput,
   Hotel,
   HotelImage,
+  HotelImportResult,
   HotelRevenue,
   HotelRevenueLineQuery,
   RevenueLine,
@@ -70,6 +71,7 @@ import type {
   UpdateRoomTypeImageInput,
   UpdateRoomTypeInput,
   UploadedDocument,
+  VerificationDraft,
   VerificationFileLink,
   VerificationRequest,
   Voucher,
@@ -362,6 +364,48 @@ export async function activateStaff(staffId: string) {
 /** Cancels a pending invitation (only while INVITED). */
 export async function cancelStaffInvitation(staffId: string) {
   await api.delete(`/hotel-staff/${staffId}`);
+}
+
+// ── Import from Excel (docs/api/partner.md "Import from Excel") ──
+
+/** The onboarding workbook (the body is the file). `example` fills it with a sample hotel. */
+export async function downloadHotelImportTemplate(example = false) {
+  const response = await api.get<Blob>("/hotels/import/template", {
+    params: { example: String(example) },
+    responseType: "blob",
+    timeout: 60_000,
+  });
+  return {
+    file: response.data,
+    fileName:
+      attachmentName(response.headers["content-disposition"]) ??
+      (example ? "StayReco_hotel_import_example.xlsx" : "StayReco_hotel_import.xlsx"),
+  };
+}
+
+/**
+ * Checks (`dryRun`) or imports the workbook: without `hotelId` it creates a DRAFT hotel, with one it replaces that
+ * DRAFT hotel's details, rooms and verification draft. A problem in any sheet is a 400 VALIDATION_ERROR whose
+ * `details[].field` is `<sheet>!<cell>`.
+ */
+export async function importHotelWorkbook(
+  file: File,
+  { dryRun, hotelId }: { dryRun: boolean; hotelId?: string },
+) {
+  const { data } = await api.post<APIResponse<HotelImportResult>>(
+    hotelId ? `/hotels/${hotelId}/import` : "/hotels/import",
+    fileForm(file),
+    { ...multipart, params: { dryRun: String(dryRun) } },
+  );
+  return data.data;
+}
+
+/** What the workbook's verification sheet gave, to prefill the wizard; `updatedAt` is null when nothing was imported. */
+export async function getVerificationDraft(hotelId: string) {
+  const { data } = await api.get<APIResponse<VerificationDraft>>(
+    `/hotels/${hotelId}/verification-draft`,
+  );
+  return data.data;
 }
 
 // ── Verification ────────────────────────────────────────────
