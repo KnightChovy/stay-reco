@@ -56,7 +56,8 @@ const codeErrors: Record<string, string> = {
   VOUCHER_NOT_FOUND: 'Mã giảm giá không tồn tại.',
   VOUCHER_ALREADY_USED: 'Mã này đã được dùng cho một đơn khác.',
   VOUCHER_EXPIRED: 'Mã này đã hết hạn.',
-  VOUCHER_NOT_APPLICABLE: 'Mã không áp dụng cho khách sạn hoặc giá trị đơn này.',
+  // Mức tối thiểu của mã giờ so với tiền phòng sau khuyến mãi (PR #204).
+  VOUCHER_NOT_APPLICABLE: 'Mã không dùng được cho đơn này: mã của khách sạn khác, hoặc tiền phòng sau khuyến mãi chưa đạt mức tối thiểu của mã.',
 };
 
 export default function BookingInfoScreen() {
@@ -424,12 +425,16 @@ export default function BookingInfoScreen() {
           ))}
           <PriceLine label="Thuế VAT & Phí phục vụ" value="Đã bao gồm" />
           {addOns && <PriceLine label="Dịch vụ thêm" value={quote ? `+${formatVnd(quote.addOnsTotal)}` : '—'} />}
-          {quote?.discount && (
+          {/* Cộng dồn (PR #204): khuyến mãi trừ trên tiền phòng, rồi mã trừ trên phần còn lại; mỗi phần một dòng. */}
+          {quote?.promotion && (
+            <PriceLine icon="sell" tone={colors.tertiary} label={quote.promotion.name} value={`-${formatVnd(quote.promotion.amount)}`} />
+          )}
+          {quote?.voucher && (
             <PriceLine
-              icon="sell"
+              icon="confirmation_number"
               tone={colors.tertiary}
-              label={quote.discount.code ? `Mã ${quote.discount.code}` : quote.discount.name}
-              value={`-${formatVnd(quote.discount.amount)}`}
+              label={`Mã ${quote.voucher.code ?? quote.voucher.name}`}
+              value={`-${formatVnd(quote.voucher.amount)}`}
             />
           )}
           {usePoints && !!quote?.points?.amount && (
@@ -510,9 +515,9 @@ export default function BookingInfoScreen() {
               {codeError}
             </Text>
           )}
-          {!code && quote?.discount?.kind === 'PROMOTION' && (
+          {!code && quote?.promotion && (
             <Text variant="caption" color={colors.onSurfaceVariant}>
-              Đang tự áp dụng khuyến mãi {quote.discount.name}. Mã giảm giá chỉ được dùng khi giảm nhiều hơn.
+              Đang tự áp dụng khuyến mãi {quote.promotion.name}. Mã giảm giá (nếu có) được trừ tiếp trên phần còn lại.
             </Text>
           )}
           {maxPoints > 0 && (
