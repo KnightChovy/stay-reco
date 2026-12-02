@@ -12,10 +12,11 @@ export const SHEET = {
   rooms: 'Phòng',
   verification: 'Xác minh',
   catalog: 'Danh mục',
+  bedTypes: 'Danh mục giường',
 } as const;
 
-/** How a cell is read: free text, a whole number, a decimal, an amount in dong, a time "HH:mm", or a list of names. */
-export type FieldKind = 'text' | 'int' | 'decimal' | 'money' | 'time' | 'list';
+/** How a cell is read: free text, a whole number, a decimal, an amount in dong, or a time "HH:mm". */
+export type FieldKind = 'text' | 'int' | 'decimal' | 'money' | 'time';
 
 export interface Field {
   key: string;
@@ -98,12 +99,6 @@ export const HOTEL_FIELDS: Field[] = [
     kind: 'money',
     required: true,
     example: 800000,
-  },
-  {
-    key: 'amenities',
-    label: 'Tiện ích khách sạn',
-    kind: 'list',
-    hint: 'Tên trong sheet Danh mục, cách nhau dấu phẩy',
   },
   {
     key: 'freeCancellationDays',
@@ -304,10 +299,30 @@ export const ROOM_TYPE_COLUMNS: Field[] = [
     key: 'beds',
     label: 'Giường',
     required: true,
-    hint: 'Tên giường x số lượng, cách nhau dấu chấm phẩy',
+    hint: 'Tên trong sheet "Danh mục giường" x số lượng, cách nhau dấu chấm phẩy',
   },
-  { key: 'amenities', label: 'Tiện ích phòng', kind: 'list' },
 ];
+
+/**
+ * Sheet "Danh mục": the amenities ticked rather than typed. One amenity per row (name, group), then a tick column for
+ * the hotel and one per room type: the n-th room type column is the room type of row n + 1 of "Loại phòng", whose
+ * header shows that name by formula.
+ */
+export const CATALOG = {
+  nameColumn: 1,
+  groupColumn: 2,
+  hotelColumn: 3,
+  firstRoomTypeColumn: 4,
+  roomTypeColumns: 20,
+  nameHeader: 'Tiện ích',
+  groupHeader: 'Nhóm',
+  hotelHeader: 'Khách sạn',
+} as const;
+
+export const TICK = '✓';
+/** What reads as ticked: the ✓ of the drop-down, or what people type when they have no ✓ key. */
+const TICKED = new Set(['✓', '✔', '☑', 'x', 'có', 'co', 'true', '1', 'yes']);
+export const isTicked = (text: string) => TICKED.has(text.trim().toLowerCase());
 
 export const ROOM_COLUMNS: Field[] = [
   {

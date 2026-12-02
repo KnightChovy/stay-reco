@@ -18,10 +18,13 @@ import {
   type z,
 } from '@stayreco/shared';
 import {
+  CATALOG,
   cellText,
   columnLetter,
   type Field,
   HOTEL_FIELDS,
+  isTicked,
+  TICK,
   ROOM_COLUMNS,
   ROOM_TYPE_COLUMNS,
   SHEET,
@@ -157,13 +160,6 @@ function convert(field: Field, text: string): Converted {
       if (!m) return { error: FORMAT[field.key] ?? 'Giờ dạng HH:mm' };
       return { value: `${m[1].padStart(2, '0')}:${m[2]}` };
     }
-    case 'list':
-      return {
-        value: text
-          .split(/[,;\n]+/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      };
     default:
       return { value: text };
   }
@@ -204,6 +200,7 @@ export async function parseHotelWorkbook(
     SHEET.roomTypes,
     SHEET.rooms,
     SHEET.verification,
+    SHEET.catalog,
   ]) {
     const ws = book.getWorksheet(name);
     if (ws) sheets.set(name, ws);
@@ -280,28 +277,11 @@ export async function parseHotelWorkbook(
   });
   reportRecord(hotelSheet, HOTEL_FIELDS, roomConfig, (p) => String(p[0]));
 
-  const lookup = (names: string[], map: Map<string, string>) => {
-    const ids: string[] = [];
-    const unknown: string[] = [];
-    for (const name of names) {
-      const id = map.get(nameKey(name));
-      if (id) {
-        if (!ids.includes(id)) ids.push(id);
-      } else unknown.push(name);
-    }
-    return { ids, unknown };
-  };
-  const amenities = lookup(
-    (v('amenities') as string[] | undefined) ?? [],
+  const ticks = readTicks(
+    sheets.get(SHEET.catalog)!,
     catalog.amenities,
+    problem,
   );
-  if (amenities.unknown.length) {
-    problem(
-      SHEET.hotel,
-      cellOf(hotelSheet, 'amenities'),
-      `Tiện ích không có trong Danh mục: ${amenities.unknown.join(', ')}`,
-    );
-  }
 
   let cancellation: CancellationPolicyInput | null = null;
   if (
@@ -369,11 +349,14 @@ export async function parseHotelWorkbook(
   const typeColumns = new Map(ROOM_TYPE_COLUMNS.map((c, i) => [c.key, i + 1]));
   const roomTypes: CreateRoomTypeInput[] = [];
   const typeNames = new Set<string>();
+  /** Rows of "Loại phòng" with something written, bad or not. */
+  const typeRows = new Set<number>();
   readTable(
     sheets.get(SHEET.roomTypes)!,
     ROOM_TYPE_COLUMNS,
     problem,
     (values, n) => {
+      typeRows.add(n);
       const at = (key: string) => `${columnLetter(typeColumns.get(key)!)}${n}`;
       const name = values.get('name') as string | undefined;
       if (name && typeNames.has(nameKey(name))) {
@@ -400,19 +383,17 @@ export async function parseHotelWorkbook(
         problem(
           SHEET.roomTypes,
           at('beds'),
-          `Loại giường không có trong Danh mục: ${badBeds.join(', ')}`,
+          `Loại giường không có trong Danh mục giường: ${badBeds.join(', ')}`,
         );
       }
-      const typeAmenities = lookup(
-        (values.get('amenities') as string[] | undefined) ?? [],
-        catalog.amenities,
-      );
-      if (typeAmenities.unknown.length) {
-        problem(
-          SHEET.roomTypes,
-          at('amenities'),
-          `Tiện ích không có trong Danh mục: ${typeAmenities.unknown.join(', ')}`,
-        );
+      // The tick column of this row's room type (row 2 is the first column).
+      const amenityIds = ticks.roomTypes[n - 2] ?? [];
+      if (n - 2 >= CATALOG.roomTypeColumns) {
+        warnings.push({
+          sheet: SHEET.roomTypes,
+          cell: at('name'),
+          message: `Sheet Danh mục chỉ có cột tiện ích cho ${CATALOG.roomTypeColumns} loại phòng đầu: thêm tiện ích cho loại phòng này trên màn hình sau khi nhập`,
+        });
       }
       const r = createRoomTypeSchema.safeParse({
         name,
@@ -421,14 +402,13 @@ export async function parseHotelWorkbook(
         areaSqm: values.get('areaSqm'),
         basePrice: values.get('basePrice'),
         beds: badBeds.length ? [] : beds,
-        amenityIds: typeAmenities.ids,
+        amenityIds,
       });
       if (!r.success) {
         for (const issue of r.error.issues) {
           const key = String(issue.path[0] ?? 'name');
           if (key === 'beds' && badBeds.length) continue;
-          const col =
-            typeColumns.get(key === 'amenityIds' ? 'amenities' : key) ?? 1;
+          const col = typeColumns.get(key) ?? 1;
           problem(
             SHEET.roomTypes,
             `${columnLetter(col)}${n}`,
@@ -437,11 +417,21 @@ export async function parseHotelWorkbook(
         }
         return;
       }
-      if (badBeds.length || typeAmenities.unknown.length) return;
+      if (badBeds.length) return;
       typeNames.add(nameKey(r.data.name));
       roomTypes.push(r.data);
     },
   );
+  // Ticks under a column whose row of "Loại phòng" is empty belong to no room type.
+  ticks.roomTypes.forEach((ids, i) => {
+    if (ids.length && !typeRows.has(i + 2)) {
+      warnings.push({
+        sheet: SHEET.catalog,
+        cell: `${columnLetter(CATALOG.firstRoomTypeColumn + i)}1`,
+        message: `Cột này có đánh dấu nhưng dòng ${i + 2} của sheet Loại phòng trống: các đánh dấu này bị bỏ qua`,
+      });
+    }
+  });
   if (!roomTypes.length && !errors.some((e) => e.sheet === SHEET.roomTypes)) {
     warnings.push({
       sheet: SHEET.roomTypes,
@@ -573,7 +563,7 @@ export async function parseHotelWorkbook(
     parsed: {
       hotel: hotel.data,
       roomConfig: roomConfig.data,
-      amenityIds: amenities.ids,
+      amenityIds: ticks.hotel,
       policies: policies.data.policies,
       cancellation,
       lateCheckout,
@@ -585,6 +575,77 @@ export async function parseHotelWorkbook(
     errors,
     warnings,
   };
+}
+
+/**
+ * The ticks of sheet "Danh mục": the amenities of the hotel, and of each room type by position (index 0 is the room
+ * type of row 2 of "Loại phòng"). A cell is ticked or empty; a ticked amenity must be one of the catalog.
+ */
+function readTicks(
+  ws: ExcelJS.Worksheet,
+  amenityIds: Map<string, string>,
+  problem: (sheet: string, cell: string, message: string) => void,
+): { hotel: string[]; roomTypes: string[][] } {
+  const result = {
+    hotel: [] as string[],
+    roomTypes: Array.from(
+      { length: CATALOG.roomTypeColumns },
+      () => [] as string[],
+    ),
+  };
+  const header = ws.getRow(1);
+  const expected: [number, string][] = [
+    [CATALOG.nameColumn, CATALOG.nameHeader],
+    [CATALOG.hotelColumn, CATALOG.hotelHeader],
+  ];
+  for (const [col, label] of expected) {
+    if (nameKey(cellText(header.getCell(col).value)) !== nameKey(label)) {
+      problem(
+        ws.name,
+        `${columnLetter(col)}1`,
+        `Cột phải là "${label}": hãy dùng file mẫu`,
+      );
+      return result;
+    }
+  }
+  const lastColumn = CATALOG.firstRoomTypeColumn + CATALOG.roomTypeColumns - 1;
+  ws.eachRow((row, n) => {
+    if (n === 1) return;
+    const ticked: number[] = [];
+    for (let col = CATALOG.hotelColumn; col <= lastColumn; col++) {
+      const text = cellText(row.getCell(col).value);
+      if (!text) continue;
+      if (isTicked(text)) ticked.push(col);
+      else {
+        problem(
+          ws.name,
+          `${columnLetter(col)}${n}`,
+          `Chỉ đánh dấu ${TICK} hoặc để trống`,
+        );
+      }
+    }
+    if (!ticked.length) return;
+    const name = cellText(row.getCell(CATALOG.nameColumn).value);
+    const id = amenityIds.get(nameKey(name));
+    if (!id) {
+      problem(
+        ws.name,
+        `${columnLetter(CATALOG.nameColumn)}${n}`,
+        name
+          ? `Tiện ích "${name}" không có trong hệ thống: không sửa tên ở cột này, hãy dùng file mẫu mới`
+          : 'Dòng có đánh dấu nhưng thiếu tên tiện ích',
+      );
+      return;
+    }
+    for (const col of ticked) {
+      const list =
+        col === CATALOG.hotelColumn
+          ? result.hotel
+          : result.roomTypes[col - CATALOG.firstRoomTypeColumn];
+      if (!list.includes(id)) list.push(id);
+    }
+  });
+  return result;
 }
 
 /** Rows from 2, skipping empty ones; checks the header row first, so a changed column is not read as another. */

@@ -90,7 +90,7 @@ describe('Hotel import from Excel (e2e)', () => {
 
   afterAll(() => t.app.close());
 
-  it('gives partners the workbook, with the catalog names to pick from', async () => {
+  it('gives partners the workbook, with the amenities to tick and the bed names to pick from', async () => {
     const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(
@@ -104,10 +104,32 @@ describe('Hotel import from Excel (e2e)', () => {
       'Phòng',
       'Xác minh',
       'Danh mục',
+      'Danh mục giường',
     ]);
-    expect(book.getWorksheet('Danh mục')!.getColumn(1).values.slice(2)).toEqual(
-      ['Bãi đỗ xe', 'Hồ bơi', 'Wi-Fi miễn phí'],
-    );
+    // Amenities by group, a tick column for the hotel and one per room type, named after sheet "Loại phòng".
+    const ticks = book.getWorksheet('Danh mục')!;
+    expect(ticks.getColumn(1).values.slice(2)).toEqual([
+      'Bãi đỗ xe',
+      'Wi-Fi miễn phí',
+      'Hồ bơi',
+    ]);
+    expect(ticks.getColumn(2).values.slice(2)).toEqual([
+      'Chung',
+      'Chung',
+      'Thư giãn',
+    ]);
+    expect(ticks.getCell('C1').value).toBe('Khách sạn');
+    // Blank until that row of "Loại phòng" has a name (Excel works it out on opening).
+    expect(ticks.getCell('D1').value).toMatchObject({
+      formula: `IF('Loại phòng'!A2="","",'Loại phòng'!A2)`,
+    });
+    expect(ticks.getCell('C2').dataValidation).toMatchObject({
+      type: 'list',
+      formulae: ['"✓"'],
+    });
+    expect(
+      book.getWorksheet('Danh mục giường')!.getColumn(1).values.slice(2),
+    ).toEqual(['Giường đôi', 'Giường đơn']);
     expect(book.getWorksheet('Phòng')!.rowCount).toBe(1);
 
     const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
@@ -179,6 +201,13 @@ describe('Hotel import from Excel (e2e)', () => {
       lateCheckoutPolicy: { graceMinutes: 30, cutoffTime: '18:00' },
     });
     expect(hotel.amenities).toHaveLength(3);
+    expect(
+      (
+        await t.prisma.roomTypeAmenity.findMany({
+          where: { roomType: { hotelId: result.hotelId! } },
+        })
+      ).length,
+    ).toBe(5);
     const types = await t.prisma.roomType.findMany({
       where: { hotelId: result.hotelId! },
       include: { rooms: true, roomTypeBeds: true, prices: true },

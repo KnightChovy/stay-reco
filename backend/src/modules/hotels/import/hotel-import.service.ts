@@ -78,9 +78,10 @@ export class HotelImportService {
   /** The empty workbook, or (`example`) the sample hotel used for demos. */
   async template({ example = false } = {}): Promise<Buffer> {
     const [amenities, bedTypes] = await Promise.all([
+      // Grouped, so related amenities sit together on the tick sheet.
       this.prisma.amenity.findMany({
-        select: { name: true },
-        orderBy: { name: 'asc' },
+        select: { name: true, category: true },
+        orderBy: [{ category: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.bedType.findMany({
         select: { name: true },
@@ -89,7 +90,7 @@ export class HotelImportService {
     ]);
     return buildHotelTemplate(
       {
-        amenities: amenities.map((a) => a.name),
+        amenities,
         bedTypes: bedTypes.map((b) => b.name),
       },
       { example },
