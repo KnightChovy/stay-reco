@@ -15,8 +15,15 @@ import type { Request, Response } from 'express';
 import multer from 'multer';
 import { ErrorCode } from '../errors/error-code';
 import { EXT } from '../swagger/api-docs.decorators';
+import { zipProblem } from './zip-guard';
 
-export type UploadKind = 'image' | 'document';
+export type UploadKind = 'image' | 'document' | 'spreadsheet';
+
+const XLSX =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Unpacked, an onboarding workbook is well under this; the limits refuse a "zip bomb" before it is inflated. */
+const XLSX_LIMITS = { maxEntries: 200, maxUncompressedBytes: 30 * 1024 * 1024 };
 
 // ApiBody's options are a union; the `schema` variant is the one used here.
 type BodySchema = Extract<
@@ -42,6 +49,14 @@ export function sniffMimeType(file: Buffer): string | null {
   }
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
   if (ascii(0, 5) === '%PDF-') return 'application/pdf';
+  // A ZIP archive whose entries include the workbook part: file names are stored uncompressed in the archive.
+  if (
+    ascii(0, 4) === 'PK\x03\x04' &&
+    file.includes('[Content_Types].xml') &&
+    file.includes('xl/workbook.xml')
+  ) {
+    return XLSX;
+  }
   return null;
 }
 
@@ -116,6 +131,10 @@ export const UploadedFileOf = createParamDecorator(
     const type = sniffMimeType(file.buffer);
     if (!type || !allowed.includes(type)) {
       throw invalidFile(`Allowed types: ${allowed.join(', ')}`);
+    }
+    if (type === XLSX) {
+      const problem = zipProblem(file.buffer, XLSX_LIMITS);
+      if (problem) throw invalidFile(`Unreadable workbook: ${problem}`);
     }
     return file.buffer;
   },
