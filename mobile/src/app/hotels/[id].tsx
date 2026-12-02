@@ -224,11 +224,17 @@ export default function HotelDetailScreen() {
   // Cùng key với HotelReviews nên chỉ gọi một lần.
   const rating = useQuery({ queryKey: ['reviews', params.id, 'summary'], queryFn: () => getRatingSummary(params.id), enabled: !!params.id });
   const [page, setPage] = useState(0);
-  const { data, isPending, isError, refetch } = useQuery(hotelListingQuery(params.id, stay));
+  // Đổi ngày/khách thì giữ trang đang xem (cuộn, ảnh, phòng đã chọn) trong lúc tải giá mới, không về màn tải.
+  const { data, isPending, isError, refetch, isPlaceholderData } = useQuery({
+    ...hotelListingQuery(params.id, stay),
+    placeholderData: (previous, prevQuery) => (prevQuery?.queryKey[2] === params.id ? previous : undefined),
+  });
   const [picks, setPicks] = useState<Record<string, number>>({});
 
   // Một hạng (nút "Đặt ngay") hoặc mọi hạng đã chọn: cùng một đơn, thanh toán một lần.
+  // Giá đang hiện là của kỳ ở cũ khi đang tải lại: chờ giá mới rồi mới cho đặt.
   const book = (items: BookingItem[]) =>
+    !isPlaceholderData &&
     router.push({
       pathname: '/booking',
       params: { ...stay, rooms: items.reduce((n, i) => n + i.rooms, 0), hotelId: params.id, items: bookingItemsParam(items) },
@@ -333,10 +339,14 @@ export default function HotelDetailScreen() {
           {/* Đổi ngày/khách ngay trên trang: ghi vào route params nên giá và phòng trống tải lại theo kỳ ở mới. */}
           <StayFields
             stay={stay}
-            onChange={(next) =>
-              router.setParams({ checkIn: next.checkIn, checkOut: next.checkOut, guests: String(next.guests), rooms: String(next.rooms) })
-            }
+            withRooms={false}
+            onChange={(next) => router.setParams({ checkIn: next.checkIn, checkOut: next.checkOut, guests: String(next.guests) })}
           />
+          {isPlaceholderData && (
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              Đang cập nhật giá và phòng trống…
+            </Text>
+          )}
         </View>
 
         {hotel.amenities.length > 0 && (

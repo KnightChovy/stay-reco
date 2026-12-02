@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HOTEL_SORTS, type FilterSuggestion, type HotelSearchQuery, type TravelStyle } from '@stayreco/shared';
 import { HotelCard, HotelCardSkeleton } from '@/components/common/card/HotelCard';
@@ -90,6 +90,8 @@ export default function SearchScreen() {
     queryKey: ['stays', 'filter-suggestions', accountId, suggestQuery],
     queryFn: () => getFilterSuggestions(suggestQuery),
     staleTime: 60_000,
+    // Đổi kỳ ở hoặc giá: chip cũ đứng yên tới khi có gợi ý mới, không biến mất rồi hiện lại.
+    placeholderData: keepPreviousData,
   });
   // Tải tiếp từng trang 20 kết quả khi khách bấm "Xem thêm", như phân trang của web.
   const list = usePagedList(
@@ -97,7 +99,8 @@ export default function SearchScreen() {
     (page) => searchHotels({ ...query, page }).then((r) => ({ items: r.hotels, meta: r.meta })),
     !hydrating,
   );
-  const loading = !list.items && !list.isError;
+  // Như trước: giữ số kết quả cũ ở tiêu đề, danh sách hiện khung chờ tới khi có kết quả của bộ lọc mới.
+  const loading = (!list.items && !list.isError) || list.isPlaceholderData;
   const total = list.total;
 
   const toggleStar = (star: number) =>

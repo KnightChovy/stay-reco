@@ -48,7 +48,8 @@ export function HomeSearch({
 }
 
 /** Hai ô ngày và khách & phòng, mỗi ô mở một bảng chọn; dùng ở trang chủ và trang khách sạn. */
-export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: Stay) => void }) {
+/** `withRooms={false}`: trang khách sạn, nơi số phòng chọn theo từng hạng phòng nên chỉ hỏi số khách. */
+export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; onChange: (stay: Stay) => void; withRooms?: boolean }) {
   const [sheet, setSheet] = useState<'dates' | 'guests' | null>(null);
   // Backend chỉ nhận tổng `guests`; tách người lớn/trẻ em để khách khai rõ, gửi đi là tổng.
   const [children, setChildren] = useState(0);
@@ -65,19 +66,19 @@ export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: St
       />
       <Field
         icon="group"
-        label="Khách & phòng"
-        value={`${adults} người lớn${children ? `, ${children} trẻ em` : ''} · ${stay.rooms} phòng`}
+        label={withRooms ? 'Khách & phòng' : 'Số khách'}
+        value={`${adults} người lớn${children ? `, ${children} trẻ em` : ''}${withRooms ? ` · ${stay.rooms} phòng` : ''}`}
         onPress={() => setSheet('guests')}
       />
       <Sheet title="Chọn ngày" open={sheet === 'dates'} onClose={() => setSheet(null)}>
         <DatesPicker stay={stay} onChange={onChange} />
       </Sheet>
-      <Sheet title="Khách & phòng" open={sheet === 'guests'} onClose={() => setSheet(null)}>
+      <Sheet title={withRooms ? 'Khách & phòng' : 'Số khách'} open={sheet === 'guests'} onClose={() => setSheet(null)}>
         <Counter
           label="Người lớn"
           hint="Từ 13 tuổi"
           value={adults}
-          min={Math.max(1, stay.rooms - children)}
+          min={withRooms ? Math.max(1, stay.rooms - children) : 1}
           max={BOOKING_LIMITS.maxGuests - children}
           onChange={(n) => onChange({ ...stay, guests: n + children })}
         />
@@ -92,6 +93,7 @@ export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: St
             onChange({ ...stay, guests: adults + n });
           }}
         />
+        {withRooms && (
         <Counter
           label="Số phòng"
           hint="Mỗi phòng ít nhất 1 khách"
@@ -100,6 +102,7 @@ export function StayFields({ stay, onChange }: { stay: Stay; onChange: (stay: St
           max={Math.min(BOOKING_LIMITS.maxRooms, stay.guests)}
           onChange={(rooms) => onChange({ ...stay, rooms })}
         />
+        )}
       </Sheet>
     </>
   );
