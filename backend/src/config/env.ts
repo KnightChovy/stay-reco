@@ -129,6 +129,17 @@ const envSchema = z
     EXPO_ACCESS_TOKEN: z.string().optional(),
     /** `train.py` of the recommender; defaults to ../recommender/train.py from where the API runs. */
     RECOMMENDER_SCRIPT: z.string().optional(),
+    /**
+     * Base URL of the recommender service (`recommender/service.py`), for a host with no Python beside the API
+     * (Render). Set, it is asked to score the customer instead of running `train.py --customer`; it wins over
+     * RECOMMENDER_PYTHON.
+     */
+    RECOMMENDER_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.string().url().optional(),
+    ),
+    /** The shared secret the recommender service expects (its RECOMMENDER_TOKEN). Needed with RECOMMENDER_URL. */
+    RECOMMENDER_TOKEN: z.string().optional(),
     /** Spend cap per hotel per calendar month, in US dollars (phase 5 Definition of Done). */
     AI_MONTHLY_BUDGET_USD: z.preprocess(
       (v) => (v === '' ? undefined : v),
