@@ -85,8 +85,15 @@ export default function AccountScreen() {
             ? [preferences[PREF_KEYS.city]]
             : []
         ).map((city) => ({ label: city, icon: 'location_on' as IconName })),
-        // Ngân sách là số tuỳ ý (thanh kéo), không còn chỉ các mức có sẵn.
-        ...(Number(preferences[PREF_KEYS.budget]) > 0 ? [{ label: `Dưới ${formatVnd(Number(preferences[PREF_KEYS.budget]))} / đêm`, icon: 'payments' as IconName }] : []),
+        // Khoảng giá: có đầu dưới thì "A – B", không thì "Dưới B".
+        ...(Number(preferences[PREF_KEYS.budget]) > 0
+          ? [
+              {
+                label: `${Number(preferences[PREF_KEYS.budgetMin]) > 0 ? `${formatVnd(Number(preferences[PREF_KEYS.budgetMin]))} – ` : 'Dưới '}${formatVnd(Number(preferences[PREF_KEYS.budget]))} / đêm`,
+                icon: 'payments' as IconName,
+              },
+            ]
+          : []),
       ]
     : [];
   const l = loyalty.data;

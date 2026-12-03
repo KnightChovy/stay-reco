@@ -43,3 +43,11 @@ export const getDestinations = async (limit = 20) => {
   const { data } = await apiService.get<APIResponse<Destination[]>>("/destinations", { params: { limit } });
   return data.data;
 };
+
+export type PriceBounds = { min: number; max: number };
+
+/** Giá rẻ nhất và đắt nhất đang bán (`GET /destinations/price-range`, công khai), hai đầu thanh khoảng giá như web; `null` khi chưa có gì mở bán. */
+export const getPriceBounds = async () => {
+  const { data } = await apiService.get<APIResponse<PriceBounds | null>>("/destinations/price-range");
+  return data.data;
+};

@@ -8,14 +8,13 @@ import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { Slider } from '@expo/ui/community/slider';
-import { formatVnd } from '@/lib/stay';
-import { AMENITIES, BUDGET_MAX, BUDGET_MIN, BUDGET_STEP, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
+import { BudgetRange } from '@/features/recommendations/BudgetRange';
+import { AMENITIES, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
 import { apiErrorMessage } from '@/services/ApiService';
 import { destinationsQuery } from '@/features/stays/HomeSearch';
 import { getMyPreferences, getOnboarding, updateMyPreferences, type PreferenceMap } from '@/services/recommendations.service';
 
-type Form = { styles: string[]; amenities: string[]; cities: string[]; budget: string };
+type Form = { styles: string[]; amenities: string[]; cities: string[]; budgetMin: string; budgetMax: string };
 
 const MAX_CITIES = 5;
 
@@ -25,7 +24,8 @@ const toForm = (p: PreferenceMap): Form => {
     styles: splitList(p[PREF_KEYS.styles]),
     amenities: splitList(p[PREF_KEYS.amenities]),
     cities: cities.length ? cities : p[PREF_KEYS.city] ? [p[PREF_KEYS.city]] : [],
-    budget: p[PREF_KEYS.budget] ?? '',
+    budgetMin: p[PREF_KEYS.budgetMin] ?? '',
+    budgetMax: p[PREF_KEYS.budget] ?? '',
   };
 };
 
@@ -38,7 +38,9 @@ const toPayload = (f: Form): Record<string, string | null> => ({
   [PREF_KEYS.amenities]: f.amenities.length ? f.amenities.join(',') : null,
   [PREF_KEYS.cities]: f.cities.length ? f.cities.join(',') : null,
   [PREF_KEYS.city]: f.cities[0] ?? null,
-  [PREF_KEYS.budget]: f.budget || null,
+  [PREF_KEYS.budget]: f.budgetMax || null,
+  // Đầu dưới chỉ có nghĩa khi có đầu trên, như web.
+  [PREF_KEYS.budgetMin]: f.budgetMax && f.budgetMin ? f.budgetMin : null,
 });
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
@@ -58,7 +60,8 @@ function PreferencesForm({ initial }: { initial: Form }) {
     !sameList(form.styles, initial.styles) ||
     !sameList(form.amenities, initial.amenities) ||
     form.cities.join(',') !== initial.cities.join(',') ||
-    form.budget !== initial.budget;
+    form.budgetMin !== initial.budgetMin ||
+    form.budgetMax !== initial.budgetMax;
   const edit = (next: Form) => {
     save.reset();
     setForm(next);
@@ -124,29 +127,7 @@ function PreferencesForm({ initial }: { initial: Form }) {
         <Text variant="label" weight="semibold">
           Ngân sách mỗi đêm
         </Text>
-        <View className="flex-row items-center justify-between gap-2">
-          <Text variant="label" weight="bold" color={colors.primary}>
-            {form.budget ? `Dưới ${formatVnd(Number(form.budget))} / đêm` : 'Không giới hạn'}
-          </Text>
-          <Chip label="Không giới hạn" tone={form.budget ? 'outline' : 'selected'} onPress={() => edit({ ...form, budget: '' })} />
-        </View>
-        {/* Backend lưu một mức tối đa (budgetPerNight): kéo để chọn, bước 1 triệu. */}
-        <Slider
-          value={form.budget ? Math.min(Number(form.budget), BUDGET_MAX) : BUDGET_MAX}
-          minimumValue={BUDGET_MIN}
-          maximumValue={BUDGET_MAX}
-          step={BUDGET_STEP}
-          minimumTrackTintColor={colors.primary}
-          onValueChange={(v) => edit({ ...form, budget: String(Math.round(v / BUDGET_STEP) * BUDGET_STEP) })}
-        />
-        <View className="flex-row justify-between">
-          <Text variant="caption" color={colors.onSurfaceVariant}>
-            {formatVnd(BUDGET_MIN)}
-          </Text>
-          <Text variant="caption" color={colors.onSurfaceVariant}>
-            {formatVnd(BUDGET_MAX)}
-          </Text>
-        </View>
+        <BudgetRange min={form.budgetMin} max={form.budgetMax} onChange={(budgetMin, budgetMax) => edit({ ...form, budgetMin, budgetMax })} />
       </View>
       {save.isError && (
         <Text variant="small" color={colors.error}>
@@ -174,7 +155,7 @@ export default function PreferencesScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Sở thích du lịch" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {onboarding.data && onboarding.data.status !== 'COMPLETED' && (
           <View className="gap-2 rounded-lg border border-primary-fixed bg-surface-container-low p-4">
             <View className="flex-row items-center gap-2">
