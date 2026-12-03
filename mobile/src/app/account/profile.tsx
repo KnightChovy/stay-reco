@@ -17,6 +17,7 @@ import { apiErrorMessage } from '@/services/ApiService';
 import { deleteAvatar, updateProfile, uploadAvatar } from '@/services/auth.service';
 import { pickImageForm } from '@/lib/pick-image';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const genders: { key: Gender; label: string }[] = [
   { key: 'MALE', label: 'Nam' },
@@ -36,6 +37,7 @@ function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
 }
 
 export default function EditProfileScreen() {
+  const refresh = usePullRefresh();
   const insets = useSafeAreaInsets();
   const account = useAuthStore((st) => st.account);
   // Chỉ customer mới có dateOfBirth/gender/nationality; role khác gửi các field này sẽ bị VALIDATION_ERROR.
@@ -104,7 +106,7 @@ export default function EditProfileScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Chỉnh sửa hồ sơ cá nhân" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <View className="gap-4 rounded-lg bg-surface-container-lowest p-4 shadow-card items-center">
           <Image source={account.avatarUrl ?? images.avatar} className="h-24 w-24 rounded-full" contentFit="cover" />
           <View className="flex-row gap-2">

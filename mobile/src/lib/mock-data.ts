@@ -27,9 +27,3 @@ export const images = {
   avatar: IMG + 'AB6AXuCd6vJViOTeG8uU9gI4v5256BYNh-Bmd_62tmazARuNY0LEw0fWcPn-7nsUu0NZLRu6C67xzuBtsIVd_IXi0bRZ6y9vomxluFQH0IWCj9f6bbvJ1ykMDhQAUqF6KM20ENA8g0MwggXmXH0WPOwT_hBuI-yE3oTfxeay0qTiM0Ub5tbFKVSGNmfuFxEkt87kerVcduhVJIteZT8vQsLHy4ZDfmhyap2LaFYqIp0j-q8lQ8rvIGqsmfjf',
 };
 
-export const destinations = [
-  { name: 'Đà Nẵng', count: 84, image: images.daNang },
-  { name: 'Hội An', count: 62, image: images.hoiAn },
-  { name: 'Đà Lạt', count: 95, image: images.daLat },
-  { name: 'Phú Quốc', count: 53, image: images.phuQuoc },
-];

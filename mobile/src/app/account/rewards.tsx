@@ -10,6 +10,7 @@ import { formatVnd } from '@/lib/stay';
 import { tierLabel } from '@/features/rewards/tier';
 import { usePagedList } from '@/lib/paged';
 import { getLoyaltyEntries, getMyLoyalty, getMyVouchers } from '@/services/rewards.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 const entryLabel: Record<LoyaltyEntry['kind'], string> = {
   EARNED: 'Tích điểm',
@@ -24,6 +25,7 @@ const voucherValue = (v: Voucher) =>
     : `Giảm ${formatVnd(v.discountValue)}`;
 
 export default function RewardsScreen() {
+  const refresh = usePullRefresh();
   const loyalty = useQuery({ queryKey: ['loyalty'], queryFn: getMyLoyalty });
   const entries = usePagedList(['loyalty', 'entries'], (page) =>
     getLoyaltyEntries({ page, pageSize: 20 }).then((r) => ({ items: r.entries, meta: r.meta })),
@@ -36,7 +38,7 @@ export default function RewardsScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Voucher & Điểm Thưởng" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {loyalty.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

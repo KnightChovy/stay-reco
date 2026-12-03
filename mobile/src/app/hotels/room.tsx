@@ -12,9 +12,11 @@ import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
 import { formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
 import { hotelListingQuery } from '@/services/stays.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 /** Chi tiết một hạng phòng (như /hotels/[id]/rooms/[roomId] bên web); dùng lại listing của khách sạn trong cache. */
 export default function RoomTypeScreen() {
+  const refresh = usePullRefresh();
   const params = useLocalSearchParams<{ hotelId: string; roomTypeId: string }>();
   const stay = stayFromParams(params);
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
@@ -49,7 +51,7 @@ export default function RoomTypeScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title={roomType.name} />
-      <ScrollView contentContainerClassName="gap-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 pb-8" showsVerticalScrollIndicator={false}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
           {gallery.map((uri) => (
             <Image key={uri} source={uri} style={{ width, height: 240 }} contentFit="cover" />

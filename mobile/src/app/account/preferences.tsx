@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
-import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { AMENITIES, BUDGETS, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
+import { Slider } from '@expo/ui/community/slider';
+import { formatVnd } from '@/lib/stay';
+import { AMENITIES, BUDGET_MAX, BUDGET_MIN, BUDGET_STEP, PREF_KEYS, STYLES, splitList, toggle } from '@/features/recommendations/preference-options';
 import { apiErrorMessage } from '@/services/ApiService';
+import { destinationsQuery } from '@/features/stays/HomeSearch';
 import { getMyPreferences, getOnboarding, updateMyPreferences, type PreferenceMap } from '@/services/recommendations.service';
 
 type Form = { styles: string[]; amenities: string[]; cities: string[]; budget: string };
@@ -44,7 +46,7 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 function PreferencesForm({ initial }: { initial: Form }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(initial);
-  const [cityInput, setCityInput] = useState('');
+  const places = useQuery(destinationsQuery).data ?? [];
   const save = useMutation({
     mutationFn: () => updateMyPreferences(toPayload(form)),
     onSuccess: (prefs) => {
@@ -61,13 +63,6 @@ function PreferencesForm({ initial }: { initial: Form }) {
     save.reset();
     setForm(next);
   };
-  const addCity = () => {
-    // Dấu phẩy là ký tự ngăn cách trong chuỗi lưu nên bỏ đi.
-    const city = cityInput.replace(/,/g, ' ').trim();
-    setCityInput('');
-    if (!city || form.cities.length >= MAX_CITIES || form.cities.some((c) => c.toLowerCase() === city.toLowerCase())) return;
-    edit({ ...form, cities: [...form.cities, city] });
-  };
 
   return (
     <>
@@ -76,13 +71,24 @@ function PreferencesForm({ initial }: { initial: Form }) {
         {STYLES.map((st) => {
           const on = form.styles.includes(st.id);
           return (
-            <Chip
+            <Pressable
               key={st.id}
-              label={`${st.title} · ${st.desc}`}
-              icon={st.icon}
-              tone={on ? 'selected' : 'outline'}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
               onPress={() => edit({ ...form, styles: toggle(form.styles, st.id) })}
-            />
+              className={`flex-row items-center gap-3 rounded-md border p-3 ${on ? 'border-primary bg-primary-fixed' : 'border-outline-variant'}`}
+            >
+              <Icon name={st.icon} size={20} color={on ? colors.primary : colors.onSurfaceVariant} />
+              <View className="flex-1">
+                <Text variant="small" weight="semibold">
+                  {st.title}
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant}>
+                  {st.desc}
+                </Text>
+              </View>
+              <Icon name={on ? 'check_circle' : 'radio_button_unchecked'} size={20} color={on ? colors.primary : colors.outline} />
+            </Pressable>
           );
         })}
       </View>
@@ -105,21 +111,41 @@ function PreferencesForm({ initial }: { initial: Form }) {
             ))}
           </View>
         )}
+        {/* Chỉ chọn trong các thành phố đang có khách sạn, để gợi ý theo nơi muốn đến luôn có chỗ nghỉ. */}
         {form.cities.length < MAX_CITIES && (
-          <View className="flex-row items-end gap-2">
-            <View className="flex-1">
-              <Input value={cityInput} onChangeText={setCityInput} onSubmitEditing={addCity} returnKeyType="done" maxLength={100} placeholder="Ví dụ: Đà Nẵng" accessibilityLabel="Thêm thành phố" />
-            </View>
-            <Button label="Thêm" variant="secondary" style={{ minHeight: 52 }} disabled={!cityInput.trim()} onPress={addCity} />
+          <View className="flex-row flex-wrap gap-2">
+            {places
+              .filter((d) => !form.cities.includes(d.city))
+              .map((d) => (
+                <Chip key={d.city} label={`${d.city} · ${d.hotelCount}`} icon="add" tone="outline" onPress={() => edit({ ...form, cities: [...form.cities, d.city] })} />
+              ))}
           </View>
         )}
         <Text variant="label" weight="semibold">
           Ngân sách mỗi đêm
         </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {BUDGETS.map((b) => (
-            <Chip key={b.id || 'none'} label={b.label} tone={form.budget === b.id ? 'selected' : 'outline'} onPress={() => edit({ ...form, budget: b.id })} />
-          ))}
+        <View className="flex-row items-center justify-between gap-2">
+          <Text variant="label" weight="bold" color={colors.primary}>
+            {form.budget ? `Dưới ${formatVnd(Number(form.budget))} / đêm` : 'Không giới hạn'}
+          </Text>
+          <Chip label="Không giới hạn" tone={form.budget ? 'outline' : 'selected'} onPress={() => edit({ ...form, budget: '' })} />
+        </View>
+        {/* Backend lưu một mức tối đa (budgetPerNight): kéo để chọn, bước 1 triệu. */}
+        <Slider
+          value={form.budget ? Math.min(Number(form.budget), BUDGET_MAX) : BUDGET_MAX}
+          minimumValue={BUDGET_MIN}
+          maximumValue={BUDGET_MAX}
+          step={BUDGET_STEP}
+          minimumTrackTintColor={colors.primary}
+          onValueChange={(v) => edit({ ...form, budget: String(Math.round(v / BUDGET_STEP) * BUDGET_STEP) })}
+        />
+        <View className="flex-row justify-between">
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {formatVnd(BUDGET_MIN)}
+          </Text>
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {formatVnd(BUDGET_MAX)}
+          </Text>
         </View>
       </View>
       {save.isError && (
@@ -148,7 +174,7 @@ export default function PreferencesScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Sở thích du lịch" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-10" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {onboarding.data && onboarding.data.status !== 'COMPLETED' && (
           <View className="gap-2 rounded-lg border border-primary-fixed bg-surface-container-low p-4">
             <View className="flex-row items-center gap-2">
