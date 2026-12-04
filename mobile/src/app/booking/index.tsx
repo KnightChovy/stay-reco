@@ -143,7 +143,7 @@ export default function BookingInfoScreen() {
   });
   const savingOf = (i: number) => {
     const q = voucherQuotes[i]?.data;
-    return q?.discount?.code === suggestions[i].code ? q.discount.amount : 0;
+    return q?.voucher?.code?.toUpperCase() === suggestions[i].code.toUpperCase() ? q.voucher.amount : 0;
   };
   const bestIndex = suggestions.slice(0, 10).reduce((best, _, i) => (savingOf(i) > (best < 0 ? 0 : savingOf(best)) ? i : best), -1);
   const bestCode = bestIndex >= 0 ? suggestions[bestIndex].code : undefined;

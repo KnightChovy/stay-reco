@@ -72,7 +72,7 @@ export default function RecommendationsScreen() {
               </ScrollView>
             )}
             {shown.map((h) => (
-              <RecommendedHotelCard key={h.id} hotel={h} />
+              <RecommendedHotelCard key={h.id} hotel={h} budgetPerNight={query.data.profile?.preferences.budgetPerNight} />
             ))}
           </>
         )}

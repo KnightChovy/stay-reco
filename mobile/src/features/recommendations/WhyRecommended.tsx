@@ -13,7 +13,7 @@ import { STYLES } from './preference-options';
 type Reason = { icon: IconName; text: string };
 
 /** Lý do bằng lời của khách, dựng từ `explanation` (như reasonsFor của web), không có con số hay thuật ngữ mô hình. */
-function reasonsFor(hotel: RecommendedHotel): Reason[] {
+function reasonsFor(hotel: RecommendedHotel, slightlyOverBudget = false): Reason[] {
   const e = hotel.explanation;
   if (!e) return [];
   const r: Reason[] = [];
@@ -31,14 +31,15 @@ function reasonsFor(hotel: RecommendedHotel): Reason[] {
   if (e.hotelRatings === 0) r.push({ icon: 'auto_awesome', text: 'Khách sạn mới trên StayReco, chưa có đánh giá.' });
   if (e.inCity === false) r.push({ icon: 'location_on', text: 'Ngoài những nơi bạn chọn, nhưng hợp với bạn.' });
   if (e.overBudget) r.push({ icon: 'account_balance_wallet', text: 'Giá cao hơn ngân sách bạn đặt.' });
+  else if (slightlyOverBudget) r.push({ icon: 'account_balance_wallet', text: 'Giá cao hơn ngân sách bạn đặt một chút.' });
   return r;
 }
 
 /** Nút "Lý do gợi ý" mở bảng các lý do; ẩn khi không có lý do nào. */
-export function WhyRecommendedButton({ hotel }: { hotel: RecommendedHotel }) {
+export function WhyRecommendedButton({ hotel, slightlyOverBudget = false }: { hotel: RecommendedHotel; slightlyOverBudget?: boolean }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const reasons = reasonsFor(hotel);
+  const reasons = reasonsFor(hotel, slightlyOverBudget);
   if (!reasons.length) return null;
   return (
     <>

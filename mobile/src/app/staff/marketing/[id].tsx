@@ -96,7 +96,7 @@ function ContentEditor({ content: c, hotelId }: { content: MarketingContent; hot
   const imageMut = useMutation({
     mutationFn: async (kind: 'upload' | 'ai' | 'remove') => {
       if (kind === 'remove') return removeContentImage(c.id);
-      if (kind === 'ai') return generateContentImage(c.id, prompt.trim().length >= 5 ? { prompt: prompt.trim() } : {});
+      if (kind === 'ai') return generateContentImage(c.id, prompt.trim() ? { prompt: prompt.trim() } : {});
       const form = await pickImageForm();
       return form ? uploadContentImage(c.id, form) : undefined;
     },
@@ -179,7 +179,7 @@ function ContentEditor({ content: c, hotelId }: { content: MarketingContent; hot
               variant="secondary"
               size="sm"
               disabled={busy}
-              onPress={() => run(() => imageMut.mutate('ai'))}
+              onPress={() => run(() => (prompt.trim() && prompt.trim().length < 5 ? setError('Mô tả ảnh cần từ 5 đến 500 ký tự.') : imageMut.mutate('ai')))}
             />
             <AiBudgetCard hotelId={hotelId} />
           </>

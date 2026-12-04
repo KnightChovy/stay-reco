@@ -278,6 +278,15 @@ export function AssistantAvatar({ size = 32 }: { size?: number }) {
   );
 }
 
+/** Nhân viên khách sạn trong khung chat: tai nghe, màu xanh lá, cạnh robot của trợ lý. */
+export function StaffAvatar({ size = 32 }: { size?: number }) {
+  return (
+    <View className="items-center justify-center rounded-full bg-tertiary-fixed" style={{ width: size, height: size }}>
+      <Icon name="support_agent" size={size / 2} color={colors.tertiary} />
+    </View>
+  );
+}
+
 export function UserBubble({ text, note }: { text: string; note?: string }) {
   return (
     <View className="items-end gap-1">
@@ -326,6 +335,25 @@ export function MessageRow({
     );
   }
   if (message.role === 'USER') return <UserBubble text={message.content} note={time(message.createdAt)} />;
+  if (message.role === 'STAFF') {
+    return (
+      <View className="flex-row gap-2.5">
+        <StaffAvatar />
+        <View className="flex-1 gap-1">
+          <Text variant="caption" weight="semibold" color={colors.tertiary}>
+            {message.author ?? 'Nhân viên khách sạn'}
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              {' '}
+              · Nhân viên khách sạn · {time(message.createdAt)}
+            </Text>
+          </Text>
+          <View className="self-start rounded-xl rounded-tl-sm border border-tertiary-fixed bg-surface-container-lowest p-3.5">
+            <Text variant="body">{message.content}</Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View className="flex-row gap-2.5">
       <AssistantAvatar />

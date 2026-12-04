@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ADD_ON_LIMITS, type AddOnPayment, type Booking, type BookingStatus, type PaymentStatus } from '@stayreco/shared';
+import { ADD_ON_LIMITS, BOOKING_LIMITS, type AddOnPayment, type Booking, type BookingStatus, type PaymentStatus } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
@@ -265,7 +265,7 @@ export default function StaffBookingDetailScreen() {
           <Text variant="caption" color={colors.onSurfaceVariant}>
             Chủ khách sạn là người duyệt; ghi lại những gì bạn đã kiểm tra.
           </Text>
-          <Input label="Ghi chú" placeholder="Ví dụ: đã liên hệ khách, lý do hợp lệ…" value={refundNote} onChangeText={setRefundNote} multiline />
+          <Input label="Ghi chú" placeholder="Ví dụ: đã liên hệ khách, lý do hợp lệ…" value={refundNote} onChangeText={setRefundNote} multiline maxLength={BOOKING_LIMITS.refundNoteMax} />
           <Button
             label="Chuyển yêu cầu"
             leadingIcon="send"

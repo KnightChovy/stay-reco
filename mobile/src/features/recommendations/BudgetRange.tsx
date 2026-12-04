@@ -37,7 +37,7 @@ const PRESETS = [
   { label: 'Cao cấp', from: 1_500_000, to: Infinity },
 ];
 
-function usePriceBounds(): PriceBounds {
+export function usePriceBounds(): PriceBounds {
   const q = useQuery({ queryKey: ['stays', 'price-bounds'], queryFn: getPriceBounds, staleTime: 60 * 60_000, retry: false });
   const b = q.data && q.data.max > q.data.min ? q.data : FALLBACK_BOUNDS;
   return { min: Math.max(0, Math.floor(b.min / 50_000) * 50_000), max: Math.max(MIN_TOP, Math.ceil(b.max / 100_000) * 100_000) };

@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation } from '@tanstack/react-query';
-import type { CustomerProfile, Gender, UpdateProfileInput } from '@stayreco/shared';
+import { updateProfileSchema, type CustomerProfile, type Gender, type UpdateProfileInput } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { BirthdayInput } from '@/components/ui/birthday-input';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,18 @@ const genders: { key: Gender; label: string }[] = [
   { key: 'FEMALE', label: 'Nữ' },
   { key: 'OTHER', label: 'Khác' },
 ];
+
+/** Lỗi theo ô, đúng quy tắc của updateProfileSchema. */
+const profileFieldError = (field: PropertyKey | undefined) =>
+  field === 'fullName'
+    ? 'Họ và tên cần từ 1 đến 100 ký tự.'
+    : field === 'phone'
+      ? 'Số điện thoại không hợp lệ: 9–15 chữ số, có thể bắt đầu bằng +.'
+      : field === 'dateOfBirth'
+        ? 'Ngày sinh cần theo dạng DD/MM/YYYY, từ 01/01/1900 đến hôm nay.'
+        : field === 'nationality'
+          ? 'Quốc tịch tối đa 100 ký tự.'
+          : 'Vui lòng kiểm tra lại thông tin.';
 
 function SectionTitle({ icon, title }: { icon: IconName; title: string }) {
   return (
@@ -80,13 +92,12 @@ export default function EditProfileScreen() {
   const submit = () => {
     if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.');
     const payload: UpdateProfileInput = { fullName: fullName.trim(), phone: phone.replace(/\s/g, '') || null };
-    if (isCustomer) {
-      // Chỉ web còn gõ tay được nên mới có chuỗi sai dạng.
-      if (birthday && !/^\d{4}-\d{2}-\d{2}$/.test(birthday)) return setError('Ngày sinh cần theo dạng DD/MM/YYYY.');
-      Object.assign(payload, { dateOfBirth: birthday || null, gender, nationality: nationality.trim() || null });
-    }
+    if (isCustomer) Object.assign(payload, { dateOfBirth: birthday || null, gender, nationality: nationality.trim() || null });
+    // Cùng schema web dùng (validateWith(updateProfileSchema)), để mobile và web chặn đúng những giá trị như nhau.
+    const parsed = updateProfileSchema.safeParse(payload);
+    if (!parsed.success) return setError(profileFieldError(parsed.error.issues[0]?.path[0]));
     setError('');
-    save.mutate(payload);
+    save.mutate(parsed.data);
   };
 
   if (!account) {

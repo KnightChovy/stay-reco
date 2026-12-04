@@ -25,7 +25,8 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
   // "YYYY-MM-DD", dạng backend nhận.
   const [birthday, setBirthday] = useState(profile?.dateOfBirth ?? '');
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
-  const [nationality, setNationality] = useState(profile?.nationality ?? '');
+  // Như web: điền sẵn Việt Nam, khách sửa được.
+  const [nationality, setNationality] = useState(profile?.nationality ?? 'Việt Nam');
   const [error, setError] = useState('');
 
   const save = useMutation({

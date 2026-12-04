@@ -15,6 +15,8 @@ import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { HotelReviews } from '@/features/reviews/HotelReviews';
 import { StayFields } from '@/features/stays/HomeSearch';
+import { DiscountedPrice, HotelPromotions, HotelVouchers, PickedTotal, useHotelCampaigns } from '@/features/stays/HotelOffers';
+import { autoDiscount, type AutoCampaign } from '@/lib/discount';
 import { getRatingSummary } from '@/services/reviews.service';
 import { images } from '@/lib/mock-data';
 import { bookingItemsParam, formatVnd, nightsBetween, stayFromParams, type BookingItem } from '@/lib/stay';
@@ -136,8 +138,10 @@ function RoomCard({
   canAdd,
   onPick,
   onDetail,
+  campaigns,
 }: {
   room: RoomTypeListing;
+  campaigns?: readonly AutoCampaign[];
   nights: number;
   picked: number;
   canAdd: boolean;
@@ -145,6 +149,8 @@ function RoomCard({
   onDetail: () => void;
 }) {
   const { roomType, offer } = room;
+  // Khuyến mãi tự áp dụng tính trên tiền phòng cả kỳ ở, như web; giá mỗi đêm chia đều.
+  const off = offer ? autoDiscount(offer.perRoomTotal, campaigns) : 0;
   const beds = roomType.beds.map((b) => `${b.quantity} ${b.name}`).join(', ');
   return (
     <View className="overflow-hidden rounded-lg bg-surface-container-lowest shadow-card">
@@ -179,13 +185,11 @@ function RoomCard({
                     : `Phí hủy ${offer.cancellationFeePercent}%`}
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant}>
-                  {nights} đêm, 1 phòng: {formatVnd(offer.perRoomTotal)}
+                  {nights} đêm, 1 phòng: {formatVnd(offer.perRoomTotal - off)}
                 </Text>
               </View>
               <View className="items-end">
-                <Text variant="label" weight="bold">
-                  {formatVnd(offer.perRoomTotal / nights)}
-                </Text>
+                <DiscountedPrice before={offer.perRoomTotal / nights} discount={off / nights} />
                 <Text variant="caption" color={colors.onSurfaceVariant}>
                   / đêm
                 </Text>
@@ -230,6 +234,7 @@ export default function HotelDetailScreen() {
     placeholderData: (previous, prevQuery) => (prevQuery?.queryKey[2] === params.id ? previous : undefined),
   });
   const [picks, setPicks] = useState<Record<string, number>>({});
+  const campaigns = useHotelCampaigns(params.id).data;
 
   // Một hạng (nút "Đặt ngay") hoặc mọi hạng đã chọn: cùng một đơn, thanh toán một lần.
   // Giá đang hiện là của kỳ ở cũ khi đang tải lại: chờ giá mới rồi mới cho đặt.
@@ -360,6 +365,9 @@ export default function HotelDetailScreen() {
           </View>
         )}
 
+        <HotelPromotions hotelId={hotel.id} />
+        <HotelVouchers hotelId={hotel.id} />
+
         <View className="mx-4 mt-5 gap-2.5">
           <View className="flex-row items-center justify-between gap-2">
             <Text variant="h3">Hạng phòng</Text>
@@ -371,6 +379,7 @@ export default function HotelDetailScreen() {
             <RoomCard
               key={room.roomType.id}
               room={room}
+              campaigns={campaigns}
               nights={nights}
               picked={picks[room.roomType.id] ?? 0}
               canAdd={canAddType(room.roomType.id)}
@@ -458,14 +467,15 @@ export default function HotelDetailScreen() {
             </Text>
           )}
           <View className="flex-row items-center gap-3">
-            <View className="flex-1">
-              <Text variant="h3" weight="bold" color={colors.primary}>
-                {formatVnd(picked.total)}
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
-                {picked.rooms} phòng · {picked.lines.length} hạng · {nights} đêm · đã gồm thuế & phí
-              </Text>
-            </View>
+            <PickedTotal
+              hotelId={hotel.id}
+              items={picked.items}
+              checkIn={stay.checkIn}
+              checkOut={stay.checkOut}
+              total={picked.total}
+              campaigns={campaigns}
+              caption={`${picked.rooms} phòng · ${picked.lines.length} hạng · ${nights} đêm · đã gồm thuế & phí`}
+            />
             <Button
               label={`Đặt ${picked.rooms} phòng`}
               icon="arrow_forward"
@@ -479,9 +489,12 @@ export default function HotelDetailScreen() {
       ) : cheapest && (
         <View className="flex-row items-center gap-3 border-t border-surface-container-high bg-surface-container-lowest px-4 pt-3 shadow-floating" style={{ paddingBottom: insets.bottom + 12 }}>
           <View className="flex-1">
-            <Text variant="h3" weight="bold" color={colors.primary}>
-              Từ {formatVnd(cheapest.offer!.total)}
-            </Text>
+            <View className="flex-row items-center gap-1.5 self-start">
+              <Text variant="h3" weight="bold" color={colors.primary}>
+                Từ
+              </Text>
+              <DiscountedPrice before={cheapest.offer!.total} discount={autoDiscount(cheapest.offer!.total, campaigns)} size="h3" />
+            </View>
             <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
               Tổng {nights} đêm · đã gồm thuế & phí
             </Text>

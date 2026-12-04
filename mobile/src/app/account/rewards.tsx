@@ -1,12 +1,13 @@
 import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import type { LoyaltyEntry, Voucher } from '@stayreco/shared';
+import type { LoyaltyEntry } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { formatVnd } from '@/lib/stay';
+import { voucherValue } from '@/lib/discount';
 import { tierLabel } from '@/features/rewards/tier';
 import { usePagedList } from '@/lib/paged';
 import { getLoyaltyEntries, getMyLoyalty, getMyVouchers } from '@/services/rewards.service';
@@ -18,11 +19,6 @@ const entryLabel: Record<LoyaltyEntry['kind'], string> = {
   REFUNDED: 'Hoàn điểm',
   REVOKED: 'Thu lại điểm',
 };
-
-const voucherValue = (v: Voucher) =>
-  v.discountType === 'PERCENTAGE'
-    ? `Giảm ${v.discountValue}%${v.maxDiscount ? `, tối đa ${formatVnd(v.maxDiscount)}` : ''}`
-    : `Giảm ${formatVnd(v.discountValue)}`;
 
 export default function RewardsScreen() {
   const refresh = usePullRefresh();

@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { fetch as expoFetch } from "expo/fetch";
-import type { APIResponse, AssistantMessage, AssistantReply, Booking, Conversation, ConversationSummary } from "@stayreco/shared";
+import type { APIResponse, AssistantMessage, AssistantReply, Booking, Conversation, ConversationSummary, EscalateConversationInput } from "@stayreco/shared";
 import { isAxiosError } from "axios";
 import { apiService, refreshSession, session } from "./ApiService";
 
@@ -123,6 +123,15 @@ export const confirmCancellation = async (conversationId: string, proposalId: st
 
 /** Lỗi axios hoặc lỗi của streamReply (cùng dạng `response.data`). */
 const errorBody = (error: unknown) => (error as { response?: { data?: { code?: string; message?: string } } } | null)?.response?.data;
+/**
+ * "Gặp nhân viên": chuyển cuộc trò chuyện cho nhân viên khách sạn. Trợ lý im lặng, tin nhắn sau của khách chờ nhân viên,
+ * câu trả lời của họ về dạng tin `STAFF`. Bỏ `hotelId` được khi cuộc trò chuyện đã có khách sạn.
+ */
+export const escalateConversation = async (conversationId: string, input: EscalateConversationInput) => {
+  const { data } = await apiService.post<APIResponse<Conversation>>(`/conversations/${conversationId}/escalate`, input);
+  return data.data;
+};
+
 const errorCode = (error: unknown) => errorBody(error)?.code;
 
 /** Lỗi của trợ lý theo lời khách cần đọc; cùng nội dung với frontend/src/features/assistant/lib/chat-errors.ts. */
@@ -142,6 +151,12 @@ export function chatErrorMessage(error: unknown): string {
       return "Không tìm thấy đề xuất đặt phòng này.";
     case "BOOKING_PRICE_CHANGED":
       return "Giá phòng vừa thay đổi. Nhắn trợ lý báo giá lại để xem giá mới.";
+    case "CONVERSATION_STATUS_CONFLICT":
+      return "Cuộc trò chuyện này đã được chuyển cho nhân viên hoặc đã kết thúc. Bạn có thể bắt đầu cuộc trò chuyện mới.";
+    case "VALIDATION_ERROR":
+      if (isAxiosError(error) && /hotelId/.test(JSON.stringify(error.response?.data ?? "")))
+        return "Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi bấm “Gặp nhân viên”.";
+      return "Thông tin gửi đi chưa hợp lệ.";
     case "ROOM_SOLD_OUT":
       return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
     default:
