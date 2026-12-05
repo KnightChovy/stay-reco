@@ -202,11 +202,15 @@ export function useCleanRoom() {
 
 
 /** UC57: the hotel's bookings (filters/pagination); `paymentStatus: ["REFUND_PENDING"]` is the refund queue. */
-export function useHotelBookings(hotelId: string | undefined, params: staffService.HotelBookingsParams) {
+export function useHotelBookings(
+  hotelId: string | undefined,
+  params: staffService.HotelBookingsParams,
+  enabled = true,
+) {
   return useQuery({
     queryKey: staffKeys.hotelBookings(hotelId ?? "", params),
     queryFn: () => staffService.getHotelBookings(hotelId!, params),
-    enabled: !!hotelId,
+    enabled: !!hotelId && enabled,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
   });
