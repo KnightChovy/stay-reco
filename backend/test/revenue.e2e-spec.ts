@@ -1170,11 +1170,12 @@ describe('Revenue statement (e2e)', () => {
       expect(wallet.balancePending.toNumber()).toBe(0);
       expect(wallet.balanceAvailable.toNumber()).toBe(552000 + 1840000);
 
-      // The platform lists them as charged, with what went back to the guest.
+      // The platform lists them as charged today, when the cancellations kept the fees (not on the stays' dates a
+      // month ahead), with what went back to the guest.
       const { body } = await t
         .api()
         .get(
-          `/api/v1/platform/commissions?from=${day(25)}&to=${day(35)}&status=CHARGED`,
+          `/api/v1/platform/commissions?from=${day(0)}&to=${day(0)}&status=CHARGED`,
         )
         .set(auth(manager.token))
         .expect(200);

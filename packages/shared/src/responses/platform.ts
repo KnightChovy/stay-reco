@@ -122,7 +122,12 @@ export const commissionRowResponseSchema = z
       status: z.enum(BookingStatus).describe('`CANCELLED`: the commission is on the cancellation fee the hotel kept.'),
     }),
     hotel: z.object({ id: z.uuid(), name: z.string() }),
-    checkOutDate: z.iso.date(),
+    checkOutDate: z.iso.date().describe('The planned check-out date of the booking.'),
+    recognizedOn: z.iso
+      .date()
+      .describe(
+        'The day the commission counts, in Vietnam: the day it was charged (an early check-out, a no-show, a cancellation keeping a fee), else the planned check-out date. The period of the list is on this day.',
+      ),
     total: z.number().describe('What the customer paid (`invoice.totalAmount`).'),
     refunded: z.number().describe('What went back to the customer wallet so far.'),
     rate: z.number().describe('Percent fixed when the booking was made.'),
