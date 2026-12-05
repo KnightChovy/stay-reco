@@ -10,8 +10,10 @@ import { usePagedList } from '@/lib/paged';
 import { formatDate } from '@/lib/stay';
 import { ReviewImages } from '@/features/reviews/ReviewImages';
 import { getMyReviews } from '@/services/reviews.service';
+import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 export default function MyReviewsScreen() {
+  const refresh = usePullRefresh();
   const list = usePagedList(['reviews', 'mine', 'list'], (page) =>
     getMyReviews({ page, pageSize: 10 }).then((r) => ({ items: r.reviews, meta: r.meta })),
   );
@@ -19,7 +21,7 @@ export default function MyReviewsScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Đánh Giá Của Tôi" />
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={refresh} contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false}>
         {list.isError ? (
           <View className="items-center gap-3 py-6">
             <Text variant="small" color={colors.onSurfaceVariant} center>

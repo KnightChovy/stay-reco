@@ -569,6 +569,7 @@ describe('Platform figures (e2e)', () => {
         booking: { id: ids.c, code: 'SR-C', status: 'CONFIRMED' },
         hotel: { id: ids.saigon, name: 'Sài Gòn Central' },
         checkOutDate: '2026-10-25',
+        recognizedOn: '2026-10-25',
         total: 500000,
         refunded: 0,
         rate: 8,
@@ -580,6 +581,7 @@ describe('Platform figures (e2e)', () => {
         booking: { id: ids.a, code: 'SR-A', status: 'COMPLETED' },
         hotel: { id: ids.annhien, name: 'An Nhiên Riverside' },
         checkOutDate: '2026-10-08',
+        recognizedOn: '2026-10-08',
         total: 2000000,
         refunded: 0,
         rate: 8,
@@ -598,6 +600,84 @@ describe('Platform figures (e2e)', () => {
       (await get(`/commissions?${query}&hotelId=${ids.annhien}`)).body.meta
         .total,
     ).toBe(1);
+  });
+
+  it('lists a commission on the day it was charged, not on the planned check-out date', async () => {
+    const annhien = { hotelId: ids.annhien } as Hotel;
+    const roomType = await t.prisma.roomType.findFirstOrThrow({
+      where: { hotelId: ids.annhien },
+    });
+    annhien.roomTypeId = roomType.roomTypeId;
+    const wallet = await t.prisma.wallet.findFirstOrThrow({
+      where: { hotelId: ids.annhien },
+    });
+    const charge = async (
+      code: string,
+      o: Partial<Parameters<typeof book>[1]>,
+      chargedAt: string,
+    ) => {
+      const b = await book(annhien, {
+        code,
+        total: 1000000,
+        checkIn: '2026-11-01',
+        checkOut: '2026-11-02',
+        status: 'COMPLETED',
+        method: 'SEPAY',
+        paidAt: '2026-10-20T03:00:00Z',
+        ...o,
+      });
+      await move(
+        PLATFORM_WALLET_ID,
+        'COMMISSION',
+        80000,
+        chargedAt,
+        b.bookingId,
+        `commission:${b.bookingId}:platform`,
+      );
+      await move(wallet.walletId, 'COMMISSION', -80000, chargedAt, b.bookingId);
+      return b.bookingId;
+    };
+    // Checked out early: planned for 02/11, charged at noon on 30/10 in Vietnam.
+    await charge('SR-EARLY', {}, '2026-10-30T05:00:00Z');
+    // Cancelled on 15/10 for a stay in December: the fee's commission is charged at once.
+    await charge(
+      'SR-FEE',
+      { status: 'CANCELLED', checkIn: '2026-12-09', checkOut: '2026-12-10' },
+      '2026-10-15T03:00:00Z',
+    );
+    // Charged at 01:00 on 01/11 in Vietnam (still 31/10 in UTC): November's.
+    await charge('SR-NOV', {}, '2026-10-31T18:00:00Z');
+
+    const october = (await get(`/commissions?${query}`)).body.data as {
+      booking: { code: string };
+      checkOutDate: string;
+      recognizedOn: string;
+    }[];
+    expect(
+      october.map((r) => [r.booking.code, r.recognizedOn, r.checkOutDate]),
+    ).toEqual([
+      ['SR-EARLY', '2026-10-30', '2026-11-02'],
+      ['SR-C', '2026-10-25', '2026-10-25'],
+      ['SR-FEE', '2026-10-15', '2026-12-10'],
+      ['SR-A', '2026-10-08', '2026-10-08'],
+    ]);
+    const november = (await get('/commissions?from=2026-11-01&to=2026-11-30'))
+      .body.data as { booking: { code: string }; recognizedOn: string }[];
+    expect(november).toMatchObject([
+      { booking: { code: 'SR-NOV' }, recognizedOn: '2026-11-01' },
+    ]);
+
+    // A code is found wherever its commission falls: SR-D was charged in September.
+    expect(
+      (await get(`/commissions?${query}&search=SR-D`)).body.data,
+    ).toMatchObject([
+      { booking: { code: 'SR-D' }, recognizedOn: '2026-09-25' },
+    ]);
+    // ...still under the other filters.
+    expect(
+      (await get(`/commissions?${query}&search=SR-D&status=EXPECTED`)).body
+        .data,
+    ).toEqual([]);
   });
 
   it('follows the SePay money through the ledger and reconciles the wallets with the bank', async () => {
@@ -669,8 +749,12 @@ describe('Platform figures (e2e)', () => {
 
     const commissions = await download('commissions');
     const sheet = commissions.getWorksheet('Hoa hồng')!;
+    expect(sheet.getRow(1).getCell(3).value).toBe('Ngày ghi nhận');
     expect(sheet.getRow(2).getCell(1).value).toBe('SR-C');
-    expect(sheet.getRow(5).getCell(7).value).toBe(160000);
+    expect(sheet.getRow(2).getCell(3).value).toEqual(
+      new Date('2026-10-25T00:00:00Z'),
+    );
+    expect(sheet.getRow(5).getCell(8).value).toBe(160000);
 
     const cashflow = await download('cashflow');
     expect(cashflow.getWorksheet('Dòng tiền')!.getRow(9).values).toEqual([

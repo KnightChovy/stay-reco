@@ -167,6 +167,7 @@ export class PlatformExportService {
         [
           { header: 'Mã đơn', width: 18 },
           { header: 'Khách sạn', width: 30 },
+          { header: 'Ngày ghi nhận', width: 14, numFmt: DATE },
           { header: 'Trả phòng', width: 12, numFmt: DATE },
           { header: 'Tổng tiền', width: 16, numFmt: MONEY },
           { header: 'Đã hoàn', width: 16, numFmt: MONEY },
@@ -178,6 +179,7 @@ export class PlatformExportService {
         rows.map((c) => [
           c.booking.code,
           c.hotel.name,
+          new Date(`${c.recognizedOn}T00:00:00Z`),
           new Date(`${c.checkOutDate}T00:00:00Z`),
           c.total,
           c.refunded,
@@ -192,11 +194,11 @@ export class PlatformExportService {
         ]),
       );
       const total = sheet.getRow(rows.length + 3);
-      total.getCell(6).value = 'Đã thu';
-      total.getCell(7).value = rows
+      total.getCell(7).value = 'Đã thu';
+      total.getCell(8).value = rows
         .filter((c) => c.status === 'CHARGED')
         .reduce((s, c) => s + c.amount, 0);
-      total.getCell(7).numFmt = MONEY;
+      total.getCell(8).numFmt = MONEY;
       total.font = { bold: true };
     } else {
       const [c, unmatched] = await Promise.all([

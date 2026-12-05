@@ -50,6 +50,12 @@ export const getOnboardingHotels = async (query: OnboardingHotelsQuery) => {
   return data.data;
 };
 
+/** "Bỏ qua" khi mới đăng nhập: ghi SKIPPED để không hỏi lại; trang Sở thích vẫn mời làm sau. */
+export const skipOnboarding = async () => {
+  const { data } = await apiService.post<APIResponse<Onboarding>>("/me/onboarding/skip");
+  return data.data;
+};
+
 /** Lưu lựa chọn thành sở thích và phát voucher chào mừng (mỗi khách một lần). */
 export const completeOnboarding = async (input: CompleteOnboardingInput) => {
   const { data } = await apiService.post<APIResponse<Onboarding>>("/me/onboarding", input);

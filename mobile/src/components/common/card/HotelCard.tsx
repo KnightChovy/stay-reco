@@ -10,8 +10,10 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
+import { STYLES } from '@/features/recommendations/preference-options';
 import { images } from '@/lib/mock-data';
 import { formatVnd, type Stay } from '@/lib/stay';
+import { discountLabel } from '@/lib/discount';
 
 export type HotelCardProps = {
   hotel: HotelSearchResult;
@@ -62,14 +64,30 @@ export function HotelCard({ hotel, stay, index = 0 }: HotelCardProps) {
             </View>
           )}
         </View>
-        {hotel.freeCancellation && (
+        {(hotel.freeCancellation || hotel.styles.length > 0) && (
           <View className="flex-row flex-wrap gap-2">
-            <Chip label="Miễn phí hủy phòng" tone="tertiary" />
+            {hotel.freeCancellation && <Chip label="Miễn phí hủy phòng" tone="tertiary" />}
+            {/* Phong cách du lịch của khách sạn (như StyleBadges của web), tên ngắn trước dấu "&". */}
+            {hotel.styles.map((id) => {
+              const st = STYLES.find((x) => x.id === id);
+              return st ? <Chip key={id} label={st.title.split(' &')[0]} icon={st.icon} tone="outline" /> : null;
+            })}
           </View>
         )}
         <View className="flex-row items-end justify-between gap-3">
           <View className="flex-1 gap-0.5">
-            <Text variant="price" color={colors.primary}>
+            {/* Khuyến mãi tự áp dụng: backend đã trừ vào fromTotal, giá gốc ở fromTotalBeforeDiscount (như thẻ của web). */}
+            {hotel.fromTotalBeforeDiscount != null && hotel.fromTotalBeforeDiscount > hotel.fromTotal && (
+              <View className="flex-row items-center gap-1.5">
+                <Text variant="caption" color={colors.outline} style={{ textDecorationLine: 'line-through' }}>
+                  {formatVnd(hotel.fromTotalBeforeDiscount / hotel.nights)}
+                </Text>
+                <Text variant="caption" weight="semibold" color={colors.error}>
+                  {discountLabel(hotel.fromTotalBeforeDiscount - hotel.fromTotal, hotel.fromTotalBeforeDiscount)}
+                </Text>
+              </View>
+            )}
+            <Text variant="price" color={hotel.fromTotalBeforeDiscount != null && hotel.fromTotalBeforeDiscount > hotel.fromTotal ? colors.error : colors.primary}>
               {formatVnd(hotel.fromTotal / hotel.nights)}
               <Text variant="small" color={colors.onSurfaceVariant}>
                 {' '}/ đêm

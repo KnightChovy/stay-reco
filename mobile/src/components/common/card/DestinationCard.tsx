@@ -16,7 +16,7 @@ export function DestinationCard({ name, count, image }: DestinationCardProps) {
           {name}
         </Text>
         <Text variant="caption" color={colors.white}>
-          {count} boutique stays
+          {count} chỗ nghỉ
         </Text>
       </View>
     </Pressable>

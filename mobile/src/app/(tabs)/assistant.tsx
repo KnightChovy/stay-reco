@@ -9,18 +9,19 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { AssistantAvatar, MessageRow, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
+import { AssistantAvatar, MessageRow, StaffAvatar, TypingBubble, UserBubble, type StayDates } from '@/features/assistant/chat-parts';
 import { useVoiceInput } from '@/features/assistant/use-voice-input';
 import { Sheet } from '@/features/staff/ui';
 import {
   chatErrorMessage,
   confirmCancellation,
   confirmProposal,
+  escalateConversation,
   getConversation,
   getConversations,
   isConversationNotFound,
-  sendMessage,
-  startConversation,
+  rateMessage,
+  streamReply,
 } from '@/services/assistant.service';
 import { recommendationsQuery } from '@/services/recommendations.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -90,19 +91,53 @@ export default function AssistantScreen() {
     queryFn: () => getConversation(candidateId!),
     enabled: isCustomer && !!candidateId,
     retry: false,
+    // Đang ở với nhân viên khách sạn: câu trả lời của họ tới khi họ viết, đọc lại mỗi 5 giây.
+    refetchInterval: (q) => (q.state.data?.status === 'ESCALATED' ? 5_000 : false),
   });
   // Cuộc trò chuyện không còn (hoặc của tài khoản khác) thì coi như chưa mở cuộc nào.
   const activeId = conversation.error && isConversationNotFound(conversation.error) ? null : candidateId;
   const messages = useMemo(() => (activeId ? (conversation.data?.messages ?? []) : []), [activeId, conversation.data]);
+
+  const status = (activeId && conversation.data?.status) || 'OPEN';
+  const withStaff = status === 'ESCALATED';
+  const closed = status === 'CLOSED';
+  const hotel = activeId ? (conversation.data?.hotel ?? null) : null;
+  const handledBy = activeId ? (conversation.data?.handledBy ?? null) : null;
+  // Nhân viên nhận hay kết thúc ở phía họ: trạng thái đổi thì danh sách đọc lại cho đúng nhãn.
+  useEffect(() => {
+    if (status !== 'OPEN') void queryClient.invalidateQueries({ queryKey: keys.list });
+  }, [status, handledBy, queryClient]);
+
+  /** Khách sạn có thể gặp nhân viên: khách sạn của cuộc trò chuyện, nếu chưa có thì mọi khách sạn nó đã giới thiệu hay đề xuất đặt, mới nhất trước. */
+  const staffHotels = useMemo(() => {
+    if (hotel) return [hotel];
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const m of [...messages].reverse()) {
+      if (m.proposal) seen.set(m.proposal.hotelId, { id: m.proposal.hotelId, name: m.proposal.hotelName });
+      for (const h of m.hotels) if (!seen.has(h.id)) seen.set(h.id, { id: h.id, name: h.name });
+    }
+    return [...seen.values()];
+  }, [hotel, messages]);
+  const [staffPickerOpen, setStaffPickerOpen] = useState(false);
 
   const dates: StayDates = useMemo(() => {
     const p = [...messages].reverse().find((m) => m.proposal)?.proposal;
     return p ? { checkIn: p.checkIn, checkOut: p.checkOut, guests: p.guests, rooms: p.rooms } : null;
   }, [messages]);
 
+  // Câu trả lời đang được viết (stream): trạng thái công cụ và phần chữ đã tới.
+  const [streamStatus, setStreamStatus] = useState('');
+  const [streamText, setStreamText] = useState('');
   const send = useMutation({
-    mutationFn: ({ conversationId, content }: { conversationId: string | null; content: string }) =>
-      conversationId ? sendMessage(conversationId, content) : startConversation(content),
+    mutationFn: ({ conversationId, content }: { conversationId: string | null; content: string }) => {
+      setStreamStatus('');
+      setStreamText('');
+      return streamReply(conversationId, content, {
+        onStatus: setStreamStatus,
+        onDelta: (t) => setStreamText((x) => x + t),
+        onReset: () => setStreamText(''),
+      });
+    },
     onSuccess: (reply: AssistantReply) => {
       // Ghi thẳng câu trả lời vào cache, không đọc lại.
       queryClient.setQueryData<Conversation>(keys.one(reply.conversationId), (current) =>
@@ -133,6 +168,17 @@ export default function AssistantScreen() {
     onError: (e) => setError(chatErrorMessage(e)),
   });
 
+  // 👍/👎 hiện ngay rồi lưu; lỗi thì đọc lại cuộc trò chuyện.
+  const rate = useMutation({
+    mutationFn: ({ conversationId, messageId, value }: { conversationId: string; messageId: string; value: 'UP' | 'DOWN' | null }) =>
+      rateMessage(conversationId, messageId, value),
+    onMutate: ({ conversationId, messageId, value }) =>
+      queryClient.setQueryData<Conversation>(keys.one(conversationId), (c) =>
+        c ? { ...c, messages: c.messages.map((m) => (m.id === messageId ? { ...m, feedback: value } : m)) } : c,
+      ),
+    onError: (_e, { conversationId }) => void queryClient.invalidateQueries({ queryKey: keys.one(conversationId) }),
+  });
+
   const cancel = useMutation({
     mutationFn: ({ conversationId, proposalId }: { conversationId: string; proposalId: string }) => confirmCancellation(conversationId, proposalId),
     onSuccess: (_booking, { conversationId }) => {
@@ -141,6 +187,23 @@ export default function AssistantScreen() {
     },
     onError: (e) => setError(chatErrorMessage(e)),
   });
+
+  const escalate = useMutation({
+    mutationFn: (hotelId?: string) => escalateConversation(activeId!, hotelId ? { hotelId } : {}),
+    onSuccess: (c) => {
+      queryClient.setQueryData(keys.one(c.id), c);
+      void queryClient.invalidateQueries({ queryKey: keys.list });
+    },
+    onError: (e) => setError(chatErrorMessage(e)),
+  });
+  const requestStaff = (hotelId?: string) => {
+    setStaffPickerOpen(false);
+    if (!activeId || escalate.isPending) return;
+    setError(null);
+    escalate.mutate(hotelId);
+  };
+  // Một khách sạn thì gặp luôn; nhiều hay chưa có thì mở danh sách chọn (hoặc lời nhắc hỏi trợ lý trước).
+  const onStaffPress = () => (staffHotels.length === 1 ? requestStaff(staffHotels[0].id) : setStaffPickerOpen(true));
 
   const sendText = (raw: string) => {
     const content = raw.trim();
@@ -205,11 +268,31 @@ export default function AssistantScreen() {
               Trợ lý AI StayReco
             </Text>
             <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
-              Bạn luôn là người xác nhận đặt phòng
+              {send.isPending
+                ? 'Đang gửi…'
+                : withStaff
+                  ? handledBy
+                    ? `${handledBy} đang hỗ trợ bạn`
+                    : `Đang chờ nhân viên ${hotel?.name ?? 'khách sạn'}`
+                  : closed
+                    ? 'Cuộc trò chuyện đã kết thúc'
+                    : 'Bạn luôn là người xác nhận đặt phòng'}
             </Text>
           </View>
         </View>
         <View className="flex-row gap-1">
+          {/* Chỉ cuộc đang trò chuyện với trợ lý mới chuyển được; cuộc mới chưa có gì để chuyển. */}
+          {activeId && status === 'OPEN' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={staffHotels.length === 1 ? `Gặp nhân viên ${staffHotels[0].name}` : 'Gặp nhân viên khách sạn'}
+              disabled={escalate.isPending}
+              onPress={onStaffPress}
+              className={`h-10 w-10 items-center justify-center rounded-md ${escalate.isPending ? 'opacity-50' : ''}`}
+            >
+              <Icon name="support_agent" size={22} color={colors.primary} />
+            </Pressable>
+          )}
           <Pressable accessibilityRole="button" accessibilityLabel="Lịch sử trò chuyện" onPress={() => setHistoryOpen(true)} className="h-10 w-10 items-center justify-center rounded-md">
             <Icon name="history" size={22} color={colors.primary} />
           </Pressable>
@@ -219,6 +302,16 @@ export default function AssistantScreen() {
         </View>
       </View>
 
+      {withStaff && (
+        <View className="flex-row items-center gap-2 bg-tertiary-fixed px-4 py-2">
+          <Icon name="support_agent" size={18} color={colors.tertiary} />
+          <Text variant="caption" color={colors.tertiary} className="flex-1">
+            {handledBy
+              ? `Bạn đang trò chuyện với ${handledBy} (${hotel?.name ?? 'khách sạn'}). Trợ lý AI tạm dừng.`
+              : `Đã chuyển cho nhân viên ${hotel?.name ?? 'khách sạn'}. Tin nhắn của bạn sẽ được trả lời sớm.`}
+          </Text>
+        </View>
+      )}
       <ScrollView
         ref={scroll}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
@@ -278,12 +371,13 @@ export default function AssistantScreen() {
             onConfirm={(proposalId) => activeId && !confirm.isPending && confirm.mutate({ conversationId: activeId, proposalId })}
             cancellingId={cancel.isPending ? (cancel.variables?.proposalId ?? null) : null}
             onConfirmCancel={(proposalId) => activeId && !cancel.isPending && cancel.mutate({ conversationId: activeId, proposalId })}
+            onRate={m.role === 'ASSISTANT' && activeId ? (value) => rate.mutate({ conversationId: activeId, messageId: m.id, value }) : undefined}
           />
         ))}
         {pendingText && (
           <>
             <UserBubble text={pendingText} note="Đang gửi…" />
-            <TypingBubble />
+            <TypingBubble status={streamStatus} text={streamText} />
           </>
         )}
       </ScrollView>
@@ -295,6 +389,14 @@ export default function AssistantScreen() {
           </Text>
         </Pressable>
       )}
+      {closed ? (
+        <View className="mx-4 items-center gap-2" style={{ marginBottom: Math.max(insets.bottom, 12) + 84 }}>
+          <Text variant="small" color={colors.onSurfaceVariant} center>
+            Nhân viên đã kết thúc cuộc trò chuyện này.
+          </Text>
+          <Button label="Cuộc trò chuyện mới" leadingIcon="add_comment" variant="secondary" onPress={() => openConversation(null)} />
+        </View>
+      ) : (
       <View className="mx-4 flex-row items-end gap-1.5 rounded-xl bg-surface-container-lowest p-1.5 shadow-floating" style={{ marginBottom: keyboardUp ? 8 : Math.max(insets.bottom, 12) + 84 }}>
         <Pressable
           accessibilityRole="button"
@@ -310,9 +412,9 @@ export default function AssistantScreen() {
           onChangeText={setDraft}
           multiline
           maxLength={ASSISTANT_MESSAGE_MAX}
-          placeholder={voice.listening ? 'Đang nghe, bạn nói đi...' : 'Nhắn cho trợ lý...'}
+          placeholder={voice.listening ? 'Đang nghe, bạn nói đi...' : withStaff ? 'Nhắn cho nhân viên khách sạn...' : 'Nhắn cho trợ lý...'}
           placeholderTextColor={colors.outline}
-          accessibilityLabel="Tin nhắn cho trợ lý"
+          accessibilityLabel={withStaff ? 'Tin nhắn cho nhân viên khách sạn' : 'Tin nhắn cho trợ lý'}
           className="max-h-28 flex-1 py-2.5 font-be-regular text-[14px] text-on-surface"
         />
         <Pressable
@@ -326,6 +428,25 @@ export default function AssistantScreen() {
           <Icon name="send" size={20} color={colors.white} />
         </Pressable>
       </View>
+      )}
+
+      <Sheet visible={staffPickerOpen} onClose={() => setStaffPickerOpen(false)} title="Gặp nhân viên khách sạn">
+        {staffHotels.length === 0 ? (
+          <Text variant="small" color={colors.onSurfaceVariant}>
+            Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi chọn khách sạn để gặp nhân viên.
+          </Text>
+        ) : (
+          staffHotels.map((h) => (
+            <Pressable key={h.id} accessibilityRole="button" onPress={() => requestStaff(h.id)} className="min-h-11 flex-row items-center gap-2 rounded-md bg-surface-container-low p-3">
+              <Icon name="apartment" size={20} color={colors.primary} />
+              <Text variant="small" weight="semibold" className="flex-1">
+                {h.name}
+              </Text>
+              <Icon name="chevron_right" size={18} color={colors.onSurfaceVariant} />
+            </Pressable>
+          ))
+        )}
+      </Sheet>
 
       <Sheet visible={historyOpen} onClose={() => setHistoryOpen(false)} title="Các cuộc trò chuyện">
         <Button label="Cuộc trò chuyện mới" leadingIcon="add_comment" variant="secondary" onPress={() => openConversation(null)} />
@@ -350,6 +471,19 @@ export default function AssistantScreen() {
               onPress={() => openConversation(c.id)}
               className={`gap-0.5 rounded-md p-3 ${c.id === activeId ? 'bg-primary-fixed' : 'bg-surface-container-low'}`}
             >
+              <View className="flex-row items-center gap-2">
+                {c.status === 'OPEN' ? <AssistantAvatar size={20} /> : <StaffAvatar size={20} />}
+                <Text variant="caption" weight="semibold" className="flex-1" numberOfLines={1}>
+                  {c.status === 'OPEN' ? 'Trợ lý AI StayReco' : (c.hotel?.name ?? 'Nhân viên khách sạn')}
+                </Text>
+                {c.status !== 'OPEN' && (
+                  <View className={`rounded-full px-1.5 py-0.5 ${c.status === 'ESCALATED' ? 'bg-tertiary-fixed' : 'bg-surface-container-high'}`}>
+                    <Text variant="caption" color={c.status === 'ESCALATED' ? colors.tertiary : colors.onSurfaceVariant}>
+                      {c.status === 'ESCALATED' ? 'Đang gặp nhân viên' : 'Đã kết thúc'}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text variant="caption" color={colors.onSurfaceVariant}>
                 {new Date(c.updatedAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}
               </Text>
