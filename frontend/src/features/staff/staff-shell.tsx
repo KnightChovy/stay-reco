@@ -123,7 +123,7 @@ export function StaffShell({ children }: Readonly<{ children: ReactNode }>) {
             avatarUrl: user?.avatarUrl,
           }}
           notifications={<NotificationBell allHref="/staff/alerts" />}
-          // The bookings list is the searchable list (code or guest name), so the header search opens it.
+          // The bookings list is the searchable list (code, guest name or phone), so the header search opens it.
           searchPlaceholder={t('shell.searchPlaceholder')}
           onSearch={(query) => {
             if (query) router.push(`/staff/bookings?search=${encodeURIComponent(query)}`);

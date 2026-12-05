@@ -30,6 +30,8 @@ import {
   DeskListShell,
   Field,
   LookupBar,
+  PhoneResults,
+  isPhoneSearch,
   StickyActionBar,
   TonePillText,
   daysBetween,
@@ -46,6 +48,8 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
   const [lookupQuery, setLookupQuery] = useState<{ code?: string; qrToken?: string } | null>(
     initialCode ? { code: initialCode } : null,
   );
+  // A phone number typed at the desk lists the matching bookings instead of looking up one code.
+  const [phone, setPhone] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const [lateFeeAmount, setLateFeeAmount] = useState('');
   const [lateFeeReason, setLateFeeReason] = useState('');
@@ -75,7 +79,13 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
   const submitLookup = (raw: string = input) => {
     const value = raw.trim();
     if (!value) return;
-    setLookupQuery(value.includes('.') ? { qrToken: value } : { code: value });
+    if (isPhoneSearch(value)) {
+      setPhone(value);
+      setLookupQuery(null);
+    } else {
+      setPhone(null);
+      setLookupQuery(value.includes('.') ? { qrToken: value } : { code: value });
+    }
     clearForm();
     checkOut.reset();
   };
@@ -89,6 +99,7 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
   const reset = () => {
     setInput('');
     setLookupQuery(null);
+    setPhone(null);
     clearForm();
     checkOut.reset();
   };
@@ -146,7 +157,19 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
         />
       )}
 
-      {!lookupQuery && (
+      {phone && (
+        <PhoneResults
+          hotelId={hotelId}
+          phone={phone}
+          status={['CHECKED_IN']}
+          onPick={(row) => {
+            setInput(row.code);
+            submitLookup(row.code);
+          }}
+        />
+      )}
+
+      {!lookupQuery && !phone && (
         <DeskListShell
           title={t('checkOut.listTitle')}
           loading={stays.isLoading || !hotelId}

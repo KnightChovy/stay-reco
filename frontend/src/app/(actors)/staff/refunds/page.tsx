@@ -154,6 +154,7 @@ export default function StaffRefundsPage() {
               <thead className="border-b border-border bg-muted/50 text-xs font-semibold text-muted-foreground">
                 <tr>
                   <th className="p-3">{t("refunds.columns.code")}</th>
+                  <th className="whitespace-nowrap p-3">{t("refunds.columns.phone")}</th>
                   <th className="p-3">{t("refunds.columns.stay")}</th>
                   <th className="p-3 text-right">{t("refunds.columns.total")}</th>
                   <th className="p-3">{t("refunds.columns.status")}</th>
@@ -215,6 +216,15 @@ function RefundRow({ booking, onOpen }: { booking: BookingSummary; onOpen: () =>
           {booking.code}
         </Link>
         <div className="text-xs text-muted-foreground">{booking.guestName}</div>
+      </td>
+      <td className="whitespace-nowrap p-3">
+        {booking.contactPhone ? (
+          <a href={`tel:${booking.contactPhone}`} className="font-medium text-foreground hover:underline">
+            {booking.contactPhone}
+          </a>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
       </td>
       <td className="p-3">
         <div className="font-semibold text-foreground">{bookingRoomsLabel(booking.items)}</div>
