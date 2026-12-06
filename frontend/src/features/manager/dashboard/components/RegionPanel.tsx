@@ -16,7 +16,7 @@ export function RegionPanel({ overview }: { overview: PlatformOverview }) {
     <ManagerPanel className="flex h-full flex-col gap-4 p-5">
       <div>
         <h2 className="font-bold text-primary">Theo miền</h2>
-        <p className="text-xs text-muted-foreground">GMV của kỳ, so với kỳ trước</p>
+        <p className="text-xs text-muted-foreground">Tổng tiền khách đặt trong kỳ, so với kỳ trước</p>
       </div>
       <ul className="space-y-4">
         {overview.byRegion.map((row) => {
@@ -34,7 +34,7 @@ export function RegionPanel({ overview }: { overview: PlatformOverview }) {
                 <div className="h-full rounded-full bg-chart-1" style={{ width: max > 0 ? `${(gmv / max) * 100}%` : "0%" }} />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {formatCount(row.bookings.value)} booking · {formatCount(row.hotels)} khách sạn đang bán
+                {formatCount(row.bookings.value)} đơn · {formatCount(row.hotels)} khách sạn đang bán
               </p>
             </li>
           );

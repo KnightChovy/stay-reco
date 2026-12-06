@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import type { Metric, PlatformOverview, RateMetric } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
 import { ManagerPanel, MetricDelta } from "../../components";
@@ -38,44 +39,65 @@ type Card = {
  */
 export function OverviewKpis({ overview }: { overview: PlatformOverview }) {
   const { revenue } = overview;
+  // Platform revenue is the commission charged minus the platform wallet's debits (docs/api/manager.md): the debits
+  // are not sent on their own here, so they are read back from the two figures.
+  const debits =
+    overview.commission.value != null && revenue.platformRevenue.value != null
+      ? overview.commission.value - revenue.platformRevenue.value
+      : null;
   const headline: Card[] = [
-    { label: "GMV", metric: overview.gmv, format: formatMoney, hint: "Tiền khách trả cho booking thanh toán trong kỳ" },
+    {
+      label: "Tổng tiền khách đặt",
+      metric: overview.gmv,
+      format: formatMoney,
+      hint: "Đơn thanh toán trong kỳ, tính theo ngày thanh toán (GMV)",
+    },
     {
       label: "Doanh thu nền tảng",
       metric: revenue.platformRevenue,
       format: formatMoney,
-      hint: "Hoa hồng nền tảng đã thu trừ các khoản StayReco chi",
+      hint: `= Hoa hồng đã thu ${formatMoney(overview.commission.value)} − Chi từ ví StayReco ${formatMoney(debits)}`,
     },
     {
-      label: "Booking đã thanh toán",
+      label: "Đơn đã thanh toán",
       metric: overview.bookings,
       format: formatCount,
       hint: `Tỷ lệ huỷ sau đó ${formatRate(revenue.cancellationRate.value)}`,
     },
     {
-      label: "Take rate",
+      label: "Tỷ lệ hoa hồng thực thu",
       metric: revenue.takeRate,
       format: formatRate,
-      hint: `Hoa hồng nền tảng dự kiến ${formatMoney(revenue.expectedCommission.value)} trên GMV`,
+      hint: `Hoa hồng dự kiến ${formatMoney(revenue.expectedCommission.value)} ÷ tổng tiền khách đặt, cùng nhóm đơn`,
     },
   ];
   const secondary: Card[] = [
-    { label: "Giá trị booking TB", metric: revenue.avgBookingValue, format: formatMoney, hint: "" },
-    { label: "Tỷ lệ huỷ", metric: revenue.cancellationRate, format: formatRate, hint: "", good: "down" },
-    { label: "Hoàn tiền", metric: revenue.refunds, format: formatMoney, hint: "", good: "down" },
+    { label: "Giá trị TB mỗi đơn", metric: revenue.avgBookingValue, format: formatMoney, hint: "" },
     {
-      label: "Hoa hồng nền tảng đã thu",
+      label: "Tỷ lệ huỷ",
+      metric: revenue.cancellationRate,
+      format: formatRate,
+      hint: "Trong số đơn thanh toán trong kỳ",
+      good: "down",
+    },
+    { label: "Hoàn tiền", metric: revenue.refunds, format: formatMoney, hint: "Theo ngày duyệt hoàn", good: "down" },
+    {
+      label: "Hoa hồng đã thu",
       metric: overview.commission,
       format: formatMoney,
-      hint: "Gồm trả phòng, không đến và huỷ còn giữ phí",
+      hint: "Theo ngày thu: trả phòng, không đến, huỷ còn giữ phí",
     },
     {
       label: "Giảm giá StayReco tài trợ",
       metric: revenue.platformDiscounts,
       format: formatMoney,
-      hint: "Đã trừ trong hoa hồng nền tảng",
+      hint: "StayReco trả từ hoa hồng nên đã nằm trong hoa hồng đã thu, không trừ thêm",
     },
   ];
+  // GMV counts on the payment day, the commission on the check-out day: in a growing month the first climbs while
+  // the second has not caught up yet, which reads as revenue falling. Say why, with the commission those bookings bring.
+  const diverging =
+    (overview.gmv.deltaPercent ?? 0) > 0 && (revenue.platformRevenue.deltaPercent ?? 0) < 0;
 
   return (
     <section aria-labelledby="kpi-heading" className="space-y-3">
@@ -101,6 +123,23 @@ export function OverviewKpis({ overview }: { overview: PlatformOverview }) {
           </ManagerPanel>
         ))}
       </div>
+      {diverging && (
+        <p className="flex gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm text-foreground">
+          <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
+          <span>
+            <strong>Tổng tiền khách đặt tăng nhưng doanh thu giảm không có nghĩa là doanh thu đang giảm thật.</strong>{" "}
+            Tiền khách đặt tính theo ngày thanh toán, còn hoa hồng chỉ được thu khi khách trả phòng. Các đơn đã thanh toán
+            trong kỳ sẽ mang về <strong>{formatMoney(revenue.expectedCommission.value)}</strong> hoa hồng dự kiến
+            {revenue.expectedCommission.deltaPercent != null && (
+              <>
+                {" "}
+                (<MetricDelta value={revenue.expectedCommission.deltaPercent} /> so với kỳ trước)
+              </>
+            )}
+            .
+          </span>
+        </p>
+      )}
       <ManagerPanel className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {secondary.map((card) => (
           <div key={card.label} className="min-w-0">

@@ -21,6 +21,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  Scale,
   Send,
   ShieldCheck,
   Sparkles,
@@ -52,6 +53,7 @@ import { Input } from "@/components/ui/input";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
 import { BookingTimeline } from "@/features/booking/components/BookingTimeline";
 import { FrontDeskAddOns } from "@/features/booking/components/FrontDeskAddOns";
+import { DisputeSummary, HotelDisputeAnswer, useBookingDispute } from "@/features/disputes";
 import {
   useAcceptChange,
   useBooking,
@@ -86,6 +88,8 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const { data: booking, isLoading, error, refetch, isFetching } = useBooking(
     isRealId ? bookingId : undefined,
   );
+  // Any staff member of the hotel can read the dispute; answering it takes REFUND (the API says so with a 403).
+  const dispute = useBookingDispute(isRealId ? bookingId : undefined).data;
 
   const [changeReason, setChangeReason] = useState("");
   const [refundNote, setRefundNote] = useState("");
@@ -140,8 +144,12 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const canCheckIn =
     booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && booking.checkIn <= today && booking.checkOut > today;
   const code = encodeURIComponent(booking.code);
+  const disputeWaitsOnHotel =
+    dispute?.status === "OPEN" && (dispute.hotelResponse === null || dispute.evidenceRequest?.from === "HOTEL");
 
-  const primary = pendingChange
+  const primary = disputeWaitsOnHotel
+    ? { label: t("bookingDetail.answerDispute"), href: "#dispute", icon: Scale }
+    : pendingChange
     ? { label: t("bookingDetail.handleChange"), href: "#change-request", icon: UserCog }
     : refundPending
       ? { label: t("bookingDetail.forwardRefund"), href: "#refund-request", icon: Send }
@@ -384,6 +392,22 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
         </div>
 
         <div className="flex flex-col space-y-6 lg:col-span-4">
+          {dispute && (
+            <Card
+              id="dispute"
+              className={cn(
+                "scroll-mt-24 space-y-3 rounded-2xl border p-5 shadow-none",
+                disputeWaitsOnHotel ? "border-warning bg-warning-soft/40" : "border-border bg-card",
+              )}
+            >
+              <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <Scale className="size-4 text-primary" /> {t("bookingDetail.disputeTitle")}
+              </h2>
+              <DisputeSummary dispute={dispute} viewer="hotel" canSupplement />
+              <HotelDisputeAnswer dispute={dispute} />
+            </Card>
+          )}
+
           {pendingChange && (
             <Card id="change-request" className="scroll-mt-24 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-none">
               <h2 className="flex items-center gap-2 text-sm font-bold text-amber-900">

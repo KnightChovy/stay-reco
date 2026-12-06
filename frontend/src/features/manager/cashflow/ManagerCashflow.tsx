@@ -15,16 +15,35 @@ import { formatDateTime, formatMoney } from "../lib/labels";
 const countFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
+/**
+ * Every part is about the SePay money of the bookings PAID in the period, followed to where it is now. Their names
+ * say so: the dashboard's "Hoa hồng đã thu" and "Hoàn tiền" count by charge / refund date and differ on purpose.
+ */
 const splitParts = [
-  { key: "hotelSettled", label: "Đã quyết toán cho khách sạn", hint: "Một phần có thể đã được rút", color: "bg-chart-1" },
-  { key: "hotelPending", label: "Đang giữ cho khách sạn", hint: "Kỳ nghỉ chưa xong hoặc đang trong thời gian giữ", color: "bg-chart-2" },
+  {
+    key: "hotelSettled",
+    label: "Đã chuyển sang Khả dụng cho khách sạn",
+    hint: "Khách sạn đã có thể rút; một phần có thể đã được rút",
+    color: "bg-chart-1",
+  },
+  {
+    key: "hotelPending",
+    label: "Đang giữ cho khách sạn",
+    hint: "Đơn chưa trả phòng hoặc còn trong thời gian giữ. Gồm cả phần hoa hồng StayReco sẽ thu khi khách trả phòng",
+    color: "bg-chart-2",
+  },
   {
     key: "commission",
-    label: "Hoa hồng nền tảng đã thu",
-    hint: "Thu khi trả phòng, không đến hoặc huỷ còn giữ phí",
+    label: "Hoa hồng đã thu từ tiền nhận trong kỳ",
+    hint: "Chỉ phần hoa hồng của các đơn này đã thu đến nay, nên nhỏ hơn “Hoa hồng đã thu” ở Trung tâm điều hành (tính theo ngày thu)",
     color: "bg-chart-3",
   },
-  { key: "refunded", label: "Đã hoàn cho khách", hint: "Vào ví khách hàng", color: "bg-chart-4" },
+  {
+    key: "refunded",
+    label: "Đã hoàn từ tiền nhận trong kỳ",
+    hint: "Vào ví khách hàng. Khác “Hoàn tiền” ở Trung tâm điều hành, vốn tính mọi khoản hoàn duyệt trong kỳ",
+    color: "bg-chart-4",
+  },
 ] as const;
 
 /**
@@ -140,6 +159,9 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
           <h2 className="font-bold text-primary">Tiền SePay của kỳ đang ở đâu</h2>
           <span className="text-sm text-muted-foreground">Tổng {formatMoney(received.sepay)}</span>
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Lấy tiền khách chuyển qua SePay cho các đơn thanh toán trong kỳ, rồi xem hôm nay số tiền đó đang nằm ở đâu.
+        </p>
         {received.sepay > 0 && (
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
             {splitParts.map((part) => (

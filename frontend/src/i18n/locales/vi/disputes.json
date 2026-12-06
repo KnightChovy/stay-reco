@@ -125,7 +125,20 @@
       "noteLabel": "Nội dung bổ sung",
       "tooShort": "Viết ít nhất 10 ký tự.",
       "submit": "Gửi bổ sung"
-    }
+    },
+    "noPermission": "Tài khoản của bạn chưa có quyền Hoàn tiền nên chưa gửi được. Hãy nhờ chủ khách sạn cấp quyền, hoặc báo chủ khách sạn tự gửi."
+  },
+  "answer": {
+    "label": "Giải trình của khách sạn (chỉ gửi được một lần)",
+    "placeholder": "Chuyện gì đã xảy ra từ phía khách sạn, kèm thời gian và người xử lý.",
+    "deadline": "Hạn giải trình: {{time}}, còn {{left}}.",
+    "overdue": "Đã quá hạn giải trình ({{time}}). Bạn vẫn gửi được cho tới khi StayReco phân xử, nhưng việc trả lời trễ được tính có lợi cho khách.",
+    "hours_other": "{{count}} giờ",
+    "minutes_other": "{{count}} phút",
+    "tooShort": "Viết ít nhất 10 ký tự.",
+    "sendFailed": "Không gửi được. Vui lòng thử lại.",
+    "submit": "Gửi giải trình",
+    "needsPermission": "Cần quyền Hoàn tiền để gửi giải trình."
   },
   "disputePage": {
     "sendFailed": "Không gửi được. Vui lòng thử lại.",

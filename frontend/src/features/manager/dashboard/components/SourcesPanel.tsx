@@ -32,12 +32,12 @@ export function SourcesPanel({ overview }: { overview: PlatformOverview }) {
   return (
     <ManagerPanel className="flex h-full flex-col gap-4 p-5">
       <div>
-        <h2 className="font-bold text-primary">Nguồn booking & trợ lý AI</h2>
-        <p className="text-xs text-muted-foreground">Booking đã thanh toán trong kỳ theo nguồn</p>
+        <h2 className="font-bold text-primary">Nguồn đơn & trợ lý AI</h2>
+        <p className="text-xs text-muted-foreground">Đơn đã thanh toán trong kỳ theo nguồn</p>
       </div>
 
       {total > 0 ? (
-        <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Tỷ lệ booking theo nguồn, chi tiết ở danh sách bên dưới">
+        <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Tỷ lệ đơn theo nguồn, chi tiết ở danh sách bên dưới">
           {bySource
             .filter((row) => row.bookings > 0)
             .map((row) => (
@@ -49,7 +49,7 @@ export function SourcesPanel({ overview }: { overview: PlatformOverview }) {
             ))}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Chưa có booking nào trong kỳ.</p>
+        <p className="text-sm text-muted-foreground">Chưa có đơn nào trong kỳ.</p>
       )}
 
       <ul className="space-y-2.5">
@@ -84,7 +84,7 @@ export function SourcesPanel({ overview }: { overview: PlatformOverview }) {
               <strong className="text-base tabular-nums text-foreground">{formatCount(assistant.bookings.value)}</strong>
               <Change metric={assistant.bookings} />
             </span>
-            <span className="block text-xs text-muted-foreground">booking</span>
+            <span className="block text-xs text-muted-foreground">đơn</span>
           </span>
         </div>
         <div className="flex items-start gap-2.5">
