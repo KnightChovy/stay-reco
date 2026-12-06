@@ -102,7 +102,8 @@ export function RoomTypeDetail({
   const nights = stayNights(query);
   const updating = roomQuery.isPlaceholderData || roomQuery.isFetching;
   const blocker = offerBlocker(offer, query);
-  const maxRooms = Math.max(1, Math.min(BOOKING_LIMITS.maxRooms, offer?.available ?? BOOKING_LIMITS.maxRooms));
+  // At least one guest per room (stayQuerySchema): more rooms than guests would make the listing request fail.
+  const maxRooms = Math.max(1, Math.min(BOOKING_LIMITS.maxRooms, offer?.available ?? BOOKING_LIMITS.maxRooms, query.guests));
   const canBook = !!offer && !blocker && !updating;
   const bookingHref = `/booking?roomTypeId=${roomType.id}&hotelId=${hotelId}&${staySearch(query, recommendationId)}`;
   const prebookable = hotel?.addOns.filter((addOn) => addOn.prebookable) ?? [];

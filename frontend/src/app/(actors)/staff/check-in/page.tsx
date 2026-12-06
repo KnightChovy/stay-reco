@@ -25,6 +25,8 @@ import {
   DeskListShell,
   Field,
   LookupBar,
+  PhoneResults,
+  isPhoneSearch,
   StickyActionBar,
   TonePillText,
   daysBetween,
@@ -41,6 +43,8 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
   const [lookupQuery, setLookupQuery] = useState<{ code?: string; qrToken?: string } | null>(
     initialCode ? { code: initialCode } : null,
   );
+  // A phone number typed at the desk lists the matching bookings instead of looking up one code.
+  const [phone, setPhone] = useState<string | null>(null);
   const [chosenRooms, setChosenRooms] = useState<string[] | null>(null);
 
   const lookup = useBookingLookup(hotelId, lookupQuery ?? {}, !!lookupQuery);
@@ -77,12 +81,19 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
     if (!value) return;
     setChosenRooms(null);
     checkIn.reset();
-    setLookupQuery(value.includes('.') ? { qrToken: value } : { code: value });
+    if (isPhoneSearch(value)) {
+      setPhone(value);
+      setLookupQuery(null);
+    } else {
+      setPhone(null);
+      setLookupQuery(value.includes('.') ? { qrToken: value } : { code: value });
+    }
   };
 
   const reset = () => {
     setInput('');
     setLookupQuery(null);
+    setPhone(null);
     setChosenRooms(null);
     checkIn.reset();
   };
@@ -142,7 +153,19 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
         />
       )}
 
-      {!lookupQuery && (
+      {phone && (
+        <PhoneResults
+          hotelId={hotelId}
+          phone={phone}
+          status={['CONFIRMED']}
+          onPick={(row) => {
+            setInput(row.code);
+            submitLookup(row.code);
+          }}
+        />
+      )}
+
+      {!lookupQuery && !phone && (
         <DeskListShell
           title={t('checkIn.arrivalsTitle')}
           loading={arrivals.isLoading || !hotelId}

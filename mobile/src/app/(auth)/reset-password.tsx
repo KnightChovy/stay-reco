@@ -48,7 +48,7 @@ export default function ResetPasswordScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Đặt lại mật khẩu" />
-      <ScrollView contentContainerClassName="gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {!token ? (
           <View className="items-center gap-3 pt-8">
             <Icon name="warning" size={36} color={colors.error} />

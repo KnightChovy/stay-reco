@@ -100,7 +100,7 @@
     "stars_other": "{{count}} sao",
     "staff": "Nhân viên",
     "role": "Nhân viên khách sạn",
-    "searchPlaceholder": "Tìm mã booking hoặc tên khách"
+    "searchPlaceholder": "Tìm mã booking, tên khách hoặc số điện thoại"
   },
   "common": {
     "loading": "Đang tải…",
@@ -246,10 +246,14 @@
     "draw": "Vẽ ảnh"
   },
   "desk": {
-    "codeLabel": "Mã đơn hoặc token QR",
+    "codeLabel": "Mã đơn, số điện thoại hoặc token QR",
     "scan": "Quét mã QR",
     "find": "Tìm đơn",
-    "loadFailed": "Không tải được danh sách"
+    "loadFailed": "Không tải được danh sách",
+    "phoneTitle": "Đơn khớp số điện thoại {{phone}}",
+    "phoneEmpty": "Không có đơn nào khớp số điện thoại này",
+    "phoneEmptyDescription": "Thử nhập đủ số, số đặt phòng của khách hoặc mã đơn.",
+    "phoneGroup": "Kết quả"
   },
   "generate": {
     "pickTitle_one": "Chọn 1 trong {{count}} phương án",

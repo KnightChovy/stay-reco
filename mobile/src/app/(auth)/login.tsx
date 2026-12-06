@@ -54,7 +54,7 @@ export default function LoginScreen() {
   return (
     <View className="flex-1 bg-surface">
       <ScreenHeader title="Đăng nhập" />
-      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-[18px] p-4 pb-10" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View className="flex-row items-center gap-3">
           <BrandMark size={48} />
           <View>

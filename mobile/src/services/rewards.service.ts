@@ -6,6 +6,7 @@ import type {
   LoyaltyAccount,
   LoyaltyEntry,
   PageMeta,
+  PublicPromotion,
   Voucher,
   WalletTransaction,
   WalletTransactionListQuery,
@@ -53,4 +54,10 @@ export const getWalletTransactions = async (query: Partial<WalletTransactionList
 /** Trả cả đơn bằng số dư ví (W1: không trả một phần); 204, đọc lại đơn để thấy CONFIRMED. */
 export const payWithWallet = async (bookingId: string) => {
   await apiService.post(`/bookings/${bookingId}/pay-with-wallet`);
+};
+
+/** Khuyến mãi tự áp dụng đang dùng được hôm nay (`GET /promotions`, công khai); khuyến mãi của StayReco (`hotel: null`) luôn có. */
+export const getPublicPromotions = async (query: { hotelId?: string; pageSize?: number }) => {
+  const { data } = await apiService.get<APIResponse<PublicPromotion[]>>("/promotions", { params: query });
+  return data.data;
 };

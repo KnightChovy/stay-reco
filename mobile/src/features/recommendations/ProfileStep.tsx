@@ -25,7 +25,8 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
   // "YYYY-MM-DD", dạng backend nhận.
   const [birthday, setBirthday] = useState(profile?.dateOfBirth ?? '');
   const [gender, setGender] = useState<Gender | null>(profile?.gender ?? null);
-  const [nationality, setNationality] = useState(profile?.nationality ?? '');
+  // Như web: điền sẵn Việt Nam, khách sửa được.
+  const [nationality, setNationality] = useState(profile?.nationality ?? 'Việt Nam');
   const [error, setError] = useState('');
 
   const save = useMutation({
@@ -53,7 +54,7 @@ export function ProfileStep({ onDone, bottomInset }: { onDone: () => void; botto
 
   return (
     <>
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="gap-4 p-4 pb-8" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         <Input label="Số điện thoại *" icon="call" placeholder="0912345678" keyboardType="phone-pad" autoComplete="tel" value={phone} onChangeText={setPhone} />
         <BirthdayInput label="Ngày sinh *" value={birthday} onChange={setBirthday} />
         <View className="gap-1.5">

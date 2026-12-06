@@ -25,22 +25,20 @@ export const AMENITIES = [
   { id: 'parking', label: 'Chỗ đậu xe' },
 ];
 
-export const BUDGETS = [
-  { id: '', label: 'Không giới hạn' },
-  { id: '1000000', label: 'Dưới 1 triệu' },
-  { id: '2000000', label: 'Dưới 2 triệu' },
-  { id: '4000000', label: 'Dưới 4 triệu' },
-  { id: '8000000', label: 'Dưới 8 triệu' },
-];
-
 /** Key màn /account/preferences sở hữu trong `customer_preference`; danh sách lưu ngăn bằng dấu phẩy. */
 export const PREF_KEYS = {
   styles: 'travelStyles',
   amenities: 'roomAmenities',
+  views: 'preferredViews',
+  /** Khách sạn yêu thích, id ngăn bằng dấu phẩy. */
+  hotels: 'likedHotels',
   city: 'favouriteCity',
   /** Tối đa 5 thành phố, cách nhau bởi dấu phẩy; recommender đọc key này trước `favouriteCity`. */
   cities: 'preferredCities',
+  /** Đầu trên khoảng giá mỗi đêm. */
   budget: 'budgetPerNight',
+  /** Đầu dưới, chỉ lưu khi có đầu trên. */
+  budgetMin: 'budgetMin',
 } as const;
 
 export const splitList = (value: string | undefined) => (value ? value.split(',').filter(Boolean) : []);
