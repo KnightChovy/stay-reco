@@ -568,6 +568,23 @@ body:has(.partner-role)
     width: 50% !important;
   }
 
+  /* Calendar grids (partner availability): a name column that never wraps, then fixed day columns with tight padding. */
+  .sr-dense-ui table.sr-table-grid th,
+  .sr-dense-ui table.sr-table-grid td {
+    padding: 0.25rem !important;
+    white-space: nowrap;
+  }
+
+  .sr-dense-ui table.sr-table-grid th:not(:first-child) {
+    min-width: 4.5rem !important;
+  }
+
+  .sr-dense-ui table.sr-table-grid th:first-child {
+    width: auto !important;
+    min-width: 11rem !important;
+    padding: 0.5rem 1rem !important;
+  }
+
   .sr-dense-ui table button {
     font-size: 0.8125rem !important;
     line-height: 1.125rem !important;
