@@ -336,6 +336,8 @@
     "loadFailed": "Không tải được đặt phòng",
     "loadFailedHint": "Đơn không tồn tại, không thuộc khách sạn của bạn, hoặc bạn thiếu quyền BOOKING/REFUND.",
     "handleChange": "Xử lý yêu cầu đổi thông tin",
+    "answerDispute": "Giải trình khiếu nại",
+    "disputeTitle": "Khách khiếu nại đơn này",
     "forwardRefund": "Chuyển hoàn tiền",
     "refresh": "Làm mới",
     "refreshDescription": "Tải lại đơn từ hệ thống",

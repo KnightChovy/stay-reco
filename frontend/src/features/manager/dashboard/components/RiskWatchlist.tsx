@@ -27,14 +27,14 @@ function specs(risks: Risks): ListSpec[] {
   return [
     {
       title: "Tỷ lệ huỷ tăng vọt",
-      rule: "Từ 20% và tăng 10 điểm so với kỳ trước",
+      rule: "Từ 20%, tăng 10 điểm so với kỳ trước và có ít nhất 5 đơn (để 1 đơn huỷ không bị báo 100%)",
       icon: CalendarX2,
       tone: "danger",
       count: risks.cancellationSpike.count,
       rows: risks.cancellationSpike.items.map((item) => ({
         hotel: item.hotel,
         value: formatRate(item.rate),
-        detail: `Kỳ trước ${formatRate(item.previousRate)} · ${formatCount(item.bookings)} booking`,
+        detail: `Kỳ trước ${formatRate(item.previousRate)} · ${formatCount(item.bookings)} đơn`,
       })),
     },
     {
@@ -62,14 +62,14 @@ function specs(risks: Risks): ListSpec[] {
       })),
     },
     {
-      title: "Không có booking",
-      rule: "Đang bán nhưng 0 booking trong kỳ",
+      title: "Không có đơn nào",
+      rule: "Đang bán nhưng 0 đơn trong kỳ",
       icon: MessageSquareWarning,
       tone: "warning",
       count: risks.dormant.count,
       rows: risks.dormant.items.map((item) => ({
         hotel: item.hotel,
-        value: "0 booking",
+        value: "0 đơn",
         detail: `Kỳ trước ${formatCount(item.previousBookings)}`,
       })),
     },

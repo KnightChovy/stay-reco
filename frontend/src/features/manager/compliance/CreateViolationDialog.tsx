@@ -48,7 +48,7 @@ export function CreateViolationDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Mở hồ sơ vi phạm</DialogTitle>
+          <DialogTitle>Tạo hồ sơ vi phạm</DialogTitle>
           <DialogDescription>
             Ghi nhận vi phạm chính sách của đối tác kèm bằng chứng. Hồ sơ được theo dõi đến khi xử lý hoặc bác bỏ.
           </DialogDescription>
@@ -56,6 +56,7 @@ export function CreateViolationDialog({
         {open && (
           <CreateViolationForm
             initialTarget={initialTarget}
+            onCancel={() => onOpenChange(false)}
             onDone={(violation) => {
               onOpenChange(false);
               onCreated?.(violation);
@@ -67,12 +68,26 @@ export function CreateViolationDialog({
   );
 }
 
+/**
+ * What each level is for. The system itself only orders cases by severity and shows a critical one in red on the
+ * dashboard queue; the rest is guidance for the manager, worded as such.
+ */
+const severityHints: Record<ViolationSeverity, string> = {
+  LOW: "Nhắc nhở. Ghi nhận để theo dõi, không ảnh hưởng việc bán phòng.",
+  MEDIUM: "Đối tác cần khắc phục trong thời hạn bạn đặt ra.",
+  HIGH: "Nếu đối tác không khắc phục, nên gửi đề nghị tạm ngưng cho admin.",
+  CRITICAL:
+    "Ảnh hưởng an toàn hoặc tiền của khách. Hồ sơ hiện màu đỏ ở mục Việc cần xử lý; nên cân nhắc gửi đề nghị tạm ngưng ngay.",
+};
+
 function CreateViolationForm({
   initialTarget,
   onDone,
+  onCancel,
 }: {
   initialTarget?: ViolationTarget;
   onDone: (violation: PolicyViolation) => void;
+  onCancel: () => void;
 }) {
   const [target, setTarget] = useState<ViolationTarget | undefined>(initialTarget);
   const [partnerOnly, setPartnerOnly] = useState(initialTarget ? !initialTarget.hotel : false);
@@ -85,7 +100,7 @@ function CreateViolationForm({
 
   const mutation = useManagerMutation(managerService.createViolation, {
     invalidate: () => [managerKeys.violationList(), [...managerKeys.all, "hotels"], [...managerKeys.all, "overview"]],
-    successMessage: "Đã mở hồ sơ vi phạm.",
+    successMessage: "Đã tạo hồ sơ vi phạm.",
     errorNotice: false,
     onSuccess: onDone,
   });
@@ -216,8 +231,12 @@ function CreateViolationForm({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          <span className="font-normal text-muted-foreground">{severityHints[severity]}</span>
         </label>
       </div>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Hồ sơ nghiêm trọng hơn được xếp lên đầu danh sách. Mức độ có thể đổi sau khi điều tra.
+      </p>
 
       <label className="grid gap-1.5 text-xs font-semibold">
         <span>
@@ -287,10 +306,13 @@ function CreateViolationForm({
         </p>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={mutation.isPending}>
+          Huỷ
+        </Button>
         <Button type="submit" disabled={mutation.isPending || uploading}>
           {mutation.isPending && <Spinner />}
-          {uploading ? "Đang tải bằng chứng…" : "Mở hồ sơ"}
+          {uploading ? "Đang tải bằng chứng…" : "Tạo hồ sơ"}
         </Button>
       </div>
     </form>

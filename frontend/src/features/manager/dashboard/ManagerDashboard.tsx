@@ -119,9 +119,6 @@ export default function ManagerDashboard() {
                 </div>
               </div>
               <RevenueChart revenue={data} metric={chartMetric} />
-              <p className="mt-2 text-xs text-muted-foreground">
-                GMV và booking theo ngày thanh toán; hoa hồng nền tảng theo ngày thu (khách trả phòng, không đến hoặc huỷ còn giữ phí).
-              </p>
             </ManagerPanel>
             <RegionPanel overview={data} />
           </div>

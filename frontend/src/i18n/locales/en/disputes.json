@@ -125,7 +125,22 @@
       "noteLabel": "Additional details",
       "tooShort": "Write at least 10 characters.",
       "submit": "Send additions"
-    }
+    },
+    "noPermission": "Your account does not have the Refund permission, so this could not be sent. Ask the hotel owner to grant it, or to send it themselves."
+  },
+  "answer": {
+    "label": "The hotel's explanation (can be sent only once)",
+    "placeholder": "What happened on the hotel's side, with times and who handled it.",
+    "deadline": "Explain by {{time}}, {{left}} left.",
+    "overdue": "The time to explain ended ({{time}}). You can still send it until StayReco decides, but answering late counts in the guest's favour.",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "tooShort": "Write at least 10 characters.",
+    "sendFailed": "Could not send. Please try again.",
+    "submit": "Send explanation",
+    "needsPermission": "The Refund permission is needed to send an explanation."
   },
   "disputePage": {
     "sendFailed": "Could not send. Please try again.",

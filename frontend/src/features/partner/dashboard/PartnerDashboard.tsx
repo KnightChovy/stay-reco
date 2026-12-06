@@ -15,6 +15,7 @@ import {
   SuspendedBanner,
   usePartnerHotel,
 } from "../components";
+import { DisputeQueue } from "../bookings/DisputeQueue";
 import { OnboardingStrip } from "../hotel/OnboardingProgress";
 import { ActionItems } from "./ActionItems";
 import { formatTime } from "./format";
@@ -146,7 +147,8 @@ function DashboardContent({
 
   return (
     <div className="space-y-6">
-      {/* ① What needs the partner now. */}
+      {/* ① What needs the partner now: a dispute first, it has a 48-hour answer window. */}
+      <DisputeQueue hotelId={hotelId} enabled={isOwner} />
       <ActionItems hotelId={hotelId} />
 
       <TodaySummary hotelId={hotelId} />
