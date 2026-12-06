@@ -47,7 +47,7 @@ function isTab(value: string | null): value is ApprovalTab {
 }
 
 /**
- * "Bài đăng AI": the owner's one place for AI posts. The queue to approve is the screen (a daily task); the AI
+ * "Duyệt bài đăng": the owner's one place for AI posts. The queue to approve is the screen (a daily task); the AI
  * settings (style, Facebook pages, budget: set once, rarely changed) open in a sheet beside it, from the header, a
  * status chip, the "Bắt đầu" checklist or a reject reason, so fixing them never loses the post being reviewed.
  * The URL holds `tab`, `id` and `settings`; it is updated with the History API (no server round trip).
@@ -72,7 +72,7 @@ export default function PartnerContentApprovals() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Bài đăng AI"
+        title="Duyệt bài đăng"
         description="Nhân viên soạn bài với AI, bạn đọc và duyệt trước khi đăng. Bài được khoá khi duyệt nên lên trang đúng như bạn đã đọc."
         action={
           hotel && (

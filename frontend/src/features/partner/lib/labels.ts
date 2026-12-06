@@ -198,23 +198,23 @@ export const pricingRuleTypeLabels: Record<
   { label: string; description: string }
 > = {
   SEASON: {
-    label: 'Theo mùa / dịp',
-    description: 'Áp dụng cho các đêm trong khoảng ngày (lễ, Tết, cao điểm).',
+    label: 'Lễ, Tết, mùa cao điểm',
+    description: 'Giá khác cho các đêm trong một khoảng ngày bạn chọn.',
   },
   EARLY_BIRD: {
-    label: 'Đặt sớm',
-    description: 'Khách đặt trước ngày nhận phòng ít nhất N ngày.',
+    label: 'Khách đặt sớm',
+    description: 'Khi khách đặt phòng trước ngày nhận phòng nhiều ngày.',
   },
   LAST_MINUTE: {
-    label: 'Phút chót',
-    description: 'Khách đặt trong vòng N ngày trước ngày nhận phòng.',
+    label: 'Khách đặt sát ngày',
+    description: 'Khi khách đặt phòng chỉ vài ngày trước ngày nhận phòng.',
   },
 };
 
 export const adjustmentTypeLabels: Record<PriceAdjustmentType, string> = {
-  SET_PRICE: 'Đặt giá cố định',
-  AMOUNT: 'Cộng / trừ số tiền',
-  PERCENT: 'Cộng / trừ phần trăm',
+  SET_PRICE: 'Đổi thành một giá mới',
+  AMOUNT: 'Tăng hoặc giảm một số tiền',
+  PERCENT: 'Tăng hoặc giảm theo phần trăm',
 };
 
 export const dayOfWeekLabels: Record<DayOfWeek, string> = {

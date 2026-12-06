@@ -56,7 +56,7 @@ export default function PartnerRooms() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Kho phòng"
+        title="Phòng & loại phòng"
         description="Cấu hình tổng số phòng, khai báo loại phòng và từng phòng vật lý; khoá phòng khi bảo trì để ngừng nhận đặt."
       />
       {isSuspended && <SuspendedBanner />}

@@ -309,7 +309,7 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
           <Input
             value={search}
             onChange={(event) => update(setSearch)(event.target.value)}
-            placeholder="Tìm theo mã booking hoặc tên khách"
+            placeholder="Tìm theo mã booking, tên hoặc SĐT khách"
             className="h-10 pl-9"
             maxLength={100}
           />

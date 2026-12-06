@@ -33,7 +33,7 @@ export default function PartnerAvailability() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Lịch tồn & khả dụng"
+        title="Lịch phòng trống"
         description="Số phòng còn mở bán theo từng loại phòng và từng ngày. Booking, huỷ phòng và giữ chỗ tự cập nhật lịch; bạn chỉ cần đóng hoặc mở bán phòng trống."
       />
       {isSuspended && <SuspendedBanner />}
@@ -88,7 +88,7 @@ function AvailabilityWorkspace({ hotelId }: { hotelId: string }) {
       <EmptyPanel
         icon={BedDouble}
         title="Chưa có loại phòng"
-        description="Lịch khả dụng tính theo từng loại phòng. Hãy tạo loại phòng và phòng ở Kho phòng trước."
+        description="Lịch phòng trống tính theo từng loại phòng. Hãy tạo loại phòng và phòng ở mục Phòng & loại phòng trước."
         action={
           <Link href="/partner/rooms" className={buttonVariants()}>
             <BedDouble />

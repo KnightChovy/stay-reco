@@ -66,7 +66,7 @@ export default function PartnerVerification() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Hồ sơ & xác minh"
+        title="Hồ sơ pháp lý"
         description="Thêm khách sạn, gửi hồ sơ pháp lý và theo dõi kết quả thẩm định để bắt đầu mở bán trên StayReco."
         action={
           canCreate &&

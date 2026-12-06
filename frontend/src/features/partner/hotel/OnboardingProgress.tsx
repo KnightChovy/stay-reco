@@ -50,7 +50,7 @@ export function useOnboardingSteps(hotel: Hotel): OnboardingStep[] {
 }
 
 /**
- * A slim progress line for screens other than "Hồ sơ & xác minh" (which shows the full journey): the count, what is
+ * A slim progress line for screens other than "Hồ sơ pháp lý" (which shows the full journey): the count, what is
  * missing and one button to the first unfinished item.
  */
 export function OnboardingStrip({ hotel, className }: { hotel: Hotel; className?: string }) {

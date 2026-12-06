@@ -37,8 +37,8 @@ import { hotelStatusLabels } from "../lib/labels";
 const sections = {
   "Kinh doanh": Briefcase,
   "Vận hành cơ sở": Building,
-  "Tiếp thị & khách hàng": Megaphone,
-  "Tổ chức & hồ sơ": FolderKanban,
+  "Tiếp thị": Megaphone,
+  "Quản trị": FolderKanban,
 };
 
 const navigation: Omit<SidebarItem, "isActive">[] = [
@@ -67,58 +67,58 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
   },
   {
     href: "/partner/hotel",
-    label: "Khách sạn & cơ sở",
+    label: "Thông tin khách sạn",
     icon: Building2,
     section: "Vận hành cơ sở",
   },
   {
     href: "/partner/rooms",
-    label: "Kho phòng",
+    label: "Phòng & loại phòng",
     icon: BedDouble,
     section: "Vận hành cơ sở",
   },
   {
     href: "/partner/availability",
-    label: "Lịch tồn & khả dụng",
+    label: "Lịch phòng trống",
     icon: CalendarDays,
     section: "Vận hành cơ sở",
   },
   {
     href: "/partner/pricing",
-    label: "Luật giá & mùa vụ",
+    label: "Giá phòng",
     icon: Tags,
     section: "Vận hành cơ sở",
   },
   {
     href: "/partner/promotions",
-    label: "Chiến dịch & giảm giá",
+    label: "Khuyến mãi",
     icon: Percent,
-    section: "Tiếp thị & khách hàng",
+    section: "Tiếp thị",
   },
   {
     href: "/partner/loyalty",
-    label: "Khách hàng thân thiết",
+    label: "Tích điểm StayMiles",
     icon: UsersRound,
-    section: "Tiếp thị & khách hàng",
+    section: "Tiếp thị",
   },
   {
     // One item for AI posts: the approval queue, with the AI settings in a sheet on the same page.
     href: "/partner/content-approvals",
-    label: "Bài đăng AI",
+    label: "Duyệt bài đăng",
     icon: Sparkles,
-    section: "Tiếp thị & khách hàng",
+    section: "Tiếp thị",
   },
   {
     href: "/partner/staff",
     label: "Nhân viên & phân quyền",
     icon: UsersRound,
-    section: "Tổ chức & hồ sơ",
+    section: "Quản trị",
   },
   {
     href: "/partner/verification",
-    label: "Hồ sơ & xác minh",
+    label: "Hồ sơ pháp lý",
     icon: ShieldCheck,
-    section: "Tổ chức & hồ sơ",
+    section: "Quản trị",
   },
 ];
 
@@ -180,8 +180,8 @@ export function PartnerShell({ children }: { children: ReactNode }) {
               : undefined
           }
           user={{ name: user?.name ?? "Đối tác", role: "Chủ cơ sở", avatarUrl: user?.avatarUrl }}
-          // The bookings list is the one searchable list (code or guest name), so the header search opens it.
-          searchPlaceholder="Tìm mã booking hoặc tên khách"
+          // The bookings list is the one searchable list (code, guest name or phone), so the header search opens it.
+          searchPlaceholder="Tìm mã booking, tên hoặc SĐT khách"
           onSearch={(query) => {
             if (query) router.push(`/partner/bookings?search=${encodeURIComponent(query)}`);
           }}
