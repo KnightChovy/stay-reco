@@ -11,8 +11,10 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { formatDate } from '@/lib/stay';
+import { Chip } from '@/components/ui/chip';
+import { arrivalWindows, formatDate } from '@/lib/stay';
 import { getBooking, requestChange } from '@/services/bookings.service';
+import { hotelListingQuery } from '@/services/stays.service';
 
 type ApiError = AxiosError<{ code?: string; message?: string }>;
 
@@ -44,6 +46,11 @@ export default function ChangeBookingScreen() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const b = booking.data;
+  // Booking không kèm giờ nhận phòng của khách sạn; chưa tải xong thì khung giờ bắt đầu từ 14:00.
+  const listing = useQuery({
+    ...hotelListingQuery(b?.hotel.id ?? '', { checkIn: b?.checkIn ?? '', checkOut: b?.checkOut ?? '', guests: b?.guests ?? 1, rooms: b?.rooms ?? 1 }),
+    enabled: !!b,
+  });
 
   // Điền sẵn mỗi khi đơn được tải lại (cập nhật state lúc render, không cần effect).
   const [filledFrom, setFilledFrom] = useState<typeof b>();
@@ -72,9 +79,7 @@ export default function ChangeBookingScreen() {
       setError(
         field === 'contactPhone'
           ? 'Số điện thoại không hợp lệ.'
-          : field === 'arrivalTime'
-            ? 'Giờ đến cần theo dạng HH:mm, ví dụ 14:30.'
-            : field === 'guestName'
+          : field === 'guestName'
               ? 'Vui lòng nhập tên khách.'
               : 'Thông tin chưa hợp lệ.',
       );
@@ -110,6 +115,10 @@ export default function ChangeBookingScreen() {
     );
   }
 
+  const windows = arrivalWindows(listing.data?.hotel.checkInTime);
+  // Giờ đã lưu ngoài các khung (vd. 14:30 đặt từ web) vẫn hiện thành một chip để không mất.
+  const arrival =
+    b.arrivalTime && !windows.some((w) => w.value === b.arrivalTime) ? [{ value: b.arrivalTime, label: b.arrivalTime }, ...windows] : windows;
   const pending = b.changeRequest?.status === 'PENDING';
   const rejected = b.changeRequest?.status === 'REJECTED' ? b.changeRequest : null;
 
@@ -153,14 +162,24 @@ export default function ChangeBookingScreen() {
           onChangeText={set('contactPhone')}
           editable={!pending}
         />
-        <Input
-          label="Giờ đến dự kiến (HH:mm)"
-          icon="schedule"
-          placeholder="Ví dụ 14:30"
-          value={form.arrivalTime}
-          onChangeText={set('arrivalTime')}
-          editable={!pending}
-        />
+        <View className="gap-2">
+          <Text variant="label" weight="semibold">
+            Giờ đến dự kiến
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            {arrival.map((w) => (
+              <Chip
+                key={w.value}
+                label={w.label}
+                tone={form.arrivalTime === w.value ? 'selected' : 'outline'}
+                onPress={pending ? undefined : () => set('arrivalTime')(form.arrivalTime === w.value ? '' : w.value)}
+              />
+            ))}
+          </ScrollView>
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            Chạm lại khung đang chọn để bỏ giờ đến.
+          </Text>
+        </View>
         <Input
           label="Yêu cầu đặc biệt"
           icon="edit_note"

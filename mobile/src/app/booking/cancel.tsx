@@ -114,7 +114,7 @@ export default function CancelBookingScreen() {
               ? q.freeUntil
                 ? `Bạn đang trong thời gian hủy miễn phí (đến ${new Date(q.freeUntil).toLocaleString('vi-VN')}).`
                 : 'Hủy đơn này không mất phí.'
-              : `Đã quá thời gian hủy miễn phí, phí hủy là ${q.feePercent}% số tiền đã thanh toán.`}
+              : `Đã quá thời gian hủy miễn phí, phí hủy là ${q.feePercent}% tiền phòng; dịch vụ đặt kèm được hoàn đủ.`}
           </Text>
         </View>
 
