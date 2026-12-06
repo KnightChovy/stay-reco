@@ -157,6 +157,16 @@ export function RecommendationProfileCard({
                 </li>
               ))}
             </ul>
+            {/* What they chose still counts for a regular (a smaller nudge): shown so a change they save is visible. */}
+            {choseAnything && (
+              <p className="mt-1.5 text-xs text-foreground">
+                <span className="font-semibold">{t("profile.chosenTitle")}:</span>{" "}
+                {[
+                  ...liked,
+                  ...(preferences.pickedHotels > 0 ? [t("profile.pickedHotels", { count: preferences.pickedHotels })] : []),
+                ].join(" · ")}
+              </p>
+            )}
             <p className="mt-1.5 text-xs text-muted-foreground">
               {t("profile.learnedBasis", { count: learned.liked })}{" "}
               <Link href="/account/preferences" className="font-semibold text-primary hover:underline">
