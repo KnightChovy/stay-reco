@@ -29,6 +29,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { ModelRefreshService } from '../recommendations/model-refresh.service';
 import { round1, starBucket, weightedAverage } from './rating';
 import { reviewInclude, toReview } from './reviews.mapper';
 
@@ -69,6 +70,7 @@ export class ReviewsService {
     private readonly access: HotelAccessService,
     private readonly audit: AuditService,
     private readonly alerts: AlertDetectionService,
+    private readonly model: ModelRefreshService,
   ) {}
 
   /** The criteria a guest scores, heaviest first so the review screen can show them in that order. */
@@ -235,6 +237,8 @@ export class ReviewsService {
     });
     // A review below the hotel's threshold raises an alert (3.8.5).
     await this.alerts.afterReview(review.reviewId);
+    // Their list follows their ratings: a stay rated below 3★ leaves it, one rated 4★ or more may come back as one.
+    this.model.refresh(customerId);
     return toReview(review);
   }
 
@@ -302,6 +306,7 @@ export class ReviewsService {
       changed: Object.keys(input),
       overallRating: toNumber(review.overallRating),
     });
+    if (overallRating) this.model.refresh(customerId);
     return toReview(review);
   }
 
@@ -318,7 +323,7 @@ export class ReviewsService {
     const review = isUuid(reviewId)
       ? await this.prisma.review.findUnique({
           where: { reviewId },
-          select: { hotelId: true },
+          select: { hotelId: true, customerId: true },
         })
       : null;
     if (!review) throw notFound();
@@ -326,6 +331,8 @@ export class ReviewsService {
       where: { reviewId },
       data: { isVisible },
     });
+    // The recommender reads visible reviews only: the author's list changes with it.
+    if (review.customerId) this.model.refresh(review.customerId);
     await this.audit.log(
       AuditAction.REVIEW_VISIBILITY_CHANGED,
       user.accountId,
