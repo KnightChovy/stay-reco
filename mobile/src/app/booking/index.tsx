@@ -18,20 +18,11 @@ import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
-import { bookingItemsFromParams, bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { arrivalWindows, bookingItemsFromParams, bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
 import { createBooking } from '@/services/bookings.service';
 import { getDiscountQuote, getMyVouchers } from '@/services/rewards.service';
 import { hotelListingQuery } from '@/services/stays.service';
 import { useAuthStore } from '@/stores/auth.store';
-
-/** Khung giờ đến một tiếng từ giờ nhận phòng tới 23:00, như arrivalWindows của web; giá trị là giờ bắt đầu "HH:mm". */
-function arrivalWindows(checkInTime: string | null | undefined) {
-  const start = Number((checkInTime ?? '14:00').slice(0, 2)) || 14;
-  return Array.from({ length: Math.max(1, 24 - start) }, (_, i) => {
-    const hour = String(start + i).padStart(2, '0');
-    return { value: `${hour}:00`, label: `${hour}:00 – ${String((start + i + 1) % 24).padStart(2, '0')}:00` };
-  });
-}
 
 function CardTitle({ icon, title }: { icon: IconName; title: string }) {
   return (

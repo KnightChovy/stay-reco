@@ -97,19 +97,23 @@ export default function PaymentScreen() {
   }
 
   const payment = booking.payment;
-  if (booking.status !== 'PENDING' || !payment) {
+  // Như web: hết giờ giữ phòng thì thôi hiện QR, kể cả khi job hết hạn ở backend chưa chạy.
+  if (booking.status !== 'PENDING' || !payment || secondsLeft === 0) {
+    const stillChecking = booking.status === 'PENDING';
     return (
       <View className="flex-1 bg-surface">
         <ScreenHeader title="Thanh Toán" />
         <View className="flex-1 items-center justify-center gap-3 p-6">
           <Icon name="info" size={36} color={colors.secondary} />
           <Text variant="h3" center>
-            {booking.status === 'EXPIRED' ? 'Hết thời gian giữ phòng' : bookingStatusLabel[booking.status]}
+            {booking.status === 'EXPIRED' || stillChecking ? 'Hết thời gian giữ phòng' : bookingStatusLabel[booking.status]}
           </Text>
           <Text variant="small" color={colors.onSurfaceVariant} center>
-            {booking.status === 'EXPIRED'
-              ? 'Đơn chưa được thanh toán trong 15 phút nên phòng đã được mở bán lại. Vui lòng tìm và đặt lại.'
-              : `Đơn ${booking.code} không còn chờ thanh toán.`}
+            {stillChecking
+              ? 'Đừng chuyển khoản nữa. Nếu bạn vừa chuyển khoản, hệ thống vẫn đang kiểm tra; đơn sẽ tự xác nhận khi nhận được tiền.'
+              : booking.status === 'EXPIRED'
+                ? 'Đơn chưa được thanh toán trong 15 phút nên phòng đã được mở bán lại. Vui lòng tìm và đặt lại.'
+                : `Đơn ${booking.code} không còn chờ thanh toán.`}
           </Text>
           <Button label="Tìm chỗ nghỉ khác" leadingIcon="search" onPress={() => router.dismissTo('/')} />
         </View>
@@ -140,7 +144,7 @@ export default function PaymentScreen() {
               Phòng đang được giữ cho bạn
             </Text>
             <Text variant="small" weight="bold" color={colors.secondary}>
-              {secondsLeft > 0 ? `Còn ${mm}:${ss} để chuyển khoản` : 'Đã hết thời gian giữ phòng, đừng chuyển khoản nữa'}
+              Còn {mm}:{ss} để chuyển khoản
             </Text>
           </View>
         </View>
