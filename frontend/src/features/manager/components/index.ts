@@ -6,3 +6,5 @@ export type { ManagerNoticeTone } from "./ManagerNotice";
 export { StatusBadge, ErrorPanel, TableEmpty } from "./ManagerUi";
 export { MetricDelta } from "./MetricDelta";
 export { ExportReportButton } from "./ExportReportButton";
+export { PeriodFilter, usePeriodFilter } from "./PeriodFilter";
+export type { PeriodFilterPreset, PeriodFilterRange, PeriodFilterState } from "./PeriodFilter";

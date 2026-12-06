@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { PlatformCashflow } from "@stayreco/shared";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useCashflow } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel } from "../components";
-import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
+import { ErrorPanel, ExportReportButton, ManagerPanel, PeriodFilter, usePeriodFilter } from "../components";
+import { formatShortDate } from "../lib/dates";
 import { formatDateTime, formatMoney } from "../lib/labels";
 
 const countFormat = new Intl.NumberFormat("vi-VN");
@@ -51,8 +50,8 @@ const splitParts = [
  * is the parent's, so this view starts with its own period picker and export.
  */
 export function CashflowReport() {
-  const [preset, setPreset] = useState<PeriodPreset>("30d");
-  const range = presetRange(preset);
+  const period = usePeriodFilter();
+  const range = period.range;
   const query = useCashflow(range);
   const data = query.data;
   const loaded = !!data;
@@ -66,24 +65,12 @@ export function CashflowReport() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-sm text-muted-foreground">
           Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân hàng có khớp tổng các ví hay không.
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
-            {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={preset === value ? "default" : "outline"}
-                aria-pressed={preset === value}
-                onClick={() => setPreset(value)}
-              >
-                {periodPresetLabels[value]}
-              </Button>
-            ))}
-          </div>
+          <PeriodFilter period={period} />
           <ExportReportButton report="cashflow" range={range} />
         </div>
       </div>
