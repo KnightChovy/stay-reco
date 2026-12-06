@@ -19,6 +19,11 @@ import {
   useMe,
   useUpdateProfile,
 } from "@/features/account/api/account-queries";
+import { DateInput } from "@/features/partner/components/DateTimeInputs";
+import { todayInVietnam } from "@/features/partner/lib/dates";
+
+/** The earliest date of birth `PATCH /me/profile` accepts. */
+const MIN_DATE_OF_BIRTH = "1900-01-01";
 
 const GENDERS: Array<{ value: Gender; labelKey: string }> = [
   { value: Gender.MALE, labelKey: "profileStep.genderMale" },
@@ -61,6 +66,7 @@ function ProfileForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const { t } = useTranslation("recommendations");
   const update = useUpdateProfile();
+  const today = todayInVietnam();
 
   const set = <K extends keyof typeof form>(
     key: K,
@@ -109,14 +115,16 @@ function ProfileForm({
           />
         </Field>
         <Field id="dateOfBirth" label={t("profileStep.dob")} error={errors.dateOfBirth}>
-          <Input
+          <DateInput
             id="dateOfBirth"
-            type="date"
-            min="1900-01-01"
-            autoComplete="bday"
             value={form.dateOfBirth}
-            onChange={(e) => set("dateOfBirth", e.target.value)}
-            aria-invalid={!!errors.dateOfBirth}
+            onChange={(value) => set("dateOfBirth", value)}
+            min={MIN_DATE_OF_BIRTH}
+            max={today}
+            defaultMonth={`${Number(today.slice(0, 4)) - 25}-01-01`}
+            yearPicker
+            showToday={false}
+            invalid={!!errors.dateOfBirth}
             className="h-11"
           />
         </Field>

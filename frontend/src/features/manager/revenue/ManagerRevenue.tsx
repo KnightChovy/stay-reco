@@ -18,8 +18,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import { useHotelRevenueList, usePlatformRevenue } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, MetricDelta, TableEmpty } from "../components";
-import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
+import {
+  ErrorPanel,
+  ExportReportButton,
+  ManagerPanel,
+  ManagerTitle,
+  MetricDelta,
+  PeriodFilter,
+  TableEmpty,
+  usePeriodFilter,
+} from "../components";
+import { formatShortDate } from "../lib/dates";
 import { formatMoney, regionLabels } from "../lib/labels";
 import { useUrlSearch } from "../lib/use-url-search";
 import { HotelRevenueDialog } from "./HotelRevenueDialog";
@@ -44,10 +53,10 @@ function count(value: number | null) {
 }
 
 export default function ManagerRevenue() {
-  const [preset, setPreset] = useState<PeriodPreset>("30d");
+  const period = usePeriodFilter();
   const [chartMetric, setChartMetric] = useState<RevenueMetric>("gmv");
   const [openHotelId, setOpenHotelId] = useState<string>();
-  const range = presetRange(preset);
+  const range = period.range;
   const revenue = usePlatformRevenue(range);
   const data = revenue.data;
 
@@ -58,19 +67,7 @@ export default function ManagerRevenue() {
         description="Tiền khách đặt, giảm giá, hoàn tiền và hoa hồng của toàn mạng lưới, theo thời gian, theo vùng và theo từng khách sạn."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
-              {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={preset === value ? "default" : "outline"}
-                  aria-pressed={preset === value}
-                  onClick={() => setPreset(value)}
-                >
-                  {periodPresetLabels[value]}
-                </Button>
-              ))}
-            </div>
+            <PeriodFilter period={period} />
             <ExportReportButton report="revenue" range={range} />
           </div>
         }
