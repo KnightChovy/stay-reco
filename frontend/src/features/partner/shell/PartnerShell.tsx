@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   BedDouble,
   BookOpenCheck,
@@ -19,106 +19,106 @@ import {
   Tags,
   UsersRound,
   WalletCards,
-} from "lucide-react";
-import Navbar from "@/components/common/navbar/Navbar";
+} from 'lucide-react';
+import Navbar from '@/components/common/navbar/Navbar';
 import Sidebar, {
   SidebarProvider,
   type SidebarItem,
-} from "@/components/common/sidebar/Sidebar";
-import { SidebarInset } from "@/components/ui/sidebar";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
-import { useAuthStore } from "@/lib/auth-store";
-import { useRefundQueueCount } from "../api/partner-queries";
-import { useConfirmDiscard, usePartnerHotel } from "../components";
-import { usePendingContentCount } from "../content-approvals/approval-queries";
-import { hotelStatusLabels } from "../lib/labels";
+} from '@/components/common/sidebar/Sidebar';
+import { SidebarInset } from '@/components/ui/sidebar';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { useAuthStore } from '@/lib/auth-store';
+import { useRefundQueueCount } from '../api/partner-queries';
+import { useConfirmDiscard, usePartnerHotel } from '../components';
+import { usePendingContentCount } from '../content-approvals/approval-queries';
+import { hotelStatusLabels } from '../lib/labels';
 
 /** Sidebar dropdowns, in display order; "Tổng quan" has no section, so it stays on top as a plain link. */
 const sections = {
-  "Kinh doanh": Briefcase,
-  "Vận hành cơ sở": Building,
-  "Tiếp thị": Megaphone,
-  "Quản trị": FolderKanban,
+  'Kinh doanh': Briefcase,
+  'Vận hành cơ sở': Building,
+  Marketing: Megaphone,
+  'Quản trị': FolderKanban,
 };
 
-const navigation: Omit<SidebarItem, "isActive">[] = [
+const navigation: Omit<SidebarItem, 'isActive'>[] = [
   {
-    href: "/partner/dashboard",
-    label: "Tổng quan",
+    href: '/partner/dashboard',
+    label: 'Tổng quan',
     icon: LayoutDashboard,
   },
   {
-    href: "/partner/bookings",
-    label: "Đặt phòng",
+    href: '/partner/bookings',
+    label: 'Đặt phòng',
     icon: BookOpenCheck,
-    section: "Kinh doanh",
+    section: 'Kinh doanh',
   },
   {
-    href: "/partner/revenue",
-    label: "Doanh thu",
+    href: '/partner/revenue',
+    label: 'Doanh thu',
     icon: ChartNoAxesCombined,
-    section: "Kinh doanh",
+    section: 'Kinh doanh',
   },
   {
-    href: "/partner/wallet",
-    label: "Ví & rút tiền",
+    href: '/partner/wallet',
+    label: 'Ví & rút tiền',
     icon: WalletCards,
-    section: "Kinh doanh",
+    section: 'Kinh doanh',
   },
   {
-    href: "/partner/hotel",
-    label: "Thông tin khách sạn",
+    href: '/partner/hotel',
+    label: 'Thông tin khách sạn',
     icon: Building2,
-    section: "Vận hành cơ sở",
+    section: 'Vận hành cơ sở',
   },
   {
-    href: "/partner/rooms",
-    label: "Phòng & loại phòng",
+    href: '/partner/rooms',
+    label: 'Phòng & loại phòng',
     icon: BedDouble,
-    section: "Vận hành cơ sở",
+    section: 'Vận hành cơ sở',
   },
   {
-    href: "/partner/availability",
-    label: "Lịch phòng trống",
+    href: '/partner/availability',
+    label: 'Lịch phòng trống',
     icon: CalendarDays,
-    section: "Vận hành cơ sở",
+    section: 'Vận hành cơ sở',
   },
   {
-    href: "/partner/pricing",
-    label: "Giá phòng",
+    href: '/partner/pricing',
+    label: 'Giá phòng',
     icon: Tags,
-    section: "Vận hành cơ sở",
+    section: 'Vận hành cơ sở',
   },
   {
-    href: "/partner/promotions",
-    label: "Khuyến mãi",
+    href: '/partner/promotions',
+    label: 'Khuyến mãi',
     icon: Percent,
-    section: "Tiếp thị",
+    section: 'Tiếp thị',
   },
   {
-    href: "/partner/loyalty",
-    label: "Tích điểm StayMiles",
+    href: '/partner/loyalty',
+    label: 'Tích điểm StayMiles',
     icon: UsersRound,
-    section: "Tiếp thị",
+    section: 'Tiếp thị',
   },
   {
     // One item for AI posts: the approval queue, with the AI settings in a sheet on the same page.
-    href: "/partner/content-approvals",
-    label: "Duyệt bài đăng",
+    href: '/partner/content-approvals',
+    label: 'Duyệt bài đăng',
     icon: Sparkles,
-    section: "Tiếp thị",
+    section: 'Tiếp thị',
   },
   {
-    href: "/partner/staff",
-    label: "Nhân viên & phân quyền",
+    href: '/partner/staff',
+    label: 'Nhân viên & phân quyền',
     icon: UsersRound,
-    section: "Quản trị",
+    section: 'Quản trị',
   },
   {
-    href: "/partner/verification",
-    label: "Hồ sơ pháp lý",
+    href: '/partner/verification',
+    label: 'Hồ sơ pháp lý',
     icon: ShieldCheck,
-    section: "Quản trị",
+    section: 'Quản trị',
   },
 ];
 
@@ -130,10 +130,12 @@ export function PartnerShell({ children }: { children: ReactNode }) {
   const confirmDiscard = useConfirmDiscard();
   // Refund requests wait for the partner's decision, so they are the bookings badge.
   const { count: refundQueue } = useRefundQueueCount(hotel?.id);
-  const pendingContent = usePendingContentCount(hotel?.myRole === "OWNER" ? hotel.id : undefined);
+  const pendingContent = usePendingContentCount(
+    hotel?.myRole === 'OWNER' ? hotel.id : undefined,
+  );
   const badges: Record<string, number> = {
-    "/partner/bookings": refundQueue,
-    "/partner/content-approvals": pendingContent,
+    '/partner/bookings': refundQueue,
+    '/partner/content-approvals': pendingContent,
   };
   const items = navigation.map((item) => ({
     ...item,
@@ -141,7 +143,9 @@ export function PartnerShell({ children }: { children: ReactNode }) {
     badge: badges[item.href] ? badges[item.href] : item.badge,
   }));
   const hotelMeta = hotel
-    ? [hotel.starRating ? `${hotel.starRating}-Star` : null, hotel.city].filter(Boolean).join(" · ")
+    ? [hotel.starRating ? `${hotel.starRating}-Star` : null, hotel.city]
+        .filter(Boolean)
+        .join(' · ')
     : undefined;
 
   return (
@@ -153,7 +157,12 @@ export function PartnerShell({ children }: { children: ReactNode }) {
         Bỏ qua điều hướng
       </a>
       {/* The hotel is shown and picked in the header, so the sidebar has no context block. Logout is in the account menu. */}
-      <Sidebar items={items} collapsibleSections={sections} collapsibleToIcon showLogout={false} />
+      <Sidebar
+        items={items}
+        collapsibleSections={sections}
+        collapsibleToIcon
+        showLogout={false}
+      />
       <SidebarInset className="min-w-0 bg-background">
         <Navbar
           // Stays on top while the page scrolls: the hotel picker and the notifications remain at hand.
@@ -174,16 +183,25 @@ export function PartnerShell({ children }: { children: ReactNode }) {
                   // Every screen follows the selected hotel, so unsaved edits of the current one would be lost.
                   onSelect: (id) => {
                     if (id === hotel.id) return;
-                    void confirmDiscard().then((proceed) => proceed && selectHotel(id));
+                    void confirmDiscard().then(
+                      (proceed) => proceed && selectHotel(id),
+                    );
                   },
                 }
               : undefined
           }
-          user={{ name: user?.name ?? "Đối tác", role: "Chủ cơ sở", avatarUrl: user?.avatarUrl }}
+          user={{
+            name: user?.name ?? 'Đối tác',
+            role: 'Chủ cơ sở',
+            avatarUrl: user?.avatarUrl,
+          }}
           // The bookings list is the one searchable list (code, guest name or phone), so the header search opens it.
           searchPlaceholder="Tìm mã booking, tên hoặc SĐT khách"
           onSearch={(query) => {
-            if (query) router.push(`/partner/bookings?search=${encodeURIComponent(query)}`);
+            if (query)
+              router.push(
+                `/partner/bookings?search=${encodeURIComponent(query)}`,
+              );
           }}
           notifications={<NotificationBell allHref={null} />}
           showSidebarTrigger

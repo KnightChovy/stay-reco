@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, Building2, FilePlus2, RotateCcw, Search, ShieldAlert, Star, X } from "lucide-react";
+import { BadgeCheck, Building2, FilePlus2, RotateCcw, Search, ShieldAlert, Star, Wallet, X } from "lucide-react";
 import {
   LISTED_HOTEL_STATUSES,
   PARTNER_STATUSES,
@@ -24,6 +24,7 @@ import { periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates
 import { useUrlSearch } from "../lib/use-url-search";
 import { formatMoney, hotelStatusLabels, partnerStatusLabels, regionLabels } from "../lib/labels";
 import { CreateViolationDialog, type ViolationTarget } from "../compliance/CreateViolationDialog";
+import { HotelRevenueDialog } from "../revenue/HotelRevenueDialog";
 import { ReverificationDialog } from "./ReverificationDialog";
 
 const PAGE_SIZE = 10;
@@ -33,9 +34,9 @@ type ListedStatus = (typeof LISTED_HOTEL_STATUSES)[number];
 type ListedPartnerStatus = (typeof PARTNER_STATUSES)[number];
 
 const sortLabels: Record<HotelSort, string> = {
-  "bookings-desc": "Nhiều booking nhất",
-  "gmv-desc": "GMV cao nhất",
-  "cancellationRate-desc": "Tỉ lệ huỷ cao nhất",
+  "bookings-desc": "Nhiều đơn nhất",
+  "gmv-desc": "Tiền khách đặt cao nhất",
+  "cancellationRate-desc": "Tỷ lệ huỷ cao nhất",
   "rating-asc": "Đánh giá thấp nhất",
   "name-asc": "Tên A–Z",
 };
@@ -53,6 +54,7 @@ export default function ManagerPartners() {
   const [search, setSearch] = useUrlSearch(() => setPage(1));
   const [reverifying, setReverifying] = useState<PlatformHotelRow>();
   const [reporting, setReporting] = useState<ViolationTarget>();
+  const [openHotelId, setOpenHotelId] = useState<string>();
   const debouncedSearch = useDebounce(search.trim());
 
   const params: PlatformHotelParams = {
@@ -92,7 +94,14 @@ export default function ManagerPartners() {
             <Building2 size={16} />
           </span>
           <div className="min-w-0">
-            <strong className="block text-primary">{hotel.name}</strong>
+            {/* The name looked like a link and did nothing: it opens the hotel's figures, wallet and ledger. */}
+            <button
+              type="button"
+              onClick={() => setOpenHotelId(hotel.id)}
+              className="block text-left font-bold text-primary hover:underline focus-visible:underline focus-visible:outline-none"
+            >
+              {hotel.name}
+            </button>
             <span className="text-xs text-muted-foreground">
               {hotel.city} · {regionLabels[hotel.region]} · {hotel.rooms} phòng
             </span>
@@ -126,19 +135,19 @@ export default function ManagerPartners() {
     },
     {
       id: "bookings",
-      header: "Booking",
+      header: "Đơn",
       align: "right",
       cell: (hotel) => <span className="tabular-nums">{countFormat.format(hotel.bookings)}</span>,
     },
     {
       id: "gmv",
-      header: "GMV",
+      header: "Tiền khách đặt",
       align: "right",
       cell: (hotel) => <span className="tabular-nums">{formatMoney(hotel.gmv)}</span>,
     },
     {
       id: "cancellation",
-      header: "Tỉ lệ huỷ",
+      header: "Tỷ lệ huỷ",
       align: "right",
       cell: (hotel) =>
         hotel.cancellationRate == null ? (
@@ -174,6 +183,11 @@ export default function ManagerPartners() {
           label={`Thao tác với ${hotel.name}`}
           items={[
             {
+              label: "Xem doanh thu & ví",
+              icon: Wallet,
+              onSelect: () => setOpenHotelId(hotel.id),
+            },
+            {
               label: "Xem hồ sơ xác minh",
               icon: BadgeCheck,
               href: `/manager/verifications?search=${encodeURIComponent(hotel.name)}`,
@@ -184,7 +198,7 @@ export default function ManagerPartners() {
               href: `/manager/compliance?partnerId=${hotel.partner.id}&partnerName=${encodeURIComponent(hotel.partner.name)}`,
             },
             {
-              label: "Mở hồ sơ vi phạm",
+              label: "Tạo hồ sơ vi phạm",
               icon: FilePlus2,
               onSelect: () =>
                 setReporting({
@@ -211,8 +225,8 @@ export default function ManagerPartners() {
   return (
     <div className="space-y-6">
       <ManagerTitle
-        title="Đối tác khách sạn"
-        description="Mọi khách sạn đã qua bước nháp, mỗi khách sạn một dòng: tình trạng, hiệu quả kinh doanh trong kỳ, đánh giá và hồ sơ vi phạm đang mở."
+        title="Khách sạn"
+        description="Mọi khách sạn đã gửi hồ sơ, mỗi khách sạn một dòng kèm đối tác sở hữu: tình trạng, hiệu quả kinh doanh trong kỳ, đánh giá và hồ sơ vi phạm đang mở. Bấm tên khách sạn để xem doanh thu và ví."
       />
 
       <ManagerPanel className="overflow-hidden p-0">
@@ -270,7 +284,7 @@ export default function ManagerPartners() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div role="group" aria-label="Kỳ tính booking và GMV" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label="Kỳ tính đơn và tiền khách đặt" className="flex flex-wrap gap-1.5">
               {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
                 <Button
                   key={value}
@@ -314,7 +328,7 @@ export default function ManagerPartners() {
               empty={
                 <TableEmpty
                   icon={Building2}
-                  title="Chưa có khách sạn nào qua bước nháp"
+                  title="Chưa có khách sạn nào gửi hồ sơ"
                   description="Khách sạn hiện ở đây khi đối tác gửi hồ sơ xác minh lần đầu."
                   onClearFilters={filtered ? clearFilters : undefined}
                 />
@@ -331,6 +345,11 @@ export default function ManagerPartners() {
       </ManagerPanel>
 
       <ReverificationDialog hotel={reverifying} onClose={() => setReverifying(undefined)} />
+      <HotelRevenueDialog
+        hotelId={openHotelId}
+        range={presetRange(preset)}
+        onOpenChange={(open) => !open && setOpenHotelId(undefined)}
+      />
       <CreateViolationDialog
         open={!!reporting}
         onOpenChange={(open) => !open && setReporting(undefined)}

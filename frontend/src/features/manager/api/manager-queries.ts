@@ -10,6 +10,7 @@ import {
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 import * as managerService from "@/services/manager.service";
 import { useManagerActions } from "../components/ManagerActionProvider";
+import { addDays, todayInVietnam } from "../lib/dates";
 
 export const managerKeys = {
   all: ["manager"] as const,
@@ -163,6 +164,36 @@ export function useCommissions(params: managerService.CommissionParams) {
     queryFn: () => managerService.getCommissions(params),
     placeholderData: keepPreviousData,
   });
+}
+
+/** How far back "overdue, not settled" looks: older ones are a data problem, not a hotel that forgot to check out. */
+export const OVERDUE_LOOKBACK_DAYS = 90;
+const OVERDUE_PAGE_SIZE = 100;
+
+export function overdueCommissionRange(today = todayInVietnam()) {
+  return { from: addDays(today, -OVERDUE_LOOKBACK_DAYS), to: addDays(today, -1) };
+}
+
+/**
+ * Commissions still `EXPECTED` although the planned check-out has passed: the hotel has not checked the guest out (or
+ * marked a no-show), so the commission is not charged. `amount` sums the rows fetched (up to 100); `complete` says
+ * whether that was all of them.
+ */
+export function useOverdueCommissions() {
+  const query = useCommissions({
+    ...overdueCommissionRange(),
+    status: ["EXPECTED"],
+    page: 1,
+    pageSize: OVERDUE_PAGE_SIZE,
+  });
+  const rows = query.data?.commissions ?? [];
+  const count = query.data?.meta.total ?? 0;
+  return {
+    ...query,
+    count,
+    amount: rows.reduce((sum, row) => sum + row.amount, 0),
+    complete: rows.length >= count,
+  };
 }
 
 export function useCashflow(params: managerService.PlatformRangeParams) {

@@ -46,18 +46,23 @@ const REASON_MAX = 2000;
 
 type ReasonAction = "reject" | "request-changes" | "reverification";
 
+/**
+ * Reject and request-changes do the same to the hotel (a first request sends it back to the partner to edit, docs/api/
+ * manager.md); they differ in what the partner is told: "Bị từ chối" (the property does not qualify) or "Cần bổ sung"
+ * (something can be fixed). The hints say which to pick.
+ */
 const reasonActions: Record<ReasonAction, { title: string; label: string; confirm: string; hint: string }> = {
   reject: {
     title: "Từ chối hồ sơ",
     label: "Lý do từ chối (gửi cho đối tác)",
     confirm: "Xác nhận từ chối",
-    hint: "Hồ sơ xác minh lần đầu bị từ chối thì khách sạn quay về bản nháp.",
+    hint: "Dùng khi cơ sở không đủ điều kiện lên StayReco. Đối tác thấy “Bị từ chối”; hồ sơ lần đầu được trả lại để sửa và khách sạn chưa được bán.",
   },
   "request-changes": {
     title: "Yêu cầu bổ sung",
     label: "Nội dung cần bổ sung (gửi cho đối tác)",
     confirm: "Gửi yêu cầu bổ sung",
-    hint: "Đối tác chỉnh sửa và gửi một hồ sơ mới.",
+    hint: "Dùng khi hồ sơ thiếu hoặc sai ở chỗ sửa được. Đối tác thấy “Cần bổ sung”, sửa đúng các điểm bạn nêu rồi gửi lại.",
   },
   reverification: {
     title: "Yêu cầu tái xác minh",
@@ -67,14 +72,24 @@ const reasonActions: Record<ReasonAction, { title: string; label: string; confir
   },
 };
 
-/** Frequent reasons, added as bullet lines; the manager can still edit the text freely. */
-const reasonTemplates = [
-  "Ảnh tài liệu mờ hoặc bị cắt, không đọc được",
-  "Tên pháp nhân không khớp giấy chứng nhận đăng ký kinh doanh",
-  "Giấy chứng nhận PCCC đã hết hiệu lực",
-  "Chủ tài khoản thụ hưởng không trùng tên pháp nhân",
-  "Địa chỉ cơ sở khác địa chỉ trên giấy phép",
-];
+/** Frequent reasons per decision, added as bullet lines; the manager can still edit the text freely. */
+const reasonTemplates: Record<"reject" | "request-changes", string[]> = {
+  // Things the partner fixes and sends again.
+  "request-changes": [
+    "Ảnh tài liệu mờ hoặc bị cắt, không đọc được",
+    "Tên pháp nhân không khớp giấy chứng nhận đăng ký kinh doanh",
+    "Giấy chứng nhận PCCC đã hết hiệu lực, cần bản còn hiệu lực",
+    "Chủ tài khoản thụ hưởng không trùng tên pháp nhân hay người đại diện",
+    "Địa chỉ cơ sở khác địa chỉ trên giấy phép",
+  ],
+  // The property itself does not qualify.
+  reject: [
+    "Ngành nghề trên giấy đăng ký kinh doanh không có kinh doanh lưu trú",
+    "Giấy tờ có dấu hiệu bị chỉnh sửa hoặc giả mạo",
+    "Cơ sở không đáp ứng điều kiện PCCC, ANTT để kinh doanh lưu trú",
+    "Không xác minh được cơ sở có tồn tại tại địa chỉ đăng ký",
+  ],
+};
 
 /** "CÔNG TY TNHH Sông Hàn" and "Cong ty TNHH Song Han" are the same name for the holder check. */
 function normalizeName(value: string) {
@@ -247,9 +262,13 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
     (type) => !request.documents.some((document) => document.documentType === type),
   );
   const legalName = request.legal.legalName ?? "";
-  // A payout to an account under another name is the usual red flag; it is shown, the manager decides.
+  const representative = request.legal.representativeName ?? "";
+  const holder = request.beneficiary ? normalizeName(request.beneficiary.accountHolder) : "";
+  // A household business (hộ kinh doanh) is paid into its representative's own account: that is the same person, not a
+  // red flag. Only an account under a third name is flagged; the manager decides.
+  const holderIsRepresentative = !!holder && !!representative && holder === normalizeName(representative);
   const holderMismatch =
-    !!request.beneficiary && !!legalName && normalizeName(request.beneficiary.accountHolder) !== normalizeName(legalName);
+    !!request.beneficiary && !!legalName && holder !== normalizeName(legalName) && !holderIsRepresentative;
 
   return (
     <div className="space-y-5">
@@ -278,8 +297,10 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
           </CheckItem>
           <CheckItem ok={!holderMismatch}>
             {holderMismatch
-              ? "Chủ tài khoản thụ hưởng khác tên pháp nhân, cần đối chiếu"
-              : "Chủ tài khoản khớp tên pháp nhân"}
+              ? "Chủ tài khoản thụ hưởng khác cả tên pháp nhân lẫn người đại diện, cần đối chiếu"
+              : holderIsRepresentative && holder !== normalizeName(legalName)
+                ? "Chủ tài khoản trùng người đại diện theo pháp luật"
+                : "Chủ tài khoản khớp tên pháp nhân"}
           </CheckItem>
         </section>
       )}
@@ -343,7 +364,8 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
               <p className="text-sm text-muted-foreground">
                 {request.requestType === "INITIAL"
                   ? "Duyệt hồ sơ lần đầu sẽ kích hoạt khách sạn và cho phép mở bán."
-                  : "Hồ sơ cập nhật hoặc tái xác minh không làm thay đổi trạng thái khách sạn, dù kết quả thế nào."}
+                  : "Hồ sơ cập nhật hoặc tái xác minh không làm thay đổi trạng thái khách sạn, dù kết quả thế nào."}{" "}
+                Chọn “Yêu cầu bổ sung” khi hồ sơ sửa được, “Từ chối” khi cơ sở không đủ điều kiện.
               </p>
               {/* MGR-07: the decision reads left to right, the destructive one first and the primary one last, at the right. */}
               <div className="flex flex-wrap justify-end gap-2">
@@ -392,7 +414,7 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
               </label>
               {reasonAction !== "reverification" && (
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lý do thường gặp">
-                  {reasonTemplates.map((template) => (
+                  {reasonTemplates[reasonAction].map((template) => (
                     <button
                       key={template}
                       type="button"
@@ -444,7 +466,7 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
                 Hồ sơ còn điểm cần kiểm tra:{" "}
                 {[
                   missingDocuments.length > 0 && "thiếu tài liệu bắt buộc",
-                  holderMismatch && "chủ tài khoản khác tên pháp nhân",
+                  holderMismatch && "chủ tài khoản khác tên pháp nhân và người đại diện",
                 ]
                   .filter(Boolean)
                   .join(", ")}
