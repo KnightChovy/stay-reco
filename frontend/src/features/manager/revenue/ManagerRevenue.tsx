@@ -32,10 +32,10 @@ const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 
 type HotelSort = (typeof HOTEL_REVENUE_SORTS)[number];
 
 const sortLabels: Record<HotelSort, string> = {
-  "gmv-desc": "GMV cao nhất",
-  "commission-desc": "Hoa hồng nền tảng cao nhất",
-  "bookings-desc": "Nhiều booking nhất",
-  "cancellationRate-desc": "Tỉ lệ huỷ cao nhất",
+  "gmv-desc": "Tiền khách đặt cao nhất",
+  "commission-desc": "Hoa hồng đã thu cao nhất",
+  "bookings-desc": "Nhiều đơn nhất",
+  "cancellationRate-desc": "Tỷ lệ huỷ cao nhất",
   "name-asc": "Tên A–Z",
 };
 
@@ -55,7 +55,7 @@ export default function ManagerRevenue() {
     <div className="space-y-6">
       <ManagerTitle
         title="Doanh thu nền tảng"
-        description="GMV, giảm giá, hoàn tiền và hoa hồng nền tảng của toàn mạng lưới, theo thời gian, theo vùng và theo từng khách sạn."
+        description="Tiền khách đặt, giảm giá, hoàn tiền và hoa hồng của toàn mạng lưới, theo thời gian, theo vùng và theo từng khách sạn."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
@@ -149,26 +149,37 @@ type TotalCard = { label: string; metric: Metric; money?: boolean; good?: "up" |
  */
 function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
   const primary: TotalCard[] = [
-    { label: "GMV", metric: totals.gmv, money: true, hint: "Khách trả cho booking thanh toán trong kỳ" },
     {
-      label: "Hoa hồng nền tảng",
+      label: "Tổng tiền khách đặt",
+      metric: totals.gmv,
+      money: true,
+      hint: "Đơn thanh toán trong kỳ, tính theo ngày thanh toán (GMV)",
+    },
+    {
+      label: "Hoa hồng đã thu",
       metric: totals.commission,
       money: true,
-      hint: "Thu khi trả phòng, không đến hoặc huỷ còn giữ phí",
+      hint: "Tính theo ngày thu: khách trả phòng, không đến hoặc huỷ còn giữ phí",
     },
     {
       label: "Doanh thu nền tảng",
       metric: totals.platformRevenue,
       money: true,
-      hint: "Hoa hồng nền tảng trừ chi từ ví nền tảng",
+      hint: `= Hoa hồng đã thu ${formatMoney(totals.commission.value)} − Chi từ ví StayReco ${formatMoney(totals.platformDebits.value)}`,
     },
   ];
   const secondary: TotalCard[] = [
-    { label: "Booking", metric: totals.bookings, hint: "Thanh toán trong kỳ" },
-    { label: "Giảm giá", metric: totals.discounts, money: true, good: "down", hint: "Khuyến mãi và voucher" },
+    { label: "Đơn đặt phòng", metric: totals.bookings, hint: "Thanh toán trong kỳ" },
+    { label: "Giảm giá", metric: totals.discounts, money: true, good: "down", hint: "Khuyến mãi, voucher của các đơn này" },
     { label: "Điểm thưởng", metric: totals.pointsUsed, money: true, good: "down", hint: "Giá trị điểm khách đã dùng" },
-    { label: "Hoàn tiền", metric: totals.refunds, money: true, good: "down", hint: "Duyệt hoàn trong kỳ" },
-    { label: "Chi từ ví nền tảng", metric: totals.platformDebits, money: true, good: "down", hint: "Chi phí nền tảng trong kỳ" },
+    { label: "Hoàn tiền", metric: totals.refunds, money: true, good: "down", hint: "Theo ngày duyệt hoàn" },
+    {
+      label: "Chi từ ví StayReco",
+      metric: totals.platformDebits,
+      money: true,
+      good: "down",
+      hint: "Mọi khoản StayReco chi ra trong kỳ",
+    },
   ];
   const formatter = (card: TotalCard) => (value: number | null) => (card.money ? formatMoney(value) : count(value));
 
@@ -195,6 +206,11 @@ function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
           );
         })}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Tiền khách đặt và hoa hồng tính theo hai mốc khác nhau, nên đừng chia cho nhau để ra tỷ lệ hoa hồng. Ví dụ, đơn
+        trả tiền cuối kỳ này nhưng trả phòng ở kỳ sau thì hoa hồng của nó được tính vào kỳ sau. Giảm giá do StayReco tài
+        trợ đã được trừ sẵn trong hoa hồng.
+      </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {secondary.map((card) => {
           const format = formatter(card);
@@ -226,9 +242,9 @@ function RegionTable({ byRegion }: { byRegion: PlatformRevenue["byRegion"] }) {
             <tr className="border-y text-left text-xs text-muted-foreground">
               <th scope="col" className="px-5 py-2 font-semibold">Vùng</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">Khách sạn đang bán</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Booking</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">GMV</th>
-              <th scope="col" className="px-5 py-2 text-right font-semibold">Hoa hồng nền tảng</th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">Đơn</th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">Tiền khách đặt</th>
+              <th scope="col" className="px-5 py-2 text-right font-semibold">Hoa hồng đã thu</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
@@ -302,13 +318,13 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
         </div>
       ),
     },
-    { id: "bookings", header: "Booking", align: "right", cell: (row) => count(row.bookings) },
-    { id: "gmv", header: "GMV", align: "right", cell: (row) => formatMoney(row.gmv) },
-    { id: "commission", header: "Hoa hồng nền tảng", align: "right", cell: (row) => formatMoney(row.commission) },
+    { id: "bookings", header: "Đơn", align: "right", cell: (row) => count(row.bookings) },
+    { id: "gmv", header: "Tiền khách đặt", align: "right", cell: (row) => formatMoney(row.gmv) },
+    { id: "commission", header: "Hoa hồng đã thu", align: "right", cell: (row) => formatMoney(row.commission) },
     { id: "refunds", header: "Hoàn tiền", align: "right", cell: (row) => formatMoney(row.refunds) },
     {
       id: "cancellation",
-      header: "Tỉ lệ huỷ",
+      header: "Tỷ lệ huỷ",
       align: "right",
       cell: (row) =>
         row.cancellationRate == null ? (
@@ -389,6 +405,12 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
           </Button>
         )}
       </div>
+      {/* Commission ÷ GMV of a row read as a wrong rate (4,6% for an 8% hotel): the two columns are different bookings. */}
+      <p className="border-b bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">
+        Tiền khách đặt tính theo ngày thanh toán, hoa hồng tính theo ngày khách trả phòng. Hai cột này thuộc hai nhóm đơn
+        khác nhau, nên lấy hoa hồng chia tiền khách đặt sẽ không ra mức hoa hồng của khách sạn. Mức hoa hồng của từng
+        khách sạn xem trong “Chi tiết”.
+      </p>
       {query.error ? (
         <div className="p-5">
           <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
@@ -404,7 +426,7 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
               <TableEmpty
                 icon={Building2}
                 title="Chưa có khách sạn nào có doanh thu"
-                description="Khách sạn hiện ở đây khi có booking thanh toán trong kỳ."
+                description="Khách sạn hiện ở đây khi có đơn thanh toán trong kỳ."
                 onClearFilters={filtered ? clearFilters : undefined}
               />
             }

@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import i18n from "@/i18n";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 import * as disputesService from "@/services/disputes.service";
 import { disputeKeys } from "./keys";
 
@@ -239,7 +239,13 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
       queryClient.setQueryData(disputeKeys.ofBooking(dispute.bookingId), updated);
       void queryClient.invalidateQueries({ queryKey: disputeKeys.all });
     },
-    onError: (err) => setError(getApiErrorMessage(err, t("evidence.supplement.sendFailed"))),
+    // A 403 here is a staff account without REFUND (staff permissions are not in `/me/hotels`).
+    onError: (err) =>
+      setError(
+        getApiErrorCode(err) === "FORBIDDEN"
+          ? t("evidence.noPermission")
+          : getApiErrorMessage(err, t("evidence.supplement.sendFailed")),
+      ),
   });
   const request = dispute.evidenceRequest;
   if (!request || request.from !== side || dispute.status !== "OPEN") return null;

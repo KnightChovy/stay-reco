@@ -121,7 +121,7 @@ export const walletTxnTypeLabels: Record<WalletTxnType, string> = {
   BOOKING_PAYMENT: 'Thanh toán đặt phòng',
   COMMISSION: 'Phí hoa hồng nền tảng',
   REFUND: 'Hoàn tiền hủy phòng',
-  SETTLEMENT: 'Quyết toán – chuyển số dư khả dụng',
+  SETTLEMENT: 'Chuyển từ Đang chờ sang Khả dụng',
   PAYOUT: 'Rút tiền',
   ADJUSTMENT: 'Điều chỉnh số dư',
   TOPUP: 'Nạp tiền',

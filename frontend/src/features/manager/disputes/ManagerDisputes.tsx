@@ -1,10 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CalendarDays, Database, FileQuestion, Hotel, Loader2, Scale, User } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  CircleCheck,
+  CircleHelp,
+  Database,
+  FileQuestion,
+  Hotel,
+  Inbox,
+  Loader2,
+  Scale,
+  User,
+} from "lucide-react";
 import {
   DISPUTE_LIMITS,
+  DISPUTE_REASONS,
   type BookingDispute,
   type DisputeFacts,
   type DisputeOutcome,
@@ -44,6 +57,42 @@ export function useOpenDisputeCount() {
  * The dispute queue (money-rules §7.4): what customers reported, the hotel's side, and the decision. Deciding for
  * the customer refunds from the hotel wallet and opens a compliance case on the partner.
  */
+/** One count per tab, for the tab labels (a one-row page each). */
+function useDisputeCount(status: DisputeStatus) {
+  const query = useQuery({
+    queryKey: disputeKeys.queue(status, 0),
+    queryFn: () => disputesService.getDisputes({ status, page: 1, pageSize: 1 }),
+  });
+  return query.data?.meta.total;
+}
+
+const TABS: Record<DisputeStatus, { label: string; about: string; empty: { title: string; text: string } }> = {
+  OPEN: {
+    label: "Chờ phân xử",
+    about: `Khiếu nại bạn cần quyết định, cái quá hạn lên đầu. Hạn là ${DISPUTE_LIMITS.decisionWorkingDays} ngày làm việc kể từ lúc khách báo.`,
+    empty: {
+      title: "Không có khiếu nại nào chờ bạn phân xử",
+      text: "Khiếu nại mới hiện ở đây khi khách bấm “Báo sự cố” trên một đơn. Số khiếu nại đang chờ cũng hiện trên menu bên trái và ở Trung tâm điều hành, nên bạn không cần mở trang này để kiểm tra.",
+    },
+  },
+  RESOLVED_FOR_CUSTOMER: {
+    label: "Đã xử lý · Khách đúng",
+    about: "Khiếu nại bạn đã phân xử cho khách: tiền đã hoàn từ ví khách sạn về ví khách và đối tác bị ghi một vi phạm.",
+    empty: {
+      title: "Chưa có khiếu nại nào phân xử cho khách",
+      text: "Khi bạn chọn “Khách đúng”, khiếu nại chuyển sang đây cùng số tiền đã hoàn và lý do bạn ghi.",
+    },
+  },
+  RESOLVED_FOR_HOTEL: {
+    label: "Đã xử lý · Khách sạn đúng",
+    about: "Khiếu nại bạn đã phân xử cho khách sạn: không hoàn tiền, tiền của đơn được chuyển cho khách sạn như bình thường.",
+    empty: {
+      title: "Chưa có khiếu nại nào phân xử cho khách sạn",
+      text: "Khi bạn chọn “Khách sạn đúng”, khiếu nại chuyển sang đây cùng lý do bạn ghi.",
+    },
+  },
+};
+
 export default function ManagerDisputes() {
   const [status, setStatus] = useState<DisputeStatus>("OPEN");
   const [page, setPage] = useState(1);
@@ -53,27 +102,50 @@ export default function ManagerDisputes() {
   });
   const disputes = query.data?.disputes ?? [];
   const meta = query.data?.meta;
+  const counts: Record<DisputeStatus, number | undefined> = {
+    OPEN: useDisputeCount("OPEN"),
+    RESOLVED_FOR_CUSTOMER: useDisputeCount("RESOLVED_FOR_CUSTOMER"),
+    RESOLVED_FOR_HOTEL: useDisputeCount("RESOLVED_FOR_HOTEL"),
+  };
+  const tab = TABS[status];
 
   return (
     <div className="space-y-6">
       <ManagerTitle
         title="Khiếu nại đặt phòng"
-        description="Khách báo khách sạn làm sai: không có phòng khi tới, bị ghi không đến, bị từ chối hoàn tiền. Tiền của đơn được giữ lại cho tới khi bạn phân xử."
+        description="Nơi bạn quyết định ai đúng khi khách và khách sạn không thống nhất về một đơn. Trong lúc chờ, tiền của đơn được StayReco giữ lại, chưa chuyển cho khách sạn."
       />
 
-      <Tabs
-        value={status}
-        onValueChange={(value) => {
-          setStatus(value as DisputeStatus);
-          setPage(1);
-        }}
-      >
-        <TabsList>
-          <TabsTrigger value="OPEN">Chờ phân xử</TabsTrigger>
-          <TabsTrigger value="RESOLVED_FOR_CUSTOMER">Khách đúng</TabsTrigger>
-          <TabsTrigger value="RESOLVED_FOR_HOTEL">Khách sạn đúng</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <DisputeGuide />
+
+      <div className="space-y-2">
+        <Tabs
+          value={status}
+          onValueChange={(value) => {
+            setStatus(value as DisputeStatus);
+            setPage(1);
+          }}
+        >
+          <TabsList>
+            {(Object.keys(TABS) as DisputeStatus[]).map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {TABS[value].label}
+                {counts[value] != null && (
+                  <span
+                    className={cn(
+                      "ml-1.5 rounded-full px-1.5 text-xs font-bold tabular-nums",
+                      value === "OPEN" && counts[value] ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {counts[value]}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <p className="text-sm text-muted-foreground">{tab.about}</p>
+      </div>
 
       {query.error ? (
         <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
@@ -82,8 +154,17 @@ export default function ManagerDisputes() {
           <Loader2 className="size-4 animate-spin" /> Đang tải…
         </ManagerPanel>
       ) : disputes.length === 0 ? (
-        <ManagerPanel className="p-8 text-center text-sm text-muted-foreground">
-          {status === "OPEN" ? "Không có khiếu nại nào đang chờ." : "Chưa có khiếu nại nào ở mục này."}
+        <ManagerPanel className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+          <span
+            className={cn(
+              "grid size-11 place-items-center rounded-full",
+              status === "OPEN" ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {status === "OPEN" ? <CircleCheck className="size-5" aria-hidden /> : <Inbox className="size-5" aria-hidden />}
+          </span>
+          <p className="font-semibold text-foreground">{tab.empty.title}</p>
+          <p className="max-w-xl text-sm text-muted-foreground">{tab.empty.text}</p>
         </ManagerPanel>
       ) : (
         <ul className="space-y-5">
@@ -97,6 +178,111 @@ export default function ManagerDisputes() {
         <TablePagination page={meta.page} pageSize={meta.pageSize} total={meta.total} onPageChange={setPage} />
       )}
     </div>
+  );
+}
+
+const GUIDE_KEY = "stayreco-manager-dispute-guide-hidden";
+const guideListeners = new Set<() => void>();
+const guideStore = {
+  subscribe(listener: () => void) {
+    guideListeners.add(listener);
+    return () => guideListeners.delete(listener);
+  },
+  hidden: () => window.localStorage.getItem(GUIDE_KEY) === "1",
+  set(hidden: boolean) {
+    if (hidden) window.localStorage.setItem(GUIDE_KEY, "1");
+    else window.localStorage.removeItem(GUIDE_KEY);
+    guideListeners.forEach((listener) => listener());
+  },
+};
+
+/**
+ * How a dispute moves, for a manager who has never handled one: four steps with who acts, the deadlines and what each
+ * decision does to the money. Shown until hidden; the choice is remembered in this browser.
+ */
+function DisputeGuide() {
+  // Shown on the server render, then the stored choice applies.
+  const hidden = useSyncExternalStore(guideStore.subscribe, guideStore.hidden, () => false);
+  const reasons = disputeReasonLabels();
+
+  if (hidden) {
+    return (
+      <button
+        type="button"
+        onClick={() => guideStore.set(false)}
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+      >
+        <CircleHelp className="size-4" aria-hidden />
+        Xem lại cách xử lý một khiếu nại
+      </button>
+    );
+  }
+
+  const steps = [
+    {
+      icon: User,
+      title: "Khách báo sự cố",
+      text: `Trong vòng ${DISPUTE_LIMITS.daysAfterCheckOut} ngày sau ngày trả phòng, với một trong các lý do: ${DISPUTE_REASONS.map((reason) => reasons[reason].label.toLowerCase()).join(", ")}.`,
+    },
+    {
+      icon: Hotel,
+      title: "Khách sạn giải trình",
+      text: `Khách sạn có ${DISPUTE_LIMITS.answerHours} giờ để trả lời kèm bằng chứng. Im lặng quá hạn được tính có lợi cho khách.`,
+    },
+    {
+      icon: FileQuestion,
+      title: "Bạn xem xét",
+      text: `Đọc lời hai bên, tệp đính kèm và “Dữ kiện từ hệ thống”. Còn thiếu thì bấm “Yêu cầu bổ sung bằng chứng”; bên được hỏi có ${DISPUTE_LIMITS.answerHours} giờ.`,
+    },
+    {
+      icon: Scale,
+      title: "Bạn phân xử",
+      text: `Trong ${DISPUTE_LIMITS.decisionWorkingDays} ngày làm việc. “Khách đúng”: hoàn tiền từ ví khách sạn về ví khách và ghi một vi phạm cho đối tác. “Khách sạn đúng”: không hoàn, tiền chuyển cho khách sạn như bình thường.`,
+    },
+  ];
+
+  return (
+    <ManagerPanel className="space-y-4 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-bold text-primary">Một khiếu nại đi qua 4 bước</h2>
+          <p className="text-sm text-muted-foreground">
+            Bạn chỉ làm bước 3 và 4. Cả khách và khách sạn đều đọc được lý do bạn ghi khi phân xử.
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => guideStore.set(true)}>
+          Ẩn hướng dẫn
+        </Button>
+      </div>
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {steps.map((step, index) => {
+          const yours = index >= 2;
+          return (
+            <li
+              key={step.title}
+              className={cn("rounded-xl border p-4", yours ? "border-primary/30 bg-primary/5" : "border-border bg-muted/30")}
+            >
+              <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-full text-xs",
+                    yours ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {index + 1}
+                </span>
+                <step.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                {step.title}
+              </p>
+              <p className={cn("mt-1 pl-8 text-xs font-semibold", yours ? "text-primary" : "text-muted-foreground")}>
+                {yours ? "Việc của bạn" : index === 0 ? "Khách làm" : "Khách sạn làm"}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </ManagerPanel>
   );
 }
 
@@ -549,17 +735,13 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
         </div>
       )}
       {decision === "CUSTOMER" && (!asksOutcome || outcome) && (
-        <label className="block space-y-1 text-sm">
-          <span className="font-semibold text-foreground">
-            {stayed ? "Hoàn thêm cho khách (đ, không bắt buộc)" : "Số tiền hoàn (đ)"}
-          </span>
-          <Input
-            inputMode="numeric"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
-            className="max-w-xs"
-          />
-        </label>
+        <RefundAmountField
+          amount={amount}
+          onChange={setAmount}
+          refundable={dispute.refundable}
+          paid={dispute.paid}
+          optional={stayed}
+        />
       )}
       <Textarea
         rows={3}
@@ -578,6 +760,70 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
           {resolve.isPending && <Loader2 className="size-4 animate-spin" />} Xác nhận phân xử
         </Button>
       </div>
+    </div>
+  );
+}
+
+const groupDigits = new Intl.NumberFormat("vi-VN");
+
+/**
+ * The refund in whole dong. `amount` stays the bare digits ("1800000") and is shown grouped ("1.800.000"), so a
+ * missing or extra zero is visible; the most it can be and a one-tap "all of it" sit next to it.
+ */
+function RefundAmountField({
+  amount,
+  onChange,
+  refundable,
+  paid,
+  optional,
+}: {
+  amount: string;
+  onChange: (digits: string) => void;
+  refundable: number;
+  paid: number;
+  optional: boolean;
+}) {
+  const value = amount === "" ? null : Number(amount);
+  const tooMuch = value !== null && value > refundable;
+  const alreadyRefunded = paid - refundable;
+  return (
+    <div className="space-y-1.5 text-sm">
+      <label htmlFor="dispute-refund" className="block font-semibold text-foreground">
+        {optional ? "Hoàn thêm cho khách (không bắt buộc)" : "Số tiền hoàn cho khách"}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <Input
+            id="dispute-refund"
+            inputMode="numeric"
+            autoComplete="off"
+            value={value === null ? "" : groupDigits.format(value)}
+            // Digits only, no leading zero; 12 digits is far above any booking.
+            onChange={(event) => onChange(event.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12))}
+            aria-invalid={tooMuch || undefined}
+            aria-describedby="dispute-refund-hint"
+            className="pr-8 text-right font-semibold tabular-nums"
+          />
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">₫</span>
+        </div>
+        {value !== refundable && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onChange(String(refundable))}>
+            Hoàn toàn bộ
+          </Button>
+        )}
+        {optional && value !== null && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+            Không hoàn
+          </Button>
+        )}
+      </div>
+      <p id="dispute-refund-hint" className={cn("text-xs", tooMuch ? "font-semibold text-danger" : "text-muted-foreground")}>
+        {tooMuch ? "Vượt quá số còn hoàn được. " : ""}
+        Tối đa {formatMoney(refundable)}
+        {alreadyRefunded > 0
+          ? ` (khách trả ${formatMoney(paid)}, đã hoàn ${formatMoney(alreadyRefunded)} trước đó).`
+          : " (toàn bộ số khách đã trả)."}
+      </p>
     </div>
   );
 }

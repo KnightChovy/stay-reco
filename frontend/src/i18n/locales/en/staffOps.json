@@ -336,6 +336,8 @@
     "loadFailed": "Could not load the booking",
     "loadFailedHint": "The booking does not exist, does not belong to your hotel, or you lack the BOOKING/REFUND permission.",
     "handleChange": "Handle change request",
+    "answerDispute": "Answer the dispute",
+    "disputeTitle": "The guest disputed this booking",
     "forwardRefund": "Forward refund",
     "refresh": "Refresh",
     "refreshDescription": "Reload the booking from the system",

@@ -5,22 +5,12 @@ import { useState, type ReactNode } from "react";
 import { Check, LogOut, X } from "lucide-react";
 import {
   BOOKING_LIMITS,
-  DISPUTE_LIMITS,
   rejectChangeSchema,
   rejectRefundSchema,
   type Booking,
   type RefundRejectReason,
 } from "@stayreco/shared";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  DisputeSummary,
-  EvidenceHints,
-  EvidencePicker,
-  disputeKeys,
-  useBookingDispute,
-  type PickedFile,
-} from "@/features/disputes";
-import * as disputesService from "@/services/disputes.service";
+import { DisputeSummary, HotelDisputeAnswer, useBookingDispute } from "@/features/disputes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -156,6 +146,9 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
         <StatusBadge tone={payment.tone}>{payment.label}</StatusBadge>
       </div>
 
+      {/* A dispute has a 48-hour answer window, so it comes before everything else on the booking. */}
+      <DisputePanel bookingId={booking.id} canAnswer={isOwner} />
+
       {refundPending && booking.refund && (
         <div className="space-y-3 rounded-xl bg-warning-soft p-4 text-sm">
           <p className="font-semibold text-warning">
@@ -244,8 +237,6 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
           onDone={onDecided}
         />
       )}
-
-      <DisputePanel bookingId={booking.id} canAnswer={isOwner} />
 
       {booking.refundRejection && !refundPending && (
         <p className="rounded-xl bg-muted p-3 text-sm">
@@ -517,57 +508,11 @@ function ChangeRequestPanel({
 /** The customer's dispute on this booking, if any, and the hotel's answer to it (money-rules §7.4). */
 function DisputePanel({ bookingId, canAnswer }: { bookingId: string; canAnswer: boolean }) {
   const dispute = useBookingDispute(bookingId).data;
-  const queryClient = useQueryClient();
-  const [response, setResponse] = useState("");
-  const [files, setFiles] = useState<PickedFile[]>([]);
-  const [error, setError] = useState<string>();
-  const answer = usePartnerMutation(
-    (text: string) =>
-      disputesService.respondDispute(bookingId, {
-        response: text,
-        ...(files.length ? { evidence: files.map((f) => f.id) } : {}),
-      }),
-    {
-    invalidate: () => [disputeKeys.ofBooking(bookingId)],
-    successMessage: "Đã gửi giải trình tới StayReco.",
-    onSuccess: (updated) => queryClient.setQueryData(disputeKeys.ofBooking(bookingId), updated),
-    },
-  );
   if (!dispute) return null;
-  const waiting = dispute.status === "OPEN" && dispute.hotelResponse === null;
   return (
-    <div className="space-y-3">
+    <div id="dispute" className="space-y-3">
       <DisputeSummary dispute={dispute} viewer="hotel" canSupplement={canAnswer} />
-      {waiting && canAnswer && (
-        <div className="space-y-2 rounded-xl bg-muted/50 p-3">
-          <FormField label="Giải trình của khách sạn (gửi một lần)" required error={error}>
-            <Textarea
-              value={response}
-              onChange={(event) => setResponse(event.target.value)}
-              maxLength={DISPUTE_LIMITS.textMax}
-              rows={3}
-              placeholder="Chuyện gì đã xảy ra từ phía khách sạn, kèm thời gian và người xử lý."
-            />
-          </FormField>
-          <EvidenceHints reason={dispute.reason} side="HOTEL" />
-          <EvidencePicker value={files} onChange={setFiles} />
-          <div className="flex justify-end">
-            <Button
-              disabled={answer.isPending}
-              onClick={() => {
-                if (response.trim().length < 10) {
-                  setError("Ít nhất 10 ký tự.");
-                  return;
-                }
-                setError(undefined);
-                answer.mutate(response.trim());
-              }}
-            >
-              Gửi giải trình
-            </Button>
-          </div>
-        </div>
-      )}
+      {canAnswer && <HotelDisputeAnswer dispute={dispute} />}
     </div>
   );
 }

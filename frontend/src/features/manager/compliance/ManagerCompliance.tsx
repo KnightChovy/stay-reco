@@ -53,7 +53,7 @@ export default function ManagerCompliance() {
           view === "cases" && (
             <Button onClick={() => setCreating(true)}>
               <Plus />
-              Mở hồ sơ vi phạm
+              Tạo hồ sơ vi phạm
             </Button>
           )
         }
@@ -247,7 +247,7 @@ function ViolationCases({
                   title={tab === "open" ? "Không có hồ sơ vi phạm nào đang xử lý" : "Chưa có hồ sơ nào được đóng"}
                   description={
                     tab === "open"
-                      ? "Mở hồ sơ khi phát hiện đối tác vi phạm chính sách, từ nút “Mở hồ sơ vi phạm” hoặc menu của khách sạn ở trang Đối tác."
+                      ? "Mở hồ sơ khi phát hiện đối tác vi phạm chính sách, từ nút “Tạo hồ sơ vi phạm” hoặc menu của khách sạn ở trang Khách sạn."
                       : "Hồ sơ đã giải quyết hoặc bác bỏ được lưu ở đây cùng ghi chú của từng bước."
                   }
                   onClearFilters={severity || partnerId ? clearFilters : undefined}

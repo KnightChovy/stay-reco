@@ -10,12 +10,22 @@ import { formatMoney } from "../lib/labels";
 export type RevenueMetric = "gmv" | "commission" | "bookings";
 
 const countFormat = new Intl.NumberFormat("vi-VN");
-const compactFormat = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
+const axisNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
-export const revenueMetrics: Record<RevenueMetric, { label: string; format: (value: number) => string }> = {
-  gmv: { label: "GMV", format: formatMoney },
-  commission: { label: "Hoa hồng nền tảng", format: formatMoney },
-  bookings: { label: "Booking", format: (value) => countFormat.format(value) },
+/** Axis ticks in words ("36 triệu", "800 nghìn"): the compact "36 Tr" / "800 N" read as codes. */
+function axisAmount(value: number) {
+  const size = Math.abs(value);
+  if (size >= 1e9) return `${axisNumber.format(value / 1e9)} tỷ`;
+  if (size >= 1e6) return `${axisNumber.format(value / 1e6)} triệu`;
+  if (size >= 1e3) return `${axisNumber.format(value / 1e3)} nghìn`;
+  return axisNumber.format(value);
+}
+
+/** `basis`: the date each figure is counted on, said under the chart because the two money series use different ones. */
+export const revenueMetrics: Record<RevenueMetric, { label: string; format: (value: number) => string; basis: string }> = {
+  gmv: { label: "Tổng tiền khách đặt", format: formatMoney, basis: "theo ngày khách thanh toán" },
+  commission: { label: "Hoa hồng đã thu", format: formatMoney, basis: "theo ngày thu (khách trả phòng, không đến hoặc huỷ còn giữ phí)" },
+  bookings: { label: "Đơn đặt phòng", format: (value) => countFormat.format(value), basis: "theo ngày khách thanh toán" },
 };
 
 type Point = PlatformRevenue["series"][number];
@@ -42,16 +52,18 @@ export function RevenueChart({
       <div className="mt-4 flex h-40 flex-col items-center justify-center gap-2 rounded-lg bg-muted/50 text-center">
         <ChartNoAxesColumn size={22} className="text-muted-foreground" aria-hidden />
         <p className="text-sm text-muted-foreground">
-          {/* MGR-11: "GMV" stays upper case. */}
-          Chưa có {metric === "gmv" ? "GMV" : revenueMetrics[metric].label.toLowerCase()} trong kỳ này.
+          Chưa có {revenueMetrics[metric].label.toLowerCase()} trong kỳ này.
         </p>
       </div>
     );
   }
 
   const config = { [metric]: { label: revenueMetrics[metric].label, color: "var(--chart-1)" } } satisfies ChartConfig;
+  const byStart = new Map(points.map((point) => [point.periodStart, point]));
+  const isMoney = metric !== "bookings";
 
   return (
+    <>
     <ChartContainer config={config} className="mt-4 aspect-auto h-72 w-full">
       <BarChart data={points} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
         <CartesianGrid vertical={false} />
@@ -60,13 +72,18 @@ export function RevenueChart({
           tickLine={false}
           axisLine={false}
           minTickGap={16}
-          tickFormatter={(_, index) => bucketLabel(points[index], revenue.granularity)}
+          // Label a tick from its own value: the index recharts passes counts the ticks it kept after `minTickGap`
+          // skipped some, so reading `points[index]` labelled the bar of 01/12 as 14/11.
+          tickFormatter={(value: string) => {
+            const point = byStart.get(value);
+            return point ? bucketLabel(point, revenue.granularity) : value;
+          }}
         />
         <YAxis
           tickLine={false}
           axisLine={false}
-          width={52}
-          tickFormatter={(value: number) => compactFormat.format(value)}
+          width={isMoney ? 72 : 40}
+          tickFormatter={(value: number) => (isMoney ? axisAmount(value) : countFormat.format(value))}
         />
         <ChartTooltip
           content={
@@ -92,5 +109,11 @@ export function RevenueChart({
         <Bar dataKey={metric} fill={`var(--color-${metric})`} radius={[4, 4, 0, 0]} maxBarSize={36} />
       </BarChart>
     </ChartContainer>
+    <p className="mt-2 text-xs text-muted-foreground">
+      {revenueMetrics[metric].label} tính {revenueMetrics[metric].basis}.
+      {metric === "commission" &&
+        " Vì vậy cột hoa hồng không thẳng hàng với cột tiền khách đặt: đơn trả tiền hôm nay, trả phòng tuần sau mới có hoa hồng."}
+    </p>
+    </>
   );
 }
