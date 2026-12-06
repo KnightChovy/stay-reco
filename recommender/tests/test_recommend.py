@@ -98,6 +98,16 @@ class RecommenderTest(unittest.TestCase):
         self.assertTrue(personal[2][4].startswith("Ngoài điểm đến bạn chọn."))
         self.assertFalse(personal[0][4].startswith("Ngoài"))
 
+    def test_a_regulars_reasons_do_not_say_outside_the_cities_picked(self):
+        # A regular's list follows their stays, not the cities picked, so the line has nothing to explain there.
+        hotels = hotels_frame(["ho boi ho boi", "khach san ho boi", "ho boi spa"],
+                              cities=["Nha Trang", "Đà Lạt", "Nha Trang"])
+        ratings = pd.DataFrame([{"user_id": "guest", "item_id": item, "rating": 4.6, "timestamp": t}
+                                for t, item in enumerate(["hotel-0", "hotel-2"])])
+        rows = [row for row in run(ratings, hotels, customer({"favouriteCity": "Đà Lạt"})) if row[0] == "guest"]
+        self.assertTrue(rows)
+        self.assertFalse(any(row[4].startswith("Ngoài") for row in rows))
+
     def test_a_single_favourite_city_counts_as_picked(self):
         # The preferences page keeps one city, under favouriteCity only.
         hotels = hotels_frame(["ho boi ho boi", "khach san ho boi"], cities=["Nha Trang", "Đà Lạt"])

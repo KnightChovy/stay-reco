@@ -250,6 +250,10 @@ def write_customer(conn, run_id, customer_id, rows):
 
     Upserted on (run, customer, hotel) so a booking already pointing at a row keeps it. A hotel that has dropped out of
     the list is deleted, unless a booking points at it: that one is kept with no rank, after the rest.
+
+    created_at is reset on update too: the backend serves this list only if it was written after the customer last
+    changed their preferences (recommendations.service.ts, knownTo). Left at the first write, a customer whose list
+    holds the same hotels as before would be ranked from their preferences alone, as if they had no stay, for good.
     """
     rows = list(rows)
     with conn.cursor() as cur:
@@ -258,7 +262,7 @@ def write_customer(conn, run_id, customer_id, rows):
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (model_run_id, customer_id, hotel_id)
             DO UPDATE SET score = EXCLUDED.score, rank = EXCLUDED.rank, reason = EXCLUDED.reason,
-                          explanation = EXCLUDED.explanation
+                          explanation = EXCLUDED.explanation, created_at = CURRENT_TIMESTAMP
         """, [(run_id, *row[:5], _explanation(row)) for row in rows])
         kept = [row[1] for row in rows]
         cur.execute("""
