@@ -610,6 +610,175 @@ html:has(.partner-role) {
   scrollbar-gutter: stable;
 }
 
+/* The recommendations entry in the site header (features/recommendations/components/RecommendationsNavItem.tsx): the
+   header's one warm element (navy stays for search and sign-in), so the eye stops on it without a second primary button.
+   Motion stays small: a heart that beats now and then, a sheen on hover, a nudge once when new hotels reach the top of
+   the list and a dot that pings three times.
+   Both stop under prefers-reduced-motion (rule above and below). */
+.sr-reco-pill {
+  --sr-reco-ink: color-mix(in oklab, var(--sr-warning) 72%, black);
+  --sr-reco-line: color-mix(in oklab, var(--sr-warning) 38%, white);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--sr-reco-line);
+  border-radius: 9999px;
+  padding: 0.4375rem 1rem 0.4375rem 0.8125rem;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--sr-warning-soft) 55%, white), var(--sr-warning-soft));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 80%),
+    0 1px 2px rgb(154 100 37 / 10%);
+  color: var(--sr-reco-ink);
+  font-weight: 600;
+  line-height: 1.5rem;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+/* A sheen that crosses the pill once on hover. */
+.sr-reco-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 75%) 50%, transparent 70%) no-repeat;
+  background-size: 250% 100%;
+  background-position: 150% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.group:hover .sr-reco-pill::after {
+  animation: sr-reco-sheen 0.9s ease-out 1;
+}
+
+/* The heart beats twice every few seconds, faster under the pointer. */
+.sr-reco-pill__icon {
+  color: var(--sr-accent);
+  fill: color-mix(in oklab, var(--sr-accent) 18%, transparent);
+  transform-origin: center;
+  transition: fill 160ms ease;
+  animation: sr-reco-beat 6s ease-in-out infinite;
+}
+
+.group:hover .sr-reco-pill,
+.group[data-popup-open] .sr-reco-pill {
+  border-color: color-mix(in oklab, var(--sr-warning) 55%, white);
+  background: color-mix(in oklab, var(--sr-warning) 16%, white);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    0 6px 16px -8px rgb(154 100 37 / 45%);
+  transform: translateY(-1px);
+}
+
+.group:hover .sr-reco-pill__icon,
+.group[data-popup-open] .sr-reco-pill__icon {
+  fill: var(--sr-accent);
+  animation-duration: 1.4s;
+}
+
+/* The current page: the border darkens and a soft ring marks it. */
+.sr-reco-pill[data-active] {
+  border-color: var(--sr-warning);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sr-warning) 16%, transparent);
+}
+
+.group:focus-visible .sr-reco-pill {
+  outline: 2px solid var(--sr-focus-ring);
+  outline-offset: 3px;
+}
+
+.sr-reco-pill__dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid white;
+  border-radius: 9999px;
+  background: var(--sr-danger);
+  animation: sr-reco-ping 1.6s ease-out 3;
+}
+
+.sr-reco-pill--nudge {
+  animation: sr-reco-nudge 0.7s ease 2s 1;
+}
+
+/* The preview's rows come in one after the other (delay set inline). */
+.sr-reco-item {
+  animation: sr-reco-item-in 260ms ease-out both;
+}
+
+@keyframes sr-reco-sheen {
+  from {
+    background-position: 150% 0;
+    opacity: 1;
+  }
+  to {
+    background-position: -50% 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sr-reco-beat {
+  0%,
+  16%,
+  32%,
+  100% {
+    transform: scale(1);
+  }
+  8% {
+    transform: scale(1.22);
+  }
+  24% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes sr-reco-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes sr-reco-ping {
+  from {
+    box-shadow: 0 0 0 0 rgb(181 71 71 / 50%);
+  }
+  to {
+    box-shadow: 0 0 0 8px rgb(181 71 71 / 0%);
+  }
+}
+
+@keyframes sr-reco-nudge {
+  30% {
+    transform: translateY(-3px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-reco-pill__dot,
+  .sr-reco-pill--nudge,
+  .sr-reco-pill__icon,
+  .sr-reco-item,
+  .group:hover .sr-reco-pill::after {
+    animation: none;
+  }
+}
+
 /* Map pins (components/common/map/HotelMap.tsx) */
 .sr-map-pin {
   display: block;
