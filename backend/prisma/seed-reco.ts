@@ -23,7 +23,7 @@ import { weightedAverage } from '../src/modules/reviews/rating';
 import { basePriceRow } from '../src/modules/rooms/room.mapper';
 import { seedShowcase } from './reco-showcase';
 import { applyPhotos, hotelPhotos } from './reco-photos';
-import { demoPrice } from './demo-price';
+import { demoBudget, demoPrice } from './demo-price';
 
 /**
  * Training data for the recommender (`recommender/`), generated rather than collected: the platform has no guests yet.
@@ -38,7 +38,7 @@ import { demoPrice } from './demo-price';
  * stayed: the two cold starts the two-sided rule of the paper (stayreco-experiment/) is built for.
  *
  * Prices and budgets are generated in real-world dong, so the taste and budget pattern is the one described above;
- * the room prices and the saved budgets are written as demo prices (100,000–500,000 d, see `demoPrice`).
+ * the room prices and the saved budgets are written as demo prices (200,000–2,000,000 d, see `demoPrice`).
  *
  * Accounts are `reco.*@stayreco.local` with the demo password. Bookings are COMPLETED stays with an invoice and a
  * review, plus a few without a review that never happened: about 4% no-shows and 4% cancelled before the free period
@@ -665,16 +665,17 @@ function makeHotels(): Omit<GenHotel, 'id' | 'rooms'>[] {
     const p = PROFILES[style];
     for (let i = 0; i < HOTELS_PER_STYLE; i++) {
       const city = CITIES[p.cities[i % p.cities.length]];
-      const area = pick(city.areas);
       let name = '';
       for (let tries = 0; !name || used.has(name); tries++) {
-        const place = area
+        // A taken name tries another area of the city first; a number only once the city has run out of names.
+        // "Quận 3" keeps its "Quận": without it the hotel would be called "3 Homestay".
+        const place = pick(city.areas)
           .replace(
-            /^(biển|bán đảo|quận|bờ sông|phố cổ|đường|gần|đồi thông|thung lũng|bản|thị trấn|làng rau|đồi)\s+/i,
+            /^(biển|bán đảo|quận(?!\s+\d)|bờ sông|phố cổ|đường|gần|đồi thông|thung lũng|bản|thị trấn|làng rau|đồi)\s+/i,
             '',
           )
           .replace(/^\p{Ll}/u, (c) => c.toUpperCase());
-        name = `${place} ${pick(p.names)}${tries > 2 ? ` ${tries}` : ''}`;
+        name = `${place} ${pick(p.names)}${tries > 20 ? ` ${tries}` : ''}`;
       }
       used.add(name);
       const second = pick(STYLES.filter((s) => s !== style));
@@ -812,14 +813,11 @@ function staysOf() {
 /**
  * The budget buckets of the preferences screen, as [real budget, value saved]. Guests are generated with real-world
  * budgets, like the hotels' prices; what is saved is the demo price of 1, 2, 4 and 8 million, rounded to 50,000 d
- * (`demoPrice`), so the budget compares with the demo prices the hotels are written with.
+ * (`demoBudget`), so the budget compares with the demo prices the hotels are written with.
  */
-const BUDGET_BUCKETS = [
-  [1_000_000, 150_000],
-  [2_000_000, 200_000],
-  [4_000_000, 250_000],
-  [8_000_000, 350_000],
-] as const;
+const BUDGET_BUCKETS = [1_000_000, 2_000_000, 4_000_000, 8_000_000].map(
+  (real) => [real, demoBudget(real)] as const,
+);
 const budgetBucket = (budget: number) =>
   BUDGET_BUCKETS.find(([real]) => budget <= real)?.[1] ?? null;
 
