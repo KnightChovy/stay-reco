@@ -181,7 +181,7 @@
     "loadingShort": "Loading…",
     "exportCsv": "Export CSV (this page)",
     "searchPlaceholder": "Search by booking code, guest name or phone…",
-    "searchLabel": "Search by booking code or guest name",
+    "searchLabel": "Search by booking code, guest name or phone",
     "statusLabel": "Status",
     "checkInFrom": "Check-in from",
     "checkInTo": "Check-in to",

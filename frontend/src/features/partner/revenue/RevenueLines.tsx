@@ -267,7 +267,7 @@ export function RevenueLines({
             <Input
               value={search}
               onChange={(event) => update(() => setSearch(event.target.value))}
-              placeholder="Mã booking hoặc tên khách"
+              placeholder="Mã booking, tên hoặc SĐT khách"
               className="pl-8"
               maxLength={100}
             />

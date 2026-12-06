@@ -136,8 +136,8 @@ function DashboardContent({
           title="Số liệu kinh doanh sẽ hiện tại đây"
           description={
             hotel.status === "DRAFT"
-              ? "Doanh thu, công suất và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
-              : "Hồ sơ đang chờ thẩm định. Doanh thu, công suất và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
+              ? "Doanh thu, tỉ lệ lấp đầy phòng và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
+              : "Hồ sơ đang chờ thẩm định. Doanh thu, tỉ lệ lấp đầy phòng và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
           }
         />
       </div>

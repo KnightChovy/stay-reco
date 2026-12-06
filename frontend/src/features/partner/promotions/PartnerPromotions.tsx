@@ -94,7 +94,7 @@ export default function PartnerPromotions() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Chiến dịch & giảm giá"
+        title="Khuyến mãi"
         description="Tạo ưu đãi giảm tiền phòng. Chiến dịch tự động áp dụng cho mọi khách, hoặc chỉ qua mã riêng."
         action={
           hotel &&

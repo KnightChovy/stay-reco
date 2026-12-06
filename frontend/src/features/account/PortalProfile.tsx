@@ -66,7 +66,7 @@ const partnerStatus: Record<PartnerStatus, { label: string; tone: Tone; note?: s
   REJECTED: {
     label: "Hồ sơ đối tác bị từ chối",
     tone: "danger",
-    note: "Xem lý do và gửi lại ở “Hồ sơ & xác minh”.",
+    note: "Xem lý do và gửi lại ở “Hồ sơ pháp lý”.",
   },
   SUSPENDED: {
     label: "Đối tác bị tạm ngưng",

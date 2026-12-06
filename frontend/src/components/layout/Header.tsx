@@ -6,6 +6,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import FloatingAiButton from '@/components/common/FloatingAiButton';
 import { OnboardingGate } from '@/features/recommendations/components/OnboardingGate';
+import {
+  RecommendationsMobileItem,
+  RecommendationsNavItem,
+} from '@/features/recommendations/components/RecommendationsNavItem';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -41,7 +45,7 @@ import { roleDashboardPaths, useAuthStore } from '@/lib/auth-store';
 import { useUnreadNotificationCount } from '@/features/notifications/api/notification-queries';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 
-/** `highlight`: drawn as a gradient pill with a sparkle, to stand out from the plain text links. */
+/** `highlight`: the recommendations entry, a warm pill with a hover preview (`RecommendationsNavItem`). */
 const navigation: { href: string; labelKey: string; badgeKey?: string; highlight?: boolean }[] = [
   { href: '/', labelKey: 'header.nav.explore' },
   { href: '/promotions', labelKey: 'header.nav.promotions' },
@@ -51,19 +55,6 @@ const navigation: { href: string; labelKey: string; badgeKey?: string; highlight
 ];
 
 const PARTNER_SIGNUP_HREF = '/register/partner';
-
-function HighlightPill({ label, active }: { label: string; active: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full bg-linear-to-r from-primary/10 to-amber-100/70 px-3.5 py-1.5 font-semibold text-primary ring-1 transition-shadow group-hover:shadow-md group-hover:shadow-primary/15 dark:to-amber-400/15 ${
-        active ? 'shadow-sm shadow-primary/20 ring-primary/50' : 'ring-primary/20'
-      }`}
-    >
-      <Sparkles className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
 
 function NavBadge({ label }: { label: string }) {
   return (
@@ -148,17 +139,10 @@ export default function Header() {
         >
           {navigation.map((item) =>
             item.highlight ? (
-              <Link
+              <RecommendationsNavItem
                 key={item.href}
-                href={item.href}
-                aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
-                className="group relative py-4 text-base leading-6 focus-visible:outline-none"
-              >
-                <HighlightPill
-                  label={t(item.labelKey)}
-                  active={isNavigationItemActive(pathname, item.href)}
-                />
-              </Link>
+                active={isNavigationItemActive(pathname, item.href)}
+              />
             ) : (
               <Link
                 key={item.href}
@@ -404,31 +388,30 @@ export default function Header() {
             className="mx-auto grid max-w-[100rem] gap-1"
             aria-label={t('header.mobileNavAria')}
           >
-            {navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
-                onClick={() => setIsMenuOpen(false)}
-                className={`group rounded-lg px-4 text-base font-medium transition-colors focus-visible:outline-none ${
-                  item.highlight
-                    ? 'py-2'
-                    : isNavigationItemActive(pathname, item.href)
-                      ? 'bg-accent py-3 text-primary'
-                      : 'py-3 text-foreground hover:bg-muted'
-                }`}
-              >
-                {item.highlight ? (
-                  <HighlightPill
-                    label={t(item.labelKey)}
-                    active={isNavigationItemActive(pathname, item.href)}
-                  />
-                ) : (
-                  t(item.labelKey)
-                )}
-                {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
-              </Link>
-            ))}
+            {navigation.map((item) =>
+              item.highlight ? (
+                <RecommendationsMobileItem
+                  key={item.href}
+                  active={isNavigationItemActive(pathname, item.href)}
+                  onNavigate={() => setIsMenuOpen(false)}
+                />
+              ) : (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isNavigationItemActive(pathname, item.href) ? 'page' : undefined}
+                  onClick={() => setIsMenuOpen(false)}
+                  className={`rounded-lg px-4 py-3 text-base font-medium transition-colors focus-visible:outline-none ${
+                    isNavigationItemActive(pathname, item.href)
+                      ? 'bg-accent text-primary'
+                      : 'text-foreground hover:bg-muted'
+                  }`}
+                >
+                  {t(item.labelKey)}
+                  {item.badgeKey && <NavBadge label={t(item.badgeKey)} />}
+                </Link>
+              ),
+            )}
             {showPartnerSignup && (
               <Link
                 href={PARTNER_SIGNUP_HREF}
