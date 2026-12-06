@@ -32,6 +32,15 @@ export function formatDate(date: string) {
   return `${day}/${month}/${year}`;
 }
 
+/** Khung giờ đến một tiếng từ giờ nhận phòng tới 23:00, như arrivalWindows của web; giá trị là giờ bắt đầu "HH:mm". */
+export function arrivalWindows(checkInTime: string | null | undefined) {
+  const start = Number((checkInTime ?? '14:00').slice(0, 2)) || 14;
+  return Array.from({ length: Math.max(1, 24 - start) }, (_, i) => {
+    const hour = String(start + i).padStart(2, '0');
+    return { value: `${hour}:00`, label: `${hour}:00 – ${String((start + i + 1) % 24).padStart(2, '0')}:00` };
+  });
+}
+
 /** "dd/MM/yyyy" → "YYYY-MM-DD"; chuỗi rỗng → null (xóa); sai định dạng → undefined. */
 export function parseDate(input: string): string | null | undefined {
   if (!input.trim()) return null;

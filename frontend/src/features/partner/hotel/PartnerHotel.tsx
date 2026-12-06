@@ -77,7 +77,7 @@ export default function PartnerHotel() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Khách sạn & cơ sở"
+        title="Thông tin khách sạn"
         description="Thông tin hiển thị, tiện ích, dịch vụ thêm, chính sách và hình ảnh của khách sạn."
       />
       {isSuspended && <SuspendedBanner />}
@@ -87,7 +87,7 @@ export default function PartnerHotel() {
       ) : error ? (
         <ErrorPanel error={error} onRetry={refetch} />
       ) : hotels.length === 0 ? (
-        // New hotels are added from "Hồ sơ & xác minh", where their verification starts.
+        // New hotels are added from "Hồ sơ pháp lý", where their verification starts.
         <NoHotelPanel />
       ) : hotelQuery.isLoading ? (
         <LoadingPanel rows={5} />

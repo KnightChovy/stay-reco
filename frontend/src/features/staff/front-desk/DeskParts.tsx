@@ -1,16 +1,17 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, Loader2, ScanLine, Search, type LucideIcon } from "lucide-react";
-import type { BookingSummary } from "@stayreco/shared";
+import type { BookingStatus, BookingSummary } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { QrScannerDialog } from "@/features/staff/components/QrScannerDialog";
 import { cn } from "@/lib/utils";
 import { dateInput } from "@/features/stays/lib/params";
-import { formatCalendarDate, toneClasses, type StatusTone } from "@/features/staff/lib/labels";
+import { bookingStatusLabels, formatCalendarDate, toneClasses, type StatusTone } from "@/features/staff/lib/labels";
+import { useHotelBookings } from "@/features/staff/api/staff-queries";
 import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 /** Page title block shared by check-in and check-out. */
@@ -224,3 +225,53 @@ export function daysBetween(from: string, to: string) {
 }
 
 export const todayDate = () => dateInput(0);
+
+/**
+ * A desk search is a phone search when, without spaces, dashes, dots, brackets and a leading `+`, it is at least 4
+ * digits (same rule as the API's `search`). Booking codes (`SR-…`) and QR tokens never match.
+ */
+export function isPhoneSearch(text: string) {
+  return /^\+?\d{4,}$/.test(text.trim().replace(/[\s\-.()]/g, ""));
+}
+
+/**
+ * Bookings of the hotel whose contact phone or customer phone matches `phone` (UC57 `search`). A single match is
+ * opened straight away; several are listed to pick from.
+ */
+export function PhoneResults({
+  hotelId,
+  phone,
+  status,
+  onPick,
+}: {
+  hotelId: string | undefined;
+  phone: string;
+  status?: BookingStatus[];
+  onPick: (booking: BookingSummary) => void;
+}) {
+  const { t } = useTranslation("staffOps");
+  const results = useHotelBookings(hotelId, { search: phone, status, pageSize: 20, sort: "check-in-asc" });
+  const rows = results.isPlaceholderData ? [] : (results.data?.bookings ?? []);
+  const single = !results.isFetching && rows.length === 1 ? rows[0] : undefined;
+
+  useEffect(() => {
+    if (single) onPick(single);
+    // onPick is a fresh closure each render; only a new single match should open it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [single?.id]);
+
+  return (
+    <DeskListShell
+      title={t("desk.phoneTitle", { phone })}
+      loading={results.isLoading || results.isPlaceholderData || !hotelId}
+      error={results.error}
+      onRetry={() => void results.refetch()}
+      empty={{ title: t("desk.phoneEmpty"), description: t("desk.phoneEmptyDescription") }}
+      groups={[{ title: t("desk.phoneGroup"), rows, tone: "info" }]}
+      renderPill={(row) => (
+        <TonePillText tone={bookingStatusLabels[row.status].tone}>{bookingStatusLabels[row.status].label}</TonePillText>
+      )}
+      onPick={onPick}
+    />
+  );
+}

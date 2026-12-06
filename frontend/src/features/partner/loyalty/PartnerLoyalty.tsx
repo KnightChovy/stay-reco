@@ -39,7 +39,7 @@ export default function PartnerLoyalty() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Khách hàng thân thiết"
+        title="Tích điểm StayMiles"
         description="Điểm StayMiles dùng chung toàn nền tảng. Khách sạn có thể đặt quy tắc riêng cho việc tích và dùng điểm khi khách ở tại đây."
       />
       {isSuspended && <SuspendedBanner />}

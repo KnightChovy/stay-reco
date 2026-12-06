@@ -126,12 +126,12 @@ export function EmptyPanel({ icon: Icon = Building2, title, description, action 
   );
 }
 
-/** Shown on hotel-scoped screens when the partner has not created a hotel yet; hotels are added in "Hồ sơ & xác minh". */
+/** Shown on hotel-scoped screens when the partner has not created a hotel yet; hotels are added in "Hồ sơ pháp lý". */
 export function NoHotelPanel() {
   return (
     <EmptyPanel
       title="Bạn chưa có khách sạn nào"
-      description="Thêm khách sạn đầu tiên trong mục Hồ sơ & xác minh để cấu hình phòng, mời nhân viên và bắt đầu mở bán."
+      description="Thêm khách sạn đầu tiên trong mục Hồ sơ pháp lý để cấu hình phòng, mời nhân viên và bắt đầu mở bán."
       action={
         <Link href="/partner/verification" className={buttonVariants()}>
           <Plus />

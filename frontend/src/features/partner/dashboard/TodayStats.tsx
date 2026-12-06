@@ -62,7 +62,7 @@ export function TodaySummary({ hotelId }: { hotelId: string }) {
           />
           <Stat
             icon={BedDouble}
-            label="Công suất đêm nay"
+            label="Lấp đầy đêm nay"
             value={formatPercent(today.tonight.occupancyRate)}
             hint={`${formatNumber(today.tonight.roomsSold)}/${formatNumber(today.tonight.roomsAvailable)} phòng đã bán`}
           />

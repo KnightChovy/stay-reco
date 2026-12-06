@@ -375,8 +375,10 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             order = order[cap_revisits(stayed)]
         order = order[:top_k]
         for rank, i in enumerate(order, 1):
+            # "Ngoài điểm đến bạn chọn" explains why a hotel outside the cities picked is listed at all, which only a
+            # customer with no stay needs: their list is ordered by those cities. A regular's is ordered by their trips.
             yield (user, items[i], float(c["served"][i]), rank,
-                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i])),
+                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i]) and n == 0),
                    scorer.explain(user, items[i], c, i, away=bool(away[i]), over=bool(over[i])))
 
 

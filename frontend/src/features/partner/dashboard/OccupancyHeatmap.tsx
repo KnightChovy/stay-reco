@@ -29,7 +29,7 @@ export function OccupancyHeatmap({ hotelId }: { hotelId: string }) {
 
   return (
     <PartnerPanel className="p-5">
-      <h2 className="font-bold text-primary">Công suất 30 ngày tới</h2>
+      <h2 className="font-bold text-primary">Tỉ lệ lấp đầy 30 ngày tới</h2>
       <p className="mt-1 text-xs text-muted-foreground">Phòng đã đặt trên số phòng có thể bán mỗi đêm.</p>
       {query.isLoading ? (
         <Skeleton className="mt-4 h-56 w-full" />
@@ -83,7 +83,7 @@ export function OccupancyHeatmap({ hotelId }: { hotelId: string }) {
             </ul>
           ) : (
             <p className="mt-3 text-xs text-muted-foreground">
-              Chưa có phòng mở bán để tính công suất. Lịch sẽ tô màu khi khách sạn có phòng và booking.
+              Chưa có phòng mở bán để tính tỉ lệ lấp đầy. Lịch sẽ tô màu khi khách sạn có phòng và booking.
             </p>
           )}
         </>

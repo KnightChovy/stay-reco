@@ -19,6 +19,7 @@ import { pageArgs } from '../../common/http/pagination';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { ModelRefreshService } from '../recommendations/model-refresh.service';
 
 const reportInclude = {
   review: { select: { hotelId: true, hotel: { select: { name: true } } } },
@@ -65,6 +66,7 @@ export class ContentReportsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly model: ModelRefreshService,
   ) {}
 
   /** Flags a review, or one of its photos. */
@@ -230,6 +232,14 @@ export class ContentReportsService {
         hid: input.hide ?? false,
       },
     );
+    // A hidden review no longer counts as a rating: its author's list is scored again without it.
+    if (input.hide && report.imageStorageKey === null) {
+      const author = await this.prisma.review.findUnique({
+        where: { reviewId: report.reviewId },
+        select: { customerId: true },
+      });
+      if (author) this.model.refresh(author.customerId);
+    }
     return toReport(decided);
   }
 }

@@ -127,7 +127,7 @@ function present(item: ActionItem): {
       };
     case "HIGH_DEMAND_DATES":
       return {
-        title: `${item.count} ngày tới công suất từ ${item.params.threshold}%`,
+        title: `${item.count} ngày tới lấp đầy từ ${item.params.threshold}%`,
         detail: `Sớm nhất ${formatDate(item.params.firstDate)}: cân nhắc tăng giá.`,
         href: `/partner/pricing?date=${item.params.firstDate}`,
       };
