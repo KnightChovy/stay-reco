@@ -17,38 +17,22 @@ import {
   usePlatformRevenue,
 } from "../api/manager-queries";
 import { CashflowReport } from "../cashflow/ManagerCashflow";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle, StatusBadge, TableEmpty } from "../components";
+import {
+  ErrorPanel,
+  ExportReportButton,
+  ManagerPanel,
+  ManagerTitle,
+  PeriodFilter,
+  StatusBadge,
+  TableEmpty,
+  usePeriodFilter,
+} from "../components";
 import { addDays, formatShortDate, todayInVietnam } from "../lib/dates";
 import { commissionStatusLabels, formatDateTime, formatMoney } from "../lib/labels";
 import { useUrlSearch } from "../lib/use-url-search";
 
 const PAGE_SIZE = 20;
 const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
-
-type Period = "past30" | "month" | "next30" | "past90";
-
-// MGR-08: same words and order as the other manager screens (30 ngày, 90 ngày, Tháng này); the forward-looking
-// period for expected commissions comes last.
-const periodLabels: Record<Period, string> = {
-  past30: "30 ngày",
-  past90: "90 ngày",
-  month: "Tháng này",
-  next30: "30 ngày tới",
-};
-
-function periodRange(period: Period) {
-  const today = todayInVietnam();
-  switch (period) {
-    case "past30":
-      return { from: addDays(today, -29), to: today };
-    case "month":
-      return { from: `${today.slice(0, 7)}-01`, to: today };
-    case "next30":
-      return { from: today, to: addDays(today, 29) };
-    case "past90":
-      return { from: addDays(today, -89), to: today };
-  }
-}
 
 /** `overdue`: expected commissions whose planned check-out has passed (`?status=overdue`, from the dashboard queue). */
 type StatusTab = "all" | CommissionStatus | "overdue";
@@ -94,13 +78,15 @@ export default function ManagerTransactions() {
 function CommissionList() {
   const params = useSearchParams();
   const today = todayInVietnam();
-  const [period, setPeriod] = useState<Period>("past30");
   const [tab, setTab] = useState<StatusTab>(() => (params.get("status") === "overdue" ? "overdue" : "all"));
   const [page, setPage] = useState(1);
+  // Expected commissions count on the planned check-out day, so a custom range may reach a year ahead.
+  const period = usePeriodFilter({ lastDay: addDays(today, 365), onChange: () => setPage(1) });
   const [search, setSearch] = useUrlSearch(() => setPage(1));
   const debouncedSearch = useDebounce(search.trim());
   const overdue = tab === "overdue";
-  const range = overdue ? overdueCommissionRange(today) : periodRange(period);
+  const range = overdue ? overdueCommissionRange(today) : period.range;
+  const upcoming = range.to > today;
   const query = useCommissions({
     ...range,
     page,
@@ -250,18 +236,8 @@ function CommissionList() {
               Ngày trả phòng trong {OVERDUE_LOOKBACK_DAYS} ngày qua, đến hết hôm qua
             </p>
           ) : (
-            <div role="group" aria-label="Kỳ theo ngày tính hoa hồng" className="flex flex-wrap gap-1.5 lg:ml-auto">
-              {(Object.keys(periodLabels) as Period[]).map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={period === value ? "default" : "outline"}
-                  aria-pressed={period === value}
-                  onClick={() => update(setPeriod)(value)}
-                >
-                  {periodLabels[value]}
-                </Button>
-              ))}
+            <div className="lg:ml-auto">
+              <PeriodFilter period={period} label="Kỳ theo ngày tính hoa hồng" />
             </div>
           )}
           <ExportReportButton report="commissions" range={range} />
@@ -316,14 +292,14 @@ function CommissionList() {
                   title={
                     overdue
                       ? "Không có đơn nào quá ngày trả phòng mà chưa chốt"
-                      : period === "next30"
-                        ? "Chưa có hoa hồng dự kiến trong 30 ngày tới"
+                      : upcoming
+                        ? "Chưa có hoa hồng nào trong kỳ này"
                         : "Không có hoa hồng nào trong kỳ"
                   }
                   description={
                     overdue
                       ? "Mọi đơn đã qua ngày trả phòng đều đã được khách sạn chốt."
-                      : period === "next30"
+                      : upcoming
                         ? "Hoa hồng dự kiến là của các đơn đã xác nhận có ngày trả phòng trong kỳ."
                         : "Hoa hồng được tính khi khách trả phòng, không đến hoặc huỷ còn giữ phí. Thử chọn kỳ dài hơn."
                   }

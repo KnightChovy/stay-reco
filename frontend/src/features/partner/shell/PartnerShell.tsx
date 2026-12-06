@@ -93,20 +93,20 @@ const navigation: Omit<SidebarItem, 'isActive'>[] = [
     href: '/partner/promotions',
     label: 'Khuyến mãi',
     icon: Percent,
-    section: 'Tiếp thị',
+    section: 'Marketing',
   },
   {
     href: '/partner/loyalty',
     label: 'Tích điểm StayMiles',
     icon: UsersRound,
-    section: 'Tiếp thị',
+    section: 'Marketing',
   },
   {
     // One item for AI posts: the approval queue, with the AI settings in a sheet on the same page.
     href: '/partner/content-approvals',
     label: 'Duyệt bài đăng',
     icon: Sparkles,
-    section: 'Tiếp thị',
+    section: 'Marketing',
   },
   {
     href: '/partner/staff',
