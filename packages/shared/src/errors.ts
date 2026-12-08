@@ -64,6 +64,8 @@ export const ErrorCode = {
   ROOM_TYPE_IN_USE: 'ROOM_TYPE_IN_USE',
   /** The room is occupied and cannot be locked. */
   ROOM_NOT_LOCKABLE: 'ROOM_NOT_LOCKABLE',
+  /** Locking the room leaves booked guests of its type without a room on some night; send `force` to lock anyway. */
+  ROOM_LOCK_SHORTAGE: 'ROOM_LOCK_SHORTAGE',
 
   // Verification
   /** Verification request or document does not exist or the caller cannot see it. */

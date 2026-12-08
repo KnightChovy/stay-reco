@@ -149,6 +149,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     description:
       'Locking a room that has a guest, or unlocking a room that is not locked',
   },
+  ROOM_LOCK_SHORTAGE: {
+    status: 409,
+    description:
+      'Locking the room leaves booked guests of its type without a room on some night; `details` lists them, send `force` to lock anyway',
+  },
   VERIFICATION_NOT_FOUND: {
     status: 404,
     description:
