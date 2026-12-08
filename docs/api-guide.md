@@ -220,7 +220,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `VOUCHER_INVALID` | 400 | The voucher QR token was edited or is not a StayReco voucher | MSG20, ask for the booking code |
 | `CHECK_IN_NOT_OPEN` | 409 | Check-in before the check-in date, or on / after the check-out date | "Check-in is open from <check-in date>" |
 | `REFUND_DECISION_PENDING` | 409 | Check-in or no-show while a refund request waits for the hotel | "Decide the refund request first" |
-| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type not booked, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
+| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type neither booked nor an upgrade of one, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
 | `NO_SHOW_NOT_ALLOWED` | 409 | Marking a no-show before the day after the check-in date | "Possible from <day after check-in>" |
 | `ROOM_STATUS_CONFLICT` | 409 | Marking a room cleaned when it is not `CLEANING` | Reload the room |
 | `CHANGE_REQUEST_PENDING` | 409 | The booking already has a change request waiting | Show the waiting request |

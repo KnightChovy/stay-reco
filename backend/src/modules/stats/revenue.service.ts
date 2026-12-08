@@ -144,7 +144,8 @@ const n = (v: Dec) => toNumber(v);
 
 /**
  * The hotel's recognised bookings (money-rules §5.6): each booking once, on its first outcome, when its commission was
- * charged: a stay (checked out), a cancellation the hotel kept money from (cancelled), or a no-show (marked no-show,
+ * charged: a stay (checked out), a cancellation the hotel kept money from (cancelled), a cancellation by the hotel
+ * that had no room for the guest (all refunded, commission charged; decision 06/12), or a no-show (marked no-show,
  * or any booking a no-show dispute rewrote). A cancellation from before cancellation fees paid commission (2026-12-02)
  * has no COMMISSION row and is recognised at `cancelled_at` with none. A later status change (a no-show dispute
  * turning it into COMPLETED or CANCELLED) never moves it.
@@ -161,6 +162,11 @@ const recognitions = (hotelId: string) => Prisma.sql`
     SELECT b.booking_id, c.at AS recognized_at, c.commission,
       CASE WHEN d.outcome IS NOT NULL THEN 'NO_SHOW'
         WHEN b.status = 'COMPLETED' THEN 'STAY'
+        WHEN b.status = 'CANCELLED' AND EXISTS (
+          SELECT 1 FROM audit_log a
+          WHERE a.entity_type = 'booking' AND a.entity_id = b.booking_id
+            AND a.action = 'BOOKING_CANCELLED_FOR_NO_ROOM'
+        ) THEN 'HOTEL_CANCELLED'
         WHEN b.status = 'CANCELLED' THEN 'CANCELLATION_FEE'
         ELSE 'NO_SHOW' END AS type
     FROM comm c
@@ -244,14 +250,19 @@ export class RevenueService {
       ls.filter((l) => l.out.recognitionType !== 'ADJUSTMENT');
 
     const pair = (f: (ls: Line[]) => Dec) => metric(n(f(cur)), n(f(prev)));
-    // On what the hotel kept: a cancellation pays commission on its fee, not on what went back to the guest.
-    const commissionRate = (ls: Line[]) =>
-      ratio(
-        sum(ls, (l) => l.commission),
-        sum(recognized(ls), (l) => l.paid.minus(l.refunded)),
+    // On what the hotel kept: a cancellation pays commission on its fee, not on what went back to the guest. A
+    // cancellation for no room kept nothing and pays the commission of a stay, so it is left out of the rate.
+    const commissionRate = (ls: Line[]) => {
+      const kept = ls.filter(
+        (l) => l.out.recognitionType !== 'HOTEL_CANCELLED',
+      );
+      return ratio(
+        sum(kept, (l) => l.commission),
+        sum(recognized(kept), (l) => l.paid.minus(l.refunded)),
         1,
         100,
       );
+    };
 
     const settlementOf = (
       status: 'SETTLED' | 'HOLDING' | 'DISPUTE_HOLD' | null,
