@@ -129,6 +129,7 @@ Things to act on, sorted by `severity` (CRITICAL → WARNING → INFO) and then 
 |---|---|---|---|---|---|
 | `VERIFICATION_NEEDS_REVISION` | CRITICAL | The hotel's latest verification request is `NEEDS_REVISION` or `REJECTED` (includes a manager's re-verification request) | `requestId` | — | `/partner/verification` |
 | `OVERDUE_CHECKOUTS` | CRITICAL | `CHECKED_IN` bookings whose check-out date is before today, or today and past the hotel's check-out time (12:00 when not set) | `bookingIds` | FRONT_DESK | departures |
+| `BOOKINGS_SHORT_OF_ROOMS` | CRITICAL | `CONFIRMED` bookings left on a locked room on a night from today on when their room type has more stays and holds that night than rooms not locked (a room was locked with `force`, [partner.md](./partner.md)); gone once a room is free for them | `bookingIds`, `dates` (the nights short) | FRONT_DESK | bookings |
 | `REFUND_REQUESTS_PENDING` | WARNING | Bookings whose invoice is `REFUND_PENDING` (waiting for the hotel's decision) | `oldestAt` (when the oldest request was made) | REFUND | `/partner/bookings` (refund filter) |
 | `CHANGE_REQUESTS_PENDING` | WARNING | `CONFIRMED` bookings with a change request waiting for the hotel | `oldestAt` (when the oldest request was made) | BOOKING | `/staff/bookings?changeRequest=PENDING` |
 | `SETUP_INCOMPLETE` | WARNING | Hotel `DRAFT` with missing steps (same steps as the FE onboarding checklist) | `missing`: subset of `["AMENITIES","POLICIES","IMAGES","ROOM_CONFIG","ROOMS"]` | — | `/partner/hotel` |

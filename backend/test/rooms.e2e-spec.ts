@@ -767,10 +767,13 @@ describe('Room types and rooms (e2e)', () => {
       expect(JSON.parse(logs[0].newValue!)).toEqual({
         roomId: room.id,
         reason: 'Broken AC',
+        force: false,
+        moved: [],
+        short: [],
       });
     });
 
-    it('lets staff read rooms but only the owner change them', async () => {
+    it('lets staff read rooms, FRONT_DESK lock them, and only the owner change them', async () => {
       const owner = await partnerWithHotel('a@hotel.test');
       const other = await t.signIn('HOTEL_PARTNER', 'b@hotel.test');
       const staff = await t.signInStaff(owner.hotelId, 'staff@hotel.test', [
@@ -797,12 +800,27 @@ describe('Room types and rooms (e2e)', () => {
         roomTypeId,
         roomNumber: '102',
       }).expect(403);
+      // Locking is a front-desk task too (decision 2026-12-06); other staff may not.
+      const booking = await t.signInStaff(owner.hotelId, 'booking@hotel.test', [
+        'BOOKING',
+      ]);
+      await t
+        .api()
+        .post(`/api/v1/rooms/${room.id}/lock`)
+        .set(auth(booking.token))
+        .send({})
+        .expect(403);
       await t
         .api()
         .post(`/api/v1/rooms/${room.id}/lock`)
         .set(auth(staff.token))
         .send({})
-        .expect(403);
+        .expect(200);
+      await t
+        .api()
+        .post(`/api/v1/rooms/${room.id}/unlock`)
+        .set(auth(staff.token))
+        .expect(200);
 
       for (const id of [room.id, 'not-a-uuid']) {
         const res = await t

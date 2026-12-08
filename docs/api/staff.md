@@ -42,6 +42,7 @@ The partner approves or rejects refunds (slide "08. Cancellation And Refund"). N
 | POST | `/bookings/:id/check-out` | `FRONT_DESK` | `{ lateFee?: { amount, reason } }` (`checkOutSchema`) | `Booking` |
 | POST | `/bookings/:id/no-show` | `FRONT_DESK` | | `Booking` |
 | POST | `/rooms/:id/clean` | `FRONT_DESK` | | `Room` |
+| POST | `/rooms/:id/lock`, `/rooms/:id/unlock` | `FRONT_DESK` | `{ reason?, force? }` | `Room` ([partner.md](./partner.md), rooms) |
 
 Every successful lookup is recorded (`BOOKING_LOOKED_UP` in the audit log, not in the booking timeline): it is the evidence a platform manager reads when a guest disputes a no-show (money-rules §7.4).
 
@@ -69,7 +70,7 @@ Every successful lookup is recorded (`BOOKING_LOOKED_UP` in the audit log, not i
 
 ## Permission groups
 
-The partner gives each staff member some of the 5 groups (`StaffPermission`): `BOOKING`, `FRONT_DESK`, `CUSTOMER_CARE`, `REFUND`, `MARKETING`. They unlock the operational features: `BOOKING` the bookings list and change requests, `FRONT_DESK` check-in, check-out, no-show and cleaned rooms, `REFUND` refund requests; `CUSTOMER_CARE` (inbox) and `MARKETING` come with the AI assistant. A change applies from the next request.
+The partner gives each staff member some of the 5 groups (`StaffPermission`): `BOOKING`, `FRONT_DESK`, `CUSTOMER_CARE`, `REFUND`, `MARKETING`. They unlock the operational features: `BOOKING` the bookings list and change requests, `FRONT_DESK` check-in, check-out, no-show, cleaned rooms and locking and unlocking rooms, `REFUND` refund requests; `CUSTOMER_CARE` (inbox) and `MARKETING` come with the AI assistant. A change applies from the next request.
 
 ## Account
 

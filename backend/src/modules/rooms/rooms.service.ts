@@ -7,6 +7,7 @@ import {
   type CreateRoomInput,
   type CreateRoomsBulkInput,
   expandRoomNumbers,
+  type LockRoomInput,
   type Room,
   type RoomListQuery,
   type UpdateRoomInput,
@@ -14,17 +15,20 @@ import {
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
 import { escapeLike } from '../../common/db/like';
-import { lockHotel } from '../../common/db/locks';
+import { lockHotel, lockRoomType } from '../../common/db/locks';
 import { ErrorCode } from '../../common/errors/error-code';
 import {
   HotelAccessService,
   isUuid,
+  partnerSuspended,
 } from '../../common/hotel-access/hotel-access.service';
 import { Paginated } from '../../common/http/api-response';
+import { todayInVietnam } from '../../common/http/calendar-date';
 import { pageArgs } from '../../common/http/pagination';
 import type { Prisma, Room as RoomRow } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { lockShortage, moveNightsOff } from './room-moves';
 import { toRoom } from './room.mapper';
 import { roomTypeNotFound } from './room-types.service';
 
@@ -194,35 +198,56 @@ export class RoomsService {
     return toRoom(room);
   }
 
-  /** Takes the room out of sale (MAINTENANCE). A room with a guest (OCCUPIED) cannot be locked. */
+  /**
+   * Takes the room out of sale (MAINTENANCE), by the owner or staff with FRONT_DESK. A room with a guest (OCCUPIED)
+   * cannot be locked. The nights booked or held on it from today on move to other rooms of its type (`moveNightsOff`);
+   * when some cannot, nothing changes and ROOM_LOCK_SHORTAGE lists them, unless `force` (a real breakdown): then they
+   * stay on the locked room, listed in the action item BOOKINGS_SHORT_OF_ROOMS (decision 06/12). The audit row keeps
+   * the reason, the moves and the shortage the caller accepted.
+   */
   async lock(
     user: AuthUser,
     roomId: string,
-    reason: string | undefined,
+    { reason, force }: LockRoomInput,
     meta: RequestMeta,
   ): Promise<Room> {
-    await this.findForOwner(user, roomId);
-    // Conditional update: a check-in landing between a read and the write cannot be overwritten.
-    const { count } = await this.prisma.room.updateMany({
-      where: { roomId, status: { not: 'OCCUPIED' } },
-      data: { status: 'MAINTENANCE' },
+    const { roomTypeId } = await this.findForFrontDesk(user, roomId);
+    const { moved, short } = await this.prisma.$transaction(async (tx) => {
+      // Bookings, holds and check-ins take the same lock, so the nights read below stay as they are.
+      await lockRoomType(tx, roomTypeId);
+      // Conditional update: a check-in landing between a read and the write cannot be overwritten.
+      const { count } = await tx.room.updateMany({
+        where: { roomId, status: { not: 'OCCUPIED' } },
+        data: { status: 'MAINTENANCE' },
+      });
+      if (!count) throw notLockable('The room is occupied');
+      const result = await moveNightsOff(
+        tx,
+        roomId,
+        roomTypeId,
+        todayInVietnam(),
+      );
+      if (result.short.length && !force) throw lockShortage(result.short);
+      return result;
     });
-    if (!count) throw notLockable('The room is occupied');
 
     await this.audit.log(AuditAction.ROOM_LOCKED, user.accountId, meta, {
       roomId,
       reason: reason ?? null,
+      force: force ?? false,
+      moved,
+      short,
     });
     return this.load(roomId);
   }
 
-  /** Puts a locked (MAINTENANCE) room back on sale. */
+  /** Puts a locked (MAINTENANCE) room back on sale; the owner or staff with FRONT_DESK. */
   async unlock(
     user: AuthUser,
     roomId: string,
     meta: RequestMeta,
   ): Promise<Room> {
-    await this.findForOwner(user, roomId);
+    await this.findForFrontDesk(user, roomId);
     const { count } = await this.prisma.room.updateMany({
       where: { roomId, status: 'MAINTENANCE' },
       data: { status: 'AVAILABLE' },
@@ -239,6 +264,28 @@ export class RoomsService {
     return toRoom(
       await this.prisma.room.findUniqueOrThrow({ where: { roomId } }),
     );
+  }
+
+  /**
+   * Lock and unlock: the owner (not while the partner is suspended) or staff with FRONT_DESK, the rule of the
+   * front-desk routes. Outsiders get ROOM_NOT_FOUND, other staff 403.
+   */
+  private async findForFrontDesk(user: AuthUser, roomId: string) {
+    const room = isUuid(roomId)
+      ? await this.prisma.room.findUnique({
+          where: { roomId },
+          select: { roomTypeId: true, roomType: { select: { hotelId: true } } },
+        })
+      : null;
+    const access = await this.access.assertResource(
+      user,
+      room?.roomType.hotelId,
+      'member',
+      roomNotFound,
+      'FRONT_DESK',
+    );
+    if (access.partnerSuspended) throw partnerSuspended();
+    return { roomTypeId: room!.roomTypeId };
   }
 
   /** Outsiders get ROOM_NOT_FOUND; staff get 403 (only the owner manages rooms here). */
