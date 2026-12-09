@@ -87,6 +87,7 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
 - `guests` above the sum of `rooms` × `maxOccupancy` over the items → `400 VALIDATION_ERROR` on `guests`. A room type twice or more than 8 rooms in total → `400 VALIDATION_ERROR` on `items`. A room type that is not on sale (hotel not bookable, no base price), or room types of two hotels → `404 ROOM_TYPE_NOT_FOUND`. Only `CUSTOMER` accounts book (`403 FORBIDDEN` otherwise).
 - On success the rooms are held for **15 minutes** (BR-03), the booking is `PENDING`, its invoice is `UNPAID`, and the booking code (`SR-YYMMDD-XXXX`) is the transfer content. The price, the cancellation terms and the commission rate are fixed on the booking from now on (BR-07, BR-09).
 - Two customers booking the last room at the same time: one gets the hold, the other `ROOM_SOLD_OUT`.
+- **At most 2 unpaid bookings** per customer (decision A1, 2026-12-09): a customer who already holds 2 bookings still waiting for payment (`PENDING`, hold not over) gets `409 UNPAID_BOOKINGS_LIMIT`, and nothing is held. `details` lists those bookings, `[{ "field": "bookings", "message": "SR-261209-0842" }, …]`, so the screen can link to them: pay one, cancel it, or wait for its hold to end. Without it, one account could hold a hotel's last rooms again and again for free.
 - A hold not paid in time: the booking becomes `EXPIRED`, its invoice `FAILED`, and the rooms are released (a job runs every minute).
 
 **Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking; `?amount=` below the total simulates a wallet top-up instead (W4). It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
@@ -274,4 +275,4 @@ Every in-app notification is also **pushed to the phones** the account is signed
 
 ## Common error codes
 
-`HOTEL_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `BOOKING_PRICE_CHANGED`, `BOOKING_NOT_FOUND`, `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED`, `VALIDATION_ERROR` (dates, guests, rooms). Meanings: [api-guide.md §4.3](../api-guide.md#43-error-codes).
+`HOTEL_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `UNPAID_BOOKINGS_LIMIT`, `BOOKING_PRICE_CHANGED`, `BOOKING_NOT_FOUND`, `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED`, `VALIDATION_ERROR` (dates, guests, rooms). Meanings: [api-guide.md §4.3](../api-guide.md#43-error-codes).

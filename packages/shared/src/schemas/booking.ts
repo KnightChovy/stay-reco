@@ -25,6 +25,8 @@ export const BOOKING_LIMITS = {
   maxGuests: 30,
   maxDaysAhead: 365,
   holdMinutes: 15,
+  /** Bookings one customer may hold unpaid at once (A1, 2026-12-09): a free hold cannot be repeated to block rooms. */
+  maxUnpaid: 2,
   guestNameMax: 100,
   specialRequestsMax: 500,
   cancelReasonMax: 500,

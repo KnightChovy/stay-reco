@@ -406,8 +406,14 @@ describe('AI settings, knowledge and alerts (e2e)', () => {
         'MARKETING',
       ]);
       const customer = await t.signIn('CUSTOMER', 'burst@mail.test');
+      // Each one paid at once: a customer holds at most 2 unpaid bookings (A1), and a burst counts paid ones too.
       for (const offset of [30, 33, 36, 39]) {
-        await book(customer.token, h.roomTypeId, offset);
+        const res = await book(customer.token, h.roomTypeId, offset);
+        await t
+          .api()
+          .post(`/api/v1/dev/bookings/${res.body.data.id}/simulate-payment`)
+          .set(auth(customer.token))
+          .expect(200);
       }
       const list = await t
         .api()
