@@ -99,6 +99,18 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     await t.prisma.amenity.create({
       data: { name: 'Hồ bơi', category: 'Thư giãn', icon: 'waves' },
     });
+    // The amenities a hotel style is read from (HOTEL_STYLES in onboarding-taste.ts).
+    for (const name of [
+      'Spa & massage',
+      'Wi-Fi miễn phí',
+      'Bàn làm việc',
+      'Lễ tân 24/7',
+      'Khu vui chơi trẻ em',
+    ]) {
+      await t.prisma.amenity.create({
+        data: { name, category: 'Tiện ích', icon: 'check' },
+      });
+    }
   });
 
   afterAll(async () => {
@@ -129,27 +141,36 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
   });
 
   describe('GET /me/onboarding/hotels: hotels that fit the answers so far', () => {
-    /** A hotel of the helper, renamed and described as a hotel of one style. */
+    /** A hotel of the helper, renamed and listing the amenities of one style: a style is read from them only. */
     const styled = async (
       email: string,
       city: string,
       name: string,
-      description: string,
+      amenities: readonly string[],
     ) => {
       const h = await hotel(email, city);
       await t.prisma.hotel.update({
         where: { hotelId: h.hotelId },
-        data: { name, description },
+        data: { name },
+      });
+      const rows = await t.prisma.amenity.findMany({
+        where: { name: { in: [...amenities] } },
+      });
+      await t.prisma.hotelAmenity.createMany({
+        data: rows.map((a) => ({ hotelId: h.hotelId, amenityId: a.amenityId })),
       });
       return h;
     };
     const suggest = (token: string, query: string) =>
       t.api().get(`/api/v1/me/onboarding/hotels?${query}`).set(auth(token));
-    const RESORT =
-      'Khu nghỉ dưỡng ven biển với bãi biển riêng và hồ bơi vô cực. Spa trị liệu để thư giãn.';
-    // A business hotel that mentions the beach once: it must not pass for a resort.
-    const BUSINESS =
-      'Khách sạn trung tâm, phòng họp, bàn làm việc và wifi tốc độ cao cho khách công tác, gần bãi biển.';
+    const RESORT = ['Hồ bơi', 'Spa & massage'];
+    // A pool alone does not make a resort: it needs the spa too.
+    const BUSINESS = [
+      'Wi-Fi miễn phí',
+      'Bàn làm việc',
+      'Lễ tân 24/7',
+      'Hồ bơi',
+    ];
 
     it('offers only hotels of the chosen style in the chosen cities', async () => {
       const resort = await styled(
@@ -171,7 +192,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
         expect.objectContaining({
           id: resort.hotelId,
           city: 'Đà Nẵng',
-          matches: ['Nghỉ dưỡng & thư giãn'],
+          matches: ['Hồ bơi', 'Spa & massage'],
           pricePerNightFrom: 1000000,
           overBudget: false,
         }),
@@ -183,7 +204,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
         'a@h.test',
         'Đà Nẵng',
         'Mỹ Khê Beach Resort',
-        RESORT.replace('hồ bơi vô cực', 'quầy bar'),
+        RESORT,
       );
       const withView = await styled(
         'b@h.test',
@@ -204,8 +225,8 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
       const data = res.body.data as { id: string; matches: string[] }[];
       expect(data.map((h) => h.id)).toEqual([withView.hotelId, plain.hotelId]);
       expect(data[0].matches).toEqual([
-        'Nghỉ dưỡng & thư giãn',
         'Hồ bơi',
+        'Spa & massage',
         'Hướng biển',
       ]);
     });
@@ -352,7 +373,7 @@ describe('Onboarding and the welcome voucher (e2e)', () => {
     expect(few.status).toBe(400);
     expect(few.body.details).toEqual([
       { field: 'cities', message: 'required' },
-      { field: 'travelStyles', message: 'required' },
+      { field: 'travelParty', message: 'required' },
     ]);
 
     const upsideDown = await complete(guest.token, {

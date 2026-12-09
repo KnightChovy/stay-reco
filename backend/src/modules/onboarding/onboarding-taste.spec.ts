@@ -48,7 +48,7 @@ describe('onboarding taste fit', () => {
     );
     expect(tasteFit(business, answers(['business']), noViews)).toMatchObject({
       fits: true,
-      matches: ['Công tác'],
+      matches: WORK,
     });
     expect(tasteFit(business, answers(['resort']), noViews).fits).toBe(false);
   });
@@ -65,7 +65,7 @@ describe('onboarding taste fit', () => {
       new Map([['view-1', 'Hướng biển']]),
     );
     const bare = tasteFit(resort, answers(['resort']), noViews);
-    expect(fit.matches).toEqual(['Nghỉ dưỡng', 'Hồ bơi', 'Hướng biển']);
+    expect(fit.matches).toEqual([...RESORT, 'Hướng biển']);
     expect(fit.score).toBeGreaterThan(bare.score);
   });
 

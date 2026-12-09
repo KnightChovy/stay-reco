@@ -95,6 +95,18 @@ describe('Recommendations and assistant (e2e)', () => {
     return r.modelRunId;
   };
 
+  /** Lists the amenities on a hotel: its style is read from them only (HOTEL_STYLES). */
+  const equip = async (hotelId: string, names: readonly string[]) => {
+    const rows = await t.prisma.amenity.findMany({
+      where: { name: { in: [...names] } },
+    });
+    await t.prisma.hotelAmenity.createMany({
+      data: rows.map((a) => ({ hotelId, amenityId: a.amenityId })),
+    });
+  };
+  const RESORT = ['Hồ bơi', 'Spa & massage'];
+  const FAMILY = ['Khu vui chơi trẻ em'];
+
   const start = (token: string, content: string) =>
     t.api().post('/api/v1/me/conversations').set(auth(token)).send({ content });
 
@@ -108,6 +120,11 @@ describe('Recommendations and assistant (e2e)', () => {
         data: { name: 'Giường King', capacity: 2 },
       })
     ).bedTypeId;
+    for (const name of [...RESORT, ...FAMILY]) {
+      await t.prisma.amenity.create({
+        data: { name, category: 'Tiện ích', icon: 'check' },
+      });
+    }
   });
 
   beforeEach(async () => {
@@ -156,6 +173,9 @@ describe('Recommendations and assistant (e2e)', () => {
           description: 'Khu nghỉ dưỡng ven biển, bãi biển riêng, spa, villa.',
         },
       });
+      await equip(resort.hotelId, RESORT);
+      await equip(kids.hotelId, FAMILY);
+      await equip(away.hotelId, RESORT);
       const known = await t.signIn('CUSTOMER', 'known@guest.test');
       // A run exists, but it was made before this customer signed up.
       await run(known.id, [kids.hotelId]);
@@ -196,7 +216,7 @@ describe('Recommendations and assistant (e2e)', () => {
         kids.hotelId,
       ]);
       expect(items[0].reason).toBe(
-        'Hợp sở thích bạn vừa chọn: phong cách nghỉ dưỡng & thư giãn; ở Đà Nẵng.',
+        'Hợp sở thích bạn vừa chọn: có hồ bơi, spa & massage · ở Đà Nẵng.',
       );
       expect(items[1].reason).toMatch(/^Ngoài điểm đến bạn chọn\./);
       expect(items[0].recommendationId).toBeNull();
@@ -204,7 +224,7 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(res.body.data.items[0].explanation).toMatchObject({
         weights: { history: 0, content: 1, group: 0 },
         stays: 0,
-        styles: ['nghỉ dưỡng & thư giãn'],
+        styles: ['resort'],
         inCity: true,
       });
       expect(res.body.data.profile).toMatchObject({
@@ -212,7 +232,7 @@ describe('Recommendations and assistant (e2e)', () => {
         weights: { history: 0, content: 1, group: 0 },
       });
 
-      // Each card says what style the hotel is, read from its own description.
+      // Each card says what style the hotel is, read from its own amenities.
       expect(
         (res.body.data.items as { styles: string[] }[]).map((h) => h.styles),
       ).toEqual([['resort'], ['resort'], ['family']]);
@@ -337,7 +357,9 @@ describe('Recommendations and assistant (e2e)', () => {
         weights: { history: 0.857, content: 0.143, group: 0 },
         preferences: {
           cities: ['Đà Nẵng', 'Đà Lạt'],
-          travelStyles: ['resort', 'nature'],
+          // "nature" is no longer a style: it is dropped.
+          travelStyles: ['resort'],
+          travelParty: null,
           roomAmenities: ['pool'],
           budgetPerNight: null,
           pickedHotels: 1,
@@ -368,6 +390,7 @@ describe('Recommendations and assistant (e2e)', () => {
           description: 'Homestay cà phê, góc chụp ảnh, decor vintage.',
         },
       });
+      await equip(kids.hotelId, FAMILY);
       // The café homestay is within budget, the family hotel is not.
       await t.prisma.price.updateMany({
         where: {
@@ -404,7 +427,7 @@ describe('Recommendations and assistant (e2e)', () => {
       });
       expect(
         (res.body.data.items as { styles: string[] }[]).map((h) => h.styles),
-      ).toEqual(expect.arrayContaining([['family'], ['chill']]));
+      ).toEqual(expect.arrayContaining([['family'], []]));
       // Style before budget: the family hotel leads although it is over budget, the café one does not jump it.
       expect(res.body.data.items[0].id).toBe(kids.hotelId);
 
@@ -1420,6 +1443,7 @@ describe('Recommendations and assistant (e2e)', () => {
           description: 'Resort nghỉ dưỡng ven biển, spa, hồ bơi vô cực.',
         },
       });
+      await equip(a.hotelId, RESORT);
       const me = await t.signIn('CUSTOMER', 'me@guest.test');
       await run(me.id, [a.hotelId]);
       t.ai.script = [

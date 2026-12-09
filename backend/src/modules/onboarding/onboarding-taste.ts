@@ -190,7 +190,8 @@ export function tasteFit(
   const styles = answers.travelStyles.filter(
     (id) => id in HOTEL_STYLES && own.has(id),
   );
-  for (const id of styles) matches.push(HOTEL_STYLES[id].label);
+  // Named by the amenities that make the style, never by its name: "Hồ bơi", not "Nghỉ dưỡng".
+  for (const id of styles) matches.push(...HOTEL_STYLES[id].amenities);
   let score = styles.length * STYLE_WEIGHT;
 
   let extras = 0;
@@ -215,5 +216,5 @@ export function tasteFit(
     : answers.roomAmenities.length || answers.viewIds.length
       ? extras > 0
       : true;
-  return { score, fits, matches, styles };
+  return { score, fits, matches: [...new Set(matches)], styles };
 }
