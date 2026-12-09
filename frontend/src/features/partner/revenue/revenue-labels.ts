@@ -9,6 +9,7 @@ export const recognitionTypeLabels: Record<RevenueLineType, Labelled> = {
   STAY: { label: "Lưu trú", tone: "success", hint: "Ghi nhận khi khách trả phòng" },
   NO_SHOW: { label: "Không đến", tone: "warning", hint: "Khách sạn giữ tiền phòng, vẫn tính hoa hồng nền tảng" },
   CANCELLATION_FEE: { label: "Phí huỷ", tone: "info", hint: "Phần khách sạn giữ lại khi khách huỷ, có tính hoa hồng nền tảng trên phần này" },
+  HOTEL_CANCELLED: { label: "KS huỷ (không có phòng)", tone: "danger", hint: "Hoàn toàn bộ cho khách, vẫn tính hoa hồng nền tảng" },
   ADJUSTMENT: { label: "Điều chỉnh", tone: "danger", hint: "Hoàn tiền do khiếu nại, quyết định sau kỳ đã ghi nhận" },
 };
 

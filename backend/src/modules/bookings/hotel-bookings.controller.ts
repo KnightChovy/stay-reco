@@ -31,6 +31,7 @@ import {
   ApiPage,
 } from '../../common/swagger/api-docs.decorators';
 import {
+  CancelForNoRoomDto,
   ForwardRefundDto,
   HotelBookingsQueryDto,
   RejectRefundDto,
@@ -112,5 +113,30 @@ export class HotelBookingsController {
     @Body() dto: RejectRefundDto,
   ) {
     return this.refunds.reject(user, id, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Cancel a booking the hotel has no room for',
+    description:
+      "Decision 06/12: a breakdown, or a room sold twice, leaves the guest without a room (the front desk could not upgrade them either). Only a `CONFIRMED` booking with a `PAID` invoice (`BOOKING_STATUS_CONFLICT`); a waiting refund request answers `REFUND_DECISION_PENDING`: approve it instead. The booking becomes `CANCELLED` and its nights are released; everything paid moves from the hotel wallet (pending) to the customer wallet and the invoice becomes `REFUNDED`; points and codes go back to the customer. The StayReco commission is still charged as for a stay, from the hotel's available balance. No policy violation is recorded; any compensation is between the guest and the hotel. The customer gets an email with the reason (`noRoomCancellation` on the booking); the owner too when staff cancelled.",
+  })
+  @ApiHotelAccess('member', ErrorCode.BOOKING_NOT_FOUND)
+  @ApiAccess(
+    'The owner (also while suspended) or staff with `FRONT_DESK`; other staff get `FORBIDDEN`.',
+  )
+  @ApiData(bookingResponseSchema)
+  @ApiErrors(
+    ErrorCode.FORBIDDEN,
+    ErrorCode.BOOKING_STATUS_CONFLICT,
+    ErrorCode.REFUND_DECISION_PENDING,
+  )
+  @Post('bookings/:id/cancel-for-no-room')
+  @HttpCode(HttpStatus.OK)
+  cancelForNoRoom(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: CancelForNoRoomDto,
+  ) {
+    return this.refunds.cancelForNoRoom(user, id, dto);
   }
 }

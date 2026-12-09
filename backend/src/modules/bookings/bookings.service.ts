@@ -568,7 +568,12 @@ export class BookingsService {
         })
       ).map((r) => [r.roomId, r.roomTypeId]),
     );
-    return rooms.map((r) => ({ ...r, roomTypeId: types.get(r.id)! }));
+    // Only the response fields: the audit row may also say which type the guest was upgraded from.
+    return rooms.map((r) => ({
+      id: r.id,
+      roomNumber: r.roomNumber,
+      roomTypeId: types.get(r.id)!,
+    }));
   }
 
   private async unusedCode(tx: Prisma.TransactionClient, now: Date) {
