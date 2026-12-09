@@ -187,9 +187,12 @@ export class PlatformExportService {
           c.amount,
           c.status === 'EXPECTED'
             ? 'Dự kiến'
-            : c.booking.status === 'CANCELLED'
-              ? 'Đã thu (phí huỷ)'
-              : 'Đã thu',
+            : c.booking.status !== 'CANCELLED'
+              ? 'Đã thu'
+              : // Everything refunded: the hotel had no room (money-rules §7.5) or lost a dispute; otherwise a fee kept.
+                c.refunded >= c.total
+                ? 'Đã thu (hoàn toàn bộ)'
+                : 'Đã thu (phí huỷ)',
           c.chargedAt && vietnamClock(c.chargedAt),
         ]),
       );

@@ -279,6 +279,48 @@ export class BookingMailer {
     });
   }
 
+  /**
+   * The hotel had no room for the guest and cancelled (decision 06/12): the customer is told everything paid is back
+   * in their wallet and that compensation is between them and the hotel; the owner hears of it when staff did it.
+   */
+  cancelledForNoRoom(
+    bookingId: string,
+    reason: string,
+    refund: number,
+    byStaff: boolean,
+  ) {
+    return this.safely(bookingId, async (b, out) => {
+      await this.toCustomer(
+        out,
+        b,
+        `Khách sạn đã hủy đơn ${code(b)}`,
+        [
+          `${b.hotel.name} không thể bố trí phòng cho đơn ${code(b)} nên đã hủy đơn.`,
+          `Lý do: ${reason}`,
+          '',
+          `Toàn bộ số tiền bạn đã trả (${money(refund)}) đã được cộng vào ví StayReco của bạn. Điểm và mã giảm giá đã dùng cho đơn cũng được trả lại.`,
+          'Khoản bồi thường thêm (nếu có), ví dụ chuyển bạn sang khách sạn khác, do bạn và khách sạn tự thỏa thuận trực tiếp.',
+          '',
+          `Xem đơn: ${this.customerLink(b)}`,
+        ],
+        'PAYMENT',
+      );
+      if (byStaff) {
+        await this.toOwner(
+          out,
+          b,
+          `Đơn ${code(b)} đã bị hủy vì không có phòng`,
+          [
+            `Lễ tân đã hủy đơn ${code(b)} vì khách sạn không thể bố trí phòng cho khách.`,
+            `Lý do: ${reason}`,
+            `Đã hoàn ${money(refund)} cho khách. Hoa hồng StayReco của đơn vẫn được tính như một lượt lưu trú.`,
+          ],
+          'PAYMENT',
+        );
+      }
+    });
+  }
+
   refundRejected(bookingId: string, reason: string) {
     return this.safely(bookingId, async (b, out) => {
       await this.toCustomer(

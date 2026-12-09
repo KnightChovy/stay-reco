@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type {
   Booking,
+  CancelForNoRoomInput,
   ForwardRefundInput,
   RejectRefundInput,
 } from '@stayreco/shared';
@@ -30,14 +31,19 @@ import { DEFAULT_CHECK_IN_TIME } from '../stays/offer';
 import { WalletLedger } from '../wallets/wallet-ledger';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { DiscountService } from '../promotions/discount.service';
-import { bookingNotFound } from './booking-access';
+import {
+  bookingNotFound,
+  bookingStatusConflict,
+  hotelActor,
+  refundDecisionPending,
+} from './booking-access';
 import {
   closePendingChange,
   loadBookingHistory,
   recordBookingEvent,
 } from './booking-history';
 import { BookingMailer } from './booking-mailer';
-import { chargeCancellationCommission } from './commission';
+import { chargeCancellationCommission, chargeCommission } from './commission';
 import { BookingsService } from './bookings.service';
 
 const EVERY_MINUTE = 60_000;
@@ -152,6 +158,125 @@ export class RefundDecisionsService extends PeriodicJob {
       });
     });
     this.mailer.refundRejected(bookingId, reason);
+    return this.bookings.findOne(user, bookingId);
+  }
+
+  /**
+   * The hotel cannot give the guest a room (a breakdown, a room sold twice) and cancels the booking (decision 06/12):
+   * the owner, also while suspended since the money goes back to the customer, or staff with FRONT_DESK. Only a
+   * CONFIRMED booking with a PAID invoice; a refund request still waiting is decided first. Everything paid moves from
+   * the hotel wallet's pending balance to the customer wallet's available balance, the invoice becomes REFUNDED, the
+   * nights are released, points and codes go back, and the commission is charged as for a stay, from the hotel's
+   * available balance. No policy violation is recorded; any compensation is between the guest and the hotel.
+   */
+  async cancelForNoRoom(
+    user: AuthUser,
+    bookingId: string,
+    input: CancelForNoRoomInput,
+  ): Promise<Booking> {
+    const { access } = await this.findForHotel(user, bookingId, 'member');
+    if (access.role === 'STAFF' && !access.permissions.includes('FRONT_DESK')) {
+      throw new ForbiddenException({
+        code: ErrorCode.FORBIDDEN,
+        message: 'Missing staff permission FRONT_DESK',
+      });
+    }
+    const now = new Date();
+    const refund = await this.prisma.$transaction(async (tx) => {
+      // Conditional: a check-in, a customer's cancellation or another cancellation landing meanwhile wins once.
+      const { count } = await tx.booking.updateMany({
+        where: {
+          bookingId,
+          status: 'CONFIRMED',
+          invoice: { paymentStatus: 'PAID' },
+        },
+        data: { status: 'CANCELLED', cancelledAt: now },
+      });
+      if (!count) {
+        const current = await tx.booking.findUniqueOrThrow({
+          where: { bookingId },
+          select: {
+            status: true,
+            invoice: { select: { paymentStatus: true } },
+          },
+        });
+        if (
+          current.status === 'CONFIRMED' &&
+          current.invoice?.paymentStatus === 'REFUND_PENDING'
+        ) {
+          throw refundDecisionPending();
+        }
+        throw bookingStatusConflict(
+          'Only a CONFIRMED booking with a PAID invoice can be cancelled for no room',
+        );
+      }
+      const booking = await tx.booking.findUniqueOrThrow({
+        where: { bookingId },
+        select: {
+          customerId: true,
+          hotelId: true,
+          invoice: { select: { invoiceNumber: true } },
+        },
+      });
+      const payment = await tx.walletTransaction.findFirst({
+        where: { bookingId, type: 'BOOKING_PAYMENT' },
+        select: { amount: true },
+      });
+      if (!payment) {
+        throw bookingStatusConflict(
+          'The payment of this booking did not go through StayReco',
+        );
+      }
+      await tx.invoice.update({
+        where: { bookingId },
+        data: { paymentStatus: 'REFUNDED' },
+      });
+      await tx.roomCalendars.deleteMany({ where: { bookingId } });
+      await closePendingChange(tx, bookingId, now);
+
+      const code = booking.invoice!.invoiceNumber;
+      const hotelWallet = await this.ledger.hotelWallet(tx, booking.hotelId);
+      const customerWallet = await this.ledger.customerWallet(
+        tx,
+        booking.customerId,
+      );
+      await this.ledger.post(tx, {
+        walletId: hotelWallet.walletId,
+        type: 'REFUND',
+        amount: payment.amount.negated(),
+        balance: 'pending',
+        idempotencyKey: `refund:${bookingId}:hotel`,
+        bookingId,
+        description: `Refund of ${code}: no room`,
+      });
+      await this.ledger.post(tx, {
+        walletId: customerWallet.walletId,
+        type: 'REFUND',
+        amount: payment.amount,
+        balance: 'available',
+        idempotencyKey: `refund:${bookingId}:customer`,
+        bookingId,
+        description: `Refund of ${code}: no room`,
+      });
+      // Before the code goes back: the platform's share of the discount is read from it.
+      await chargeCommission(tx, this.ledger, bookingId, 'available');
+      await this.discounts.release(tx, bookingId);
+      await this.loyalty.refund(tx, bookingId);
+      await recordBookingEvent(tx, {
+        action: AuditAction.BOOKING_CANCELLED_FOR_NO_ROOM,
+        bookingId,
+        actor: hotelActor(user),
+        at: now,
+        value: { reason: input.reason, refund: payment.amount.toNumber() },
+      });
+      return payment.amount.toNumber();
+    });
+    this.mailer.cancelledForNoRoom(
+      bookingId,
+      input.reason,
+      refund,
+      access.role === 'STAFF',
+    );
     return this.bookings.findOne(user, bookingId);
   }
 

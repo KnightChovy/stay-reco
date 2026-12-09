@@ -256,6 +256,8 @@ export type UpdateRoomInput = z.infer<typeof updateRoomSchema>;
 
 export const lockRoomSchema = z.strictObject({
   reason: z.string().trim().max(500).optional(),
+  /** Lock even when booked guests of the room type are left without a room (a real breakdown). */
+  force: z.boolean().optional(),
 });
 export type LockRoomInput = z.infer<typeof lockRoomSchema>;
 

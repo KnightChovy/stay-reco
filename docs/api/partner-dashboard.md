@@ -129,6 +129,7 @@ Things to act on, sorted by `severity` (CRITICAL → WARNING → INFO) and then 
 |---|---|---|---|---|---|
 | `VERIFICATION_NEEDS_REVISION` | CRITICAL | The hotel's latest verification request is `NEEDS_REVISION` or `REJECTED` (includes a manager's re-verification request) | `requestId` | — | `/partner/verification` |
 | `OVERDUE_CHECKOUTS` | CRITICAL | `CHECKED_IN` bookings whose check-out date is before today, or today and past the hotel's check-out time (12:00 when not set) | `bookingIds` | FRONT_DESK | departures |
+| `BOOKINGS_SHORT_OF_ROOMS` | CRITICAL | `CONFIRMED` bookings left on a locked room on a night from today on when their room type has more stays and holds that night than rooms not locked (a room was locked with `force`, [partner.md](./partner.md)): upgrade at check-in or cancel for no room; gone once a room is free for them | `bookingIds`, `dates` (the nights short) | FRONT_DESK | bookings |
 | `REFUND_REQUESTS_PENDING` | WARNING | Bookings whose invoice is `REFUND_PENDING` (waiting for the hotel's decision) | `oldestAt` (when the oldest request was made) | REFUND | `/partner/bookings` (refund filter) |
 | `CHANGE_REQUESTS_PENDING` | WARNING | `CONFIRMED` bookings with a change request waiting for the hotel | `oldestAt` (when the oldest request was made) | BOOKING | `/staff/bookings?changeRequest=PENDING` |
 | `SETUP_INCOMPLETE` | WARNING | Hotel `DRAFT` with missing steps (same steps as the FE onboarding checklist) | `missing`: subset of `["AMENITIES","POLICIES","IMAGES","ROOM_CONFIG","ROOMS"]` | — | `/partner/hotel` |
@@ -352,7 +353,8 @@ The revenue statement, asked for by FE on 2026-11-30: from room revenue down to 
 | Checked out | `STAY` | when the commission was charged at check-out | yes |
 | No-show | `NO_SHOW` | when the commission was charged at the no-show | yes |
 | Cancelled, the hotel keeps money | `CANCELLATION_FEE` | when the commission on the fee was charged: at the cancellation, or at the partner's approval of a partial refund (`cancelled_at` for a cancellation before 2026-12-02, which paid none) | yes, on what the hotel kept |
-| Cancelled, all refunded | not recognised | | |
+| Cancelled by the hotel for no room | `HOTEL_CANCELLED` | when the cancellation charged the commission | yes, as for a stay (net = −commission) |
+| Cancelled, all refunded (by the customer) | not recognised | | |
 | `CONFIRMED`, `CHECKED_IN` | `upcoming` | | expected |
 
 The first outcome decides and is never reclassified (a no-show won in a dispute stays a `NO_SHOW`). A dispute refund decided **after** the recognition is an adjustment of the period of the decision; one decided before or at it (during the stay, or the "no room" refund that cancels the booking) is part of the booking's `refunded`. Past periods never change.
@@ -373,8 +375,8 @@ Money of a booking, all from what was fixed on it and the hotel wallet:
 
 Response `HotelRevenue`:
 
-- `statement`: each field of the table above summed over the period's lines, plus `adjustments` (negative) and `effectiveCommissionRate` (commission / (amountPaid − refunded) × 100: the rate on what the hotel kept, so a cancellation fee counts only its fee), each a `Metric` / `RateMetric` against the previous period. `netRevenue` = `amountPaid` − `refunded` − `commission` + `adjustments`.
-- `byRecognitionType`: `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, adding up to the statement without the adjustments.
+- `statement`: each field of the table above summed over the period's lines, plus `adjustments` (negative) and `effectiveCommissionRate` (commission / (amountPaid − refunded) × 100: the rate on what the hotel kept, so a cancellation fee counts only its fee; `HOTEL_CANCELLED` lines are left out, they kept nothing), each a `Metric` / `RateMetric` against the previous period. `netRevenue` = `amountPaid` − `refunded` − `commission` + `adjustments`.
+- `byRecognitionType`: `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, `HOTEL_CANCELLED`, adding up to the statement without the adjustments.
 - `upcoming`: paid bookings not recognised yet, whatever the period: `amountPaid`, `refunded` (a dispute during the stay), `expectedCommission` (the check-out formula, money-rules §5.4), `expectedNetRevenue`, and `refundPending` (cancellations waiting for the hotel, with the refund they ask for).
 - `settlement`: the period's recognised bookings by where their money is: `settled` (the `SETTLEMENT` pair exists), `holding` (with `nextSettlementAt`, the earliest; the job runs every hour), `disputeHold` (an open dispute), `nothingToSettle` (the booking holds nothing in the hotel wallet any more: a dispute gave it back). Amounts are the lines' `netRevenue`.
 - `reconciliation`: `statementNet`, `ledgerNet` (the same bookings and adjustments summed from the hotel wallet rows counted in `netEarnings`), `difference`. Not 0 → a bug, never rounded away.
@@ -392,7 +394,7 @@ The lines behind §4.9, for the owner to check them one by one. Owner only.
 |---|---|
 | `from`, `to` | as §4.9, on `recognizedOn` |
 | `scope` | `RECOGNIZED` (default) or `UPCOMING` (ignores the period) |
-| `recognitionType` | `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, `ADJUSTMENT`; may be repeated |
+| `recognitionType` | `STAY`, `NO_SHOW`, `CANCELLATION_FEE`, `HOTEL_CANCELLED`, `ADJUSTMENT`; may be repeated |
 | `settlement` | `HOLDING`, `SETTLED`, `DISPUTE_HOLD`; may be repeated |
 | `search` | the booking code or the guest name, Vietnamese marks ignored, or a phone number (contact or account phone, compared on digits from 4 digits) |
 | `sort` | `recognizedOn-desc` (default; on `UPCOMING`, the soonest check-out first), `netRevenue-desc`, `amountPaid-desc` |

@@ -85,7 +85,7 @@ export const hotelRevenueResponseSchema = z
     statement: revenueStatementResponseSchema,
     byRecognitionType: z
       .array(revenueByTypeResponseSchema)
-      .describe('STAY, NO_SHOW, CANCELLATION_FEE in that order; they add up to the statement without adjustments.'),
+      .describe('STAY, NO_SHOW, CANCELLATION_FEE, HOTEL_CANCELLED in that order; they add up to the statement without adjustments.'),
     upcoming: z
       .object({
         bookings: z.number().int(),

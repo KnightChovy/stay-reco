@@ -405,6 +405,12 @@ export const checkInSchema = z.strictObject({
 });
 export type CheckInInput = z.infer<typeof checkInSchema>;
 
+/** The hotel cannot give the guest a room (a breakdown, a room sold twice): the whole payment goes back. */
+export const cancelForNoRoomSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(BOOKING_LIMITS.cancelReasonMax),
+});
+export type CancelForNoRoomInput = z.infer<typeof cancelForNoRoomSchema>;
+
 /**
  * `POST /bookings/:id/check-out` (UC39, decisions L4–L6): without `lateFee` the fee computed under the hotel policy is
  * recorded; `lateFee` lowers it (never above the computed fee), always with a reason.

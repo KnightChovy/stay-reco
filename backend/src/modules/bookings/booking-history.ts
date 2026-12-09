@@ -18,6 +18,7 @@ const HISTORY_ACTIONS = {
   [AuditAction.BOOKING_NO_SHOW]: 'NO_SHOW',
   [AuditAction.BOOKING_STAY_RESTORED]: 'STAY_RESTORED',
   [AuditAction.BOOKING_TURNED_AWAY]: 'TURNED_AWAY',
+  [AuditAction.BOOKING_CANCELLED_FOR_NO_ROOM]: 'CANCELLED_FOR_NO_ROOM',
   [AuditAction.BOOKING_CHANGE_REQUESTED]: 'CHANGE_REQUESTED',
   [AuditAction.BOOKING_CHANGE_ACCEPTED]: 'CHANGE_ACCEPTED',
   [AuditAction.BOOKING_CHANGE_REJECTED]: 'CHANGE_REJECTED',
@@ -78,8 +79,16 @@ export interface ChangeRequest {
   reason: string | null;
 }
 
+/** The hotel cancelled because it had no room for the guest (decision 06/12). */
+export interface NoRoomCancellation {
+  at: Date;
+  reason: string;
+  refund: number;
+}
+
 export interface BookingHistory {
   cancelRequest: CancelRequest | null;
+  noRoomCancellation: NoRoomCancellation | null;
   /** The hotel rejected the latest cancel request. */
   rejection: { reason: string; at: Date } | null;
   /** The rooms assigned at check-in, null before it. */
@@ -145,6 +154,7 @@ export async function loadBookingHistory(
   });
 
   let cancelRequest: CancelRequest | null = null;
+  let noRoomCancellation: NoRoomCancellation | null = null;
   let rejection: BookingHistory['rejection'] = null;
   let checkedInRooms: StayRoom[] | null = null;
   let lateCheckout: LateCheckoutRecord | null = null;
@@ -159,6 +169,12 @@ export async function loadBookingHistory(
         at: row.createdAt,
       };
       rejection = null;
+    } else if (action === AuditAction.BOOKING_CANCELLED_FOR_NO_ROOM) {
+      noRoomCancellation = {
+        at: row.createdAt,
+        reason: String(value.reason),
+        refund: Number(value.refund),
+      };
     } else if (action === AuditAction.REFUND_REJECTED) {
       rejection = { reason: String(value.reason), at: row.createdAt };
     } else if (action === AuditAction.BOOKING_CHECKED_IN) {
@@ -196,6 +212,7 @@ export async function loadBookingHistory(
   }
   return {
     cancelRequest,
+    noRoomCancellation,
     rejection,
     checkedInRooms,
     lateCheckout,

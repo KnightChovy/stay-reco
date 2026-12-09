@@ -149,6 +149,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     description:
       'Locking a room that has a guest, or unlocking a room that is not locked',
   },
+  ROOM_LOCK_SHORTAGE: {
+    status: 409,
+    description:
+      'Locking the room leaves booked guests of its type without a room on some night; `details` lists them, send `force` to lock anyway',
+  },
   VERIFICATION_NOT_FOUND: {
     status: 404,
     description:
@@ -264,7 +269,7 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
   ROOM_NOT_ASSIGNABLE: {
     status: 409,
     description:
-      'A chosen room is of another room type, not AVAILABLE, or taken on a remaining night',
+      'A chosen room is of a type that is neither booked nor an upgrade, not AVAILABLE, or taken on a remaining night',
   },
   NO_SHOW_NOT_ALLOWED: {
     status: 409,
