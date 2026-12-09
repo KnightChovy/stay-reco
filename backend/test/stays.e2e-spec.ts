@@ -392,6 +392,12 @@ describe('Search and listings (e2e)', () => {
           data: { name: 'Hồ bơi', category: 'Khách sạn' },
         })
       ).amenityId;
+      // A resort is a hotel with a pool and a spa: the style is read from its amenities only.
+      const spa = (
+        await t.prisma.amenity.create({
+          data: { name: 'Spa & massage', category: 'Khách sạn' },
+        })
+      ).amenityId;
       const resort = {
         description: 'Khu nghỉ dưỡng ven biển, spa và hồ bơi vô cực',
       };
@@ -412,7 +418,7 @@ describe('Search and listings (e2e)', () => {
           .api()
           .put(`/api/v1/hotels/${r.hotelId}/amenities`)
           .set(auth(r.token))
-          .send({ amenityIds: [pool] })
+          .send({ amenityIds: [pool, spa] })
           .expect(200);
       }
       const base = `destination=da nang&${stay}&guests=1`;
@@ -451,7 +457,7 @@ describe('Search and listings (e2e)', () => {
           expect.objectContaining({
             kind: 'style',
             value: 'resort',
-            label: 'Nghỉ dưỡng & thư giãn',
+            label: 'Nghỉ dưỡng',
             count: 3,
           }),
           expect.objectContaining({ kind: 'amenity', value: pool, count: 3 }),
