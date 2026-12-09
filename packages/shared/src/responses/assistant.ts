@@ -55,12 +55,37 @@ export const recommendationExplanationResponseSchema = z
       ),
     styles: z
       .array(z.string())
-      .describe("Labels of the chosen travel styles this hotel is."),
+      .describe(
+        "Ids of the hotel styles the guest's answers ask for that this hotel is (resort, business, family). Shown as " +
+          "the amenities that make each style, never the style's name.",
+      ),
     inCity: z
       .boolean()
       .nullable()
       .describe("In a city they picked; null when they picked none."),
     overBudget: z.boolean(),
+    partyRoom: z
+      .object({
+        party: z.enum(["solo", "couple", "family", "group"]),
+        from: z.number().describe("Cheapest base price per night of a room type that suits the party."),
+      })
+      .nullable()
+      .optional()
+      .describe("The room for the party the guest travels with; null when they gave none or the hotel has none."),
+    groupReview: z
+      .object({
+        gender: z.enum(["MALE", "FEMALE", "OTHER"]),
+        ageGroup: z.enum(["<25", "25-34", "35-44", "45+"]),
+        nationality: z.string().describe("As the guests typed it, e.g. \"Việt Nam\"."),
+        rating: z.number().describe("That group's mean rating of the hotel, from its own reviews, 1 decimal."),
+        reviews: z.number().int().describe("How many reviews of the hotel that group wrote."),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        "How guests of the same gender, age group and nationality rated the hotel; null without those fields on the " +
+          "profile or with fewer than 3 such reviews. The page puts the group in words.",
+      ),
   })
   .register(responseSchemas, { id: "RecommendationExplanation" });
 export type RecommendationExplanation = z.infer<
@@ -78,7 +103,11 @@ export const recommendationProfileResponseSchema = z
       cities: z.array(z.string()),
       travelStyles: z
         .array(z.string())
-        .describe("Ids of the preferences screen."),
+        .describe("Hotel style ids from older answers (onboarding no longer asks for one)."),
+      travelParty: z
+        .enum(["solo", "couple", "family", "group"])
+        .nullable()
+        .describe("Who they usually travel with, as they answered; null when not given."),
       roomAmenities: z.array(z.string()),
       budgetPerNight: z.number().nullable(),
       pickedHotels: z.number().int().describe("Hotels ticked at onboarding."),

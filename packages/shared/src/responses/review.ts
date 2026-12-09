@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ReportReason, ViolationStatus } from '../enums';
+import { ReportReason, TripType, ViolationStatus } from '../enums';
 import { isoDateTime, responseSchemas } from './registry';
 
 /** Post-stay reviews (BR-12): one per completed booking, written by the customer who stayed. */
@@ -42,6 +42,7 @@ export const reviewResponseSchema = z
     overallRating: z.number().describe('Weighted average of the sub-ratings, 1.0-5.0, computed by the backend.'),
     title: z.string().nullable(),
     content: z.string(),
+    tripType: z.enum(TripType).nullable().describe('What kind of trip the guest said it was; null when not said.'),
     subRatings: z.array(subRatingResponseSchema),
     images: z.array(reviewImageResponseSchema).describe('Photos the guest attached, in the order they were added.'),
     isVisible: z.boolean().describe('Hidden reviews are only returned to their author and to the hotel.'),
@@ -62,6 +63,9 @@ export const ratingSummaryResponseSchema = z
     criteria: z
       .array(z.object({ criterionId: z.uuid(), name: z.string(), average: z.number() }))
       .describe('Average score per criterion across the visible reviews.'),
+    byTripType: z
+      .array(z.object({ tripType: z.enum(TripType), count: z.number().int(), average: z.number() }))
+      .describe('Average overall rating per kind of trip, of the visible reviews that say it; kinds with none left out.'),
   })
   .register(responseSchemas, { id: 'RatingSummary' });
 export type RatingSummary = z.infer<typeof ratingSummaryResponseSchema>;

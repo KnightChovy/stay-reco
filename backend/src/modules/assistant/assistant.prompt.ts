@@ -16,6 +16,14 @@ export const STYLE_LABELS: Record<string, string> = {
   chill: 'cà phê & chụp ảnh',
 };
 
+/** Who the guest usually travels with (`travelParty`), as the prompt says it. */
+const PARTY_LABELS: Record<string, string> = {
+  solo: 'một mình',
+  couple: 'cặp đôi',
+  family: 'gia đình',
+  group: 'nhóm bạn',
+};
+
 const WEEKDAYS = [
   'Chủ nhật',
   'Thứ hai',
@@ -44,6 +52,8 @@ export function systemPrompt(input: {
         .split(',')
         .map((s) => STYLE_LABELS[s] ?? s)
         .join(', ')}`,
+    p.travelParty &&
+      `thường đi: ${PARTY_LABELS[p.travelParty] ?? p.travelParty}`,
     (p.preferredCities || p.favouriteCity) &&
       `thành phố muốn đến: ${(p.preferredCities || p.favouriteCity).split(',').join(', ')}`,
     p.budgetPerNight &&

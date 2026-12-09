@@ -7,7 +7,6 @@ import { Lightbulb, MapPin, Sparkles, Star } from "lucide-react";
 import type { RecommendedHotel } from "@stayreco/shared";
 import { formatMoney } from "@/features/stays/lib/format";
 import { cn } from "@/lib/utils";
-import { StyleBadges } from "@/features/stays/components/StyleBadges";
 import { WhyRecommendedDialog } from "./WhyRecommendedDialog";
 
 const FALLBACK_IMAGE =
@@ -20,13 +19,10 @@ const FALLBACK_IMAGE =
 export function RecommendedHotelCard({
   hotel,
   className,
-  chosenStyles,
   budgetPerNight,
 }: {
   hotel: RecommendedHotel;
   className?: string;
-  /** The customer's travel styles: badges of the same style are marked. */
-  chosenStyles?: string[];
   /** The customer's own top price (`profile.preferences.budgetPerNight`); none for a guest or without preferences. */
   budgetPerNight?: number | null;
 }) {
@@ -83,18 +79,7 @@ export function RecommendedHotelCard({
                 <span>{t("card.noReviews")}</span>
               )}
             </p>
-            {/* The model's own list (a row it wrote for this customer): its score is the rating it expects them to
-                give, set beside everyone's. Not on the signed-out list or a list ranked from the answers just given,
-                nor where they already stayed: their own rating is in the reason, and a guess beside it would argue. */}
-            {hotel.recommendationId && hotel.explanation?.own == null && hotel.score >= 1 && hotel.score <= 5 && (
-              <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-                <Sparkles className="size-3.5" aria-hidden />
-                Dự đoán bạn sẽ chấm {hotel.score.toFixed(1)}★
-              </p>
-            )}
           </div>
-
-          <StyleBadges styles={hotel.styles} chosen={chosenStyles} />
 
           {hotel.reason && (
             <p className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">

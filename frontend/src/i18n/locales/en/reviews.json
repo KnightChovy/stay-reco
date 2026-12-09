@@ -120,7 +120,8 @@
     "actionsFor": "Actions for the review by {{name}}",
     "report": "Report review",
     "reportHint": "Send to a StayReco manager for review",
-    "reportNeedsLogin": "Sign in to report"
+    "reportNeedsLogin": "Sign in to report",
+    "byTripType": "Scores by kind of trip (tap to filter)"
   },
   "reviewPage": {
     "reasons": {
@@ -192,5 +193,17 @@
       "deadline": "Review deadline:",
       "policy": "Only guests who completed their stay can review, one review per trip."
     }
+  },
+  "tripType": {
+    "BUSINESS": "Business",
+    "COUPLE": "Couple",
+    "FAMILY": "Family",
+    "FRIENDS": "Friends",
+    "SOLO": "Solo"
+  },
+  "tripPicker": {
+    "title": "What kind of trip was this?",
+    "hint": "Optional. Helps the next guests read reviews from people who travel like them.",
+    "none": "Rather not say"
   }
 }

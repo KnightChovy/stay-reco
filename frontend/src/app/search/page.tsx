@@ -25,8 +25,6 @@ import { cn } from '@/lib/utils';
 import type { FilterSuggestion } from '@stayreco/shared';
 import { discountLabel, formatDate, formatMoney } from '@/features/stays/lib/format';
 import { buildSearchHref, nightsBetween, parseHotelSearchParams } from '@/features/stays/lib/params';
-import { StyleBadges } from '@/features/stays/components/StyleBadges';
-import { useMyTravelStyles } from '@/features/account/api/rewards-queries';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
 
@@ -39,7 +37,6 @@ const SORT_KEYS: Record<string, string> = {
 
 function SearchContent() {
   const { t } = useTranslation('stays');
-  const chosenStyles = useMyTravelStyles();
   const router = useRouter();
   const searchParams = useSearchParams();
   const query = parseHotelSearchParams(new URLSearchParams(searchParams.toString()));
@@ -516,7 +513,6 @@ function SearchContent() {
                 priceNote={`${t('units.nights', { count: hotel.nights })} · ${t('units.rooms', { count: query.rooms })}`}
                 detailsHref={`/hotels/${hotel.id}?checkIn=${query.checkIn}&checkOut=${query.checkOut}&guests=${query.guests}&rooms=${query.rooms}`}
                 layout="horizontal"
-                badges={<StyleBadges styles={hotel.styles} chosen={chosenStyles} />}
               />
             ))}
             </div>

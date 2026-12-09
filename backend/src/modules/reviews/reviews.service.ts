@@ -215,6 +215,7 @@ export class ReviewsService {
           overallRating,
           title: input.title ?? null,
           content: input.content,
+          tripType: input.tripType ?? null,
         },
       });
       await writeSubRatings(
@@ -284,6 +285,7 @@ export class ReviewsService {
         data: {
           ...(input.title !== undefined && { title: input.title }),
           ...(input.content !== undefined && { content: input.content }),
+          ...(input.tripType !== undefined && { tripType: input.tripType }),
           ...(overallRating && { overallRating }),
         },
       });
@@ -366,6 +368,7 @@ export class ReviewsService {
       ...(query.minRating !== undefined && {
         overallRating: { gte: new Prisma.Decimal(query.minRating) },
       }),
+      ...(query.tripType && { tripType: query.tripType }),
     } satisfies Prisma.ReviewWhereInput;
     const [rows, total] = await Promise.all([
       this.prisma.review.findMany({
@@ -388,22 +391,29 @@ export class ReviewsService {
       hotelId,
       isVisible: true,
     } satisfies Prisma.ReviewWhereInput;
-    const [aggregate, overalls, criteria, perCriterion] = await Promise.all([
-      this.prisma.review.aggregate({
-        where,
-        _avg: { overallRating: true },
-        _count: true,
-      }),
-      this.prisma.review.findMany({ where, select: { overallRating: true } }),
-      this.prisma.ratingCriterion.findMany({
-        orderBy: [{ weight: 'desc' }, { name: 'asc' }],
-      }),
-      this.prisma.userItemRating.groupBy({
-        by: ['ratingCriterionId'],
-        where: { hotelId, review: { isVisible: true } },
-        _avg: { score: true },
-      }),
-    ]);
+    const [aggregate, overalls, criteria, perCriterion, perTrip] =
+      await Promise.all([
+        this.prisma.review.aggregate({
+          where,
+          _avg: { overallRating: true },
+          _count: true,
+        }),
+        this.prisma.review.findMany({ where, select: { overallRating: true } }),
+        this.prisma.ratingCriterion.findMany({
+          orderBy: [{ weight: 'desc' }, { name: 'asc' }],
+        }),
+        this.prisma.userItemRating.groupBy({
+          by: ['ratingCriterionId'],
+          where: { hotelId, review: { isVisible: true } },
+          _avg: { score: true },
+        }),
+        this.prisma.review.groupBy({
+          by: ['tripType'],
+          where: { ...where, tripType: { not: null } },
+          _avg: { overallRating: true },
+          _count: true,
+        }),
+      ]);
 
     const distribution = [1, 2, 3, 4, 5].map((star) => ({
       star,
@@ -429,6 +439,20 @@ export class ReviewsService {
         name: c.name,
         average: round1(byCriterion.get(c.ratingCriterionId) ?? 0),
       })),
+      // Booking.com's "Khách công tác chấm …": what each kind of guest thinks, the most reviews first.
+      byTripType: perTrip
+        .flatMap((t) =>
+          t.tripType
+            ? [
+                {
+                  tripType: t.tripType,
+                  count: t._count,
+                  average: round1(toNumber(t._avg.overallRating) ?? 0),
+                },
+              ]
+            : [],
+        )
+        .sort((a, b) => b.count - a.count),
     };
   }
 }

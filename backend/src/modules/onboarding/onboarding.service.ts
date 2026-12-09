@@ -26,7 +26,7 @@ import { toVoucher } from '../promotions/promotions.mapper';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 import { ModelRefreshService } from '../recommendations/model-refresh.service';
-import { tasteFit } from './onboarding-taste';
+import { tasteFit, wantedStyles } from './onboarding-taste';
 import {
   type WelcomeVoucherRow,
   WelcomeVoucherService,
@@ -46,6 +46,7 @@ export const VIEW_CATEGORY = 'Tầm nhìn';
 export const ONBOARDING_KEYS = {
   favouriteCity: 'favouriteCity',
   travelStyles: 'travelStyles',
+  travelParty: 'travelParty',
   roomAmenities: 'roomAmenities',
   budgetPerNight: 'budgetPerNight',
   budgetMin: 'budgetMin',
@@ -127,6 +128,7 @@ export class OnboardingService {
         [ONBOARDING_KEYS.likedHotels]: list(input.hotelIds),
         [ONBOARDING_KEYS.preferredViews]: list(input.viewIds),
         [ONBOARDING_KEYS.travelStyles]: list(input.travelStyles),
+        [ONBOARDING_KEYS.travelParty]: input.travelParty,
         [ONBOARDING_KEYS.roomAmenities]: list(input.roomAmenities),
         [ONBOARDING_KEYS.budgetPerNight]: input.budgetPerNight?.toString(),
         [ONBOARDING_KEYS.budgetMin]: input.budgetMin?.toString(),
@@ -185,7 +187,7 @@ export class OnboardingService {
     query: OnboardingHotelsQuery,
   ): Promise<OnboardingHotelSuggestion[]> {
     const answers = {
-      travelStyles: query.travelStyles ?? [],
+      travelStyles: wantedStyles(query.travelStyles ?? [], query.travelParty),
       roomAmenities: query.roomAmenities ?? [],
       viewIds: query.viewIds ?? [],
     };
@@ -262,6 +264,7 @@ export class OnboardingService {
             .filter(Boolean)
             .join(' '),
           amenityIds: new Set(amenities.map((a) => a.amenityId)),
+          amenityNames: new Set(amenities.map((a) => a.name)),
         },
         answers,
         viewNames,

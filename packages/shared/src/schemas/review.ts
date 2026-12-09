@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ReportReason, ViolationStatus } from '../enums';
+import { ReportReason, TripType, ViolationStatus } from '../enums';
 import { listQuerySchema, repeatedQuery } from './common';
 
 /** A score given to one rating criterion, 1.0–5.0 with at most one decimal (`Decimal(3, 1)` in the database). */
@@ -24,6 +24,8 @@ export const createReviewSchema = z.object({
   title: z.string().trim().min(1).max(255).optional(),
   content: z.string().trim().min(10).max(5000),
   subRatings: z.array(subRatingSchema).min(1).max(20),
+  /** What kind of trip it was; optional, and `null` on an edit takes it back. */
+  tripType: z.enum(TripType).nullable().optional(),
 });
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 
@@ -45,6 +47,8 @@ export type ReviewVisibilityInput = z.infer<typeof reviewVisibilitySchema>;
 export const reviewListQuerySchema = listQuerySchema.omit({ search: true }).extend({
   sort: z.enum(['newest', 'oldest', 'rating-desc', 'rating-asc']).default('newest'),
   minRating: z.coerce.number().min(1).max(5).optional(),
+  /** Only reviews of this kind of trip ("Khách công tác"). */
+  tripType: z.enum(TripType).optional(),
 });
 export type ReviewListQuery = z.infer<typeof reviewListQuerySchema>;
 

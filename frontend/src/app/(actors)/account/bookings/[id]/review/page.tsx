@@ -16,7 +16,13 @@ import {
   Send,
   ShieldCheck,
 } from 'lucide-react';
-import { createReviewSchema, type RatingCriterion, type Review, type ReviewImage } from '@stayreco/shared';
+import {
+  createReviewSchema,
+  TripType,
+  type RatingCriterion,
+  type Review,
+  type ReviewImage,
+} from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -119,6 +125,8 @@ function ReviewForm({
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [content, setContent] = useState(existing?.content ?? '');
+  // What kind of trip it was (Booking.com's traveller types); optional, '' when not said.
+  const [tripType, setTripType] = useState<TripType | ''>(existing?.tripType ?? '');
   const [scores, setScores] = useState<Record<string, number>>(() =>
     Object.fromEntries((existing?.subRatings ?? []).map((rating) => [rating.criterionId, rating.score])),
   );
@@ -139,6 +147,7 @@ function ReviewForm({
   const dirty =
     title !== (existing?.title ?? '') ||
     content !== (existing?.content ?? '') ||
+    tripType !== (existing?.tripType ?? '') ||
     JSON.stringify(scores) !== initialScores ||
     photos.length > 0;
   useEffect(() => {
@@ -166,6 +175,8 @@ function ReviewForm({
       title: title.trim() || undefined,
       content: content.trim(),
       subRatings: criteria.map((criterion) => ({ criterionId: criterion.id, score: scores[criterion.id] })),
+      // Left out when never said; `null` takes back one said before.
+      tripType: tripType || (existing?.tripType ? null : undefined),
     };
     const result = validateWith(createReviewSchema, input);
     if (result.errors) {
@@ -253,6 +264,35 @@ function ReviewForm({
 
       <Card className="space-y-5 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-7">
         <h2 className="border-b border-border pb-3 text-lg font-bold text-foreground">{t('reviewPage.form.shareTitle')}</h2>
+
+        <div className="space-y-1.5">
+          <p id="trip-type" className="text-xs font-semibold text-foreground sm:text-sm">
+            {t('tripPicker.title')} <span className="font-normal text-muted-foreground">{t('reviewPage.form.optional')}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">{t('tripPicker.hint')}</p>
+          <div className="flex flex-wrap gap-1.5 pt-1" role="radiogroup" aria-labelledby="trip-type">
+            {([...Object.values(TripType), ''] as const).map((value) => {
+              const active = tripType === value;
+              return (
+                <button
+                  key={value || 'none'}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setTripType(value)}
+                  className={cn(
+                    'min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors',
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted',
+                  )}
+                >
+                  {value ? t(`tripType.${value}`) : t('tripPicker.none')}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="title" className="text-xs font-semibold text-foreground sm:text-sm">
@@ -350,6 +390,9 @@ function ReviewSummary({ review }: { review: Review }) {
           </span>
         )}
       </div>
+      {review.tripType && (
+        <p className="text-xs font-semibold text-muted-foreground">{t(`tripType.${review.tripType}`)}</p>
+      )}
       {review.title && <h3 className="text-base font-bold text-foreground">{review.title}</h3>}
       <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{review.content}</p>
       {review.images.length > 0 && (

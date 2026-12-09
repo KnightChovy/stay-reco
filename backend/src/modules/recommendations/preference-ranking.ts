@@ -1,8 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { RecommendationExplanation } from '@stayreco/shared';
+import type { RecommendationExplanation, TravelParty } from '@stayreco/shared';
 import { toNumber } from '../../common/http/decimal';
 import { PrismaService } from '../../prisma/prisma.service';
-import { fold, STYLE_PHRASES, tasteFit } from '../onboarding/onboarding-taste';
+import {
+  fold,
+  HOTEL_STYLES,
+  PARTY_ROOM_WORDS,
+  PARTY_ROOMS,
+  partyPrice,
+  tasteFit,
+  wantedStyles,
+} from '../onboarding/onboarding-taste';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 
@@ -12,9 +20,14 @@ import { bookableHotel, sellableRoomType } from '../stays/bookable';
  */
 const BUDGET_SLACK = 1.2;
 
+/** Whole dong as the screens write it: 120.000 đ. */
+const formatDong = (amount: number) =>
+  `${Math.round(amount).toLocaleString('vi-VN')} đ`;
+
 /** The preference keys this ranking reads (written by onboarding and /account/preferences). */
 const KEYS = [
   'travelStyles',
+  'travelParty',
   'roomAmenities',
   'preferredViews',
   'preferredCities',
@@ -71,8 +84,9 @@ export class PreferenceRanking {
     const prefs = Object.fromEntries(
       rows.map((r) => [r.preferenceKey, r.preferenceValue]),
     ) as Partial<Record<(typeof KEYS)[number], string>>;
-    const travelStyles = split(prefs.travelStyles).filter(
-      (s) => s in STYLE_PHRASES,
+    const travelStyles = wantedStyles(
+      split(prefs.travelStyles),
+      prefs.travelParty,
     );
     const roomAmenities = split(prefs.roomAmenities);
     const viewIds = split(prefs.preferredViews);
@@ -83,6 +97,10 @@ export class PreferenceRanking {
       ).map(fold),
     );
     const budget = Number(prefs.budgetPerNight) || null;
+    const party =
+      prefs.travelParty && prefs.travelParty in PARTY_ROOMS
+        ? (prefs.travelParty as TravelParty)
+        : null;
     const budgetMin = Number(prefs.budgetMin) || null;
     // Hotels ticked at onboarding: a customer who picked only hotels (before the three required answers) is ranked too.
     const picked = new Set(split(prefs.likedHotels));
@@ -122,6 +140,7 @@ export class PreferenceRanking {
             where: sellableRoomType,
             select: {
               name: true,
+              maxOccupancy: true,
               roomTypeAmenities: {
                 select: {
                   amenity: { select: { amenityId: true, name: true } },
@@ -148,8 +167,12 @@ export class PreferenceRanking {
     ]);
     const ratingOf = new Map(ratings.map((r) => [r.hotelId, r]));
     const viewNames = new Map(views.map((v) => [v.amenityId, v.name]));
-    const styleLabel = (id: string) =>
-      STYLE_PHRASES[id].label.toLocaleLowerCase('vi');
+    // A style as the reason says it: the amenities that make it, which the guest can check on the hotel's page, never
+    // the style's name (recommender reco_pipeline.py `STYLE_PHRASES`).
+    const stylePhrase = (id: string) =>
+      HOTEL_STYLES[id].amenities
+        .map((a) => a.toLocaleLowerCase('vi').replace('wi-fi', 'Wi-Fi'))
+        .join(', ');
 
     const scored = hotels.map((h) => {
       const amenities = [
@@ -169,14 +192,25 @@ export class PreferenceRanking {
             .filter(Boolean)
             .join(' '),
           amenityIds: new Set(amenities.map((a) => a.amenityId)),
+          amenityNames: new Set(amenities.map((a) => a.name)),
         },
         { travelStyles, roomAmenities, viewIds },
         viewNames,
       );
-      const prices = h.roomTypes
-        .flatMap((rt) => rt.prices.map((p) => toNumber(p.pricePerNight)))
-        .filter((p): p is number => p !== null);
-      const from = prices.length ? Math.min(...prices) : null;
+      const offers = h.roomTypes.flatMap((rt) => {
+        const base = rt.prices
+          .map((p) => toNumber(p.pricePerNight))
+          .filter((p): p is number => p !== null);
+        return base.length
+          ? [{ guests: rt.maxOccupancy, price: Math.min(...base) }]
+          : [];
+      });
+      // Who they travel with: the price compared with their range is that of the room that suits them.
+      const roomPrice = partyPrice(offers, party);
+      const noRoom = party !== null && roomPrice === null;
+      const from =
+        roomPrice ??
+        (offers.length ? Math.min(...offers.map((o) => o.price)) : null);
       const r = ratingOf.get(h.hotelId);
       const rating = toNumber(r?._avg.overallRating ?? null) ?? 0;
       const over =
@@ -192,6 +226,14 @@ export class PreferenceRanking {
         under,
         // How far outside the range, in dong: the nearest come first among those outside it.
         gap: over ? from - budget : under ? budgetMin - from : 0,
+        roomPrice,
+        noRoom,
+        // Inside the range as given, without the slack: what the reason may call "trong ngân sách".
+        within:
+          budget !== null &&
+          from !== null &&
+          from <= budget &&
+          (budgetMin === null || from >= budgetMin),
         offStyle: travelStyles.length > 0 && fit.styles.length === 0,
         away: cities.size > 0 && !cities.has(fold(h.city)),
       };
@@ -199,6 +241,8 @@ export class PreferenceRanking {
 
     scored.sort(
       (a, b) =>
+        // A room for their party before anything else, as the recommender orders it.
+        Number(a.noRoom) - Number(b.noRoom) ||
         Number(a.offStyle) - Number(b.offStyle) ||
         Number(a.away) - Number(b.away) ||
         Number(a.over || a.under) - Number(b.over || b.under) ||
@@ -214,8 +258,12 @@ export class PreferenceRanking {
     return scored.map((s, i) => {
       const parts = [
         s.fit.styles.length &&
-          `phong cách ${s.fit.styles.map(styleLabel).join(', ')}`,
+          `có ${s.fit.styles.map(stylePhrase).join(', ')}`,
         !s.away && cities.size && `ở ${s.hotel.city}`,
+        party &&
+          s.roomPrice !== null &&
+          `có ${PARTY_ROOM_WORDS[party]} từ ${formatDong(s.roomPrice)}`,
+        s.within && 'trong ngân sách',
       ].filter(Boolean);
       const reason = [
         picked.has(s.hotel.hotelId) && 'Bạn đã chọn nơi này.',
@@ -223,7 +271,7 @@ export class PreferenceRanking {
         s.over && 'Trên ngân sách bạn đặt.',
         s.under && 'Dưới khoảng giá bạn chọn.',
         parts.length
-          ? `Hợp sở thích bạn vừa chọn: ${parts.join('; ')}.`
+          ? `Hợp sở thích bạn vừa chọn: ${parts.join(' · ')}.`
           : 'Gợi ý theo sở thích bạn vừa chọn.',
       ]
         .filter(Boolean)
@@ -246,9 +294,11 @@ export class PreferenceRanking {
           picked: picked.has(s.hotel.hotelId)
             ? { hotelId: s.hotel.hotelId, name: s.hotel.name }
             : null,
-          styles: s.fit.styles.map(styleLabel),
+          styles: s.fit.styles,
           inCity: cities.size ? !s.away : null,
           overBudget: s.over,
+          partyRoom:
+            party && s.roomPrice !== null ? { party, from: s.roomPrice } : null,
         },
       };
     });
