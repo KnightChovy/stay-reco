@@ -257,8 +257,7 @@ export class PreferenceRanking {
 
     return scored.map((s, i) => {
       const parts = [
-        s.fit.styles.length &&
-          `có ${s.fit.styles.map(stylePhrase).join(', ')}`,
+        s.fit.styles.length && `có ${s.fit.styles.map(stylePhrase).join(', ')}`,
         !s.away && cities.size && `ở ${s.hotel.city}`,
         party &&
           s.roomPrice !== null &&
