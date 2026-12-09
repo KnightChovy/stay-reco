@@ -5,6 +5,7 @@ import { ErrorCode } from '../../common/errors/error-code';
 import type { Env } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
+import { topUpKeyOf } from '../wallets/top-up-code';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 import {
   bookingCodeOf,
@@ -23,7 +24,8 @@ const MAX_RAW_PAYLOAD = 4000;
 /**
  * SePay's webhook for every bank transaction on the platform account (decision P7, money-rules §4). Incoming
  * transfers carrying a booking code and exactly its amount confirm the booking through `PaymentConfirmationService`,
- * and those below it top up the customer's wallet, which pays the booking once it covers it (W4); anything else is
+ * and those below it top up the customer's wallet, which pays the booking once it covers it (W4). A transfer with no
+ * booking code but a customer's top-up content `NAP…` fills that customer's wallet (2026-12-09). Anything else is
  * written to `audit_log` for the team to handle by hand (SRS 3.5.4, 3.5.5). Every notification that
  * passed the API key check is answered with success, so SePay does not resend what was already handled.
  */
@@ -83,13 +85,7 @@ export class SepayWebhookService {
       );
     }
     const code = bookingCodeOf(transaction);
-    if (!code) {
-      return this.record(
-        AuditAction.SEPAY_TRANSFER_UNMATCHED,
-        transaction,
-        'NO_BOOKING_CODE',
-      );
-    }
+    if (!code) return this.topUp(transaction);
 
     const result = await this.payments.confirm({
       code,
@@ -128,6 +124,41 @@ export class SepayWebhookService {
           transaction,
           result.bookingStatus,
           { code, bookingId: result.bookingId },
+        );
+    }
+  }
+
+  /** No booking code: a free top-up when the content names a customer, otherwise kept for manual handling. */
+  private async topUp(transaction: SepayTransaction): Promise<SepayOutcome> {
+    const key = topUpKeyOf(transaction);
+    if (!key) {
+      return this.record(
+        AuditAction.SEPAY_TRANSFER_UNMATCHED,
+        transaction,
+        'NO_BOOKING_CODE',
+      );
+    }
+    const content = `NAP${key.toUpperCase()}`;
+    const result = await this.payments.topUpWallet({
+      key,
+      content,
+      amount: transaction.transferAmount,
+      transactionId: transaction.id,
+    });
+    switch (result.status) {
+      case 'TOPPED_UP':
+        this.logger.log(
+          `Wallet top-up ${content} credited (SePay ${transaction.id})`,
+        );
+        return 'TOPPED_UP';
+      case 'DUPLICATE':
+        return 'DUPLICATE';
+      case 'UNKNOWN_CUSTOMER':
+        return this.record(
+          AuditAction.SEPAY_TRANSFER_UNMATCHED,
+          transaction,
+          'UNKNOWN_TOP_UP_CONTENT',
+          { code: content },
         );
     }
   }

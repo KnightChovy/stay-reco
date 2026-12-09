@@ -1,4 +1,5 @@
 import {
+  Body,
   ConflictException,
   Controller,
   HttpCode,
@@ -10,6 +11,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   bookingResponseSchema,
+  customerWalletResponseSchema,
   simulatePaymentQuerySchema,
 } from '@stayreco/shared';
 import { randomUUID } from 'crypto';
@@ -23,6 +25,9 @@ import { ApiData, ApiErrors } from '../../common/swagger/api-docs.decorators';
 import { zodDto } from '../../common/pipes/validation';
 import { UserRole } from '../../generated/prisma/client';
 import { BookingsService } from '../bookings/bookings.service';
+import { CustomerWalletService } from '../wallets/customer-wallet.service';
+import { WalletTopUpDto } from '../wallets/dto/wallet.dto';
+import { topUpContentFor, topUpKeyOf } from '../wallets/top-up-code';
 import { DevOnly } from './dev-only.guard';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 
@@ -38,6 +43,7 @@ export class DevPaymentsController {
   constructor(
     private readonly bookings: BookingsService,
     private readonly payments: PaymentConfirmationService,
+    private readonly wallet: CustomerWalletService,
   ) {}
 
   @ApiOperation({
@@ -74,6 +80,30 @@ export class DevPaymentsController {
       throw notWaiting(booking.status);
     }
     return this.bookings.findOne(user, id);
+  }
+
+  @ApiOperation({
+    summary: 'Top up my wallet without a bank transfer (development only)',
+    description:
+      'Only when the backend runs with `PAYMENT_SIMULATOR=true` outside production; otherwise 404. Runs the same credit as a SePay transfer of `amount` with the customer content `NAP…` (decision 2026-12-09), notification and email included, and answers the wallet afterwards.',
+  })
+  @Roles(UserRole.CUSTOMER)
+  @ApiData(customerWalletResponseSchema)
+  @ApiErrors(ErrorCode.VALIDATION_ERROR)
+  @Post('dev/wallet/simulate-top-up')
+  @HttpCode(HttpStatus.OK)
+  async simulateTopUp(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: WalletTopUpDto,
+  ) {
+    const content = topUpContentFor(user.accountId);
+    await this.payments.topUpWallet({
+      key: topUpKeyOf({ content })!,
+      content,
+      amount: dto.amount,
+      transactionId: `${SIMULATED_TRANSACTION_PREFIX}${randomUUID()}`,
+    });
+    return this.wallet.balance(user.accountId);
   }
 }
 
