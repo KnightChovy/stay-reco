@@ -41,7 +41,6 @@ import { useBooking } from "@/features/booking/api/booking-queries";
 import { useMyWallet, usePayWithWallet } from "@/features/account/api/rewards-queries";
 import { useRecommendations } from "@/features/recommendations/api/recommendation-queries";
 import { StaySearchBar } from "@/features/stays/components/StaySearchBar";
-import { StyleBadges } from "@/features/stays/components/StyleBadges";
 import { ChatMarkdown } from "../lib/chat-markdown";
 import { VoiceButton } from "../AssistantChatParts";
 import type { useSpeechInput } from "../use-speech-input";
@@ -134,7 +133,6 @@ export function HotelCards({
                     </span>
                   )}
                 </p>
-                <StyleBadges styles={hotel.styles} />
                 {hotel.reason && <p className="line-clamp-2 text-xs text-emerald-700">{hotel.reason}</p>}
                 <div className="mt-auto flex items-end justify-between gap-2 pt-1">
                   <p className="text-sm font-bold text-primary">

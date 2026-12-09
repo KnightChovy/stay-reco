@@ -10,13 +10,15 @@ import { ModelRefreshService } from '../recommendations/model-refresh.service';
 
 /**
  * The keys of the three required answers and of the price range (plan "Sở thích du lịch và gợi ý", Q1/Q3). A request
- * touching any of them is checked: once applied, the destinations, the travel styles and the top of the range are all
+ * touching any of them is checked: once applied, the destinations, who they travel with (or, from an older client, the
+ * travel styles) and the top of the range are all
  * set or all absent, and the bottom of the range sits below its top. Other keys are left to the screens.
  */
 const ANSWER_KEYS = [
   'preferredCities',
   'favouriteCity',
   'travelStyles',
+  'travelParty',
   'budgetPerNight',
   'budgetMin',
 ];
@@ -111,6 +113,7 @@ function assertWholeAnswers(after: Record<string, string | null | undefined>) {
   const bottom = amountOf(value('budgetMin'));
   const missing = requiredPreferenceAnswers({
     cities,
+    travelParty: Boolean(value('travelParty')),
     travelStyles: listLength(value('travelStyles')),
     budgetPerNight: top !== null,
   });

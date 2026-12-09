@@ -2,36 +2,37 @@
 
 import { Check } from 'lucide-react';
 import { useAmenities } from '@/features/stays/api/stays-queries';
-import { STYLES } from '@/features/account/lib/preference-options';
+import { PARTIES } from '@/features/account/lib/preference-options';
 import { cn } from '@/lib/utils';
 import { toggleItem } from './preference-model';
 
 /** The amenity category whose items are views ("Hướng biển"…), as onboarding offers them (docs/api/onboarding.md). */
 const VIEW_CATEGORY = 'Tầm nhìn';
 
-/** The six travel styles as cards with their icon and a line of what they mean; several may be picked. */
-export function StylePicker({
+/** Who the guest travels with, as cards with their icon and a line of what they mean; one may be picked. */
+export function PartyPicker({
   value,
   onChange,
   labelledBy,
   className,
 }: {
-  value: string[];
-  onChange: (styles: string[]) => void;
+  value: string;
+  onChange: (party: string) => void;
   labelledBy: string;
   className?: string;
 }) {
   return (
-    <div role="group" aria-labelledby={labelledBy} className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3', className)}>
-      {STYLES.map((item) => {
+    <div role="radiogroup" aria-labelledby={labelledBy} className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2', className)}>
+      {PARTIES.map((item) => {
         const Icon = item.icon;
-        const active = value.includes(item.id);
+        const active = value === item.id;
         return (
           <button
             key={item.id}
             type="button"
-            aria-pressed={active}
-            onClick={() => onChange(toggleItem(value, item.id))}
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(item.id)}
             className={cn(
               'group relative flex min-h-10 items-start gap-3 rounded-xl border p-4 text-left transition-all',
               'focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',

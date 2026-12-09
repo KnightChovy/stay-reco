@@ -110,12 +110,14 @@ export async function platformDiscountSource(
 /**
  * The platform commission of a completed stay or a no-show (money-rules §5.4), as a pair: hotel wallet pending
  * −commission, platform wallet available +commission. The idempotency keys write it once per booking. Resolves to the
- * commission.
+ * commission. A booking the hotel cancelled for no room pays it too, from the available balance (`from`): everything
+ * it paid went back, so nothing is left in pending to settle (decision 06/12).
  */
 export async function chargeCommission(
   tx: Prisma.TransactionClient,
   ledger: WalletLedger,
   bookingId: string,
+  from: 'pending' | 'available' = 'pending',
 ): Promise<Prisma.Decimal> {
   const booking = await tx.booking.findUniqueOrThrow({
     where: { bookingId },
@@ -136,6 +138,7 @@ export async function chargeCommission(
     hotelId: booking.hotelId,
     commission,
     description: `Commission on ${booking.invoice!.invoiceNumber}`,
+    from,
   });
   return commission;
 }
@@ -222,7 +225,7 @@ export async function chargeCancellationCommission(
   return commission;
 }
 
-/** The commission pair: hotel wallet pending −commission, platform wallet available +commission, once per booking. */
+/** The commission pair: hotel wallet −commission (pending by default), platform wallet available +commission, once per booking. */
 async function postCommission(
   tx: Prisma.TransactionClient,
   ledger: WalletLedger,
@@ -231,11 +234,13 @@ async function postCommission(
     hotelId,
     commission,
     description,
+    from = 'pending',
   }: {
     bookingId: string;
     hotelId: string;
     commission: Prisma.Decimal;
     description: string;
+    from?: 'pending' | 'available';
   },
 ) {
   const hotelWallet = await ledger.hotelWallet(tx, hotelId);
@@ -243,7 +248,7 @@ async function postCommission(
     walletId: hotelWallet.walletId,
     type: 'COMMISSION',
     amount: commission.negated(),
-    balance: 'pending',
+    balance: from,
     idempotencyKey: `commission:${bookingId}:hotel`,
     bookingId,
     description,

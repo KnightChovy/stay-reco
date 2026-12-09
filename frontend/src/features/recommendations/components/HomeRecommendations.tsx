@@ -58,7 +58,6 @@ export function HomeRecommendations() {
                 <RecommendedHotelCard
                   key={hotel.id}
                   hotel={hotel}
-                  chosenStyles={query.data?.profile?.preferences.travelStyles}
                 />
               ))}
         </div>

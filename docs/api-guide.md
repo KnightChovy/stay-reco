@@ -196,6 +196,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `ROOM_LIMIT_REACHED` | 409 | No room configuration yet, or more rooms than its declared total (also when lowering the total below existing rooms) | "Room limit reached", link to room configuration |
 | `ROOM_TYPE_IN_USE` | 409 | Deleting a room type that still has rooms or bookings | "Remove its rooms first" |
 | `ROOM_NOT_LOCKABLE` | 409 | Locking a room that has a guest (`OCCUPIED`), or unlocking a room that is not locked | "The room is occupied" / reload the room |
+| `ROOM_LOCK_SHORTAGE` | 409 | Locking the room leaves booked guests of its type without a room on some night; `details` lists `<date>: <code>` | Show the bookings and ask to confirm; send `force: true` to lock anyway |
 | `VERIFICATION_PENDING` | 409 | A verification request is already waiting for review | Show the pending request |
 | `VERIFICATION_DOCUMENTS_MISSING` | 400 | A required document is missing (business license, fire safety, security certificate) | Highlight the missing documents |
 | `VERIFICATION_ALREADY_DECIDED` | 409 | Reviewing a request that already has a decision | Reload the request |
@@ -219,7 +220,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `VOUCHER_INVALID` | 400 | The voucher QR token was edited or is not a StayReco voucher | MSG20, ask for the booking code |
 | `CHECK_IN_NOT_OPEN` | 409 | Check-in before the check-in date, or on / after the check-out date | "Check-in is open from <check-in date>" |
 | `REFUND_DECISION_PENDING` | 409 | Check-in or no-show while a refund request waits for the hotel | "Decide the refund request first" |
-| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type not booked, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
+| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type neither booked nor an upgrade of one, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
 | `NO_SHOW_NOT_ALLOWED` | 409 | Marking a no-show before the day after the check-in date | "Possible from <day after check-in>" |
 | `ROOM_STATUS_CONFLICT` | 409 | Marking a room cleaned when it is not `CLEANING` | Reload the room |
 | `CHANGE_REQUEST_PENDING` | 409 | The booking already has a change request waiting | Show the waiting request |

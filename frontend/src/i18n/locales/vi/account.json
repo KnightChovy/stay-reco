@@ -164,28 +164,16 @@
   "preferences": {
     "styles": {
       "resort": {
-        "title": "Nghỉ dưỡng & thư giãn",
-        "desc": "Khu nghỉ dưỡng yên tĩnh, view biển hoặc sông"
-      },
-      "nature": {
-        "title": "Thiên nhiên & sinh thái",
-        "desc": "Nhà gỗ trong rừng thông, khu du lịch sinh thái"
-      },
-      "foodie": {
-        "title": "Ẩm thực & văn hoá",
-        "desc": "Khách sạn nhỏ gần phố cổ và quán ăn ngon"
+        "title": "Nghỉ dưỡng",
+        "desc": "Có hồ bơi và spa"
       },
       "business": {
         "title": "Công tác",
-        "desc": "Khách sạn trung tâm, có bàn làm việc"
+        "desc": "Có Wi-Fi miễn phí, bàn làm việc và lễ tân 24/7"
       },
       "family": {
         "title": "Gia đình & trẻ nhỏ",
-        "desc": "Phòng rộng, hồ bơi và khu vui chơi"
-      },
-      "chill": {
-        "title": "Cà phê & chụp ảnh",
-        "desc": "Homestay (nhà dân) thiết kế đẹp, nhiều góc chụp"
+        "desc": "Có khu vui chơi trẻ em"
       }
     },
     "amenities": {
@@ -202,7 +190,6 @@
     "savedToastHint": "Gợi ý khách sạn sẽ theo các lựa chọn mới của bạn.",
     "savedBanner": "Đã lưu. Gợi ý cho bạn đã được cập nhật theo sở thích mới.",
     "viewRecommendations": "Xem gợi ý cho bạn",
-    "stylesTitle": "Phong cách du lịch yêu thích",
     "amenitiesTitle": "Tiện nghi ưu tiên",
     "citiesTitle": "Điểm đến hay đi",
     "citiesSelected": "Điểm đến đã chọn",
@@ -210,7 +197,6 @@
     "addAnotherCity": "Thêm điểm đến khác",
     "citiesHint": "Chọn thành phố có khách sạn trên StayReco, hoặc gõ tên điểm du lịch để tìm thành phố của nó. Tối đa {{max}} nơi, nơi gắn sao được ưu tiên nhất.",
     "citiesCount": "{{count}}/{{max}} nơi",
-    "stylesHint": "Chọn những kiểu chuyến đi bạn hay có, chọn được nhiều.",
     "amenitiesHint": "Khách sạn có những tiện nghi này được xếp lên trước.",
     "selectedCount_one": "Đã chọn {{count}}",
     "selectedCount_other": "Đã chọn {{count}}",
@@ -263,8 +249,8 @@
     "notChosen": "Chưa chọn",
     "answer": {
       "cities": "Điểm đến",
-      "styles": "Phong cách",
-      "budget": "Khoảng giá"
+      "budget": "Khoảng giá",
+      "party": "Đi với ai"
     },
     "stillMissing": "Còn thiếu: {{items}}. Chọn đủ 3 mục bắt buộc để lưu.",
     "missingShort_one": "Còn thiếu {{count}} mục",
@@ -341,7 +327,27 @@
     },
     "extrasTitle": "Để gợi ý sát hơn",
     "extrasHint": "Không bắt buộc. Chọn thêm nếu bạn có yêu cầu riêng.",
-    "styleJoin": " hay "
+    "styleJoin": " hay ",
+    "party": {
+      "solo": {
+        "title": "Một mình",
+        "desc": "Phòng đơn, ở gọn"
+      },
+      "couple": {
+        "title": "Cặp đôi",
+        "desc": "Hai người"
+      },
+      "family": {
+        "title": "Gia đình",
+        "desc": "Có trẻ nhỏ, ưu tiên nơi có khu vui chơi"
+      },
+      "group": {
+        "title": "Nhóm bạn",
+        "desc": "Từ 3 người trở lên"
+      }
+    },
+    "partyTitle": "Bạn hay đi với ai?",
+    "partyHint": "Chọn kiểu đi bạn hay có nhất. Mục đích từng chuyến bạn chọn lúc tìm kiếm."
   },
   "notifications": {
     "filters": {

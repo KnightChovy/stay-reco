@@ -11,7 +11,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import {
   AMENITY_PHRASES,
   fold,
-  STYLE_PHRASES,
+  HOTEL_STYLES,
+  wantedStyles,
 } from '../onboarding/onboarding-taste';
 import { HotelStyles } from '../recommendations/hotel-styles';
 import { StaysService } from './stays.service';
@@ -178,7 +179,7 @@ export class FilterSuggestions {
           ? share
           : 0;
       if (!affinity) return [];
-      const label = STYLE_PHRASES[style].label;
+      const label = HOTEL_STYLES[style].label;
       return [
         {
           kind: 'style' as const,
@@ -276,7 +277,7 @@ export class FilterSuggestions {
     const rows = await this.prisma.customerPreference.findMany({
       where: {
         customerId,
-        preferenceKey: { in: ['travelStyles', 'roomAmenities'] },
+        preferenceKey: { in: ['travelStyles', 'travelParty', 'roomAmenities'] },
       },
       select: { preferenceKey: true, preferenceValue: true },
     });
@@ -285,7 +286,10 @@ export class FilterSuggestions {
         .split(',')
         .map((v) => v.trim())
         .filter(Boolean);
-    return { styles: list('travelStyles'), amenities: list('roomAmenities') };
+    return {
+      styles: wantedStyles(list('travelStyles'), list('travelParty')[0]),
+      amenities: list('roomAmenities'),
+    };
   }
 
   /** What the hotels the customer rated 4★ or more share: the share of them per style, hotel amenity and star. */

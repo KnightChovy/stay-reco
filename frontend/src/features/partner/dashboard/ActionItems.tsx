@@ -76,6 +76,16 @@ function present(item: ActionItem): {
             ? `/partner/bookings?status=CHECKED_IN&open=${item.params.bookingIds[0]}`
             : "/partner/bookings?status=CHECKED_IN",
       };
+    case "BOOKINGS_SHORT_OF_ROOMS":
+      return {
+        title: `${item.count} booking chưa có phòng do phòng bị khoá`,
+        detail:
+          "Đêm thiếu phòng: " +
+          item.params.dates.slice(0, 3).map(formatDate).join(", ") +
+          (item.params.dates.length > 3 ? "…" : "") +
+          ". Mở khoá phòng khi đã sửa xong.",
+        href: "/partner/rooms?status=MAINTENANCE",
+      };
     case "REFUND_REQUESTS_PENDING":
       return {
         title: `${item.count} yêu cầu hoàn tiền chờ duyệt`,

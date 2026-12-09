@@ -64,6 +64,7 @@ import { BookingsService } from './bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { chargeCommission } from './commission';
 import { lateCheckout } from './late-checkout';
+import { assignRooms, upgradesOf } from './room-assignment';
 import { NoShowService } from './no-show.service';
 import { verifyVoucher } from './voucher-token';
 
@@ -175,26 +176,40 @@ export class FrontDeskService {
     return this.bookings.findOne(user, invoice.bookingId);
   }
 
-  /** A booking check-in accepts now: the rooms it holds on the remaining nights, and the other rooms it could move to. */
+  /**
+   * A booking check-in accepts now: the rooms it holds on the remaining nights, the other rooms of its types it could
+   * move to, and the rooms of the types it may be upgraded to for free (decision 06/12).
+   */
   async roomOptions(user: AuthUser, bookingId: string): Promise<RoomOptions> {
     const booking = await this.findForFrontDesk(user, bookingId);
     // Also keeps `nights` non-empty: with no night, every AVAILABLE room would look free.
     assertCheckInOpen(booking);
     const nights = remainingNights(booking);
+    const booked = new Set(typesOf(booking));
     const [held, free] = await Promise.all([
       this.heldRooms(this.prisma, booking, nights),
-      this.freeRooms(this.prisma, booking, nights),
+      this.upgradeTypes(this.prisma, booking).then((ups) =>
+        this.freeRooms(this.prisma, booking, nights, [
+          ...booked,
+          ...upgradeIds(ups),
+        ]),
+      ),
     ]);
     const heldIds = new Set(held.map((r) => r.id));
     return {
       held,
-      available: free.filter((r) => !heldIds.has(r.id)),
+      available: free.filter(
+        (r) => booked.has(r.roomTypeId) && !heldIds.has(r.id),
+      ),
+      upgrades: free.filter((r) => !booked.has(r.roomTypeId)),
     };
   }
 
   /**
    * CONFIRMED and PAID, from the check-in date to the day before check-out (O2). The remaining nights move to the
-   * chosen rooms (the held ones by default), which become OCCUPIED (O3).
+   * chosen rooms (the held ones by default), which become OCCUPIED (O3). A chosen room may be of a type the booked one
+   * is upgraded to for free (decision 06/12): the night keeps the booked price, and the audit row says which type
+   * the guest was moved up from.
    */
   async checkIn(
     user: AuthUser,
@@ -226,36 +241,36 @@ export class FrontDeskService {
       });
       assertCheckInOpen(current);
       const nights = remainingNights(current);
-      const free = await this.freeRooms(tx, current, nights);
+      const upgrades = await this.upgradeTypes(tx, current);
+      const free = await this.freeRooms(tx, current, nights, [
+        ...typesOf(current),
+        ...upgradeIds(upgrades),
+      ]);
       const chosen = input.roomIds
         ? input.roomIds.map((id) => free.find((r) => r.id === id))
         : await this.defaultRooms(tx, current, nights, free);
       if (chosen.some((r) => !r)) {
         throw notAssignable(
-          'Every room must be of a booked room type, AVAILABLE and free on the remaining nights',
+          'Every room must be of a booked room type or an upgrade of one, AVAILABLE and free on the remaining nights',
         );
       }
       const rooms = (chosen as RoomOption[]).sort((a, b) =>
         byRoomNumber(a.roomNumber, b.roomNumber),
       );
-      // Each item gets as many rooms of its own type as it booked (BR-10).
-      for (const item of current.items) {
-        const given = rooms.filter((r) => r.roomTypeId === item.roomTypeId);
-        if (given.length !== item.numRooms) {
-          throw notAssignable(
-            'Each booked room type must get as many rooms as it booked',
-          );
-        }
+      // Each item gets as many rooms as it booked, of its type or an upgrade (BR-10, decision 06/12).
+      const itemOf = assignRooms(current.items, rooms, upgrades);
+      if (!itemOf) {
+        throw notAssignable(
+          'Each booked room type must get as many rooms as it booked, of its type or an upgrade',
+        );
       }
       const roomIds = rooms.map((r) => r.id);
       const dates = nights.map(fromCalendarDate);
-      const prices = new Map(
-        current.items.map((i) => [
-          i.roomTypeId,
+      const prices = current.items.map(
+        (i) =>
           new Map(
             (i.nightlyPrices as NightlyPrices).map((n) => [n.date, n.price]),
           ),
-        ]),
       );
 
       await tx.roomCalendars.deleteMany({
@@ -272,7 +287,7 @@ export class FrontDeskService {
             bookingId,
             date: fromCalendarDate(date),
             status: 'BOOKED' as const,
-            priceOverride: prices.get(room.roomTypeId)!.get(date),
+            priceOverride: prices[itemOf.get(room.id)!].get(date),
           })),
         ),
       });
@@ -303,7 +318,14 @@ export class FrontDeskService {
         actor: hotelActor(user),
         at: now,
         value: {
-          rooms: rooms.map((r) => ({ id: r.id, roomNumber: r.roomNumber })),
+          rooms: rooms.map((r) => {
+            const booked = current.items[itemOf.get(r.id)!].roomTypeId;
+            return {
+              id: r.id,
+              roomNumber: r.roomNumber,
+              ...(booked !== r.roomTypeId && { upgradedFrom: booked }),
+            };
+          }),
         },
       });
     });
@@ -601,15 +623,42 @@ export class FrontDeskService {
     return rooms.map(toOption).sort(compareOptions);
   }
 
-  /** AVAILABLE rooms of the booked types with no other stay, hold or closure on any of `nights`. */
+  /** The types each booked type may be upgraded to (`upgradesOf`), among the hotel's room types. */
+  private async upgradeTypes(
+    db: Prisma.TransactionClient,
+    booking: StayRow,
+  ): Promise<Map<string, Set<string>>> {
+    const types = await db.roomType.findMany({
+      where: { hotelId: booking.hotelId },
+      select: {
+        roomTypeId: true,
+        maxOccupancy: true,
+        prices: {
+          where: { ruleType: 'BASE', roomId: null },
+          select: { pricePerNight: true },
+        },
+      },
+    });
+    return upgradesOf(
+      typesOf(booking),
+      types.map((t) => ({
+        roomTypeId: t.roomTypeId,
+        maxOccupancy: t.maxOccupancy,
+        basePrice: t.prices[0]?.pricePerNight ?? null,
+      })),
+    );
+  }
+
+  /** AVAILABLE rooms of `types` (the booked ones by default) with no other stay, hold or closure on any of `nights`. */
   private async freeRooms(
     db: Prisma.TransactionClient,
     booking: StayRow,
     nights: string[],
+    types = typesOf(booking),
   ): Promise<RoomOption[]> {
     const rooms = await db.room.findMany({
       where: {
-        roomTypeId: { in: typesOf(booking) },
+        roomTypeId: { in: types },
         status: 'AVAILABLE',
         roomCalendars: {
           none: {
@@ -770,6 +819,14 @@ const toOption = (r: {
 });
 
 const typesOf = (booking: StayRow) => booking.items.map((i) => i.roomTypeId);
+
+/** Every type some booked type may be upgraded to, booked ones excluded. */
+const upgradeIds = (upgrades: Map<string, Set<string>>) => {
+  const booked = new Set(upgrades.keys());
+  return [...new Set([...upgrades.values()].flatMap((s) => [...s]))].filter(
+    (id) => !booked.has(id),
+  );
+};
 
 const compareOptions = (a: RoomOption, b: RoomOption) =>
   byRoomNumber(a.roomNumber, b.roomNumber);

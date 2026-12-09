@@ -16,7 +16,7 @@ import pandas as pd
 import longtail
 from components import CollaborativeFilter, ContentBasedFilter, DemographicFilter
 from reco_db import fold
-from styles import hotel_styles
+from styles import PARTY_ROOMS, STYLE_AMENITIES, hotel_styles, party_price
 from weights import K_USER, weights
 
 HERE = Path(__file__).resolve().parent
@@ -59,13 +59,26 @@ MAX_REVISITS = 3
 NUDGE_STYLE = 0.5
 NUDGE_CITY = 0.25
 NUDGE_OVER_BUDGET = 0.5
+NUDGE_NO_ROOM = 0.5
+# How the reason names the room that suits each party (`travelParty`).
+PARTY_ROOM_WORDS = {"solo": "phòng cho 1 người", "couple": "phòng cho 2 người",
+                    "family": "phòng cho gia đình", "group": "phòng cho nhóm"}
+assert set(PARTY_ROOM_WORDS) == set(PARTY_ROOMS)
+# How many of a demographic group's reviews of a hotel it takes to quote the group's own mean: fewer, and the line
+# falls back to every guest's.
+MIN_GROUP_REVIEWS = 3
+# The signed-out list names a hotel's place among those of its city by mean rating, counting only hotels with at least
+# this many reviews (fewer, and one 5★ review would top a city), and only the first CITY_TOP places.
+MIN_CITY_REVIEWS = 20
+CITY_TOP = 10
 
 AMENITY_WORDS = {
     "pool": "hồ bơi", "view": "view biển view sông ban công", "breakfast": "bữa sáng",
     "spa": "spa massage", "quiet": "yên tĩnh", "tub": "bồn tắm",
     "shuttle": "đưa đón sân bay", "parking": "chỗ đậu xe",
 }
-# The travel style ids of the preferences screen and onboarding, in words the hotel text uses.
+# Travel style ids older answers of the preferences screen hold (onboarding no longer asks for one), in words the hotel
+# text uses: they still steer the content model's query for the customers who gave them.
 STYLE_WORDS = {
     "resort": "khu nghỉ dưỡng ven biển hồ bơi spa villa thư giãn bãi biển riêng",
     "nature": "nhà gỗ rừng thông sinh thái thiên nhiên yên tĩnh trekking vườn núi",
@@ -74,15 +87,53 @@ STYLE_WORDS = {
     "family": "gia đình trẻ em khu vui chơi phòng gia đình rộng hồ bơi trẻ em",
     "chill": "homestay cà phê chụp ảnh thiết kế đẹp decor vintage góc check-in",
 }
-STYLE_LABELS = {
-    "resort": "nghỉ dưỡng", "nature": "thiên nhiên", "foodie": "ẩm thực & văn hoá",
-    "business": "công tác", "family": "gia đình", "chill": "cà phê & chụp ảnh",
+# Who the guest usually travels with (`travelParty`, asked at onboarding as large booking sites do instead of a purpose):
+# the words of the hotels that suit that party, for the content model's query.
+PARTY_WORDS = {
+    "family": "gia đình trẻ em khu vui chơi phòng gia đình",
+    "group": "phòng gia đình rộng nhiều giường",
 }
-PREFERENCE_KEYS = ("likedHotels", "favouriteCity", "roomAmenities", "preferredViews", "travelStyles")
+# A hotel style (styles.py) as the reason says it: the amenities that make it, which the guest can check on the hotel's
+# page, never the style's name ("công tác" is a guess about a trip, a desk is a fact about a room).
+STYLE_PHRASES = {style: ", ".join(name.lower().replace("wi-fi", "Wi-Fi") for name in names)
+                 for style, names in STYLE_AMENITIES.items()}
+PREFERENCE_KEYS = ("likedHotels", "favouriteCity", "roomAmenities", "preferredViews", "travelStyles", "travelParty")
+
+
+def _amenity_names(row):
+    """The amenity names of one row of reco_db.load_hotels: hotel and room amenities, each a ", "-joined list."""
+    return {name.strip() for column in ("amenities", "room_amenities")
+            for name in str(row.get(column) or "").split(",") if name.strip()}
+
+
+def _room_offers(row):
+    """(guests a room type holds, its cheapest base price) of one row of reco_db.load_hotels (`room_offers`)."""
+    offers = []
+    for part in str(row.get("room_offers") or "").split(";"):
+        guests, _, price = part.partition(":")
+        try:
+            offers.append((int(guests), float(price)))
+        except ValueError:
+            continue
+    return offers
+
+
+def money(amount):
+    """Whole dong as the screens write it: 120.000 đ."""
+    return f"{int(round(amount)):,}".replace(",", ".") + " đ"
 
 
 def _split(value):
     return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def wanted_styles(prefs):
+    """The hotel styles the guest's answers ask for: a family party wants family hotels, and an older answer's style
+    counts when it is still a hotel style (styles.py)."""
+    wanted = {s for s in _split(prefs.get("travelStyles")) if s in STYLE_AMENITIES}
+    if prefs.get("travelParty") == "family":
+        wanted.add("family")
+    return wanted
 
 
 def cities_of(prefs):
@@ -120,11 +171,25 @@ class Scorer:
         self.content = ContentBasedFilter(hotels, ratings[ratings["item_id"].isin(hotels["item_id"])])
         self.demographic = DemographicFilter(group_cols=DEMO_COLS, shrinkage=5)
         self.demographic.fit(ratings, customers[["user_id", *DEMO_COLS]])
+        # Each group's own reviews of each hotel, unshrunk (mean, count), and the words for each group: what the reason
+        # and the "Vì sao?" view quote when the group part carried a hotel.
+        demo = customers[["user_id", *DEMO_COLS]].dropna()
+        stats = ratings.merge(demo, on="user_id").groupby([*DEMO_COLS, "item_id"])["rating"].agg(["mean", "count"])
+        self.group_stats = {key: (float(m), int(n)) for key, m, n in stats.itertuples(name=None)}
+        self.country_labels = {}
+        if "country_label" in customers:
+            for country, label in zip(customers["country"], customers["country_label"]):
+                if isinstance(country, str) and isinstance(label, str):
+                    self.country_labels.setdefault(country, label)
         self.texts = hotels.set_index("item_id")["text"].to_dict()
         self.names = dict(zip(hotels["item_id"], hotels["name"]))
         self.cities = dict(zip(hotels["item_id"], hotels["city"]))
-        # The styles each hotel is (styles.py), the same reading the onboarding hotel step uses.
-        self.styles = {item: hotel_styles(text) for item, text in self.texts.items()}
+        # The styles each hotel is (styles.py), read from the amenities it lists, hotel and room amenities together: the
+        # same labels the onboarding hotel step, the search filter and the badges use.
+        rows = hotels.set_index("item_id")
+        self.styles = {item: hotel_styles(_amenity_names(row)) for item, row in rows.iterrows()}
+        # Each hotel's room types as (guests, cheapest base price), for the room that suits a party (styles.party_price).
+        self.offers = {item: _room_offers(row) for item, row in rows.iterrows()}
         self.prefs = dict(zip(customers["user_id"], customers["preferences"]))
         liked = ratings[(ratings["rating"] >= 4) & ratings["item_id"].isin(self.content.index)]
         self.liked = {user: list(zip(group["item_id"], group["rating"])) for user, group in liked.groupby("user_id")}
@@ -136,6 +201,13 @@ class Scorer:
                 self.disliked.setdefault(u, set()).add(i)
         self.item_mean = ratings.groupby("item_id")["rating"].mean()
         self.global_mean = float(ratings["rating"].mean()) if len(ratings) else 3.0
+        # Each well-reviewed hotel's place in its city by mean rating (1 = best), for the signed-out list's reasons.
+        self.city_rank = {}
+        known = [(i, m) for i, m in self.item_mean.items() if self.item_n.get(i, 0) >= MIN_CITY_REVIEWS]
+        for city in {fold(self.cities.get(i, "")) for i, _ in known}:
+            ranked = sorted((-m, i) for i, m in known if fold(self.cities.get(i, "")) == city)
+            for place, (_, i) in enumerate(ranked[:CITY_TOP], 1):
+                self.city_rank[i] = place
         # Long tail (longtail.py): which hotels are the short head, how much each guest goes for the rest, and the λ the
         # lists are re-ranked with (0 = the model's order; train.py sets the one chosen on the validation split).
         catalog = hotels["item_id"].to_numpy()
@@ -159,12 +231,16 @@ class Scorer:
             self.demographic.user_demo.pop(user, None)
         else:
             self.demographic.user_demo[user] = group
+            label = customer.get("country_label")
+            if isinstance(label, str):
+                self.country_labels.setdefault(group[DEMO_COLS.index("country")], label)
 
     def profile(self, prefs):
         """The preferences as a query in the hotel text's vocabulary."""
         return fold(" ".join(filter(None, [
             prefs.get("favouriteCity"),
             *(STYLE_WORDS.get(style) for style in _split(prefs.get("travelStyles"))),
+            PARTY_WORDS.get(prefs.get("travelParty") or ""),
             *(self.amenities.get(key, AMENITY_WORDS.get(key, key)) for key in _split(prefs.get("roomAmenities"))),
             *(self.texts.get(item) for item in _split(prefs.get("likedHotels"))),
             *(self.amenities.get(view) for view in _split(prefs.get("preferredViews"))),
@@ -209,12 +285,41 @@ class Scorer:
         sims = self.content.vectors[index[item]] @ self.content.vectors[[index[h] for h in picks]].T
         return picks[int(np.argmax(sims.toarray().ravel()))]
 
-    def matched_styles(self, user, item):
-        """Labels of the travel styles the guest chose that this hotel is (a homestay is not "nghỉ dưỡng" because the
-        guest chose it)."""
+    def group_review(self, user, item):
+        """{"gender", "ageGroup", "nationality", "rating", "reviews"}: how the guest's demographic group rated this
+        hotel, from its own reviews; None without a group or with fewer than MIN_GROUP_REVIEWS of them. The page puts
+        the group in words, in its own language."""
+        group = self.demographic.user_demo.get(user) if user is not None else None
+        stat = self.group_stats.get(tuple(group) + (item,)) if group else None
+        if not stat or stat[1] < MIN_GROUP_REVIEWS:
+            return None
+        values = dict(zip(DEMO_COLS, group))
+        return {"gender": values["gender"], "ageGroup": values["age_group"],
+                "nationality": self.country_labels.get(values["country"]) or str(values["country"]).title(),
+                "rating": round(stat[0], 1), "reviews": stat[1]}
+
+    def fit_parts(self, user, item, within):
+        """What of the guest's own answers this hotel meets: their styles, a city they picked, a room for their party,
+        a price within their range."""
         prefs = self.prefs.get(user, {})
-        return [STYLE_LABELS[s] for s in _split(prefs.get("travelStyles"))
-                if s in STYLE_LABELS and s in self.styles.get(item, ())]
+        parts = []
+        styles = self.matched_styles(user, item)
+        if styles:
+            parts.append("có " + ", ".join(STYLE_PHRASES[style] for style in styles))
+        city = self.cities.get(item, "")
+        if city and fold(city) in cities_of(prefs):
+            parts.append(f"ở {city}")
+        room = self.party_room(user, item)
+        if room:
+            parts.append(f"có {PARTY_ROOM_WORDS[room['party']]} từ {money(room['from'])}")
+        if within:
+            parts.append("trong ngân sách")
+        return parts
+
+    def matched_styles(self, user, item):
+        """Ids of the hotel styles the guest's answers ask for that this hotel is (`wanted_styles`)."""
+        wanted = wanted_styles(self.prefs.get(user, {}))
+        return [s for s in STYLE_AMENITIES if s in wanted and s in self.styles.get(item, ())]
 
     def explain(self, user, item, c, i, *, away, over):
         """What the "Vì sao?" view shows: the weight and predicted rating of each part, and what matched.
@@ -243,44 +348,71 @@ class Scorer:
             "styles": self.matched_styles(user, item) if user is not None else [],
             "inCity": None if user is None or not cities_of(self.prefs.get(user, {})) else not away,
             "overBudget": bool(over),
+            "partyRoom": self.party_room(user, item),
+            "groupReview": self.group_review(user, item),
         }
 
-    def reason(self, user, item, a, b, g, *, away=False):
+    def party_room(self, user, item):
+        """The room that suits the party the guest travels with, {"party", "from"}; None when they gave none or the
+        hotel has no such room."""
+        party = self.prefs.get(user, {}).get("travelParty") if user is not None else None
+        price = party_price(self.offers.get(item, ()), party)
+        return None if price is None else {"party": party, "from": price}
+
+    def reason(self, user, item, a, b, g, *, away=False, within=False):
         """One line the guest can read: which part of the score carried this hotel.
 
         `away`: the hotel is outside the cities the guest picked, so it is listed after them and the line says why it
-        is there at all.
+        is there at all. `within`: its price (of the room for their party) is inside the range they gave, with no slack,
+        so the line may say so; a price up to 20% over still ranks with those inside, but is not called within it.
         """
-        new = "Khách sạn mới trên StayReco. " if self.item_n.get(item, 0) == 0 else ""
+        # A new hotel is told by the "Mới" badge on its picture; the line says it only on the signed-out list, where
+        # nothing else can be said of it.
+        fresh = self.item_n.get(item, 0) == 0
+        new = ""
         if away:
             new = "Ngoài điểm đến bạn chọn. " + new
         if user is None:
+            # Every signed-out card would read the same: name the hotel's place in its city instead.
+            place, city = self.city_rank.get(item), self.cities.get(item, "")
+            if place == 1:
+                return new + f"Được chấm cao nhất ở {city}."
+            if place:
+                return new + f"Được chấm cao thứ {place} ở {city}."
+            if fresh:
+                return new + "Khách sạn mới trên StayReco."
             return new.strip() or "Được khách StayReco đánh giá cao."
         mine = self.own.get((user, item))
         if mine is not None and mine >= LIKED_AGAIN:
             return new + f"Bạn đã ở đây và chấm {mine:.1f}★."
+        # The line names the part of the score that carried the hotel, and nothing more, so a card reads short; what of
+        # the guest's answers it meets is listed only when that is the reason itself (no stay to compare with). The group is "nhóm của bạn" here: every
+        # card of one guest names the same group, so the page names it once (the profile) and the "Vì sao?" view
+        # spells it out.
+        parts = self.fit_parts(user, item, within)
         if a >= max(b, g) and a > 0:
+            # The history carried it: that alone is the reason, kept short (the "Vì sao?" view lists the rest).
             return new + "Khách có gu giống bạn đánh giá cao nơi này."
-        if b >= g:
+        elif b >= g:
             similar = self.similar_liked(user, item)
             if similar:
                 best, rating = similar
-                return new + f"Giống {self.names.get(best, 'nơi')} mà bạn đã chấm {rating:.1f}★."
-            prefs = self.prefs.get(user, {})
-            parts = []
-            styles = self.matched_styles(user, item)
-            if styles:
-                parts.append("phong cách " + ", ".join(styles))
-            city = self.cities.get(item, "")
-            if city and fold(city) in cities_of(prefs):
-                parts.append(f"ở {city}")
-            if parts:
-                return new + "Hợp sở thích của bạn: " + "; ".join(parts) + "."
-            return new + "Mô tả khớp với những gì bạn tìm."
-        if user not in self.demographic.user_demo:
-            # No age, gender or nationality on the profile: the "group" part is every guest's mean for the hotel.
-            return new + "Được nhiều khách StayReco đánh giá cao."
-        return new + "Được khách cùng nhóm tuổi, giới tính và quốc tịch với bạn đánh giá cao."
+                head = f"Giống {self.names.get(best, 'nơi')}, nơi bạn chấm {rating:.1f}★"
+            elif parts:
+                return new + "Hợp sở thích của bạn: " + " · ".join(parts) + "."
+            else:
+                head = "Mô tả khớp với những gì bạn tìm"
+        else:
+            review = self.group_review(user, item)
+            if review:
+                head = f"Nhóm khách giống bạn chấm {review['rating']:.1f}★ ({review['reviews']} đánh giá)"
+            elif user not in self.demographic.user_demo:
+                # No age, gender or nationality on the profile: the "group" part is every guest's mean for the hotel.
+                head = "Được nhiều khách StayReco đánh giá cao"
+            else:
+                head = "Nhóm khách giống bạn đánh giá cao nơi này"
+        # One reason, kept short: what of their answers the hotel meets is in the "Vì sao?" view.
+        return new + head + "."
 
 
 def cap_revisits(stayed, k=K, cap=MAX_REVISITS):
@@ -316,8 +448,9 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
     out, as are hotels they rated below DISLIKED. A hotel they stayed at and liked stays in the list and may come back
     ("Bạn đã ở đây…"); the score decides its place, as for any other hotel, but no more than MAX_REVISITS of them
     make the top K (cap_revisits). Search shows every hotel anyway. Nothing is
-    removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels of none
-    of the travel styles chosen after the ones that are, then hotels outside the cities picked after the ones in them,
+    removed for taste. A customer with no stay (and the signed-out list) is ordered by what they chose: hotels with no
+    room for the party they travel with last (styles.PARTY_ROOMS), then hotels of none of the styles their answers ask
+    for after the ones that are, then hotels outside the cities picked after the ones in them,
     then within each of those the hotels well outside the price range after the others, the nearest to it first. A customer with stays is ordered by the score, what they
     chose only nudging it (NUDGE_*), less the more stays there are.
     """
@@ -335,15 +468,28 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
         c = scorer.components(user, items)
         budget = budget_of(prefs)
         price = min_price.reindex(items).fillna(0).to_numpy()
+        # Who they travel with: hotels with no room for that party come after the others, and the price compared with
+        # their range is that of the room that suits them, not of the hotel's smallest.
+        party = prefs.get("travelParty")
+        if party in PARTY_ROOMS:
+            room_price = np.array([party_price(scorer.offers.get(i, ()), party) or np.nan for i in items], dtype=float)
+            no_room = np.isnan(room_price)
+            price = np.where(no_room, price, np.nan_to_num(room_price))
+        else:
+            no_room = np.zeros(len(items), dtype=bool)
         over = (price > budget * BUDGET_SLACK) if budget else np.zeros(len(items), dtype=bool)
         budget_min = budget_of(prefs, "budgetMin")
         under = ((price > 0) & (price * BUDGET_SLACK < budget_min)) if budget_min else np.zeros(len(items), dtype=bool)
         outside = over | under
+        # Inside the range as the guest gave it, without the slack: what the reason may call "trong ngân sách".
+        within = ((price <= budget) if budget else np.zeros(len(items), dtype=bool)) & ~under
+        if budget_min:
+            within &= price >= budget_min
         # How far outside the range, per night: the nearest come first among those outside it.
         gap = np.where(over, price - (budget or 0), np.where(under, (budget_min or 0) - price, 0.0))
         cities = cities_of(prefs)
         away = ~city_of.reindex(items).isin(cities).to_numpy() if cities else np.zeros(len(items), dtype=bool)
-        chosen = {s for s in _split(prefs.get("travelStyles")) if s in STYLE_LABELS}
+        chosen = wanted_styles(prefs)
         off_style = (np.array([not (scorer.styles.get(i, set()) & chosen) for i in items])
                      if chosen else np.zeros(len(items), dtype=bool))
         n = scorer.user_n.get(user, 0) if user is not None else 0
@@ -355,13 +501,15 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             # styles they never chose. Each hotel outside the range is its own tier, so the long-tail re-rank keeps
             # the nearest first.
             key = c["served"]
-            order = np.lexsort((items, -key, gap, outside, away, off_style))
-            group = (off_style.astype(int) * 4 + away.astype(int) * 2 + outside.astype(int))[order]
+            # A room for their party before anything else: a hotel with none cannot take them as they travel.
+            order = np.lexsort((items, -key, gap, outside, away, off_style, no_room))
+            group = (no_room.astype(int) * 8 + off_style.astype(int) * 4 + away.astype(int) * 2
+                     + outside.astype(int))[order]
             tiers = group * (len(order) + 1) + np.where(outside[order], np.arange(len(order)), 0)
         else:
             # Stays: the score leads, what they chose nudges it, less as the history grows (n / (n + K_USER)).
             nudge = (1 - n / (n + K_USER)) * (NUDGE_STYLE * ~off_style + NUDGE_CITY * ~away
-                                              - NUDGE_OVER_BUDGET * outside)
+                                              - NUDGE_OVER_BUDGET * outside - NUDGE_NO_ROOM * no_room)
             key = c["served"] + nudge
             order = np.lexsort((items, -key))
             tiers = np.zeros(len(order), dtype=int)
@@ -378,7 +526,8 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             # "Ngoài điểm đến bạn chọn" explains why a hotel outside the cities picked is listed at all, which only a
             # customer with no stay needs: their list is ordered by those cities. A regular's is ordered by their trips.
             yield (user, items[i], float(c["served"][i]), rank,
-                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i]) and n == 0),
+                   scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i]) and n == 0,
+                                 within=bool(within[i])),
                    scorer.explain(user, items[i], c, i, away=bool(away[i]), over=bool(over[i])))
 
 

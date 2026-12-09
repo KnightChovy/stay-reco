@@ -70,11 +70,6 @@
     "onSite": "Gọi tại khách sạn, trả khi trả phòng"
   },
   "sectionNav": "Mục trên trang",
-  "styles": {
-    "label": "Phong cách của khách sạn",
-    "mineTitle": "{{title}}: đúng phong cách bạn chọn",
-    "mineSr": "(đúng phong cách bạn chọn)"
-  },
   "loading": {
     "hotel": "Đang tải chỗ nghỉ…",
     "room": "Đang tải hạng phòng…"

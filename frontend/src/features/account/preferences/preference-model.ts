@@ -1,3 +1,4 @@
+import { TRAVEL_PARTIES } from "@stayreco/shared";
 import type { Preferences } from "@/services/rewards.service";
 
 /**
@@ -5,11 +6,14 @@ import type { Preferences } from "@/services/rewards.service";
  * "Sở thích du lịch và gợi ý", Q1–Q8). Stored in `customer_preference` (docs/api/customer-wallet.md "Preferences"): the
  * backend does not interpret the keys, the recommender reads the same names. Lists are comma-separated.
  *
- * Three answers are required, together or not at all (Q1, Q3): a destination, a travel style and a price range.
+ * Three answers are required, together or not at all (Q1, Q3): a destination, who the guest travels with and a price
+ * range. Who they travel with replaced the travel style: a trip's purpose changes from one stay to the next.
  * Amenities, views and liked hotels are optional (C4).
  */
 export const PREFERENCE_KEYS = {
-  styles: "travelStyles",
+  party: "travelParty",
+  /** Hotel styles an older version of this screen saved; removed on the next save, as the screen no longer asks. */
+  legacyStyles: "travelStyles",
   amenities: "roomAmenities",
   views: "preferredViews",
   hotels: "likedHotels",
@@ -28,7 +32,8 @@ export const MAX_CITIES = 5;
 
 export type PreferenceForm = {
   cities: string[];
-  styles: string[];
+  /** One of `TRAVEL_PARTIES`, '' when not answered. */
+  party: string;
   /** Whole dong as strings, '' when not set. `budgetMax` set means the price range is answered. */
   budgetMin: string;
   budgetMax: string;
@@ -37,11 +42,11 @@ export type PreferenceForm = {
   hotels: string[];
 };
 
-export type RequiredAnswer = "cities" | "styles" | "budget";
+export type RequiredAnswer = "cities" | "party" | "budget";
 
 export const EMPTY_FORM: PreferenceForm = {
   cities: [],
-  styles: [],
+  party: "",
   budgetMin: "",
   budgetMax: "",
   amenities: [],
@@ -63,7 +68,9 @@ export function toForm(preferences: Preferences): PreferenceForm {
   const cities = splitList(preferences[PREFERENCE_KEYS.cities]);
   return {
     cities: cities.length ? cities : splitList(preferences[PREFERENCE_KEYS.city]),
-    styles: splitList(preferences[PREFERENCE_KEYS.styles]),
+    party: (TRAVEL_PARTIES as readonly string[]).includes(preferences[PREFERENCE_KEYS.party] ?? "")
+      ? preferences[PREFERENCE_KEYS.party]!
+      : "",
     budgetMin: amount(preferences[PREFERENCE_KEYS.budgetMin]),
     budgetMax: amount(preferences[PREFERENCE_KEYS.budgetMax]),
     amenities: splitList(preferences[PREFERENCE_KEYS.amenities]),
@@ -78,7 +85,8 @@ export function toPayload(form: PreferenceForm): Record<string, string | null> {
   return {
     [PREFERENCE_KEYS.cities]: list(form.cities),
     [PREFERENCE_KEYS.city]: form.cities[0] ?? null,
-    [PREFERENCE_KEYS.styles]: list(form.styles),
+    [PREFERENCE_KEYS.party]: form.party || null,
+    [PREFERENCE_KEYS.legacyStyles]: null,
     [PREFERENCE_KEYS.budgetMax]: form.budgetMax || null,
     [PREFERENCE_KEYS.budgetMin]: form.budgetMax && form.budgetMin ? form.budgetMin : null,
     [PREFERENCE_KEYS.amenities]: list(form.amenities),
@@ -96,7 +104,7 @@ export function clearPayload(): Record<string, null> {
 export function missingAnswers(form: PreferenceForm): RequiredAnswer[] {
   return [
     !form.cities.length && ("cities" as const),
-    !form.styles.length && ("styles" as const),
+    !form.party && ("party" as const),
     !form.budgetMax && ("budget" as const),
   ].filter((item): item is RequiredAnswer => Boolean(item));
 }
@@ -111,7 +119,7 @@ export function sameForm(a: PreferenceForm, b: PreferenceForm) {
   const sameSet = (x: string[], y: string[]) => x.length === y.length && x.every((item) => y.includes(item));
   return (
     a.cities.join(",") === b.cities.join(",") &&
-    sameSet(a.styles, b.styles) &&
+    a.party === b.party &&
     sameSet(a.amenities, b.amenities) &&
     sameSet(a.views, b.views) &&
     sameSet(a.hotels, b.hotels) &&
@@ -122,3 +130,9 @@ export function sameForm(a: PreferenceForm, b: PreferenceForm) {
 
 export const toggleItem = (list: string[], id: string) =>
   list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+
+/**
+ * The hotel styles a party asks for: a family wants family hotels (backend onboarding-taste.ts `TRAVEL_PARTY_STYLES`).
+ * Used to warn about a city with no hotel of that style.
+ */
+export const partyStyles = (party: string): string[] => (party === "family" ? ["family"] : []);

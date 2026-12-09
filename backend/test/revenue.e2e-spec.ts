@@ -535,6 +535,14 @@ describe('Revenue statement (e2e)', () => {
         commission: 0,
         netRevenue: 1500000,
       },
+      {
+        type: 'HOTEL_CANCELLED',
+        bookings: 0,
+        amountPaid: 0,
+        refunded: 0,
+        commission: 0,
+        netRevenue: 0,
+      },
     ]);
     expect(r.reconciliation.difference).toBe(0);
   });

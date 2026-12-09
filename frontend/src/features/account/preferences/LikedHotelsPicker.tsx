@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useQueries } from '@tanstack/react-query';
+import type { TravelParty } from '@stayreco/shared';
 import { useTranslation } from 'react-i18next';
 import { Building2, Check, Loader2, MapPin, Plus, X } from 'lucide-react';
 import { getHotelListing } from '@/services/stays.service';
@@ -37,11 +38,11 @@ export function LikedHotelsPicker({
       retry: false,
     })),
   });
-  const hasAnswers = answers.cities.length > 0 || answers.styles.length > 0;
+  const hasAnswers = answers.cities.length > 0 || answers.party !== '';
   const suggestions = useOnboardingHotels(
     {
       cities: answers.cities.length ? answers.cities : undefined,
-      travelStyles: answers.styles.length ? answers.styles : undefined,
+      travelParty: (answers.party || undefined) as TravelParty | undefined,
       roomAmenities: answers.amenities.length ? answers.amenities : undefined,
       viewIds: answers.views.length ? answers.views : undefined,
       budgetPerNight: Number(answers.budgetMax) || undefined,

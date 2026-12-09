@@ -78,11 +78,6 @@
     "onSite": "Order at the hotel, pay at check-out"
   },
   "sectionNav": "On this page",
-  "styles": {
-    "label": "Hotel styles",
-    "mineTitle": "{{title}}: matches a style you picked",
-    "mineSr": "(matches a style you picked)"
-  },
   "loading": {
     "hotel": "Loading stay…",
     "room": "Loading room type…"

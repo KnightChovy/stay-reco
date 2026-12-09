@@ -8,7 +8,13 @@ from reco_pipeline import Scorer, cap_revisits, evaluate, recommend
 from weights import weights
 
 
-def hotels_frame(texts, prices=None, cities=None):
+RESORT = "Hồ bơi, Spa & massage"
+FAMILY = "Khu vui chơi trẻ em"
+
+
+def hotels_frame(texts, prices=None, cities=None, amenities=None, rooms=None):
+    """Hotels with these texts; `amenities` gives each its amenity names (", "-joined), which decide its styles, and
+    `rooms` its room types as "guests:price;guests:price"."""
     n = len(texts)
     return pd.DataFrame({
         "item_id": [f"hotel-{i}" for i in range(n)],
@@ -16,6 +22,8 @@ def hotels_frame(texts, prices=None, cities=None):
         "city": cities or ["Đà Nẵng"] * n,
         "text": texts,
         "min_price": prices or [1_000_000] * n,
+        "amenities": amenities or [""] * n,
+        "room_offers": rooms or [""] * n,
     })
 
 
@@ -33,6 +41,36 @@ def run(ratings, hotels, customers, booked=None, amenities=None, top_k=100):
 
 
 class RecommenderTest(unittest.TestCase):
+    def test_signed_out_reasons_name_the_hotels_place_in_its_city(self):
+        hotels = hotels_frame(["khach san mot", "khach san hai", "khach san ba"],
+                              cities=["Huế", "Huế", "Đà Lạt"])
+        ratings = pd.DataFrame({"user_id": [f"u{i}" for i in range(60)],
+                                "item_id": ["hotel-0"] * 20 + ["hotel-1"] * 20 + ["hotel-2"] * 20,
+                                "rating": [4.0] * 20 + [5.0] * 20 + [4.5] * 20, "timestamp": range(60)})
+        scorer = Scorer(ratings, hotels, customer({}), {})
+        self.assertEqual(scorer.reason(None, "hotel-1", 0, 0, 1), "Được chấm cao nhất ở Huế.")
+        self.assertEqual(scorer.reason(None, "hotel-0", 0, 0, 1), "Được chấm cao thứ 2 ở Huế.")
+        self.assertEqual(scorer.reason(None, "hotel-2", 0, 0, 1), "Được chấm cao nhất ở Đà Lạt.")
+
+    def test_a_group_led_reason_quotes_the_groups_own_reviews(self):
+        # Four women under 25 from Việt Nam rated hotel-0; the new guest is one of them, gave no preference beyond the
+        # party, so the group part carries the list.
+        hotels = hotels_frame(["khach san mot", "khach san hai"], prices=[400_000, 400_000], rooms=["1:300000", "1:300000"])
+        peers = [f"peer-{i}" for i in range(4)]
+        ratings = pd.DataFrame({"user_id": peers, "item_id": ["hotel-0"] * 4, "rating": [5, 5, 4, 5],
+                                "timestamp": range(4)})
+        people = pd.DataFrame([{"user_id": u, "age_group": "<25", "gender": "FEMALE", "country": "viet nam",
+                                "country_label": "Việt Nam", "preferences": {}} for u in [*peers, "guest"]])
+        scorer = Scorer(ratings, hotels, people, {})
+        self.assertEqual(scorer.group_review("guest", "hotel-0"),
+                         {"gender": "FEMALE", "ageGroup": "<25", "nationality": "Việt Nam", "rating": 4.8,
+                          "reviews": 4})
+        self.assertIsNone(scorer.group_review("guest", "hotel-1"))
+        scorer.prefs["guest"] = {"travelParty": "solo", "budgetPerNight": "500000"}
+        line = scorer.reason("guest", "hotel-0", 0.0, 0.0, 1.0, within=True)
+        # One reason, kept short: the room and the budget are in the "Vì sao?" view.
+        self.assertEqual(line, "Nhóm khách giống bạn chấm 4.8★ (4 đánh giá).")
+
     def test_weights(self):
         self.assertEqual(weights(0, 5, False), (0, 0, 1))
         self.assertEqual(weights(0, 5, True), (0, 1, 0))
@@ -57,11 +95,12 @@ class RecommenderTest(unittest.TestCase):
         self.assertTrue(all(1 <= row[2] <= 5 for row in rows))
 
     def test_travel_styles_steer_the_content_score(self):
-        hotels = hotels_frame(["pho co am thuc quan an cho dem", "khu nghi duong ven bien ho boi spa villa"])
+        hotels = hotels_frame(["pho co am thuc quan an cho dem", "khu nghi duong ven bien ho boi spa villa"],
+                              amenities=["", RESORT])
         rows = run(NO_RATINGS, hotels, customer({"travelStyles": "resort"}))
         personal = [row for row in rows if row[0] == "guest"]
         self.assertEqual(personal[0][1], "hotel-1")
-        self.assertIn("phong cách nghỉ dưỡng", personal[0][4])
+        self.assertIn("có hồ bơi, spa & massage", personal[0][4])
 
     def test_over_budget_hotels_come_last_but_stay_listed(self):
         # hotel-1 matches the pool better, but costs far more than the budget.
@@ -77,7 +116,7 @@ class RecommenderTest(unittest.TestCase):
         # Resorts all cost more than the budget, the café homestay is within it: the resorts still lead, nearest first.
         hotels = hotels_frame(["khu nghi duong ven bien ho boi spa villa", "homestay ca phe goc chup anh",
                                "khu nghi duong resort spa villa ven bien"],
-                              prices=[5_000_000, 400_000, 1_150_000])
+                              prices=[5_000_000, 400_000, 1_150_000], amenities=[RESORT, "", RESORT])
         prefs = {"travelStyles": "resort", "budgetPerNight": "350000"}
         personal = [row[1] for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
         self.assertEqual(personal, ["hotel-2", "hotel-0", "hotel-1"])
@@ -156,14 +195,49 @@ class RecommenderTest(unittest.TestCase):
             "kids club hotel gia dinh tre em khu vui choi ho boi ho boi",
             "resort and spa khu nghi duong ven bien spa villa",
             "pho co homestay ca phe chup anh",
-        ], cities=["Đà Nẵng", "Hội An", "Đà Nẵng"])
+        ], cities=["Đà Nẵng", "Hội An", "Đà Nẵng"], amenities=[FAMILY + ", Hồ bơi", RESORT, ""])
         prefs = {"travelStyles": "resort", "roomAmenities": "pool", "preferredCities": "Đà Nẵng"}
         personal = [row for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
         self.assertEqual(personal[0][1], "hotel-1")
-        self.assertIn("phong cách nghỉ dưỡng", personal[0][4])
+        self.assertIn("có hồ bơi, spa & massage", personal[0][4])
         # Not a resort, so its reason does not claim the style the guest chose.
         for row in personal[1:]:
             self.assertNotIn("nghỉ dưỡng", row[4])
+
+    def test_a_family_party_puts_family_hotels_first(self):
+        # A family hotel by its amenities, whatever its text says, leads for a guest who travels with family.
+        hotels = hotels_frame(["resort spa villa ven bien", "khach san 20 phong", "homestay ca phe"],
+                              amenities=[RESORT, FAMILY, ""])
+        personal = [row for row in run(NO_RATINGS, hotels, customer({"travelParty": "family"})) if row[0] == "guest"]
+        self.assertEqual(personal[0][1], "hotel-1")
+        self.assertIn("có khu vui chơi trẻ em", personal[0][4])
+        # A style no amenity vouches for is not a label any more: an older "chill" answer orders nothing.
+        chill = [row[1] for row in run(NO_RATINGS, hotels, customer({"travelStyles": "chill"})) if row[0] == "guest"]
+        self.assertEqual(len(chill), 3)
+
+    def test_a_couple_gets_hotels_with_a_room_for_two_first_priced_by_that_room(self):
+        # hotel-0 reads best but has only single rooms; hotel-1 a double over budget, hotel-2 a double under it.
+        hotels = hotels_frame(["khach san khach san khach san", "khach san", "khach san"],
+                              prices=[300_000, 700_000, 120_000],
+                              rooms=["1:300000", "2:700000;3:800000", "1:120000;2:260000"])
+        prefs = {"travelParty": "couple", "budgetPerNight": "500000"}
+        personal = [row for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
+        self.assertEqual([row[1] for row in personal], ["hotel-2", "hotel-1", "hotel-0"])
+        self.assertIn("có phòng cho 2 người từ 260.000 đ", personal[0][4])
+        self.assertIn("trong ngân sách", personal[0][4])
+        # The double at 700.000 đ is over the range: not called within budget.
+        self.assertNotIn("trong ngân sách", personal[1][4])
+        # 550.000 đ is within the 20% slack, so it ranks with those in the range, but is not called within it.
+        slack = hotels_frame(["khach san"], prices=[550_000], rooms=["2:550000"])
+        row = [r for r in run(NO_RATINGS, slack, customer(prefs)) if r[0] == "guest"][0]
+        self.assertIn("có phòng cho 2 người từ 550.000 đ", row[4])
+        self.assertNotIn("trong ngân sách", row[4])
+        self.assertEqual(personal[0][5]["partyRoom"], {"party": "couple", "from": 260_000.0})
+        self.assertIsNone(personal[2][5]["partyRoom"])
+        # One guest may take any room: a hotel of rooms for four still has one for them.
+        solo = [r for r in run(NO_RATINGS, hotels_frame(["khach san"], rooms=["4:300000"]),
+                               customer({"travelParty": "solo"})) if r[0] == "guest"][0]
+        self.assertEqual(solo[5]["partyRoom"], {"party": "solo", "from": 300_000.0})
 
     def test_a_hotel_liked_may_come_back_a_disliked_or_upcoming_one_not(self):
         hotels = hotels_frame(["homestay ca phe", "homestay chup anh", "homestay decor", "homestay vintage"])

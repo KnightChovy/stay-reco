@@ -37,6 +37,7 @@ export const toReview = (review: ReviewRow): Review => ({
   overallRating: toNumber(review.overallRating),
   title: review.title,
   content: review.content,
+  tripType: review.tripType,
   // Ordered by criterion name so every review shows its scores in the same order.
   // A photo a manager hid stays in the table as evidence but never reaches a reader.
   images: review.images

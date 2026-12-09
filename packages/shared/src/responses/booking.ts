@@ -534,7 +534,18 @@ export const bookingResponseSchema = bookingSummaryResponseSchema
       .describe(
         "Set when the hotel rejected the latest refund request; the booking stays CONFIRMED.",
       ),
-    cancelReason: z.string().nullable(),
+    cancelReason: z
+      .string()
+      .nullable()
+      .describe(
+        "Why it was cancelled: the customer's reason, or the hotel's when `noRoomCancellation` is set.",
+      ),
+    noRoomCancellation: z
+      .object({ reason: z.string(), refund: z.number(), at: isoDateTime() })
+      .nullable()
+      .describe(
+        "Set when the hotel cancelled because it had no room for the guest: everything paid (`refund`) went back to the customer wallet; any compensation is between the guest and the hotel.",
+      ),
     cancelledAt: isoDateTime().nullable(),
     assignedRooms: z
       .array(
@@ -600,7 +611,7 @@ export const roomOptionResponseSchema = z
     roomTypeId: z
       .uuid()
       .describe(
-        "Check-in gives each booking item as many rooms of its type as it booked.",
+        "Check-in gives each booking item as many rooms as it booked, of its type or of an upgrade type.",
       ),
   })
   .register(responseSchemas, { id: "RoomOption" });
@@ -615,6 +626,11 @@ export const roomOptionsResponseSchema = z
       .array(roomOptionResponseSchema)
       .describe(
         "Other rooms of the booked types, AVAILABLE and free on every remaining night.",
+      ),
+    upgrades: z
+      .array(roomOptionResponseSchema)
+      .describe(
+        "Rooms of the hotel's other room types the guest can be moved up to for free: a base price and a maximum occupancy not below the booked type's. AVAILABLE and free on every remaining night; the booking keeps its price.",
       ),
   })
   .register(responseSchemas, {
