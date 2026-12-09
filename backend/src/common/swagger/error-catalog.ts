@@ -204,6 +204,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: 'Not enough rooms of the type left for every night (MSG12)',
   },
+  UNPAID_BOOKINGS_LIMIT: {
+    status: 409,
+    description:
+      'The customer already holds 2 bookings waiting for payment; `details` lists their codes',
+  },
   BOOKING_PRICE_CHANGED: {
     status: 409,
     description:

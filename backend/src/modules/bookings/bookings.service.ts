@@ -89,6 +89,38 @@ const validation = (field: string, message: string) =>
     details: [{ field, message }],
   });
 
+/**
+ * Decision A1 (2026-12-09): a customer holds at most `BOOKING_LIMITS.maxUnpaid` bookings waiting for payment, so one
+ * account cannot keep a hotel's last rooms held for free. A hold already over counts no more, even before the expiry
+ * job has run. The customer row is locked first (`FOR NO KEY UPDATE`, which still lets the new booking reference it),
+ * so two bookings of the same customer racing cannot both pass the count.
+ */
+async function assertUnpaidBelowLimit(
+  tx: Prisma.TransactionClient,
+  customerId: string,
+  now: Date,
+) {
+  await tx.$queryRaw`SELECT 1 FROM customer WHERE customer_id = ${customerId}::uuid FOR NO KEY UPDATE`;
+  const unpaid = await tx.booking.findMany({
+    where: {
+      customerId,
+      status: 'PENDING',
+      roomCalendars: { some: { status: 'HELD', holdExpiresAt: { gt: now } } },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { invoice: { select: { invoiceNumber: true } } },
+  });
+  if (unpaid.length < BOOKING_LIMITS.maxUnpaid) return;
+  throw new ConflictException({
+    code: ErrorCode.UNPAID_BOOKINGS_LIMIT,
+    message: `At most ${BOOKING_LIMITS.maxUnpaid} bookings may wait for payment at once`,
+    details: unpaid.map((b) => ({
+      field: 'bookings',
+      message: b.invoice?.invoiceNumber ?? '',
+    })),
+  });
+}
+
 /** My trips tabs (customer.md): no-shows are past stays, expired holds count as cancelled. */
 const TAB_STATUSES: Record<MyBookingsQuery['tab'], BookingStatus[]> = {
   upcoming: ['PENDING', 'CONFIRMED'],
@@ -219,6 +251,7 @@ export class BookingsService {
 
     const bookingId = await retryOnUniqueClash(() =>
       this.prisma.$transaction(async (tx) => {
+        await assertUnpaidBelowLimit(tx, user.accountId, now);
         // Locks in id order, so two bookings of the same room types never wait on each other.
         for (const id of [...ids].sort()) {
           await lockRoomType(tx, id);

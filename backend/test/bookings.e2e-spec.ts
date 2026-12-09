@@ -359,6 +359,58 @@ describe('Bookings with a hold (e2e)', () => {
       ]);
     });
 
+    it('lets one customer hold at most 2 unpaid bookings', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const first = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      const second = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+
+      const refused = await book(customer.token, booking(h.roomTypeId)).expect(
+        409,
+      );
+      expect(refused.body).toMatchObject({
+        code: 'UNPAID_BOOKINGS_LIMIT',
+        details: [
+          { field: 'bookings', message: first.body.data.code },
+          { field: 'bookings', message: second.body.data.code },
+        ],
+      });
+      expect(await t.prisma.booking.count()).toBe(2);
+
+      // Another customer is not limited by them.
+      const other = await t.signIn('CUSTOMER', 'other@mail.test');
+      await book(other.token, booking(h.roomTypeId)).expect(201);
+
+      // A hold that is over no longer counts, even before the expiry job runs.
+      await t.prisma.roomCalendars.updateMany({
+        where: { bookingId: first.body.data.id },
+        data: { holdExpiresAt: new Date(Date.now() - 1000) },
+      });
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+
+      // Paying one frees a place too.
+      await t
+        .api()
+        .post(`/api/v1/dev/bookings/${second.body.data.id}/simulate-payment`)
+        .set(auth(customer.token))
+        .expect(200);
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+      await book(customer.token, booking(h.roomTypeId)).expect(409);
+    });
+
+    it('refuses the third of three unpaid bookings sent at once', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const results = await Promise.all(
+        [1, 2, 3].map(() => book(customer.token, booking(h.roomTypeId))),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409]);
+    });
+
     it('holds nothing when one room type runs out', async () => {
       const h = await hotel(2);
       const suiteId = await suite(h, 1);
