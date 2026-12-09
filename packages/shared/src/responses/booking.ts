@@ -757,7 +757,7 @@ export const sepayWebhookResultResponseSchema = z
         "LATE",
       ])
       .describe(
-        "TOPPED_UP: less than the booking, credited to the customer's wallet (W4); CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
+        "TOPPED_UP: credited to the customer's wallet, either less than the booking with its code (W4) or a free top-up with the content `NAP…`; CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
       ),
   })
   .register(responseSchemas, {

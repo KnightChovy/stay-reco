@@ -1,4 +1,5 @@
 import { BookingMailer } from '../src/modules/bookings/booking-mailer';
+import { WalletMailer } from '../src/modules/wallets/wallet-mailer';
 import { HoldExpiryService } from '../src/modules/bookings/hold-expiry.service';
 import { createTestApp } from './helpers';
 
@@ -345,5 +346,139 @@ describe('SePay webhook (e2e)', () => {
     expect(res.body.data.outcome).toBe('IGNORED_OUTGOING');
     expect(await status(booking.id)).toEqual(['PENDING', 'UNPAID']);
     expect(await t.prisma.auditLog.count()).toBeGreaterThanOrEqual(0);
+  });
+
+  describe('free wallet top-up', () => {
+    const topUp = (token: string, amount: unknown) =>
+      t
+        .api()
+        .post('/api/v1/me/wallet/top-up')
+        .set(auth(token))
+        .send({ amount });
+
+    const balance = async (token: string) =>
+      (await t.api().get('/api/v1/me/wallet').set(auth(token)).expect(200)).body
+        .data.balanceAvailable as number;
+
+    it('gives the transfer details, then credits what arrives with the NAP content, once', async () => {
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const content = `NAP${me.id.replaceAll('-', '').slice(0, 12).toUpperCase()}`;
+
+      const res = await topUp(me.token, 500000).expect(200);
+      expect(res.body.data).toMatchObject({
+        method: 'SEPAY',
+        accountNumber: ACCOUNT,
+        amount: 500000,
+        transferContent: content,
+      });
+      const qr = new URL(res.body.data.qrImageUrl as string);
+      expect(qr.searchParams.get('amount')).toBe('500000');
+      expect(qr.searchParams.get('des')).toBe(content);
+      // Asking again gives the same content: nothing is stored.
+      const again = await topUp(me.token, 20000).expect(200);
+      expect(again.body.data.transferContent).toBe(content);
+
+      // The bank sends a different amount from the one asked for: what arrived is credited.
+      t.outbox.length = 0;
+      const body = transfer({
+        content: `MBVCB.123.${content.toLowerCase()}.CT tu 0123`,
+        transferAmount: 300000,
+      });
+      const first = await notify(body).expect(200);
+      expect(first.body.data.outcome).toBe('TOPPED_UP');
+      expect(await balance(me.token)).toBe(300000);
+      const resent = await notify(body).expect(200);
+      expect(resent.body.data.outcome).toBe('DUPLICATE');
+      await notify(transfer({ content, transferAmount: 200000 })).expect(200);
+      expect(await balance(me.token)).toBe(500000);
+
+      const rows = await t.prisma.walletTransaction.findMany({
+        where: { wallet: { customerId: me.id } },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(
+        rows.map((r) => [
+          r.type,
+          r.amount.toNumber(),
+          r.bookingId,
+          r.idempotencyKey,
+        ]),
+      ).toEqual([
+        ['TOPUP', 300000, null, `sepay:${body.id}`],
+        ['TOPUP', 200000, null, expect.stringMatching(/^sepay:/)],
+      ]);
+
+      await t.app.get(WalletMailer).idle();
+      expect(t.outbox.map((m) => [m.to, m.subject])).toEqual([
+        ['guest@mail.test', 'Đã nạp 300.000 ₫ vào ví StayReco'],
+        ['guest@mail.test', 'Đã nạp 200.000 ₫ vào ví StayReco'],
+      ]);
+      expect(t.outbox[0].text).toContain('không rút được');
+      const notes = await t.prisma.notification.findMany({
+        where: { userAccountId: me.id },
+      });
+      expect(notes).toHaveLength(2);
+      expect(notes[0]).toMatchObject({
+        type: 'PAYMENT',
+        link: '/account/wallet',
+      });
+      expect(await audits('SEPAY_TRANSFER_UNMATCHED')).toHaveLength(0);
+    });
+
+    it('asks for 10,000 to 50,000,000 whole dong, from customers only', async () => {
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      for (const amount of [9999, 50000001, 15000.5, '20000', undefined]) {
+        const res = await topUp(me.token, amount).expect(400);
+        expect(res.body.code).toBe('VALIDATION_ERROR');
+      }
+      await topUp(me.token, 10000).expect(200);
+      await topUp(me.token, 50000000).expect(200);
+      const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+      await topUp(partner.token, 100000).expect(403);
+    });
+
+    it('keeps a top-up content that names no live customer for manual handling', async () => {
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const content = `NAP${me.id.replaceAll('-', '').slice(0, 12)}`;
+      await t.prisma.userAccount.update({
+        where: { userAccountId: me.id },
+        data: { status: 'DELETED' },
+      });
+
+      for (const body of [
+        transfer({ content: 'NAP000000000000' }),
+        transfer({ content }),
+      ]) {
+        const res = await notify(body).expect(200);
+        expect(res.body.data.outcome).toBe('UNMATCHED');
+      }
+      const rows = await audits('SEPAY_TRANSFER_UNMATCHED');
+      expect(
+        rows.map((r) => JSON.parse(r.newValue!) as { reason: string }),
+      ).toEqual([
+        expect.objectContaining({
+          reason: 'UNKNOWN_TOP_UP_CONTENT',
+          code: 'NAP000000000000',
+        }),
+        expect.objectContaining({
+          reason: 'UNKNOWN_TOP_UP_CONTENT',
+          code: content.toUpperCase(),
+        }),
+      ]);
+      expect(await t.prisma.walletTransaction.count()).toBe(0);
+    });
+
+    it('pays a booking when the content has both a booking code and NAP', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(me.token, h.roomTypeId);
+      const content = `NAP${me.id.replaceAll('-', '').slice(0, 12)}`;
+
+      const res = await notify(
+        transfer({ content: `${content} ${booking.code}` }),
+      ).expect(200);
+      expect(res.body.data.outcome).toBe('CONFIRMED');
+      expect(await status(booking.id)).toEqual(['CONFIRMED', 'PAID']);
+    });
   });
 });

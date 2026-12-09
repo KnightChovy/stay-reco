@@ -183,6 +183,27 @@ describe('Payment confirmation (e2e)', () => {
     });
   });
 
+  describe('POST /dev/wallet/simulate-top-up', () => {
+    it('credits the wallet as a transfer with the NAP content would', async () => {
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const res = await t
+        .api()
+        .post('/api/v1/dev/wallet/simulate-top-up')
+        .set(auth(customer.token))
+        .send({ amount: 750000 })
+        .expect(200);
+      expect(res.body.data).toMatchObject({ balanceAvailable: 750000 });
+      const [row] = await t.prisma.walletTransaction.findMany({
+        where: { wallet: { customerId: customer.id } },
+      });
+      expect(row).toMatchObject({
+        type: 'TOPUP',
+        bookingId: null,
+        idempotencyKey: expect.stringMatching(/^sepay:sim-/),
+      });
+    });
+  });
+
   describe('PaymentConfirmationService', () => {
     it('ignores a transaction seen before, also when delivered twice at once', async () => {
       const h = await hotel();

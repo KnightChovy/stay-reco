@@ -167,7 +167,7 @@ Not given (MO3): last period's number of active partners or hotels, since their 
 ```jsonc
 { "period": { … }, "generatedAt": "…",
   "received": { "sepay": 920000000, "transfers": 412, "wallet": 18000000,     // wallet = paid from customer wallets: no new money
-    "topUps": 6500000, "topUpCount": 5 },  // transfers below a booking total, credited to customer wallets (W4): new money
+    "topUps": 6500000, "topUpCount": 5 },  // wallet top-ups (below a booking total, W4, or free with NAP…): new money
   "split": {                       // where the SePay money of the bookings paid in the period is now
     "refunded": 41000000,          // to customer wallets
     "commission": 52000000,        // charged so far

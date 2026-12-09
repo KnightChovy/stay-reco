@@ -5,7 +5,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
 import { recordBookingEvent } from '../bookings/booking-history';
 import { BookingMailer } from '../bookings/booking-mailer';
+import { accountIdRange } from '../wallets/top-up-code';
 import { WalletLedger } from '../wallets/wallet-ledger';
+import { WalletMailer } from '../wallets/wallet-mailer';
 import { WalletPaymentService } from '../wallets/wallet-payment.service';
 
 /** One incoming transfer, as SePay (or the dev simulator) reports it. */
@@ -32,6 +34,22 @@ export type PaymentResult =
   /** The booking is no longer waiting for payment (expired, already paid, cancelled): a late or second transfer. */
   | { status: 'NOT_PENDING'; bookingId: string; bookingStatus: BookingStatus };
 
+/** One incoming transfer with a free top-up content `NAP…` (decision 2026-12-09). */
+export interface TopUpNotice {
+  /** The 12 hex characters after `NAP`, lower case: the start of the customer's account id. */
+  key: string;
+  /** What the content said, for the customer's notification. */
+  content: string;
+  amount: number;
+  transactionId: string;
+}
+
+export type TopUpResult =
+  | { status: 'TOPPED_UP'; customerId: string; walletBalance: number }
+  | { status: 'DUPLICATE' }
+  /** No customer account starts with the key, the account was deleted, two accounts share it, or nothing arrived. */
+  | { status: 'UNKNOWN_CUSTOMER' };
+
 /**
  * Confirms a booking when a transfer matches its code and exactly its amount (BR-04, decision P7), in one
  * transaction: booking CONFIRMED, invoice PAID, held nights BOOKED, and the full amount credited to the hotel
@@ -47,7 +65,71 @@ export class PaymentConfirmationService {
     private readonly ledger: WalletLedger,
     private readonly mailer: BookingMailer,
     private readonly walletPayment: WalletPaymentService,
+    private readonly walletMailer: WalletMailer,
   ) {}
+
+  /**
+   * A free top-up (decision 2026-12-09): the transfer carried the customer's content `NAP…` and no booking code. What
+   * arrived is credited to the customer wallet's available balance (`TOPUP`, key `sepay:<transaction>`), whatever the
+   * amount the QR asked for; the customer gets a notification and an email. The money can pay bookings but is never
+   * withdrawn. A content that names no single live customer is left to the caller (kept for manual handling).
+   */
+  async topUpWallet(notice: TopUpNotice): Promise<TopUpResult> {
+    const idempotencyKey = `sepay:${notice.transactionId}`;
+    if (await this.processed(idempotencyKey)) return { status: 'DUPLICATE' };
+    const amount = new Prisma.Decimal(notice.amount);
+    if (!amount.greaterThan(0)) return { status: 'UNKNOWN_CUSTOMER' };
+
+    // Two accounts sharing the first 12 hex characters is unlikely (48 bits) but would credit the wrong one: refused.
+    const customers = await this.prisma.customer.findMany({
+      where: {
+        customerId: accountIdRange(notice.key),
+        userAccount: { status: { not: 'DELETED' } },
+      },
+      select: { customerId: true },
+      take: 2,
+    });
+    if (customers.length !== 1) return { status: 'UNKNOWN_CUSTOMER' };
+    const [{ customerId }] = customers;
+
+    let balance: number;
+    try {
+      balance = await this.prisma.$transaction(async (tx) => {
+        const wallet = await this.ledger.customerWallet(tx, customerId);
+        await this.ledger.post(tx, {
+          walletId: wallet.walletId,
+          type: 'TOPUP',
+          amount,
+          balance: 'available',
+          idempotencyKey,
+          description: `Top-up ${notice.content}`,
+        });
+        const { balanceAvailable } = await tx.wallet.findUniqueOrThrow({
+          where: { walletId: wallet.walletId },
+          select: { balanceAvailable: true },
+        });
+        return balanceAvailable.toNumber();
+      });
+    } catch (err) {
+      // The same transfer processed twice at once: the second insert hits the unique key and is rolled back.
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002' &&
+        (await this.processed(idempotencyKey))
+      ) {
+        return { status: 'DUPLICATE' };
+      }
+      throw err;
+    }
+
+    // After the commit, like a transfer confirmation (P10).
+    this.walletMailer.topUpReceived(customerId, {
+      amount: amount.toNumber(),
+      balance,
+      content: notice.content,
+    });
+    return { status: 'TOPPED_UP', customerId, walletBalance: balance };
+  }
 
   async confirm(notice: PaymentNotice): Promise<PaymentResult> {
     const idempotencyKey = `sepay:${notice.transactionId}`;
