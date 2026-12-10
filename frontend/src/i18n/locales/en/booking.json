@@ -445,5 +445,9 @@
     "onlyLeft_one": "{{name}} has only {{count}} room left for these dates.",
     "onlyLeft_other": "{{name}} has only {{count}} rooms left for these dates.",
     "secure": "Secure payment; the system confirms automatically once the money arrives."
+  },
+  "guestHistory": {
+    "line": "This guest at this hotel: {{completed}} stays · {{noShows}} no-shows · {{cancelled}} cancellations · {{expired}} abandoned holds",
+    "newGuest": "New guest at this hotel"
   }
 }

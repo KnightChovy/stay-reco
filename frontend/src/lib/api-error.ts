@@ -64,6 +64,7 @@ const errorCodes: Record<string, string> = {
   BOOKING_PRICE_CHANGED: 'BOOKING_PRICE_CHANGED',
   ROOM_SOLD_OUT: 'ROOM_SOLD_OUT',
   UNPAID_BOOKINGS_LIMIT: 'UNPAID_BOOKINGS_LIMIT',
+  TOO_MANY_EXPIRED_HOLDS: 'TOO_MANY_EXPIRED_HOLDS',
   VOUCHER_NOT_FOUND: 'VOUCHER_NOT_FOUND',
   VOUCHER_ALREADY_USED: 'VOUCHER_ALREADY_USED',
   VOUCHER_EXPIRED: 'VOUCHER_EXPIRED',
@@ -194,6 +195,15 @@ export function getApiErrorCode(error: unknown): string | undefined {
   return getErrorBody(error)?.code;
 }
 
+/** An ISO instant as `HH:mm dd/MM/yyyy` in Vietnam time (UTC+7, no daylight saving); undefined when unreadable. */
+export function formatRetryAt(iso: string | undefined): string | undefined {
+  const time = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(time)) return undefined;
+  const vn = new Date(time + 7 * 60 * 60 * 1000);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(vn.getUTCHours())}:${two(vn.getUTCMinutes())} ${two(vn.getUTCDate())}/${two(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
+}
+
 export function getApiErrorMessage(
   error: unknown,
   fallback = i18n.t('common:errors.issues.generic'),
@@ -205,6 +215,16 @@ export function getApiErrorMessage(
     getErrorBody(error)?.details?.some((detail) => /minimum/i.test(detail.message))
   ) {
     return i18n.t('common:errors.issues.voucherBelowMinimum');
+  }
+  // Blocked after too many holds left to expire; `details` carries `retryAt` (UTC), shown in Vietnam time.
+  if (code === 'TOO_MANY_EXPIRED_HOLDS') {
+    const retryAt = formatRetryAt(
+      getErrorBody(error)?.details?.find((detail) => detail.field === 'retryAt')
+        ?.message,
+    );
+    return retryAt
+      ? i18n.t('common:errors.codes.TOO_MANY_EXPIRED_HOLDS', { retryAt })
+      : i18n.t('common:errors.codes.TOO_MANY_EXPIRED_HOLDS_SOON');
   }
   // The limit is the shared constant, never a number typed here.
   if (code === 'UNPAID_BOOKINGS_LIMIT')
