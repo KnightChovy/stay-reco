@@ -28,7 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { getApiErrorCode, getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from '@/lib/api-error';
+import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from '@/lib/api-error';
 import { useAuthStore } from '@/lib/auth-store';
 import { cn } from '@/lib/utils';
 import { useCreateBooking } from '@/features/booking/api/booking-queries';
@@ -146,6 +146,8 @@ function BookingContent() {
   const [agreed, setAgreed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  // Codes of the bookings still waiting for payment, from `details` of 409 UNPAID_BOOKINGS_LIMIT.
+  const [unpaidCodes, setUnpaidCodes] = useState<string[]>([]);
   /** The total the customer saw before the backend repriced the stay; shown next to the new one. */
   const [repricedFrom, setRepricedFrom] = useState<number | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
@@ -291,6 +293,7 @@ function BookingContent() {
 
   const submit = () => {
     setFormError(null);
+    setUnpaidCodes([]);
     if (!allFound || !checkIn || !checkOut) {
       setFormError(t('form.missingStay'));
       return;
@@ -367,6 +370,12 @@ function BookingContent() {
             setPointsToUse(undefined);
             setPointsError(getApiErrorMessage(error));
             void quoteQuery.refetch();
+            return;
+          }
+          if (code === 'UNPAID_BOOKINGS_LIMIT') {
+            // Nothing was held: the customer pays or cancels one of the bookings listed, then books again.
+            setUnpaidCodes(getApiErrorDetails(error).map((detail) => detail.message));
+            setFormError(getApiErrorMessage(error));
             return;
           }
           if (code === 'ROOM_SOLD_OUT') {
@@ -917,6 +926,20 @@ function BookingContent() {
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
               <p className="font-semibold">{t('form.notBooked')}</p>
               <p className="mt-0.5">{formError}</p>
+              {unpaidCodes.length > 0 && (
+                <>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {unpaidCodes.map((code) => (
+                      <li key={code} className="rounded-md bg-white/70 px-2 py-1 font-mono text-xs font-semibold">
+                        {code}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href="/account/bookings" className="mt-2 inline-block font-semibold underline">
+                    {t('form.viewUnpaid')}
+                  </Link>
+                </>
+              )}
             </div>
           )}
           {soldOutLine && (

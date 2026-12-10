@@ -246,6 +246,7 @@
       "ROOM_STATUS_CONFLICT": "The room status has changed. The list has been reloaded.",
       "CHANGE_REQUEST_STATUS_CONFLICT": "The change request has already been handled or closed. The booking has been reloaded.",
       "BOOKING_PRICE_CHANGED": "The price changed since you looked. The total has been updated, please check again.",
+      "UNPAID_BOOKINGS_LIMIT": "You already have {{max}} unpaid bookings. Please pay for one or cancel one before booking another.",
       "ROOM_SOLD_OUT": "This room type is sold out for these dates. Please choose another room type.",
       "VOUCHER_NOT_FOUND": "The discount code doesn't exist or doesn't belong to your account.",
       "VOUCHER_ALREADY_USED": "This discount code has already been used for another booking.",

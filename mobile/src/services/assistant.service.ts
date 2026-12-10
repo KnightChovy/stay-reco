@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { fetch as expoFetch } from "expo/fetch";
 import type { APIResponse, AssistantMessage, AssistantReply, Booking, Conversation, ConversationSummary, EscalateConversationInput } from "@stayreco/shared";
+import { BOOKING_LIMITS } from "@stayreco/shared";
 import { isAxiosError } from "axios";
 import { apiService, refreshSession, session } from "./ApiService";
 
@@ -159,6 +160,8 @@ export function chatErrorMessage(error: unknown): string {
       return "Thông tin gửi đi chưa hợp lệ.";
     case "ROOM_SOLD_OUT":
       return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
+    case "UNPAID_BOOKINGS_LIMIT":
+      return `Bạn đang có ${BOOKING_LIMITS.maxUnpaid} đơn chưa thanh toán. Vui lòng thanh toán hoặc hủy một đơn trước khi đặt thêm.`;
     default:
       if (isAxiosError(error) && error.code === "ECONNABORTED") return "Trợ lý trả lời quá lâu. Tin nhắn chưa được lưu, bạn gửi lại nhé.";
       return (
