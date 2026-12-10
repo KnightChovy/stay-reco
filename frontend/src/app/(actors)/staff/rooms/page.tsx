@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BedDouble, CheckCircle2, Loader2, Lock, RefreshCw, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { BedDouble, CheckCircle2, Loader2, Lock, LockOpen, RefreshCw, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import type { Room, RoomStatus } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
-import { useCleanRoom, useRoomTypes, useRooms } from "@/features/staff/api/staff-queries";
+import { useCleanRoom, useRoomTypes, useRooms, useUnlockRoom } from "@/features/staff/api/staff-queries";
 import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
+import { LockRoomDialog } from "@/features/staff/rooms/LockRoomDialog";
 import { roomStatusLabels, toneClasses } from "@/features/staff/lib/labels";
 
 const STATUS_ORDER: RoomStatus[] = ["CLEANING", "AVAILABLE", "OCCUPIED", "MAINTENANCE"];
@@ -23,7 +24,7 @@ const STATUS_ICON: Record<RoomStatus, LucideIcon> = {
 
 /**
  * Housekeeping board: every room of the hotel (`GET /hotels/:id/rooms`) by floor, and "cleaned" for rooms a guest has
- * left (`POST /rooms/:id/clean`, FRONT_DESK). Locking a room for maintenance stays with the partner.
+ * left (`POST /rooms/:id/clean`, FRONT_DESK); FRONT_DESK also locks and unlocks rooms like the owner.
  */
 export default function StaffRoomsPage() {
   const { t } = useTranslation("staff");
@@ -37,6 +38,9 @@ export default function StaffRoomsPage() {
   const roomTypes = useRoomTypes(hotelId);
   const cleanRoom = useCleanRoom();
   const [cleaningId, setCleaningId] = useState<string | null>(null);
+  const unlockRoom = useUnlockRoom();
+  const [unlockingId, setUnlockingId] = useState<string | null>(null);
+  const [lockTarget, setLockTarget] = useState<Room | null>(null);
 
   const rooms = roomsQuery.data?.rooms ?? [];
   const total = roomsQuery.data?.meta?.total ?? rooms.length;
@@ -53,8 +57,14 @@ export default function StaffRoomsPage() {
     cleanRoom.mutate(room.id, { onSettled: () => setCleaningId(null) });
   };
 
+  const unlock = (room: Room) => {
+    setUnlockingId(room.id);
+    unlockRoom.mutate(room.id, { onSettled: () => setUnlockingId(null) });
+  };
+
   return (
     <div className="space-y-5">
+      <LockRoomDialog room={lockTarget} onClose={() => setLockTarget(null)} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
@@ -124,9 +134,9 @@ export default function StaffRoomsPage() {
         </span>
       </div>
 
-      {cleanRoom.error && (
+      {(cleanRoom.error || unlockRoom.error) && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-          {getApiErrorMessage(cleanRoom.error, t("rooms.updateError"))}
+          {getApiErrorMessage(cleanRoom.error ?? unlockRoom.error, t("rooms.updateError"))}
         </p>
       )}
 
@@ -201,6 +211,28 @@ export default function StaffRoomsPage() {
                             <Sparkles className="size-4" />
                           )}
                           {t("rooms.markCleaned")}
+                        </Button>
+                      )}
+                      {room.status === "AVAILABLE" && (
+                        <Button
+                          variant="outline"
+                          className="h-10 gap-1.5"
+                          onClick={() => setLockTarget(room)}
+                          aria-label={t("rooms.lock.aria", { room: room.roomNumber })}
+                        >
+                          <Lock className="size-4" /> {t("rooms.lock.button")}
+                        </Button>
+                      )}
+                      {room.status === "MAINTENANCE" && (
+                        <Button
+                          variant="outline"
+                          className="h-10 gap-1.5"
+                          onClick={() => unlock(room)}
+                          disabled={unlockRoom.isPending}
+                          aria-label={t("rooms.unlock.aria", { room: room.roomNumber })}
+                        >
+                          {unlockingId === room.id ? <Loader2 className="size-4 animate-spin" /> : <LockOpen className="size-4" />}
+                          {t("rooms.unlock.button")}
                         </Button>
                       )}
                     </article>

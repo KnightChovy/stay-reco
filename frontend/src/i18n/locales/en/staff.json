@@ -1,7 +1,7 @@
 {
   "rooms": {
     "title": "Room status",
-    "subtitle": "Rooms a guest has just left move to “Cleaning”; press “Cleaned” when the room is ready for the next guest. Locking a room for maintenance is done by the hotel owner.",
+    "subtitle": "A room a guest has just left becomes “Cleaning”; press “Mark cleaned” when it is ready for new guests. Front desk can lock a room for maintenance and unlock it again.",
     "refresh": "Refresh",
     "filterByStatus": "Filter by status",
     "filterByType": "Filter by room type",
@@ -15,7 +15,24 @@
     "noFloor": "No floor recorded",
     "floor": "Floor {{floor}}",
     "markCleanedAria": "Mark room {{room}} as cleaned",
-    "markCleaned": "Cleaned"
+    "markCleaned": "Cleaned",
+    "lock": {
+      "button": "Lock room",
+      "aria": "Lock room {{room}}",
+      "title": "Lock room {{room}}",
+      "description": "A locked room takes no new guests. Guests already booked on it are moved to a free room of the same type automatically.",
+      "reason": "Reason (optional)",
+      "reasonPlaceholder": "e.g. broken A/C, water leak…",
+      "cancel": "Cancel",
+      "confirm": "Lock room",
+      "force": "Lock anyway",
+      "shortageTitle": "No free room to move the guests to",
+      "shortageWarning": "These guests will be left without a room. Affected nights and booking codes:"
+    },
+    "unlock": {
+      "button": "Unlock",
+      "aria": "Unlock room {{room}}"
+    }
   },
   "promotions": {
     "tabs": {
@@ -71,7 +88,9 @@
       "changes": "{{count}} booking change requests waiting",
       "oldest": "Oldest request at {{time}}",
       "highDemand": "{{count}} upcoming days at {{threshold}}%+ occupancy",
-      "highDemandDetail": "Earliest {{date}}."
+      "highDemandDetail": "Earliest {{date}}.",
+      "shortOfRooms": "{{count}} bookings are short of rooms",
+      "shortOfRoomsDetail": "A room was locked and guests have no room; earliest {{date}}."
     },
     "actions": {
       "title": "To do",
