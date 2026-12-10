@@ -665,6 +665,22 @@
       "step4": "Sau khi đăng, theo dõi hiệu quả ở mục Hiệu quả tiếp thị"
     },
     "confirmTitle": "Xoá nội dung này?",
-    "confirmDescription": "Bài viết và ảnh sẽ bị xoá hẳn, không khôi phục được."
+    "confirmDescription": "Bài viết và ảnh sẽ bị xoá hẳn, không khôi phục được.",
+    "extras": {
+      "hashtags": "Hashtag",
+      "hashtagPlaceholder": "Gõ hashtag rồi nhấn Enter, ví dụ: DuLịchĐàNẵng",
+      "add": "Thêm",
+      "suggested": "Gợi ý:",
+      "removeTag": "Bỏ {{tag}}",
+      "hashtagHint": "Tối đa {{max}} hashtag, không dấu cách. Hashtag nằm ở cuối bài khi đăng.",
+      "link": "Liên kết dẫn về website",
+      "useHotelPage": "Dùng trang khách sạn",
+      "linkInvalid": "Liên kết phải bắt đầu bằng http:// hoặc https://.",
+      "utm": "Gắn mã theo dõi lượt truy cập (UTM)",
+      "utmHint": "Thêm utm_source=facebook để biết khách vào web từ bài này.",
+      "linkHint": "Bài không kèm ảnh: Facebook tự hiện thẻ xem trước của liên kết.",
+      "linkWithImage": "Bài có ảnh được đăng dạng ảnh: liên kết hiện là chữ trong chú thích, Facebook không tạo thẻ xem trước.",
+      "pendingApi": "Hashtag và liên kết hiện được lưu ở cuối nội dung bài. Khi backend có trường riêng, phần này sẽ tự chuyển sang trường đó."
+    }
   }
 }

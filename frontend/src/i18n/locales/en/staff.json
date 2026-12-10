@@ -665,6 +665,22 @@
       "step4": "After posting, track results under Marketing results"
     },
     "confirmTitle": "Delete this content?",
-    "confirmDescription": "The post and its image will be permanently deleted and cannot be restored."
+    "confirmDescription": "The post and its image will be permanently deleted and cannot be restored.",
+    "extras": {
+      "hashtags": "Hashtags",
+      "hashtagPlaceholder": "Type a hashtag and press Enter, e.g. DanangTravel",
+      "add": "Add",
+      "suggested": "Suggestions:",
+      "removeTag": "Remove {{tag}}",
+      "hashtagHint": "Up to {{max}} hashtags, no spaces. They go at the end of the post when it is published.",
+      "link": "Link back to the website",
+      "useHotelPage": "Use the hotel page",
+      "linkInvalid": "The link must start with http:// or https://.",
+      "utm": "Add visit tracking (UTM)",
+      "utmHint": "Adds utm_source=facebook so you can tell visits that came from this post.",
+      "linkHint": "A post without a picture: Facebook shows a preview card for the link.",
+      "linkWithImage": "A post with a picture is published as a photo: the link is plain text in the caption and Facebook draws no preview card.",
+      "pendingApi": "Hashtags and the link are saved at the end of the post text for now. When the backend has dedicated fields this switches to them on its own."
+    }
   }
 }
