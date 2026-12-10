@@ -71,6 +71,7 @@ export default function WalletScreen() {
             <Text variant="h2" color={colors.white}>
               {wallet.data ? formatVnd(wallet.data.balanceAvailable) : '...'}
             </Text>
+            <Button label="Nạp tiền" leadingIcon="add" variant="secondary" size="sm" onPress={() => router.push('/account/wallet-top-up')} />
           </View>
         )}
 
@@ -162,7 +163,7 @@ export default function WalletScreen() {
               <View key={t.id} className="flex-row items-center justify-between gap-2">
                 <View className="flex-1">
                   <Text variant="small" weight="semibold">
-                    {txnLabel[t.type]}
+                    {t.type === 'TOPUP' && !t.booking ? 'Nạp tiền vào ví' : txnLabel[t.type]}
                     {t.booking ? ` • ${t.booking.code}` : ''}
                   </Text>
                   <Text variant="caption" color={colors.onSurfaceVariant}>

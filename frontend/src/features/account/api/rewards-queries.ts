@@ -146,8 +146,14 @@ export function voucherSaving(option: VoucherOption) {
 
 // ── Wallet ──────────────────────────────────────────────────
 
-export function useMyWallet(enabled = true) {
-  return useQuery({ queryKey: rewardsKeys.wallet(), queryFn: rewardsService.getMyWallet, enabled });
+/** `refetchInterval` (ms) makes the balance poll itself, e.g. while a top-up QR is on screen. */
+export function useMyWallet(enabled = true, refetchInterval: number | false = false) {
+  return useQuery({ queryKey: rewardsKeys.wallet(), queryFn: rewardsService.getMyWallet, enabled, refetchInterval });
+}
+
+/** `POST /me/wallet/top-up`: the QR and the content to transfer. Nothing changes until the transfer lands. */
+export function useWalletTopUp() {
+  return useMutation({ mutationFn: rewardsService.createWalletTopUp });
 }
 
 export function useMyWalletTransactions(params: WalletTransactionParams) {
