@@ -237,6 +237,32 @@ describe('parseHotelWorkbook', () => {
     });
   });
 
+  it('reports one Vietnamese problem per cell for unreadable numbers and room numbers', async () => {
+    const file = await workbook((book) => {
+      setField(book, SHEET.hotel, 'totalRooms', 'hai mươi');
+      setField(book, SHEET.hotel, 'basePrice', 'abc');
+      book.getWorksheet(SHEET.rooms)!.addRow(['Deluxe Double', ' ', '1', '']);
+      book.getWorksheet(SHEET.rooms)!.addRow(['Deluxe Double', '120-110', '1']);
+      book
+        .getWorksheet(SHEET.rooms)!
+        .addRow(['Deluxe Double', '130, 130', '1']);
+    });
+    const { errors } = await parseHotelWorkbook(file, catalog);
+    const of = (cell: string) =>
+      errors
+        .filter((e) => `${e.sheet}!${e.cell}` === cell)
+        .map((e) => e.message);
+
+    // The schema no longer adds "Bắt buộc nhập" to a number that could not be read.
+    expect(of('Khách sạn!C15')).toEqual([expect.stringMatching(/Phải là số$/)]);
+    expect(of('Khách sạn!C16')).toHaveLength(1);
+    expect(of('Phòng!B4')).toEqual(['Số phòng: Bắt buộc nhập']);
+    expect(of('Phòng!B5')).toEqual([
+      'Số phòng: "120-110": khoảng số phòng phải tăng dần',
+    ]);
+    expect(of('Phòng!B6')).toEqual(['Số phòng: Ghi trùng: 130']);
+  });
+
   it('reads the ticks of the catalog sheet, however they were typed', async () => {
     const file = await workbook((book) => {
       const ws = book.getWorksheet(SHEET.catalog)!;
