@@ -376,6 +376,7 @@
     "agreeRequired": "Please agree to the cancellation policy and terms of service.",
     "requoting": "The total is being recalculated. Please wait a moment and try again.",
     "soldOut": "{{name}} is sold out for these dates. Please book fewer rooms or choose another room type.",
+    "viewUnpaid": "View unpaid bookings under “Upcoming”",
     "roomType": "This room type",
     "createFailed": "Couldn't create the booking. Please try again.",
     "missingTitle": "Booking details missing",

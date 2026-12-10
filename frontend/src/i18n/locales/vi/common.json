@@ -246,6 +246,7 @@
       "ROOM_STATUS_CONFLICT": "Trạng thái phòng đã thay đổi. Danh sách đã được tải lại.",
       "CHANGE_REQUEST_STATUS_CONFLICT": "Yêu cầu đổi thông tin đã được xử lý hoặc đã đóng. Booking đã được tải lại.",
       "BOOKING_PRICE_CHANGED": "Giá đã thay đổi so với lúc bạn xem. Tổng tiền đã được cập nhật, vui lòng kiểm tra lại.",
+      "UNPAID_BOOKINGS_LIMIT": "Bạn đang có {{max}} đơn chưa thanh toán. Vui lòng thanh toán hoặc hủy một đơn trước khi đặt thêm.",
       "ROOM_SOLD_OUT": "Hạng phòng đã hết trong những ngày này. Vui lòng chọn hạng phòng khác.",
       "VOUCHER_NOT_FOUND": "Mã giảm giá không tồn tại hoặc không thuộc tài khoản của bạn.",
       "VOUCHER_ALREADY_USED": "Mã giảm giá này đã được dùng cho một đặt phòng khác.",

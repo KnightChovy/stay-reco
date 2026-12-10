@@ -368,6 +368,7 @@
     "agreeRequired": "Vui lòng đồng ý chính sách huỷ phòng và điều khoản dịch vụ.",
     "requoting": "Tổng tiền đang được tính lại. Vui lòng đợi giây lát rồi bấm lại.",
     "soldOut": "{{name}} đã hết trong những ngày này. Vui lòng bớt số phòng hoặc chọn hạng phòng khác.",
+    "viewUnpaid": "Xem đơn chưa thanh toán trong “Sắp tới”",
     "roomType": "Hạng phòng",
     "createFailed": "Không thể tạo đặt phòng. Vui lòng thử lại.",
     "missingTitle": "Thiếu thông tin đặt phòng",

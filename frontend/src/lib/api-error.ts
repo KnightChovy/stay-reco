@@ -1,5 +1,5 @@
 import type { AxiosError } from 'axios';
-import type { z } from '@stayreco/shared';
+import { BOOKING_LIMITS, type z } from '@stayreco/shared';
 import type { APIError } from '@/types/response.type';
 import i18n from '@/i18n';
 
@@ -63,6 +63,7 @@ const errorCodes: Record<string, string> = {
   // Phase 4: discounts, points, wallet, reviews (docs/api/promotions.md, loyalty.md, customer-wallet.md, reviews.md).
   BOOKING_PRICE_CHANGED: 'BOOKING_PRICE_CHANGED',
   ROOM_SOLD_OUT: 'ROOM_SOLD_OUT',
+  UNPAID_BOOKINGS_LIMIT: 'UNPAID_BOOKINGS_LIMIT',
   VOUCHER_NOT_FOUND: 'VOUCHER_NOT_FOUND',
   VOUCHER_ALREADY_USED: 'VOUCHER_ALREADY_USED',
   VOUCHER_EXPIRED: 'VOUCHER_EXPIRED',
@@ -205,6 +206,11 @@ export function getApiErrorMessage(
   ) {
     return i18n.t('common:errors.issues.voucherBelowMinimum');
   }
+  // The limit is the shared constant, never a number typed here.
+  if (code === 'UNPAID_BOOKINGS_LIMIT')
+    return i18n.t('common:errors.codes.UNPAID_BOOKINGS_LIMIT', {
+      max: BOOKING_LIMITS.maxUnpaid,
+    });
   if (code && errorCodes[code])
     return i18n.t(`common:errors.codes.${errorCodes[code]}`);
   if (

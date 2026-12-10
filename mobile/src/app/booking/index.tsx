@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AxiosError } from 'axios';
-import { ADD_ON_LIMITS, createBookingSchema, type ErrorDetail } from '@stayreco/shared';
+import { ADD_ON_LIMITS, BOOKING_LIMITS, createBookingSchema, type ErrorDetail } from '@stayreco/shared';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -93,6 +93,8 @@ export default function BookingInfoScreen() {
   const [requests, setRequests] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
+  // Mã các đơn đang chờ thanh toán, lấy từ `details` của 409 UNPAID_BOOKINGS_LIMIT.
+  const [unpaidCodes, setUnpaidCodes] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
@@ -201,6 +203,7 @@ export default function BookingInfoScreen() {
       return;
     }
     setError('');
+    setUnpaidCodes([]);
     setSubmitting(true);
     try {
       const booking = await createBooking(input.data);
@@ -226,6 +229,10 @@ export default function BookingInfoScreen() {
         setUsePoints(false);
         void queryClient.invalidateQueries({ queryKey: ['discount-quote'] });
         setError('Số điểm StayMiles không còn đủ. Vui lòng kiểm tra lại tổng tiền.');
+      } else if (body?.code === 'UNPAID_BOOKINGS_LIMIT') {
+        // Chưa giữ phòng nào: khách thanh toán hoặc hủy một đơn rồi đặt lại.
+        setUnpaidCodes(body.details?.map((d) => d.message) ?? []);
+        setError(`Bạn đang có ${BOOKING_LIMITS.maxUnpaid} đơn chưa thanh toán. Vui lòng thanh toán hoặc hủy một đơn trước khi đặt thêm.`);
       } else if (body?.code === 'ROOM_SOLD_OUT') {
         // Backend chỉ ra hạng nào hết (`items.1.rooms`); chưa giữ phòng nào.
         const index = body.details?.map((d) => /^items\.(\d+)/.exec(d.field ?? '')?.[1]).find((v) => v !== undefined);
@@ -600,6 +607,14 @@ export default function BookingInfoScreen() {
           <Text variant="small" color={colors.error}>
             {error}
           </Text>
+        )}
+        {unpaidCodes.length > 0 && (
+          <View className="gap-2">
+            <Text variant="caption" weight="semibold">
+              {unpaidCodes.join(' · ')}
+            </Text>
+            <Button label="Xem đơn chưa thanh toán trong “Sắp tới”" variant="secondary" size="sm" onPress={() => router.push('/(tabs)/trips')} />
+          </View>
         )}
       </ScrollView>
 
