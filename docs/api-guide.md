@@ -207,6 +207,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `IMAGE_NOT_FOUND` | 404 | Image doesn't exist or belongs to a hotel the caller doesn't manage | Reload the image list |
 | `IMAGE_LIMIT_REACHED` | 409 | The hotel already has 30 images | "Delete an image before adding more" |
 | `UNPAID_BOOKINGS_LIMIT` | 409 | The customer already holds 2 bookings waiting for payment (A1); `details` lists them as `{ field: "bookings", message: "<code>" }` | "Bạn đang có 2 đơn chưa thanh toán": link to them, pay or cancel one first |
+| `TOO_MANY_EXPIRED_HOLDS` | 409 | The customer let 5 holds expire unpaid within 24 hours (A2) and cannot book until 24 hours after the last of them; `details: [{ field: "retryAt", message: "<ISO time>" }]` | "Bạn đã để nhiều đơn hết hạn không thanh toán. Bạn có thể đặt phòng lại sau <retryAt>" |
 | `ROOM_SOLD_OUT` | 409 | Not enough rooms of a room type left for every night of the stay; `details[0].field` names the booking item (`items.1.rooms`) | MSG12, go back to the hotel page |
 | `BOOKING_PRICE_CHANGED` | 409 | The total differs from `expectedTotal`; `details` holds the new total | MSG13, ask the customer to confirm the new total |
 | `BOOKING_NOT_FOUND` | 404 | Booking doesn't exist or the caller cannot see it | Reload the list |

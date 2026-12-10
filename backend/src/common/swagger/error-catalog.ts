@@ -204,6 +204,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: 'Not enough rooms of the type left for every night (MSG12)',
   },
+  TOO_MANY_EXPIRED_HOLDS: {
+    status: 409,
+    description:
+      'The customer let 5 holds expire unpaid within 24 hours and cannot book until 24 hours after the last; `details` gives `retryAt`',
+  },
   UNPAID_BOOKINGS_LIMIT: {
     status: 409,
     description:

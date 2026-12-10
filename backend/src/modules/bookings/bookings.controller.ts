@@ -51,7 +51,7 @@ export class BookingsController {
   @ApiOperation({
     summary: 'Book a room type: hold the rooms for 15 minutes',
     description:
-      'Prices the stay again and holds the rooms on every night. A total different from `expectedTotal` answers `BOOKING_PRICE_CHANGED` with the new total as the `message` of the `expectedTotal` detail (MSG13); not enough rooms answers `ROOM_SOLD_OUT` (MSG12). A customer already holding 2 bookings waiting for payment answers `UNPAID_BOOKINGS_LIMIT` with their codes in `details` (decision A1): pay or cancel one, or wait for its hold to end. The booking is `PENDING` with its invoice `UNPAID`; `payment` holds the transfer details until the hold expires.',
+      'Prices the stay again and holds the rooms on every night. A total different from `expectedTotal` answers `BOOKING_PRICE_CHANGED` with the new total as the `message` of the `expectedTotal` detail (MSG13); not enough rooms answers `ROOM_SOLD_OUT` (MSG12). A customer already holding 2 bookings waiting for payment answers `UNPAID_BOOKINGS_LIMIT` with their codes in `details` (decision A1): pay or cancel one, or wait for its hold to end. A customer who let 5 holds expire unpaid within 24 hours answers `TOO_MANY_EXPIRED_HOLDS` until 24 hours after the last of them, with `retryAt` in `details` (decision A2). The booking is `PENDING` with its invoice `UNPAID`; `payment` holds the transfer details until the hold expires.',
   })
   @Roles(UserRole.CUSTOMER)
   @ApiData(bookingResponseSchema, HttpStatus.CREATED)
@@ -59,6 +59,7 @@ export class BookingsController {
     ErrorCode.ROOM_TYPE_NOT_FOUND,
     ErrorCode.ROOM_SOLD_OUT,
     ErrorCode.UNPAID_BOOKINGS_LIMIT,
+    ErrorCode.TOO_MANY_EXPIRED_HOLDS,
     ErrorCode.BOOKING_PRICE_CHANGED,
     ErrorCode.LOYALTY_POINTS_INSUFFICIENT,
     ErrorCode.LOYALTY_POINTS_NOT_ACCEPTED,

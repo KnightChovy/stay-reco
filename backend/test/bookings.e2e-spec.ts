@@ -411,6 +411,54 @@ describe('Bookings with a hold (e2e)', () => {
       expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409]);
     });
 
+    it('stops a customer who let 5 holds expire within 24 hours for 24 hours', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      // Holds ended now: their nights are moved into the past, then the expiry job runs.
+      const expire = async () => {
+        await t.prisma.roomCalendars.updateMany({
+          where: { status: 'HELD' },
+          data: { holdExpiresAt: new Date(Date.now() - 1000) },
+        });
+        await t.app.get(HoldExpiryService).expireDue();
+      };
+      for (const count of [2, 2]) {
+        for (let i = 0; i < count; i++) {
+          await book(customer.token, booking(h.roomTypeId)).expect(201);
+        }
+        await expire();
+      }
+      // Four expired holds: still allowed.
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+      await expire();
+
+      const refused = await book(customer.token, booking(h.roomTypeId)).expect(
+        409,
+      );
+      expect(refused.body).toMatchObject({
+        code: 'TOO_MANY_EXPIRED_HOLDS',
+        details: [{ field: 'retryAt', message: expect.any(String) }],
+      });
+      // 24 hours after the end of the last hold (it started a moment ago and ended 15 minutes later).
+      const retryAt = new Date(refused.body.details[0].message as string);
+      const expected = Date.now() + (24 * 60 + 15) * 60_000;
+      expect(Math.abs(retryAt.getTime() - expected)).toBeLessThan(60_000);
+      expect(
+        await t.prisma.booking.count({ where: { status: 'PENDING' } }),
+      ).toBe(0);
+
+      // Another customer can still book.
+      const other = await t.signIn('CUSTOMER', 'other@mail.test');
+      await book(other.token, booking(h.roomTypeId)).expect(201);
+
+      // A day and a half later the block is over.
+      await t.prisma.booking.updateMany({
+        where: { customerId: customer.id },
+        data: { createdAt: new Date(Date.now() - 36 * 3_600_000) },
+      });
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+    });
+
     it('holds nothing when one room type runs out', async () => {
       const h = await hotel(2);
       const suiteId = await suite(h, 1);

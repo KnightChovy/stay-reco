@@ -68,6 +68,10 @@ import {
   toBooking,
   toBookingSummary,
 } from './booking.mapper';
+import {
+  bookingBlockedUntil,
+  EXPIRED_HOLDS_LOOKBACK_MS,
+} from './expired-holds';
 import { assertCanSeeBookings } from './booking-access';
 import { loadBookingHistory, type StayRoom } from './booking-history';
 import { loadInvoiceParts } from './booking-invoice';
@@ -90,17 +94,39 @@ const validation = (field: string, message: string) =>
   });
 
 /**
- * Decision A1 (2026-12-09): a customer holds at most `BOOKING_LIMITS.maxUnpaid` bookings waiting for payment, so one
- * account cannot keep a hotel's last rooms held for free. A hold already over counts no more, even before the expiry
- * job has run. The customer row is locked first (`FOR NO KEY UPDATE`, which still lets the new booking reference it),
- * so two bookings of the same customer racing cannot both pass the count.
+ * Whether the customer may hold rooms now, so one account cannot keep a hotel's last rooms held for free. The customer
+ * row is locked first (`FOR NO KEY UPDATE`, which still lets the new booking reference it), so two bookings of the same
+ * customer racing cannot both pass the counts.
+ * - Decision A2 (2026-12-09): not while blocked for letting holds expire unpaid (`bookingBlockedUntil`).
+ * - Decision A1 (2026-12-09): at most `BOOKING_LIMITS.maxUnpaid` bookings waiting for payment. A hold already over
+ *   counts no more, even before the expiry job has run.
  */
-async function assertUnpaidBelowLimit(
+async function assertMayHold(
   tx: Prisma.TransactionClient,
   customerId: string,
   now: Date,
 ) {
   await tx.$queryRaw`SELECT 1 FROM customer WHERE customer_id = ${customerId}::uuid FOR NO KEY UPDATE`;
+  const expired = await tx.booking.findMany({
+    where: {
+      customerId,
+      status: 'EXPIRED',
+      createdAt: { gte: new Date(now.getTime() - EXPIRED_HOLDS_LOOKBACK_MS) },
+    },
+    select: { createdAt: true },
+  });
+  const blockedUntil = bookingBlockedUntil(
+    expired.map((b) => b.createdAt),
+    now,
+  );
+  if (blockedUntil) {
+    throw new ConflictException({
+      code: ErrorCode.TOO_MANY_EXPIRED_HOLDS,
+      message: `${BOOKING_LIMITS.expiredHoldsToBlock} holds expired unpaid within ${BOOKING_LIMITS.expiredHoldsWindowHours} hours`,
+      details: [{ field: 'retryAt', message: blockedUntil.toISOString() }],
+    });
+  }
+
   const unpaid = await tx.booking.findMany({
     where: {
       customerId,
@@ -251,7 +277,7 @@ export class BookingsService {
 
     const bookingId = await retryOnUniqueClash(() =>
       this.prisma.$transaction(async (tx) => {
-        await assertUnpaidBelowLimit(tx, user.accountId, now);
+        await assertMayHold(tx, user.accountId, now);
         // Locks in id order, so two bookings of the same room types never wait on each other.
         for (const id of [...ids].sort()) {
           await lockRoomType(tx, id);
