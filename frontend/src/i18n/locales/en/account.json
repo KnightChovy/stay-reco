@@ -491,14 +491,14 @@
       "topup": "Top-ups",
       "payment": "Payments"
     },
-    "historyTitle": "Wallet transactions",
+    "historyTitle": "Transaction history",
     "updating": "Updating",
     "filterLabel": "Filter transactions",
     "loadingTxns": "Loading transactions…",
     "loadTxnsError": "Couldn't load transactions",
     "emptyTxns": "No transactions yet",
     "emptyTxnsFiltered": "No transactions of this type",
-    "emptyTxnsHint": "Refunds from cancelled bookings, top-ups for a booking and wallet payments will appear here.",
+    "emptyTxnsHint": "SePay transfers, wallet payments, refunds from cancelled bookings and wallet top-ups will appear here.",
     "balanceAfter": "Balance after: {{amount}}",
     "title": "Wallet & Refunds",
     "description": "Refunds from cancelled bookings and money you top up for a booking go into your wallet, to pay for whole bookings.",
@@ -512,7 +512,41 @@
     "info": {
       "payWithWallet": "<strong>Paying with your wallet:</strong> the balance must cover the <strong>whole</strong> booking; choose “Pay with wallet” on the payment page. If it falls short, just transfer the <strong>remaining amount</strong> with the booking code as the reference: it goes into your wallet, and the wallet then pays the whole booking.",
       "noWithdraw": "Withdrawing your balance to a bank account isn't supported yet."
-    }
+    },
+    "historySubtitle": "Every payment: SePay transfers, wallet payments, refunds and wallet top-ups.",
+    "notThroughWallet": "Not via wallet",
+    "channels": {
+      "sepay": "SePay transfer",
+      "wallet": "StayReco wallet",
+      "sepayToWallet": "SePay transfer → Wallet"
+    },
+    "topUp": {
+      "button": "Top up",
+      "title": "Top up wallet",
+      "formHint": "Enter the amount to add, then transfer it with the QR code.",
+      "qrHint": "Scan the code or transfer with the details below.",
+      "doneHint": "The money is now in your wallet.",
+      "notice": "Money topped up to the wallet can only pay StayReco bookings and cannot be withdrawn to a bank account.",
+      "amountLabel": "Amount (₫)",
+      "amountHelp": "A whole number from {{min}} to {{max}}.",
+      "errors": {
+        "required": "Please enter an amount.",
+        "range": "The amount must be a whole number from {{min}} to {{max}}."
+      },
+      "continue": "Continue",
+      "qrTitle": "Wallet top-up VietQR",
+      "bank": "Bank",
+      "accountNumber": "Account number",
+      "accountName": "Account holder",
+      "content": "Transfer content",
+      "contentReminder": "Enter the exact content so the money reaches the right wallet.",
+      "waiting": "Waiting for the money to arrive… nothing else to press.",
+      "success": "{{amount}} added to your wallet",
+      "newBalance": "Current balance: {{amount}}",
+      "close": "Done",
+      "closeWaiting": "Close"
+    },
+    "txnTopUp": "Wallet top-up"
   },
   "bookings": {
     "tabs": {

@@ -491,14 +491,14 @@
       "topup": "Nạp ví",
       "payment": "Thanh toán"
     },
-    "historyTitle": "Lịch sử giao dịch ví",
+    "historyTitle": "Lịch sử giao dịch",
     "updating": "Đang cập nhật",
     "filterLabel": "Lọc giao dịch",
     "loadingTxns": "Đang tải giao dịch…",
     "loadTxnsError": "Không tải được giao dịch",
     "emptyTxns": "Chưa có giao dịch nào",
     "emptyTxnsFiltered": "Không có giao dịch loại này",
-    "emptyTxnsHint": "Tiền hoàn từ các đơn huỷ, tiền nạp thêm cho một đơn và các lần thanh toán bằng ví sẽ xuất hiện tại đây.",
+    "emptyTxnsHint": "Các lần chuyển khoản SePay, thanh toán bằng ví, tiền hoàn từ đơn huỷ và tiền nạp ví sẽ xuất hiện tại đây.",
     "balanceAfter": "Số dư sau: {{amount}}",
     "title": "Ví & Hoàn tiền",
     "description": "Tiền hoàn từ các đơn huỷ và tiền bạn nạp thêm cho một đơn được cộng vào ví, dùng để trả trọn đơn đặt phòng.",
@@ -512,7 +512,41 @@
     "info": {
       "payWithWallet": "<strong>Thanh toán bằng ví:</strong> số dư phải đủ trả <strong>toàn bộ</strong> đơn; chọn “Thanh toán bằng ví” ở trang thanh toán. Nếu không đủ, bạn chỉ cần chuyển <strong>phần còn thiếu</strong> với mã đơn làm nội dung: số tiền đó được nạp vào ví, rồi ví tự trả trọn đơn.",
       "noWithdraw": "Hiện chưa hỗ trợ rút số dư về tài khoản ngân hàng."
-    }
+    },
+    "historySubtitle": "Mọi khoản tiền: chuyển khoản SePay, thanh toán bằng ví, tiền hoàn và tiền nạp ví.",
+    "notThroughWallet": "Không qua ví",
+    "channels": {
+      "sepay": "Chuyển khoản SePay",
+      "wallet": "Ví StayReco",
+      "sepayToWallet": "Chuyển khoản SePay → Ví"
+    },
+    "topUp": {
+      "button": "Nạp tiền",
+      "title": "Nạp tiền vào ví",
+      "formHint": "Nhập số tiền muốn nạp, sau đó chuyển khoản theo mã QR.",
+      "qrHint": "Quét mã hoặc chuyển khoản theo thông tin bên dưới.",
+      "doneHint": "Tiền đã được cộng vào ví.",
+      "notice": "Tiền nạp vào ví chỉ dùng để thanh toán đơn đặt phòng trên StayReco và không rút được về tài khoản ngân hàng.",
+      "amountLabel": "Số tiền nạp (₫)",
+      "amountHelp": "Số nguyên từ {{min}} đến {{max}}.",
+      "errors": {
+        "required": "Vui lòng nhập số tiền.",
+        "range": "Số tiền phải là số nguyên từ {{min}} đến {{max}}."
+      },
+      "continue": "Tiếp tục",
+      "qrTitle": "Mã VietQR nạp ví",
+      "bank": "Ngân hàng",
+      "accountNumber": "Số tài khoản",
+      "accountName": "Chủ tài khoản",
+      "content": "Nội dung chuyển khoản",
+      "contentReminder": "Nhập đúng nội dung để tiền vào đúng ví.",
+      "waiting": "Đang chờ tiền về ví… Bạn không cần bấm gì thêm.",
+      "success": "Đã nạp {{amount}} vào ví",
+      "newBalance": "Số dư hiện tại: {{amount}}",
+      "close": "Xong",
+      "closeWaiting": "Đóng"
+    },
+    "txnTopUp": "Nạp tiền vào ví"
   },
   "bookings": {
     "tabs": {
