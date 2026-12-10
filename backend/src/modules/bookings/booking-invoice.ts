@@ -4,12 +4,13 @@ import { type AddOnPayment, Prisma } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.service';
 import { LOYALTY_ACTIONS } from '../loyalty/loyalty.service';
 import { pointsValue } from '../loyalty/points';
+import { type RecordedPart, recordedParts } from '../promotions/stay-discounts';
 import type { BookingWithDetails } from './booking.mapper';
 
 /**
- * What the invoice row does not keep apart: `invoice.discount_amount` is the promotion or voucher **plus** the points
- * (money-rules §2.1). Both halves are in the audit log - the discount amount on `BOOKING_DISCOUNT_APPLIED`, the
- * points on the loyalty `SPENT` entry - the same split the platform figures read.
+ * What the invoice row does not keep apart: `invoice.discount_amount` is the promotion, the voucher **and** the points
+ * (money-rules §2.1). The parts are in the audit log - the discounts on `BOOKING_DISCOUNT_APPLIED`, the points on the
+ * loyalty `SPENT` entry - the same split the platform figures read.
  */
 export interface InvoiceParts {
   /** From `BOOKING_DISCOUNT_APPLIED`; null when the booking has no discount or the row was never written. */
@@ -17,10 +18,21 @@ export interface InvoiceParts {
   pointsUsed: number;
   /**
    * The campaign of a booking whose code was given back (a cancellation or an expired hold, `DiscountService.release`
-   * clears `promotion_id` and `voucher_id`), read from the same audit row; null otherwise.
+   * clears `promotion_id` and `voucher_id`), read from the same audit row; null otherwise. Bookings made before
+   * discounts stacked only.
    */
   released?: ReleasedDiscount | null;
+  /**
+   * The promotion and the voucher as the booking took them, for a booking made since discounts stack (2026-12-03);
+   * null before, where the one discount is worked out from the booking's campaign.
+   */
+  stacked?: {
+    promotion: InvoiceDiscount | null;
+    voucher: InvoiceDiscount | null;
+  } | null;
 }
+
+type InvoiceDiscount = NonNullable<BookingInvoice['discount']>;
 
 export interface ReleasedDiscount {
   kind: 'PROMOTION' | 'VOUCHER';
@@ -76,13 +88,64 @@ export async function loadInvoiceParts(
         })
       : null,
   ]);
+  const recorded = discount && recordedParts(discount.newValue);
   return {
     discountAmount: discount ? amountOf(discount.newValue, 'amount') : null,
     pointsUsed: spent ? amountOf(spent.newValue, 'points') : 0,
     released:
-      maybeReleased && discount
+      maybeReleased && discount && !recorded
         ? await releasedDiscount(db, discount.newValue)
         : null,
+    stacked: recorded ? await stackedDiscounts(db, recorded) : null,
+  };
+}
+
+/** The promotion and the voucher a booking kept, named after their campaigns. */
+async function stackedDiscounts(
+  db: Db,
+  recorded: { promotion: RecordedPart | null; voucher: RecordedPart | null },
+): Promise<NonNullable<InvoiceParts['stacked']>> {
+  const ids = [recorded.promotion, recorded.voucher].flatMap((p) =>
+    p ? [p.promotionId] : [],
+  );
+  const names = new Map(
+    (
+      await db.promotion.findMany({
+        where: { promotionId: { in: ids } },
+        select: { promotionId: true, name: true },
+      })
+    ).map((p) => [p.promotionId, p.name]),
+  );
+  const line = (
+    kind: InvoiceDiscount['kind'],
+    p: RecordedPart | null,
+  ): InvoiceDiscount | null =>
+    p && {
+      kind,
+      name: names.get(p.promotionId) ?? '',
+      code: p.code,
+      amount: p.amount,
+    };
+  return {
+    promotion: line('PROMOTION', recorded.promotion),
+    voucher: line('VOUCHER', recorded.voucher),
+  };
+}
+
+/**
+ * The single `discount` older app builds read: one part as it is, or both as one line (both names, the voucher code,
+ * the sum), so `subtotal − discount − points` still adds up.
+ */
+function combined(
+  promotion: InvoiceDiscount | null,
+  voucher: InvoiceDiscount | null,
+): InvoiceDiscount | null {
+  if (!promotion || !voucher) return voucher ?? promotion;
+  return {
+    kind: 'VOUCHER',
+    name: promotion.name + ' + ' + voucher.name,
+    code: voucher.code,
+    amount: promotion.amount + voucher.amount,
   };
 }
 
@@ -124,6 +187,39 @@ export function toBookingInvoice(
 ): BookingInvoice {
   const invoice = b.invoice!;
   const subtracted = invoice.discountAmount;
+  const head = {
+    number: invoice.invoiceNumber,
+    paymentMethod: invoice.paymentMethod,
+    subtotal: toNumber(invoice.subtotal),
+    addOnsTotal: toNumber(addOnsOf(b, 'PREPAID')),
+  };
+  const tail = {
+    tax: toNumber(invoice.taxAmount),
+    total: toNumber(invoice.totalAmount),
+    frontDeskDue: toNumber(addOnsOf(b, 'FRONT_DESK')),
+    currency: invoice.currency,
+  };
+
+  // Since discounts stack, each part is the amount kept with the booking and the points are what is left.
+  if (parts.stacked) {
+    const { promotion, voucher } = parts.stacked;
+    const discounts = (promotion?.amount ?? 0) + (voucher?.amount ?? 0);
+    return {
+      ...head,
+      promotion,
+      voucher,
+      discount: combined(promotion, voucher),
+      points:
+        parts.pointsUsed > 0
+          ? {
+              used: parts.pointsUsed,
+              amount: toNumber(subtracted.minus(discounts)),
+            }
+          : null,
+      ...tail,
+    };
+  }
+
   const released = b.promotionId === null ? (parts.released ?? null) : null;
   const hasDiscount = b.promotionId !== null || released !== null;
   const hasPoints = parts.pointsUsed > 0;
@@ -145,28 +241,26 @@ export function toBookingInvoice(
   }
   const discountAmount = subtracted.minus(pointsAmount);
 
+  // A booking made before discounts stacked had one discount, the promotion or the voucher.
+  const discount: InvoiceDiscount | null =
+    hasDiscount && b.promotion
+      ? {
+          kind: b.voucher ? 'VOUCHER' : 'PROMOTION',
+          name: b.promotion.name,
+          code: b.voucher?.code ?? null,
+          amount: toNumber(discountAmount),
+        }
+      : released
+        ? { ...released, amount: toNumber(discountAmount) }
+        : null;
   return {
-    number: invoice.invoiceNumber,
-    paymentMethod: invoice.paymentMethod,
-    subtotal: toNumber(invoice.subtotal),
-    addOnsTotal: toNumber(addOnsOf(b, 'PREPAID')),
-    discount:
-      hasDiscount && b.promotion
-        ? {
-            kind: b.voucher ? 'VOUCHER' : 'PROMOTION',
-            name: b.promotion.name,
-            code: b.voucher?.code ?? null,
-            amount: toNumber(discountAmount),
-          }
-        : released
-          ? { ...released, amount: toNumber(discountAmount) }
-          : null,
+    ...head,
+    promotion: discount?.kind === 'PROMOTION' ? discount : null,
+    voucher: discount?.kind === 'VOUCHER' ? discount : null,
+    discount,
     points: hasPoints
       ? { used: parts.pointsUsed, amount: toNumber(pointsAmount) }
       : null,
-    tax: toNumber(invoice.taxAmount),
-    total: toNumber(invoice.totalAmount),
-    frontDeskDue: toNumber(addOnsOf(b, 'FRONT_DESK')),
-    currency: invoice.currency,
+    ...tail,
   };
 }

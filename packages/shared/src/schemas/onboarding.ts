@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TRAVEL_PARTIES } from './booking';
 import { repeatedQuery } from './common';
 
 /** What onboarding asks for (docs/design/onboarding-welcome-voucher.md, W2; plan "Sở thích du lịch và gợi ý", Q1/Q3). */
@@ -28,25 +29,29 @@ const unique = <T extends z.ZodType>(item: T) =>
 const amount = z.number().int().positive().max(1_000_000_000);
 
 /**
- * The answers travel preferences cannot do without, all three or none (plan Q1/Q3): at least one destination, at
- * least one travel style, and the top of the price range. Returns the ones missing from these answers, in the order
+ * The answers travel preferences cannot do without, all three or none (plan Q1/Q3): at least one destination, who the
+ * customer travels with, and the top of the price range. Returns the ones missing from these answers, in the order
  * the screens ask them.
+ *
+ * Who they travel with replaced the travel style (a trip's purpose changes from one stay to the next, as large booking
+ * sites found): a client that still sends travel styles (the mobile app) answers the second question with them.
  */
 export function requiredPreferenceAnswers(answers: {
   cities: number;
-  travelStyles: number;
+  travelParty: boolean;
+  travelStyles?: number;
   budgetPerNight: boolean;
-}): ('cities' | 'travelStyles' | 'budgetPerNight')[] {
+}): ('cities' | 'travelParty' | 'budgetPerNight')[] {
   return [
     answers.cities === 0 && ('cities' as const),
-    answers.travelStyles === 0 && ('travelStyles' as const),
+    !answers.travelParty && !answers.travelStyles && ('travelParty' as const),
     !answers.budgetPerNight && ('budgetPerNight' as const),
-  ].filter((v): v is 'cities' | 'travelStyles' | 'budgetPerNight' => Boolean(v));
+  ].filter((v): v is 'cities' | 'travelParty' | 'budgetPerNight' => Boolean(v));
 }
 
 /**
- * `POST /me/onboarding`: what the customer picked on their first sign-in. A destination, a travel style and the top
- * of the price range are required (`requiredPreferenceAnswers`); the bottom of the range, room amenities, views and
+ * `POST /me/onboarding`: what the customer picked on their first sign-in. A destination, who they travel with and the
+ * top of the price range are required (`requiredPreferenceAnswers`); the bottom of the range, room amenities, views and
  * hotels are optional. Skipping everything is `POST /me/onboarding/skip`.
  *
  * Cities, hotels and views are checked against what `GET /me/onboarding` offered. Travel styles and room amenities are
@@ -57,7 +62,10 @@ export const completeOnboardingSchema = z
     cities: unique(z.string().trim().min(1).max(100)),
     hotelIds: unique(z.uuid()),
     viewIds: unique(z.uuid()),
+    /** Hotel styles, from clients that still ask for one (the mobile app); the web asks `travelParty` instead. */
     travelStyles: unique(listId),
+    /** Who the customer usually travels with. */
+    travelParty: z.enum(TRAVEL_PARTIES).optional(),
     roomAmenities: unique(listId),
     /** The top of the price range: the most the customer wants to pay a night, in whole dong. */
     budgetPerNight: amount.optional(),
@@ -67,6 +75,7 @@ export const completeOnboardingSchema = z
   .superRefine((v, ctx) => {
     for (const field of requiredPreferenceAnswers({
       cities: v.cities?.length ?? 0,
+      travelParty: v.travelParty !== undefined,
       travelStyles: v.travelStyles?.length ?? 0,
       budgetPerNight: v.budgetPerNight !== undefined,
     })) {
@@ -90,6 +99,7 @@ export const onboardingHotelsQuerySchema = z.object({
     .refine(atMost(ONBOARDING_LIMITS.maxPerList), tooMany)
     .optional(),
   travelStyles: repeatedQuery(listId).refine(atMost(ONBOARDING_LIMITS.maxPerList), tooMany).optional(),
+  travelParty: z.enum(TRAVEL_PARTIES).optional(),
   roomAmenities: repeatedQuery(listId).refine(atMost(ONBOARDING_LIMITS.maxPerList), tooMany).optional(),
   viewIds: repeatedQuery(z.uuid()).refine(atMost(ONBOARDING_LIMITS.maxPerList), tooMany).optional(),
   budgetPerNight: z.coerce.number().int().positive().max(1_000_000_000).optional(),

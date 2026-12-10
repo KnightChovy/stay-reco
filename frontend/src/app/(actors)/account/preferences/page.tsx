@@ -36,30 +36,31 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { formatMoney } from '@/features/stays/lib/format';
 import { AccountPageHeader, accountContainer, notify } from '@/features/account/AccountShell';
 import { useMyPreferences, useUpdatePreferences } from '@/features/account/api/rewards-queries';
-import { AMENITIES, STYLES } from '@/features/account/lib/preference-options';
+import { AMENITIES, PARTIES } from '@/features/account/lib/preference-options';
 import { BudgetRange } from '@/features/account/preferences/BudgetRange';
 import { DestinationPicker } from '@/features/account/preferences/DestinationPicker';
 import { LikedHotelsPicker } from '@/features/account/preferences/LikedHotelsPicker';
 import { MatchSummary } from '@/features/account/preferences/MatchSummary';
-import { ChipPicker, StylePicker, useViewOptions } from '@/features/account/preferences/PreferencePickers';
+import { ChipPicker, PartyPicker, useViewOptions } from '@/features/account/preferences/PreferencePickers';
 import {
   MAX_CITIES,
   clearPayload,
   isEmptyForm,
   missingAnswers,
+  partyStyles,
   sameForm,
   toForm,
   toPayload,
   type PreferenceForm,
   type RequiredAnswer,
 } from '@/features/account/preferences/preference-model';
-import { useBudgetMatches, usePriceBounds, type BudgetMatches } from '@/features/account/preferences/price-queries';
+import { useBudgetMatches, useCitiesWithoutStyle, usePriceBounds, type BudgetMatches } from '@/features/account/preferences/price-queries';
 import { useLeaveGuard } from '@/features/account/preferences/useLeaveGuard';
 import { OnboardingOffer } from '@/features/recommendations/components/OnboardingGate';
 
 const SECTION_IDS: Record<RequiredAnswer, string> = {
   cities: 'cities-title',
-  styles: 'styles-title',
+  party: 'party-title',
   budget: 'budget-title',
 };
 
@@ -163,10 +164,10 @@ function SummaryCard({
 }) {
   const { t } = useTranslation('account');
   const done = 3 - missing.length;
-  const styleNames = form.styles.map((id) => STYLES.find((style) => style.id === id)?.title ?? id);
+  const partyName = PARTIES.find((item) => item.id === form.party)?.title ?? null;
   const rows: Array<{ key: RequiredAnswer; label: string; value: string | null }> = [
     { key: 'cities', label: t('preferences.answer.cities'), value: form.cities.length ? form.cities.join(', ') : null },
-    { key: 'styles', label: t('preferences.answer.styles'), value: styleNames.length ? styleNames.join(', ') : null },
+    { key: 'party', label: t('preferences.answer.party'), value: partyName },
     {
       key: 'budget',
       label: t('preferences.answer.budget'),
@@ -269,6 +270,7 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
   const bounds = usePriceBounds();
   const views = useViewOptions();
   const matches = useBudgetMatches(form);
+  const missingStyle = useCitiesWithoutStyle(form);
 
   const dirty = !sameForm(form, initial);
   const missing = missingAnswers(form);
@@ -302,7 +304,10 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
         const bottom = Math.floor(value / 10_000) * 10_000;
         edit((prev) => ({ ...prev, budgetMin: bottom <= bounds.min ? '' : String(bottom) }));
       }}
-      onChangeStyle={() => scrollToSection('styles-title')}
+      onChangeStyle={() => scrollToSection('party-title')}
+      missingStyle={missingStyle}
+      styles={partyStyles(form.party)}
+      onRemoveCity={(city) => edit((prev) => ({ ...prev, cities: prev.cities.filter((item) => item !== city) }))}
     />
   );
 
@@ -336,19 +341,21 @@ function PreferencesForm({ initial }: { initial: PreferenceForm }) {
               max={Math.max(MAX_CITIES, initial.cities.length)}
               labelledBy="cities-title"
               describedBy="cities-title-hint"
+              missingStyle={missingStyle}
+              styles={partyStyles(form.party)}
             />
           </PreferenceSection>
 
           <PreferenceSection
-            id="styles-title"
+            id="party-title"
             step={2}
             icon={Compass}
-            title={t('preferences.stylesTitle')}
-            hint={t('preferences.stylesHint')}
+            title={t('preferences.partyTitle')}
+            hint={t('preferences.partyHint')}
             required
-            status={count(form.styles.length)}
+            status={PARTIES.find((item) => item.id === form.party)?.title ?? null}
           >
-            <StylePicker value={form.styles} onChange={(styles) => edit((prev) => ({ ...prev, styles }))} labelledBy="styles-title" />
+            <PartyPicker value={form.party} onChange={(party) => edit((prev) => ({ ...prev, party }))} labelledBy="party-title" />
           </PreferenceSection>
 
           <PreferenceSection

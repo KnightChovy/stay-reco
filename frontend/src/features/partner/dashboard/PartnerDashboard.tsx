@@ -15,6 +15,7 @@ import {
   SuspendedBanner,
   usePartnerHotel,
 } from "../components";
+import { DisputeQueue } from "../bookings/DisputeQueue";
 import { OnboardingStrip } from "../hotel/OnboardingProgress";
 import { ActionItems } from "./ActionItems";
 import { formatTime } from "./format";
@@ -136,8 +137,8 @@ function DashboardContent({
           title="Số liệu kinh doanh sẽ hiện tại đây"
           description={
             hotel.status === "DRAFT"
-              ? "Doanh thu, công suất và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
-              : "Hồ sơ đang chờ thẩm định. Doanh thu, công suất và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
+              ? "Doanh thu, tỉ lệ lấp đầy phòng và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
+              : "Hồ sơ đang chờ thẩm định. Doanh thu, tỉ lệ lấp đầy phòng và khách sắp đến hiển thị khi khách sạn được duyệt và bắt đầu nhận booking."
           }
         />
       </div>
@@ -146,7 +147,8 @@ function DashboardContent({
 
   return (
     <div className="space-y-6">
-      {/* ① What needs the partner now. */}
+      {/* ① What needs the partner now: a dispute first, it has a 48-hour answer window. */}
+      <DisputeQueue hotelId={hotelId} enabled={isOwner} />
       <ActionItems hotelId={hotelId} />
 
       <TodaySummary hotelId={hotelId} />

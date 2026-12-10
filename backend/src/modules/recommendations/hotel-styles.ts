@@ -6,11 +6,11 @@ import { bookableHotel, sellableRoomType } from '../stays/bookable';
 import { hotelStyles } from '../onboarding/onboarding-taste';
 
 /**
- * The travel styles of hotels, for the badges on their cards ("Nghỉ dưỡng & thư giãn", "Gia đình & trẻ nhỏ").
+ * The styles of hotels, for the badges on their cards ("Nghỉ dưỡng", "Gia đình & trẻ nhỏ") and the search filter.
  *
- * Read from the same text the recommender reads (recommender/reco_db.py `load_hotels`: name, city, description, hotel
- * amenities, room types with their description, room amenities) by the same rule (`hotelStyles`), so a badge says
- * exactly what the model ranked the hotel as. A hotel whose text says too little has none.
+ * Read from the amenities a hotel lists, hotel and room amenities together, by the rule the recommender labels hotels
+ * by (`hotelStyles`, recommender/styles.py), so a badge says exactly what the model ranked the hotel as. A hotel that
+ * lists every amenity of no style has none.
  */
 @Injectable()
 export class HotelStyles {
@@ -19,20 +19,20 @@ export class HotelStyles {
   async of(hotelIds: string[]): Promise<Map<string, string[]>> {
     if (!hotelIds.length) return new Map();
     const rows = await this.prisma.$queryRaw<
-      { hotel_id: string; text: string }[]
+      { hotel_id: string; amenities: string[] | null }[]
     >`
       SELECT h.hotel_id::text AS hotel_id,
-             concat_ws(' ', h.name, h.city, h.description,
-               (SELECT string_agg(a.name, ', ') FROM hotel_amenity ha JOIN amenity a ON a.amenity_id = ha.amenity_id
-                 WHERE ha.hotel_id = h.hotel_id),
-               (SELECT string_agg(rt.name || ' ' || coalesce(rt.description, ''), '. ') FROM room_type rt
-                 WHERE rt.hotel_id = h.hotel_id),
-               (SELECT string_agg(DISTINCT a.name, ', ') FROM room_type rt
-                 JOIN room_type_amenity rta ON rta.room_type_id = rt.room_type_id
-                 JOIN amenity a ON a.amenity_id = rta.amenity_id
-                 WHERE rt.hotel_id = h.hotel_id)) AS text
+             array(SELECT a.name FROM hotel_amenity ha JOIN amenity a ON a.amenity_id = ha.amenity_id
+                     WHERE ha.hotel_id = h.hotel_id
+                   UNION
+                   SELECT a.name FROM room_type rt
+                     JOIN room_type_amenity rta ON rta.room_type_id = rt.room_type_id
+                     JOIN amenity a ON a.amenity_id = rta.amenity_id
+                     WHERE rt.hotel_id = h.hotel_id) AS amenities
       FROM hotel h WHERE h.hotel_id = ANY(${hotelIds}::uuid[])`;
-    return new Map(rows.map((r) => [r.hotel_id, hotelStyles(r.text ?? '')]));
+    return new Map(
+      rows.map((r) => [r.hotel_id, hotelStyles(r.amenities ?? [])]),
+    );
   }
 
   /** Every bookable hotel with its city, styles and cheapest base price per night (null when none is set). */

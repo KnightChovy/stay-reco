@@ -19,7 +19,7 @@ One review per booking (`booking_id` is unique). A guest who stays twice writes 
 | Method | Path | Access | Body / Query | Response |
 |---|---|---|---|---|
 | GET | `/rating-criteria` | public | | `RatingCriterion[]` |
-| GET | `/hotels/:hotelId/reviews` | public | `?sort=&minRating=&page=&pageSize=` (`reviewListQuerySchema`) | `Review[]` + `meta` |
+| GET | `/hotels/:hotelId/reviews` | public | `?sort=&minRating=&tripType=&page=&pageSize=` (`reviewListQuerySchema`) | `Review[]` + `meta` |
 | GET | `/hotels/:hotelId/rating-summary` | public | | `RatingSummary` |
 | GET | `/bookings/:id/review-eligibility` | the customer who booked | | `ReviewEligibility` |
 | POST | `/bookings/:id/reviews` | the customer who booked | `createReviewSchema` | `Review` (201) |
@@ -40,8 +40,11 @@ One review per booking (`booking_id` is unique). A guest who stays twice writes 
   "subRatings": [                                // every criterion, exactly once
     { "criterionId": "…", "score": 5 },          // 1.0-5.0, at most one decimal
     { "criterionId": "…", "score": 4.5 }
-  ] }
+  ],
+  "tripType": "BUSINESS" }                       // optional: BUSINESS | COUPLE | FAMILY | FRIENDS | SOLO, or null
 ```
+
+- `tripType` (added 2026-12-08) is the kind of trip this stay was, asked on the review screen as TripAdvisor asks it: a booking does not record a purpose, and the guest knows it best right after the stay. Optional; `PATCH` may set it, change it or clear it with `null`. The hotel page shows the score per kind (`RatingSummary.byTripType`) and filters the list with `?tripType=`.
 
 - Every criterion of `GET /rating-criteria` must appear exactly once. A missing, repeated or unknown criterion is refused rather than guessed: a partial review would let the guest choose what their own overall rating weighs. Missing or repeated → `409 REVIEW_NOT_ALLOWED`; unknown id → `404 RATING_CRITERION_NOT_FOUND`.
 - The stay must be `COMPLETED`. Any other status → `409 REVIEW_NOT_ALLOWED`. Someone else's booking → `404 BOOKING_NOT_FOUND` (an outsider cannot tell whether it exists).
@@ -155,16 +158,20 @@ Automatic NSFW screening on upload is the obvious next step and is cheap (~$0.00
   "images": [ { "id": "…", "url": "…", "width": 1600, "height": 1200 } ],  // in the order added
   "isVisible": true,
   "stayedAt": "2026-11-09",            // check-out date of the reviewed stay
+  "tripType": "COUPLE",                // the kind of trip the guest said it was; null when they did not say
   "createdAt": "…", "updatedAt": "…" }
 
 // RatingSummary — the figures of a hotel page, over its visible reviews only
 { "average": 4.6,                      // 0 when the hotel has no review
   "count": 128,
   "distribution": [ { "star": 1, "count": 2 }, … { "star": 5, "count": 70 } ],
-  "criteria": [ { "criterionId": "…", "name": "Vị trí", "average": 4.8 } ] }
+  "criteria": [ { "criterionId": "…", "name": "Vị trí", "average": 4.8 } ],
+  "byTripType": [ { "tripType": "BUSINESS", "count": 55, "average": 4.2 } ] }  // kinds with no review left out
 ```
 
-`sort` is `newest` (default), `oldest`, `rating-desc` or `rating-asc`. `minRating` keeps reviews at or above that overall score, for a "4+ stars" filter.
+`sort` is `newest` (default), `oldest`, `rating-desc` or `rating-asc`. `minRating` keeps reviews at or above that overall score, for a "4+ stars" filter. `tripType` keeps the reviews of that kind of trip.
+
+Reviews written before `tripType` existed have none. On the demo data, `backend/prisma/backfill-trip-type.js` fills it from the booking (1 guest arriving Monday–Thursday for 2 nights or fewer: `BUSINESS`; else 1: `SOLO`, 2: `COUPLE`, 3–4: `FAMILY`, 5 or more: `FRIENDS`); it is a guess made for the demo, not what guests said.
 
 An overall rating of 4.4 counts as **4** in `distribution`; only 5.0 lands in the top bucket.
 

@@ -40,9 +40,10 @@ import {
   toTime,
 } from '../hotels/hotel.mapper';
 import { PriceEngine } from '../pricing/price-engine';
-import { AuditAction, AuditService } from '../audit/audit.service';
+import { AuditAction } from '../audit/audit.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { DiscountService } from '../promotions/discount.service';
+import { discountRecord } from '../promotions/stay-discounts';
 import {
   afterPoints,
   payable,
@@ -67,6 +68,11 @@ import {
   toBooking,
   toBookingSummary,
 } from './booking.mapper';
+import {
+  bookingBlockedUntil,
+  EXPIRED_HOLDS_LOOKBACK_MS,
+} from './expired-holds';
+import { guestHistoryAt } from './guest-history';
 import { assertCanSeeBookings } from './booking-access';
 import { loadBookingHistory, type StayRoom } from './booking-history';
 import { loadInvoiceParts } from './booking-invoice';
@@ -87,6 +93,60 @@ const validation = (field: string, message: string) =>
     message: 'Validation failed',
     details: [{ field, message }],
   });
+
+/**
+ * Whether the customer may hold rooms now, so one account cannot keep a hotel's last rooms held for free. The customer
+ * row is locked first (`FOR NO KEY UPDATE`, which still lets the new booking reference it), so two bookings of the same
+ * customer racing cannot both pass the counts.
+ * - Decision A2 (2026-12-09): not while blocked for letting holds expire unpaid (`bookingBlockedUntil`).
+ * - Decision A1 (2026-12-09): at most `BOOKING_LIMITS.maxUnpaid` bookings waiting for payment. A hold already over
+ *   counts no more, even before the expiry job has run.
+ */
+async function assertMayHold(
+  tx: Prisma.TransactionClient,
+  customerId: string,
+  now: Date,
+) {
+  await tx.$queryRaw`SELECT 1 FROM customer WHERE customer_id = ${customerId}::uuid FOR NO KEY UPDATE`;
+  const expired = await tx.booking.findMany({
+    where: {
+      customerId,
+      status: 'EXPIRED',
+      createdAt: { gte: new Date(now.getTime() - EXPIRED_HOLDS_LOOKBACK_MS) },
+    },
+    select: { createdAt: true },
+  });
+  const blockedUntil = bookingBlockedUntil(
+    expired.map((b) => b.createdAt),
+    now,
+  );
+  if (blockedUntil) {
+    throw new ConflictException({
+      code: ErrorCode.TOO_MANY_EXPIRED_HOLDS,
+      message: `${BOOKING_LIMITS.expiredHoldsToBlock} holds expired unpaid within ${BOOKING_LIMITS.expiredHoldsWindowHours} hours`,
+      details: [{ field: 'retryAt', message: blockedUntil.toISOString() }],
+    });
+  }
+
+  const unpaid = await tx.booking.findMany({
+    where: {
+      customerId,
+      status: 'PENDING',
+      roomCalendars: { some: { status: 'HELD', holdExpiresAt: { gt: now } } },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { invoice: { select: { invoiceNumber: true } } },
+  });
+  if (unpaid.length < BOOKING_LIMITS.maxUnpaid) return;
+  throw new ConflictException({
+    code: ErrorCode.UNPAID_BOOKINGS_LIMIT,
+    message: `At most ${BOOKING_LIMITS.maxUnpaid} bookings may wait for payment at once`,
+    details: unpaid.map((b) => ({
+      field: 'bookings',
+      message: b.invoice?.invoiceNumber ?? '',
+    })),
+  });
+}
 
 /** My trips tabs (customer.md): no-shows are past stays, expired holds count as cancelled. */
 const TAB_STATUSES: Record<MyBookingsQuery['tab'], BookingStatus[]> = {
@@ -116,7 +176,6 @@ export class BookingsService {
     private readonly stayDiscount: StayDiscountService,
     private readonly loyalty: LoyaltyService,
     private readonly addOns: AddOnsService,
-    private readonly audit: AuditService,
     private readonly config: ConfigService<Env, true>,
     private readonly alerts: AlertDetectionService,
   ) {}
@@ -178,21 +237,22 @@ export class BookingsService {
         })) satisfies NightlyPrices,
       };
     });
-    // The stay subtotal adds up every room type of the booking; the discount and the points come off that
+    // The stay subtotal adds up every room type of the booking; the discounts and the points come off that
     // sum, not off one room type (money-rules §2.1).
     const subtotal = items.reduce(
       (sum, i) => sum.plus(i.subtotal),
       new Prisma.Decimal(0),
     );
     // A promotion or the typed code comes off the stay, never both (BR-06, money-rules §2.1).
-    const discount = await this.discounts.forStay(
+    // The promotion, then the code on what the promotion left (BR-06, money-rules §2.1).
+    const discounts = await this.discounts.forStay(
       user.accountId,
       hotelId,
       subtotal,
       input.code,
     );
-    const afterDiscount = payable(subtotal, discount);
-    // Points are the third subtraction (money-rules §2.1), taken off what the discount left.
+    const afterDiscount = payable(subtotal, discounts);
+    // Points are the last subtraction (money-rules §2.1), taken off what the discounts left.
     const points = await this.stayDiscount.points(
       user.accountId,
       hotelId,
@@ -218,6 +278,7 @@ export class BookingsService {
 
     const bookingId = await retryOnUniqueClash(() =>
       this.prisma.$transaction(async (tx) => {
+        await assertMayHold(tx, user.accountId, now);
         // Locks in id order, so two bookings of the same room types never wait on each other.
         for (const id of [...ids].sort()) {
           await lockRoomType(tx, id);
@@ -252,7 +313,7 @@ export class BookingsService {
 
         // Taken inside the booking's transaction: two bookings racing for one code, or for a campaign's last use,
         // cannot both win. The loser is told the price changed rather than quietly paying more than it agreed to.
-        if (discount && !(await this.discounts.consume(tx, discount))) {
+        if (!(await this.discounts.consume(tx, discounts))) {
           throw new ConflictException({
             code: ErrorCode.BOOKING_PRICE_CHANGED,
             message: 'The discount is no longer available',
@@ -278,8 +339,10 @@ export class BookingsService {
             hotelId,
             recommendationId: recommendation?.id,
             loyaltyProgramId: points?.pointsUsed ? points.programId : null,
-            promotionId: discount?.promotionId ?? null,
-            voucherId: discount?.voucherId ?? null,
+            // The promotion that applied by itself, else the voucher's campaign; the voucher on its own column.
+            promotionId:
+              (discounts.promotion ?? discounts.voucher)?.promotionId ?? null,
+            voucherId: discounts.voucher?.voucherId ?? null,
             checkInDate: fromCalendarDate(checkIn),
             checkOutDate: fromCalendarDate(checkOut),
             numGuests: guests,
@@ -348,7 +411,7 @@ export class BookingsService {
             invoiceNumber: await this.unusedCode(tx, now),
             subtotal: subtotal.plus(addOns.total),
             taxAmount: 0,
-            discountAmount: (discount?.amount ?? 0) + (points?.amount ?? 0),
+            discountAmount: discounts.amount.plus(points?.amount ?? 0),
             totalAmount: total,
             paymentMethod: 'SEPAY',
           },
@@ -381,23 +444,25 @@ export class BookingsService {
           },
         });
         await tx.roomCalendars.createMany({ data: held });
+        // What each discount took, kept with the booking: the invoice holds only their sum with the points, and the
+        // commission pays back the platform's part as given, whatever a campaign's terms become later.
+        if (discounts.promotion || discounts.voucher) {
+          await tx.auditLog.create({
+            data: {
+              action: AuditAction.BOOKING_DISCOUNT_APPLIED,
+              customerId: user.accountId,
+              entityType: 'booking',
+              entityId: booking.bookingId,
+              newValue: JSON.stringify(
+                discountRecord(booking.bookingId, discounts),
+              ),
+              createdAt: now,
+            },
+          });
+        }
         return booking.bookingId;
       }),
     );
-    if (discount) {
-      await this.audit.log(
-        AuditAction.BOOKING_DISCOUNT_APPLIED,
-        user.accountId,
-        {},
-        {
-          bookingId,
-          kind: discount.kind,
-          promotionId: discount.promotionId,
-          code: discount.code,
-          amount: discount.amount,
-        },
-      );
-    }
     // Many bookings by one account at the hotel in a short time (3.8.5).
     await this.alerts.afterBooking(bookingId);
     return this.load(bookingId);
@@ -529,12 +594,16 @@ export class BookingsService {
           })
         : null;
     const walletBalance = wallet ? toNumber(wallet.balanceAvailable) : 0;
+    const guestHistory = forHotel
+      ? await guestHistoryAt(this.prisma, booking)
+      : null;
     return toBooking(
       booking,
       (input) => this.sepay.details({ ...input, walletBalance }),
       history,
       rooms,
       invoiceParts,
+      guestHistory,
     );
   }
 
@@ -563,7 +632,12 @@ export class BookingsService {
         })
       ).map((r) => [r.roomId, r.roomTypeId]),
     );
-    return rooms.map((r) => ({ ...r, roomTypeId: types.get(r.id)! }));
+    // Only the response fields: the audit row may also say which type the guest was upgraded from.
+    return rooms.map((r) => ({
+      id: r.id,
+      roomNumber: r.roomNumber,
+      roomTypeId: types.get(r.id)!,
+    }));
   }
 
   private async unusedCode(tx: Prisma.TransactionClient, now: Date) {

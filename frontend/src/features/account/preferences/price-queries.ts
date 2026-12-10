@@ -1,10 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import type { OnboardingHotelSuggestion } from "@stayreco/shared";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import type { OnboardingHotelSuggestion, TravelParty } from "@stayreco/shared";
 import { getPriceBounds, type PriceBounds } from "@/services/stays.service";
-import { useOnboardingHotels } from "@/features/recommendations/api/recommendation-queries";
-import type { PreferenceForm } from "./preference-model";
+import { recommendationKeys, useOnboardingHotels } from "@/features/recommendations/api/recommendation-queries";
+import { getOnboardingHotels } from "@/services/recommendations.service";
+import { partyStyles, type PreferenceForm } from "./preference-model";
 
 /** The slider's ends while `GET /destinations/price-range` is not served (or fails, or has nothing on sale). */
 export const FALLBACK_BOUNDS: PriceBounds = { min: 100_000, max: 10_000_000 };
@@ -58,9 +59,9 @@ const LIST_SIZE = 12;
  * A dedicated count endpoint would lift the cap of 12 (see the backend notes of the plan).
  */
 export function useBudgetMatches(form: PreferenceForm, enabled = true): BudgetMatches {
-  const complete = form.cities.length > 0 && form.styles.length > 0 && form.budgetMax !== "";
+  const complete = form.cities.length > 0 && form.party !== "" && form.budgetMax !== "";
   const query = useOnboardingHotels(
-    { cities: form.cities, travelStyles: form.styles, budgetPerNight: Number(form.budgetMax) || undefined },
+    { cities: form.cities, travelParty: form.party as TravelParty, budgetPerNight: Number(form.budgetMax) || undefined },
     enabled && complete,
   );
   if (!complete) return { state: "incomplete" };
@@ -85,4 +86,29 @@ export function useBudgetMatches(form: PreferenceForm, enabled = true): BudgetMa
     widenMaxTo: dearer.length ? Math.min(...dearer) : null,
     widenMinTo: cheaper.length ? Math.max(...cheaper) : null,
   };
+}
+
+const MAX_CITY_CHECKS = 5;
+
+/**
+ * The chosen cities with no hotel of any chosen style at all (Hà Nội has no resort): ranking puts style before city, so
+ * such a city never shows on the list. One `GET /me/onboarding/hotels` per city, without a price: a single call holds
+ * at most 12 hotels and one city's resorts could fill it. Nothing is asked before a style is chosen.
+ */
+export function useCitiesWithoutStyle(form: Pick<PreferenceForm, "cities" | "party">, enabled = true): string[] {
+  const cities = form.cities.slice(0, MAX_CITY_CHECKS);
+  const on = enabled && partyStyles(form.party).length > 0;
+  const results = useQueries({
+    queries: cities.map((city) => {
+      const query = { cities: [city], travelParty: form.party as TravelParty };
+      return {
+        queryKey: recommendationKeys.onboardingHotels(query),
+        queryFn: () => getOnboardingHotels(query),
+        enabled: on,
+        staleTime: 5 * 60 * 1000,
+      };
+    }),
+  });
+  if (!on) return [];
+  return cities.filter((_, index) => results[index]?.data?.length === 0);
 }

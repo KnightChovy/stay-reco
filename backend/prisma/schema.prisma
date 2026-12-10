@@ -1184,6 +1184,8 @@ model Review {
   overallRating   Decimal          @map("overall_rating") @db.Decimal(3, 1)
   title           String?          @db.VarChar(255)
   content         String
+  /// What kind of trip the stay was, as the guest said when reviewing (Booking.com's traveller types); null when not said.
+  tripType        TripType?        @map("trip_type")
   isVisible       Boolean          @default(true) @map("is_visible")
   createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1284,6 +1286,17 @@ model ContentReport {
 }
 
 /// Why a review or one of its photos was flagged.
+/// What kind of trip a reviewed stay was, said by the guest: the purpose of one trip, never of the guest or the hotel.
+enum TripType {
+  BUSINESS
+  COUPLE
+  FAMILY
+  FRIENDS
+  SOLO
+
+  @@map("trip_type")
+}
+
 enum ReportReason {
   OFFENSIVE
   NOT_A_STAY

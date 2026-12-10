@@ -5,6 +5,7 @@
       "promotions": "Deals",
       "comingSoon": "Soon",
       "recommendations": "For you",
+      "recommendationsFor": "For {{name}}",
       "assistant": "AI assistant",
       "blog": "Blog"
     },
@@ -13,6 +14,15 @@
       "staff": "Staff portal",
       "manager": "Manager portal",
       "admin": "Admin Dashboard"
+    },
+    "recoPreview": {
+      "fromStays": "Based on the places you stayed and rated",
+      "fromPreferences": "Picked from your travel preferences",
+      "popular": "Standout stays on StayReco",
+      "from": "From",
+      "perNight": "/ night",
+      "seeAll": "See all {{count}} picks",
+      "newAria": "(new picks)"
     },
     "defaultUserName": "StayReco guest",
     "homeAria": "StayReco - Home",
@@ -307,6 +317,7 @@
       "s36": "The date filter only applies when issuing to past guests."
     },
     "issues": {
+      "voucherBelowMinimum": "The booking after the hotel's promotion is below this code's minimum.",
       "priceNotPositive": "The nightly price would be 0 or less (base price {{base}} ₫).",
       "roomRangePrefix": "\"{{range}}\": both ends of the range need the same prefix.",
       "roomRangeDown": "\"{{range}}\": the first number must be lower than the last.",

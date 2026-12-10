@@ -50,11 +50,13 @@ const PAYMENT_OPTIONS: { value: "all" | PaymentStatus; label: string }[] = [
 ];
 
 const SORT_OPTIONS = [
+  { value: "created-desc", label: "bookings.sort.createdDesc" },
   { value: "check-in-asc", label: "bookings.sort.checkInAsc" },
   { value: "check-in-desc", label: "bookings.sort.checkInDesc" },
-  { value: "created-desc", label: "bookings.sort.createdDesc" },
 ] as const;
 type Sort = (typeof SORT_OPTIONS)[number]["value"];
+/** The newest bookings first: what the desk opens the list for. Not written to the URL. */
+const DEFAULT_SORT: Sort = "created-desc";
 
 const PAGE_SIZE = 10;
 
@@ -81,7 +83,7 @@ function StaffBookingsContent() {
   const paymentRaw = query.get("payment");
   const payment: "all" | PaymentStatus =
     PAYMENT_OPTIONS.find((item) => item.value === paymentRaw)?.value ?? "all";
-  const sort: Sort = SORT_OPTIONS.find((item) => item.value === query.get("sort"))?.value ?? "check-in-asc";
+  const sort: Sort = SORT_OPTIONS.find((item) => item.value === query.get("sort"))?.value ?? DEFAULT_SORT;
   const checkInFrom = query.get("from") ?? "";
   const checkInTo = query.get("to") ?? "";
   const page = Math.max(1, Number(query.get("page")) || 1);
@@ -255,7 +257,7 @@ function StaffBookingsContent() {
           </Select>
           <Select
             value={sort}
-            onValueChange={(value) => typeof value === "string" && update({ sort: value === "check-in-asc" ? null : value })}
+            onValueChange={(value) => typeof value === "string" && update({ sort: value === DEFAULT_SORT ? null : value })}
           >
             <SelectTrigger className={fieldClass} aria-label={t("bookings.sortLabel")}>
               <SelectValue>
@@ -306,6 +308,7 @@ function StaffBookingsContent() {
               <thead>
                 <tr className="h-11 border-b border-border bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <th className="pl-4 pr-3">{t("bookings.columns.guest")}</th>
+                  <th className="whitespace-nowrap px-3">{t("bookings.columns.phone")}</th>
                   <th className="px-3">{t("bookings.columns.stay")}</th>
                   <th className="px-3">{t("bookings.columns.rooms")}</th>
                   <th className="px-3 text-right">{t("bookings.columns.total")}</th>
@@ -323,11 +326,18 @@ function StaffBookingsContent() {
                       >
                         {booking.guestName}
                       </Link>
-                      <span className="block font-mono text-xs text-muted-foreground">
-                        {booking.code} · {booking.contactPhone}
-                      </span>
+                      <span className="block font-mono text-xs text-muted-foreground">{booking.code}</span>
                       {booking.bookedBy.name !== booking.guestName && (
                         <span className="block text-xs text-muted-foreground">{t("bookings.bookedBy", { name: booking.bookedBy.name })}</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {booking.contactPhone ? (
+                        <a href={`tel:${booking.contactPhone}`} className="font-medium text-foreground hover:underline">
+                          {booking.contactPhone}
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </td>
                     <td className="px-3 py-3">

@@ -29,6 +29,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { AlertDetectionService } from '../alerts/alert-detection.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
+import { ModelRefreshService } from '../recommendations/model-refresh.service';
 import { round1, starBucket, weightedAverage } from './rating';
 import { reviewInclude, toReview } from './reviews.mapper';
 
@@ -69,6 +70,7 @@ export class ReviewsService {
     private readonly access: HotelAccessService,
     private readonly audit: AuditService,
     private readonly alerts: AlertDetectionService,
+    private readonly model: ModelRefreshService,
   ) {}
 
   /** The criteria a guest scores, heaviest first so the review screen can show them in that order. */
@@ -213,6 +215,7 @@ export class ReviewsService {
           overallRating,
           title: input.title ?? null,
           content: input.content,
+          tripType: input.tripType ?? null,
         },
       });
       await writeSubRatings(
@@ -235,6 +238,8 @@ export class ReviewsService {
     });
     // A review below the hotel's threshold raises an alert (3.8.5).
     await this.alerts.afterReview(review.reviewId);
+    // Their list follows their ratings: a stay rated below 3★ leaves it, one rated 4★ or more may come back as one.
+    this.model.refresh(customerId);
     return toReview(review);
   }
 
@@ -280,6 +285,7 @@ export class ReviewsService {
         data: {
           ...(input.title !== undefined && { title: input.title }),
           ...(input.content !== undefined && { content: input.content }),
+          ...(input.tripType !== undefined && { tripType: input.tripType }),
           ...(overallRating && { overallRating }),
         },
       });
@@ -302,6 +308,7 @@ export class ReviewsService {
       changed: Object.keys(input),
       overallRating: toNumber(review.overallRating),
     });
+    if (overallRating) this.model.refresh(customerId);
     return toReview(review);
   }
 
@@ -318,7 +325,7 @@ export class ReviewsService {
     const review = isUuid(reviewId)
       ? await this.prisma.review.findUnique({
           where: { reviewId },
-          select: { hotelId: true },
+          select: { hotelId: true, customerId: true },
         })
       : null;
     if (!review) throw notFound();
@@ -326,6 +333,8 @@ export class ReviewsService {
       where: { reviewId },
       data: { isVisible },
     });
+    // The recommender reads visible reviews only: the author's list changes with it.
+    if (review.customerId) this.model.refresh(review.customerId);
     await this.audit.log(
       AuditAction.REVIEW_VISIBILITY_CHANGED,
       user.accountId,
@@ -359,6 +368,7 @@ export class ReviewsService {
       ...(query.minRating !== undefined && {
         overallRating: { gte: new Prisma.Decimal(query.minRating) },
       }),
+      ...(query.tripType && { tripType: query.tripType }),
     } satisfies Prisma.ReviewWhereInput;
     const [rows, total] = await Promise.all([
       this.prisma.review.findMany({
@@ -381,22 +391,29 @@ export class ReviewsService {
       hotelId,
       isVisible: true,
     } satisfies Prisma.ReviewWhereInput;
-    const [aggregate, overalls, criteria, perCriterion] = await Promise.all([
-      this.prisma.review.aggregate({
-        where,
-        _avg: { overallRating: true },
-        _count: true,
-      }),
-      this.prisma.review.findMany({ where, select: { overallRating: true } }),
-      this.prisma.ratingCriterion.findMany({
-        orderBy: [{ weight: 'desc' }, { name: 'asc' }],
-      }),
-      this.prisma.userItemRating.groupBy({
-        by: ['ratingCriterionId'],
-        where: { hotelId, review: { isVisible: true } },
-        _avg: { score: true },
-      }),
-    ]);
+    const [aggregate, overalls, criteria, perCriterion, perTrip] =
+      await Promise.all([
+        this.prisma.review.aggregate({
+          where,
+          _avg: { overallRating: true },
+          _count: true,
+        }),
+        this.prisma.review.findMany({ where, select: { overallRating: true } }),
+        this.prisma.ratingCriterion.findMany({
+          orderBy: [{ weight: 'desc' }, { name: 'asc' }],
+        }),
+        this.prisma.userItemRating.groupBy({
+          by: ['ratingCriterionId'],
+          where: { hotelId, review: { isVisible: true } },
+          _avg: { score: true },
+        }),
+        this.prisma.review.groupBy({
+          by: ['tripType'],
+          where: { ...where, tripType: { not: null } },
+          _avg: { overallRating: true },
+          _count: true,
+        }),
+      ]);
 
     const distribution = [1, 2, 3, 4, 5].map((star) => ({
       star,
@@ -422,6 +439,20 @@ export class ReviewsService {
         name: c.name,
         average: round1(byCriterion.get(c.ratingCriterionId) ?? 0),
       })),
+      // Booking.com's "Khách công tác chấm …": what each kind of guest thinks, the most reviews first.
+      byTripType: perTrip
+        .flatMap((t) =>
+          t.tripType
+            ? [
+                {
+                  tripType: t.tripType,
+                  count: t._count,
+                  average: round1(toNumber(t._avg.overallRating) ?? 0),
+                },
+              ]
+            : [],
+        )
+        .sort((a, b) => b.count - a.count),
     };
   }
 }

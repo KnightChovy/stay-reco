@@ -111,7 +111,7 @@ export function PeriodStats({
         <PartnerPanel className="p-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h3 className="mr-auto font-bold text-primary">
-              Doanh thu & công suất
+              Doanh thu & tỉ lệ lấp đầy
             </h3>
             <div
               role="group"
@@ -228,24 +228,26 @@ function Kpis({ overview }: { overview: HotelStatsOverview }) {
           label="Thực nhận"
           metric={cash.netEarnings}
           format={formatMoney}
-          hint="Tiền vào ví, sau hoa hồng và hoàn tiền"
+          hint="Tiền vào ví, sau hoa hồng nền tảng và hoàn tiền"
         />
         <KpiCard
-          label="Công suất"
+          label="Tỉ lệ lấp đầy"
           metric={performance.occupancyRate}
           format={formatPercent}
-          hint={`${formatNumber(performance.roomNightsSold.value)}/${formatNumber(performance.roomNightsAvailable.value)} đêm phòng`}
+          hint={`Đã bán ${formatNumber(performance.roomNightsSold.value)}/${formatNumber(performance.roomNightsAvailable.value)} đêm phòng`}
         />
+        {/* ADR and RevPAR side by side: the hint says what sets them apart (empty rooms counted or not). */}
         <KpiCard
-          label="ADR (giá TB/đêm)"
+          label="Giá bán TB/đêm"
           metric={performance.adr}
           format={formatMoney}
+          hint="Chỉ tính phòng đã bán (ADR)"
         />
         <KpiCard
-          label="RevPAR"
+          label="Doanh thu TB mỗi phòng"
           metric={performance.revpar}
           format={formatMoney}
-          hint="Doanh thu trên mỗi phòng có thể bán"
+          hint="1 đêm, tính cả phòng trống (RevPAR)"
         />
         <KpiCard
           label="Booking mới"

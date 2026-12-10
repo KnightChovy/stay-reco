@@ -1,35 +1,62 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { PlatformCashflow } from "@stayreco/shared";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useCashflow } from "../api/manager-queries";
-import { ErrorPanel, ExportReportButton, ManagerPanel, ManagerTitle } from "../components";
-import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
+import { ErrorPanel, ExportReportButton, ManagerPanel, PeriodFilter, usePeriodFilter } from "../components";
+import { formatShortDate } from "../lib/dates";
 import { formatDateTime, formatMoney } from "../lib/labels";
 
 const countFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
+/**
+ * Every part is about the SePay money of the bookings PAID in the period, followed to where it is now. Their names
+ * say so: the dashboard's "Hoa hồng đã thu" and "Hoàn tiền" count by charge / refund date and differ on purpose.
+ */
 const splitParts = [
-  { key: "hotelSettled", label: "Đã quyết toán cho khách sạn", hint: "Một phần có thể đã được rút", color: "bg-chart-1" },
-  { key: "hotelPending", label: "Đang giữ cho khách sạn", hint: "Kỳ nghỉ chưa xong hoặc đang trong thời gian giữ", color: "bg-chart-2" },
-  { key: "commission", label: "Hoa hồng đã thu", hint: "Thu khi trả phòng hoặc không đến", color: "bg-chart-3" },
-  { key: "refunded", label: "Đã hoàn cho khách", hint: "Vào ví khách hàng", color: "bg-chart-4" },
+  {
+    key: "hotelSettled",
+    label: "Đã chuyển sang Khả dụng cho khách sạn",
+    hint: "Khách sạn đã có thể rút; một phần có thể đã được rút",
+    color: "bg-chart-1",
+  },
+  {
+    key: "hotelPending",
+    label: "Đang giữ cho khách sạn",
+    hint: "Đơn chưa trả phòng hoặc còn trong thời gian giữ. Gồm cả phần hoa hồng StayReco sẽ thu khi khách trả phòng",
+    color: "bg-chart-2",
+  },
+  {
+    key: "commission",
+    label: "Hoa hồng đã thu từ tiền nhận trong kỳ",
+    hint: "Chỉ phần hoa hồng của các đơn này đã thu đến nay, nên nhỏ hơn “Hoa hồng đã thu” ở Trung tâm điều hành (tính theo ngày thu)",
+    color: "bg-chart-3",
+  },
+  {
+    key: "refunded",
+    label: "Đã hoàn từ tiền nhận trong kỳ",
+    hint: "Vào ví khách hàng. Khác “Hoàn tiền” ở Trung tâm điều hành, vốn tính mọi khoản hoàn duyệt trong kỳ",
+    color: "bg-chart-4",
+  },
 ] as const;
 
-export default function ManagerCashflow() {
-  const [preset, setPreset] = useState<PeriodPreset>("30d");
-  const range = presetRange(preset);
+/**
+ * The "Dòng tiền & đối soát" tab, the default one of `/manager/transactions` ("Hoa hồng & đối soát"); the page title
+ * is the parent's, so this view starts with its own period picker and export.
+ */
+export function CashflowReport() {
+  const period = usePeriodFilter();
+  const range = period.range;
   const query = useCashflow(range);
   const data = query.data;
   const loaded = !!data;
 
-  // MGR-04: the dashboard links to `#unmatched`; the section only exists once the report has loaded.
+  // MGR-04: the dashboard links to `/manager/transactions#unmatched`; the section only exists once the report has loaded.
   useEffect(() => {
     if (loaded && window.location.hash === "#unmatched") {
       document.getElementById("unmatched")?.scrollIntoView({ block: "start" });
@@ -38,28 +65,15 @@ export default function ManagerCashflow() {
 
   return (
     <div className="space-y-6">
-      <ManagerTitle
-        title="Dòng tiền & đối soát"
-        description="Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân hàng có khớp tổng các ví trên nền tảng hay không."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
-              {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={preset === value ? "default" : "outline"}
-                  aria-pressed={preset === value}
-                  onClick={() => setPreset(value)}
-                >
-                  {periodPresetLabels[value]}
-                </Button>
-              ))}
-            </div>
-            <ExportReportButton report="cashflow" range={range} />
-          </div>
-        }
-      />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <p className="text-sm text-muted-foreground">
+          Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân hàng có khớp tổng các ví hay không.
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <PeriodFilter period={period} />
+          <ExportReportButton report="cashflow" range={range} />
+        </div>
+      </div>
 
       {query.error ? (
         <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
@@ -132,6 +146,9 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
           <h2 className="font-bold text-primary">Tiền SePay của kỳ đang ở đâu</h2>
           <span className="text-sm text-muted-foreground">Tổng {formatMoney(received.sepay)}</span>
         </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Lấy tiền khách chuyển qua SePay cho các đơn thanh toán trong kỳ, rồi xem hôm nay số tiền đó đang nằm ở đâu.
+        </p>
         {received.sepay > 0 && (
           <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
             {splitParts.map((part) => (

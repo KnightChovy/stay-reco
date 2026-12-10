@@ -180,7 +180,7 @@ export function RevenueLines({
     { id: "refunded", header: "Hoàn", align: "right", cell: (line) => <span className="tabular-nums">{signedMoney(line.refunded)}</span> },
     {
       id: "commission",
-      header: recognized ? "Hoa hồng" : "Hoa hồng dự kiến",
+      header: recognized ? "Hoa hồng nền tảng" : "Hoa hồng nền tảng dự kiến",
       align: "right",
       cell: (line) => (
         <div>
@@ -267,7 +267,7 @@ export function RevenueLines({
             <Input
               value={search}
               onChange={(event) => update(() => setSearch(event.target.value))}
-              placeholder="Mã booking hoặc tên khách"
+              placeholder="Mã booking, tên hoặc SĐT khách"
               className="pl-8"
               maxLength={100}
             />
@@ -379,7 +379,7 @@ function TotalsStrip({ totals, recognized, filtered }: { totals: RevenueTotals; 
   const items: [string, string][] = [
     ["Khách trả", formatMoney(totals.amountPaid)],
     ["Hoàn", signedMoney(totals.refunded)],
-    [recognized ? "Hoa hồng" : "Hoa hồng dự kiến", signedMoney(totals.commission)],
+    [recognized ? "Hoa hồng nền tảng" : "Hoa hồng nền tảng dự kiến", signedMoney(totals.commission)],
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b bg-muted/40 px-5 py-3 text-sm">

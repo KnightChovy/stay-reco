@@ -8,6 +8,7 @@ import {
 import { Gender, Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { newBookingCode } from '../src/modules/bookings/booking-code';
 import { weightedAverage } from '../src/modules/reviews/rating';
+import { demoBudget } from './demo-price';
 
 /**
  * Demo guests of the recommender (`reco.demo.*@stayreco.local`), written by hand rather than drawn at random, so each
@@ -96,7 +97,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Đà Lạt',
       preferredCities: 'Đà Lạt,Sa Pa',
       roomAmenities: 'view,quiet',
-      budgetPerNight: '200000',
+      budgetPerNight: String(demoBudget(2_000_000)),
     },
     stays: [],
   },
@@ -133,7 +134,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Vũng Tàu',
       preferredCities: 'Vũng Tàu,Nha Trang',
       roomAmenities: 'pool,breakfast,parking',
-      budgetPerNight: '250000',
+      budgetPerNight: String(demoBudget(4_000_000)),
     },
     stays: [
       { style: 'family', city: 'Vũng Tàu', rating: 4.8 },
@@ -154,7 +155,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Hà Nội',
       preferredCities: 'Hà Nội,Hội An,Huế',
       roomAmenities: 'breakfast',
-      budgetPerNight: '200000',
+      budgetPerNight: String(demoBudget(2_000_000)),
     },
     stays: [
       ...rep(4, { style: 'foodie', city: 'Hà Nội', rating: 4.7 }),
@@ -178,7 +179,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'TP. Hồ Chí Minh',
       preferredCities: 'TP. Hồ Chí Minh,Hà Nội,Đà Nẵng',
       roomAmenities: 'quiet,shuttle,breakfast',
-      budgetPerNight: '250000',
+      budgetPerNight: String(demoBudget(4_000_000)),
     },
     stays: [
       ...rep(6, { style: 'business', city: 'TP. Hồ Chí Minh', rating: 4.6 }),
@@ -201,7 +202,7 @@ export const PERSONAS: Persona[] = [
       favouriteCity: 'Phú Quốc',
       preferredCities: 'Phú Quốc',
       roomAmenities: 'pool,view,spa',
-      budgetPerNight: '350000',
+      budgetPerNight: String(demoBudget(8_000_000)),
     },
     stays: [
       ...rep(4, { style: 'resort', city: 'Phú Quốc', rating: 4.9 }),

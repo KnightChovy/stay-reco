@@ -1,12 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import type { RecommendationProfile, RecommendedHotel } from '@stayreco/shared';
+import {
+  type RecommendationProfile,
+  type RecommendedHotel,
+  TRAVEL_PARTIES,
+} from '@stayreco/shared';
 import { toNumber } from '../../common/http/decimal';
 import { PrismaService } from '../../prisma/prisma.service';
-import { fold } from '../onboarding/onboarding-taste';
+import {
+  fold,
+  HOTEL_STYLES,
+  wantedStyles,
+} from '../onboarding/onboarding-taste';
 import { HotelStyles } from './hotel-styles';
 
 /** The recommender's shrinkage constant for the history part (recommender/weights.py K_USER). */
 const K_USER = 5;
+/** How fast a customer who gave no preferences moves from their group to the content part (weights.py K_CONTENT). */
+const K_CONTENT = 3;
 /** A stay rated at least this is one the customer liked (recommender LIKED_AGAIN). */
 const LIKED = 4;
 /** Below this many liked stays the history says too little to name a style. */
@@ -71,8 +81,11 @@ export class RecommendationProfiles {
     // The customer's side of the formula (weights.py): how far the model trusts their history, n / (n + k). Read per
     // hotel it is lower on a new hotel, which has no history of its own; that is shown on the hotel's "Vì sao?".
     const history = stays / (stays + K_USER);
-    // What is not history goes to their preferences, or to their group when they gave none.
+    // What is not history goes to their preferences; when they gave none, it moves from their group to the content
+    // part (the hotels like those they liked) as stays come, n / (n + K_CONTENT), as weights.py splits it.
     const stated = explained.some((e) => e.weights.group === 0);
+    const contentShare =
+      stated || !explained.length ? 1 : stays / (stays + K_CONTENT);
     const round = (value: number) => Math.round(value * 1000) / 1000;
     const cities = split(pref.preferredCities).length
       ? split(pref.preferredCities)
@@ -83,12 +96,13 @@ export class RecommendationProfiles {
       stays,
       weights: {
         history: round(history),
-        content: round(stated || !explained.length ? 1 - history : 0),
-        group: round(stated || !explained.length ? 0 : 1 - history),
+        content: round((1 - history) * contentShare),
+        group: round((1 - history) * (1 - contentShare)),
       },
       preferences: {
         cities,
-        travelStyles: split(pref.travelStyles),
+        travelStyles: split(pref.travelStyles).filter((s) => s in HOTEL_STYLES),
+        travelParty: TRAVEL_PARTIES.find((p) => p === pref.travelParty) ?? null,
         roomAmenities: split(pref.roomAmenities),
         budgetPerNight: budget,
         pickedHotels: split(pref.likedHotels).length,
@@ -97,7 +111,11 @@ export class RecommendationProfiles {
       budgetConflict:
         stays > 0
           ? null
-          : await this.budgetConflict(split(pref.travelStyles), cities, budget),
+          : await this.budgetConflict(
+              wantedStyles(split(pref.travelStyles), pref.travelParty),
+              cities,
+              budget,
+            ),
       learned:
         stays >= REGULAR
           ? await this.learned(

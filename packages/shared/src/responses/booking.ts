@@ -425,6 +425,16 @@ export const bookingPaymentResponseSchema = z
   });
 export type BookingPayment = z.infer<typeof bookingPaymentResponseSchema>;
 
+const invoiceDiscountSchema = z.object({
+  kind: z.enum(["PROMOTION", "VOUCHER"]),
+  name: z.string().describe("Name of the campaign."),
+  code: z
+    .string()
+    .nullable()
+    .describe("The voucher code; null for a promotion, which has none."),
+  amount: z.number(),
+});
+
 export const bookingInvoiceResponseSchema = z
   .object({
     number: z.string().describe("Same as the booking `code`."),
@@ -441,19 +451,20 @@ export const bookingInvoiceResponseSchema = z
       .describe(
         "The PREPAID add-ons inside `subtotal`; the discount and points never touch them.",
       ),
-    discount: z
-      .object({
-        kind: z.enum(["PROMOTION", "VOUCHER"]),
-        name: z.string().describe("Name of the campaign."),
-        code: z
-          .string()
-          .nullable()
-          .describe("The voucher code; null for a promotion, which has none."),
-        amount: z.number(),
-      })
+    promotion: invoiceDiscountSchema
       .nullable()
       .describe(
-        "The promotion or the voucher (never both); null when none applied.",
+        "The hotel's promotion, taken off the rooms; null when none applied.",
+      ),
+    voucher: invoiceDiscountSchema
+      .nullable()
+      .describe(
+        "The code the customer used, taken off what the promotion left; null without one.",
+      ),
+    discount: invoiceDiscountSchema
+      .nullable()
+      .describe(
+        "Deprecated, for app builds made before promotions and vouchers stacked: the promotion or the voucher, or both as one line (both names, the voucher code, the sum). Use `promotion` and `voucher`.",
       ),
     points: z
       .object({
@@ -469,7 +480,9 @@ export const bookingInvoiceResponseSchema = z
       ),
     total: z
       .number()
-      .describe("subtotal − discount − points + tax; what was charged."),
+      .describe(
+        "subtotal − promotion − voucher − points + tax; what was charged.",
+      ),
     frontDeskDue: z
       .number()
       .describe(
@@ -521,7 +534,34 @@ export const bookingResponseSchema = bookingSummaryResponseSchema
       .describe(
         "Set when the hotel rejected the latest refund request; the booking stays CONFIRMED.",
       ),
-    cancelReason: z.string().nullable(),
+    cancelReason: z
+      .string()
+      .nullable()
+      .describe(
+        "Why it was cancelled: the customer's reason, or the hotel's when `noRoomCancellation` is set.",
+      ),
+    guestHistory: z
+      .object({
+        completed: z.number().int().describe("Stays checked out."),
+        noShows: z.number().int().describe("Bookings marked no-show, and not reversed by a dispute."),
+        cancelled: z
+          .number()
+          .int()
+          .describe(
+            "Bookings the customer cancelled (with or without a fee); not the ones the hotel cancelled for no room or a dispute ended.",
+          ),
+        expired: z.number().int().describe("Holds left to expire unpaid."),
+      })
+      .nullable()
+      .describe(
+        "For the hotel only (null for the customer), decision A4: what this customer's **other** bookings at this hotel came to. Grounds for a refund rejected as `FRAUD_SUSPECTED`; other hotels are never shown.",
+      ),
+    noRoomCancellation: z
+      .object({ reason: z.string(), refund: z.number(), at: isoDateTime() })
+      .nullable()
+      .describe(
+        "Set when the hotel cancelled because it had no room for the guest: everything paid (`refund`) went back to the customer wallet; any compensation is between the guest and the hotel.",
+      ),
     cancelledAt: isoDateTime().nullable(),
     assignedRooms: z
       .array(
@@ -587,7 +627,7 @@ export const roomOptionResponseSchema = z
     roomTypeId: z
       .uuid()
       .describe(
-        "Check-in gives each booking item as many rooms of its type as it booked.",
+        "Check-in gives each booking item as many rooms as it booked, of its type or of an upgrade type.",
       ),
   })
   .register(responseSchemas, { id: "RoomOption" });
@@ -602,6 +642,11 @@ export const roomOptionsResponseSchema = z
       .array(roomOptionResponseSchema)
       .describe(
         "Other rooms of the booked types, AVAILABLE and free on every remaining night.",
+      ),
+    upgrades: z
+      .array(roomOptionResponseSchema)
+      .describe(
+        "Rooms of the hotel's other room types the guest can be moved up to for free: a base price and a maximum occupancy not below the booked type's. AVAILABLE and free on every remaining night; the booking keeps its price.",
       ),
   })
   .register(responseSchemas, {
@@ -728,7 +773,7 @@ export const sepayWebhookResultResponseSchema = z
         "LATE",
       ])
       .describe(
-        "TOPPED_UP: less than the booking, credited to the customer's wallet (W4); CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
+        "TOPPED_UP: credited to the customer's wallet, either less than the booking with its code (W4) or a free top-up with the content `NAP…`; CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
       ),
   })
   .register(responseSchemas, {

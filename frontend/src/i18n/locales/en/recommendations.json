@@ -7,14 +7,27 @@
     "pickedSimilar": "Similar to <b>{{name}}</b>, which you picked when you signed up.",
     "history": "Guests with tastes like yours love this place.",
     "group": "Highly rated by guests like you.",
-    "styles": "Matches the {{styles}} style you like.",
+    "groupReview": "Guests like you (<b>{{group}}</b>) rated it {{rating}}★ ({{count}} reviews).",
+    "styles": "Has {{amenities}}, as you chose.",
     "inCity": "In {{city}}, where you want to go.",
     "newHotel": "New hotel on StayReco, no reviews yet.",
     "outsideCity": "Outside the places you chose, but a good fit for you.",
     "overBudget": "Priced above your budget.",
     "trigger": "Why recommended",
     "title": "Why {{name}} suits you",
-    "description": "The reasons we recommend this place for you."
+    "description": "The reasons we recommend this place for you.",
+    "slightlyOverBudget": "Priced a little above your budget.",
+    "partyRoom": {
+      "solo": "Has a room for one, from {{price}}/night.",
+      "couple": "Has a room for two, from {{price}}/night.",
+      "family": "Has a family room, from {{price}}/night.",
+      "group": "Has a room for your group, from {{price}}/night."
+    },
+    "styleAmenities": {
+      "resort": "a pool, spa & massage",
+      "business": "free Wi-Fi, a work desk, a 24-hour front desk",
+      "family": "a kids' play area"
+    }
   },
   "home": {
     "eyebrowPersonal": "Just for you",
@@ -36,7 +49,8 @@
     "perNight": "/ night",
     "overBudget": "Above your budget",
     "seePriceByDate": "See prices for your dates",
-    "viewRooms": "View rooms"
+    "viewRooms": "View rooms",
+    "slightlyOverBudget": "Slightly above budget"
   },
   "profileStep": {
     "genderMale": "Male",
@@ -60,6 +74,7 @@
     "start": "Start"
   },
   "profile": {
+    "group": "Guests like you: <b>{{label}}</b>.",
     "partySolo": "Travelling solo",
     "partyCouple": "Travelling as a couple",
     "partyGroup": "With family or a group",
@@ -79,8 +94,8 @@
     "title": "Why you're seeing these recommendations",
     "updatingSoon": "The list will be updated in a few seconds.",
     "inCities": " in {{cities}}",
-    "conflictNone": "There are no <b>{{styles}}</b> hotels{{where}} yet.",
-    "conflictBudget": "There are no <b>{{styles}}</b> hotels under <b>{{budget}}/night</b>{{where}}. The cheapest starts from <b>{{cheapest}}</b>.",
+    "conflictNone": "There are no hotels with <b>{{styles}}</b>{{where}} yet.",
+    "conflictBudget": "There are no hotels with <b>{{styles}}</b> under <b>{{budget}}/night</b>{{where}}. The cheapest starts from <b>{{cheapest}}</b>.",
     "conflictNote": "The list still puts hotels of your style first, the closest to your price range on top.",
     "editBudget": "Edit budget",
     "learnedTitle_one": "From {{count}} trip, you tend to like",
@@ -96,7 +111,14 @@
     "nothingChosen": "You haven't chosen anything.",
     "chooseNow": "Choose now",
     "excludedTitle": "Not suggested again",
-    "none": "None."
+    "none": "None.",
+    "learnedAmenities": "Has {{amenities}}",
+    "share": {
+      "history": "from your trips",
+      "content": "from the preferences you chose",
+      "contentLiked": "from hotels like the ones you liked",
+      "group": "from guests like you"
+    }
   },
   "onboarding": {
     "step": "Step {{current}}/{{total}}",
@@ -115,7 +137,6 @@
     "priceFrom": "From {{price}} / night",
     "overBudget": "over budget",
     "matches": "Matches: {{matches}}",
-    "travelStyles": "Travel styles",
     "amenities": "Preferred amenities",
     "views": "Favourite views",
     "budget": "Budget per night",
@@ -124,15 +145,12 @@
     "back": "Back",
     "finish": "Finish & get voucher",
     "continue": "Continue",
-    "titleStyles": "What kind of trips do you like?",
     "titleBudget": "Price range per night",
     "titleExtras": "Amenities and views",
     "descDestinations": "Pick at least 1 city you want to visit. Answer everything to get the welcome voucher.",
-    "descStyles": "Pick at least 1 style. StayReco puts hotels of your style first.",
     "descBudget": "Drag both ends or type amounts to set what you want to pay per night.",
     "descExtras": "Optional: pick more for closer suggestions, or press Continue.",
     "needDestination": "Pick at least 1 destination to continue",
-    "needStyle": "Pick at least 1 style to continue",
     "needBudget": "Set a price range to continue",
     "railTitle": "Personalise suggestions",
     "railSubtitle": "About 1 minute",
@@ -140,7 +158,7 @@
     "stepLabel": {
       "profile": "About you",
       "destinations": "Destinations",
-      "styles": "Travel style",
+      "party": "Travelling with",
       "budget": "Price range",
       "extras": "Amenities & views",
       "hotels": "Favourite hotels"
@@ -149,7 +167,11 @@
     "voucherHint": "Finish to get a discount code for your first booking.",
     "upTo": "Up to {{price}}",
     "pickedCount_one": "{{count}} picked",
-    "pickedCount_other": "{{count}} picked"
+    "pickedCount_other": "{{count}} picked",
+    "travelParty": "Who you travel with",
+    "titleParty": "Who do you usually travel with?",
+    "descParty": "Pick one. StayReco suggests rooms for your party, and family hotels with play areas when you travel with family.",
+    "needParty": "Pick who you travel with to continue"
   },
   "welcome": {
     "title": "Thank you!",
@@ -191,5 +213,19 @@
     "emptyCityDetail": "Try another destination or search rooms for your dates.",
     "emptyDetail": "Recommendations are coming soon. Meanwhile, you can search rooms by destination and dates.",
     "searchRooms": "Search rooms"
+  },
+  "group": {
+    "gender": {
+      "MALE": "men",
+      "FEMALE": "women",
+      "OTHER": ""
+    },
+    "age": {
+      "<25": "under 25",
+      "25-34": "aged 25–34",
+      "35-44": "aged 35–44",
+      "45+": "aged 45+"
+    },
+    "from": "from {{nationality}}"
   }
 }

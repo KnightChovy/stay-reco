@@ -164,28 +164,16 @@
   "preferences": {
     "styles": {
       "resort": {
-        "title": "Resort & relaxation",
-        "desc": "Quiet resorts with sea or river views"
-      },
-      "nature": {
-        "title": "Nature & eco",
-        "desc": "Wooden cabins in pine forests, eco-lodges"
-      },
-      "foodie": {
-        "title": "Food & culture",
-        "desc": "Small hotels near old quarters and great eateries"
+        "title": "Resort",
+        "desc": "Has a pool and a spa"
       },
       "business": {
         "title": "Business",
-        "desc": "Central hotels with a work desk"
+        "desc": "Free Wi-Fi, a work desk and a 24-hour front desk"
       },
       "family": {
         "title": "Family & kids",
-        "desc": "Spacious rooms, a pool and play areas"
-      },
-      "chill": {
-        "title": "Cafés & photos",
-        "desc": "Beautifully designed homestays with lots of photo spots"
+        "desc": "Has a kids' play area"
       }
     },
     "amenities": {
@@ -202,7 +190,6 @@
     "savedToastHint": "Hotel suggestions will follow your new choices.",
     "savedBanner": "Saved. Your suggestions now follow your new preferences.",
     "viewRecommendations": "See your suggestions",
-    "stylesTitle": "Favourite travel styles",
     "amenitiesTitle": "Preferred amenities",
     "citiesTitle": "Favourite destinations",
     "citiesSelected": "Selected destinations",
@@ -210,7 +197,6 @@
     "addAnotherCity": "Add another destination",
     "citiesHint": "Pick cities with hotels on StayReco, or type a tourist spot to find its city. Up to {{max}} places; the starred one gets top priority.",
     "citiesCount": "{{count}}/{{max}} places",
-    "stylesHint": "Pick the kinds of trips you usually take, as many as you like.",
     "amenitiesHint": "Hotels with these amenities are ranked first.",
     "selectedCount_one": "{{count}} selected",
     "selectedCount_other": "{{count}} selected",
@@ -230,7 +216,8 @@
       "firstChoice": "(top priority)",
       "makeFirst": "Make {{city}} the top priority",
       "noMatch": "No city on StayReco matches this name.",
-      "loading": "Loading destinations…"
+      "loading": "Loading destinations…",
+      "noStyleInCity": "No {{styles}} hotel in {{city}} yet"
     },
     "budgetTitle": "Budget per night",
     "budgetHint": "Drag both ends or type amounts. Hotels slightly outside the range are still suggested, just ranked lower.",
@@ -262,8 +249,8 @@
     "notChosen": "Not chosen",
     "answer": {
       "cities": "Destination",
-      "styles": "Travel style",
-      "budget": "Price range"
+      "budget": "Price range",
+      "party": "Travelling with"
     },
     "stillMissing": "Still missing: {{items}}. Answer all 3 required questions to save.",
     "missingShort_one": "{{count}} answer missing",
@@ -320,7 +307,9 @@
       "widenMax": "Widen the range to {{price}}",
       "widenMin": "Lower the minimum to {{price}}",
       "changeStyle": "Change style",
-      "canStillSave": "You can still save: the list will put hotels of your style first, the closest to your range on top."
+      "canStillSave": "You can still save: the list will put hotels of your style first, the closest to your range on top.",
+      "cityMissingStyle": "{{city}} has no {{styles}} hotel yet, so it will not appear in your suggestions.",
+      "removeCity": "Remove {{city}}"
     },
     "summary": {
       "title": "Your preferences",
@@ -337,7 +326,28 @@
       "noChanges": "No changes to save."
     },
     "extrasTitle": "For closer suggestions",
-    "extrasHint": "Optional. Pick more if you have particular wishes."
+    "extrasHint": "Optional. Pick more if you have particular wishes.",
+    "styleJoin": " or ",
+    "party": {
+      "solo": {
+        "title": "Solo",
+        "desc": "A compact room for one"
+      },
+      "couple": {
+        "title": "Couple",
+        "desc": "Two people"
+      },
+      "family": {
+        "title": "Family",
+        "desc": "With kids, play areas first"
+      },
+      "group": {
+        "title": "Friends",
+        "desc": "Three or more"
+      }
+    },
+    "partyTitle": "Who do you usually travel with?",
+    "partyHint": "Pick the one you do most. Each trip's purpose you choose when you search."
   },
   "notifications": {
     "filters": {
@@ -455,7 +465,7 @@
   "wallet": {
     "txnTypes": {
       "BOOKING_PAYMENT": "Booking payment",
-      "COMMISSION": "Commission",
+      "COMMISSION": "Platform commission",
       "PAYOUT": "Payout",
       "REFUND": "Cancellation refund",
       "TOPUP": "Top-up",

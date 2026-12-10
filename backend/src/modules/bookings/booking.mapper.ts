@@ -140,8 +140,15 @@ export function toBooking(
   history: BookingHistory,
   assignedRooms: AssignedRoom[],
   invoiceParts: InvoiceParts,
+  guestHistory: Booking['guestHistory'] = null,
 ): Booking {
-  const { cancelRequest, rejection, changeRequest, lateCheckout } = history;
+  const {
+    cancelRequest,
+    noRoomCancellation,
+    rejection,
+    changeRequest,
+    lateCheckout,
+  } = history;
   const invoice = b.invoice!;
   const summary = toBookingSummary(b);
   const totalAmount = summary.totalAmount;
@@ -179,15 +186,23 @@ export function toBooking(
           expiresAt: holdExpiresAt,
         })
       : null,
-    refund:
-      cancelRequest && REFUND_STATUSES.has(invoice.paymentStatus)
+    // The hotel's cancellation for no room comes last when there is one: it refunded everything.
+    refund: noRoomCancellation
+      ? { status: invoice.paymentStatus, amount: noRoomCancellation.refund }
+      : cancelRequest && REFUND_STATUSES.has(invoice.paymentStatus)
         ? { status: invoice.paymentStatus, amount: cancelRequest.refund }
         : null,
     refundRejection:
       rejection && invoice.paymentStatus === 'PAID'
         ? { reason: rejection.reason, at: rejection.at.toISOString() }
         : null,
-    cancelReason: cancelRequest?.reason ?? null,
+    cancelReason: noRoomCancellation?.reason ?? cancelRequest?.reason ?? null,
+    guestHistory,
+    noRoomCancellation: noRoomCancellation && {
+      reason: noRoomCancellation.reason,
+      refund: noRoomCancellation.refund,
+      at: noRoomCancellation.at.toISOString(),
+    },
     cancelledAt: b.cancelledAt?.toISOString() ?? null,
     assignedRooms,
     changeRequest: changeRequest && {

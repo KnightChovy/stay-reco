@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import ManagerCashflow from "@/features/manager/cashflow/ManagerCashflow";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Dòng tiền & đối soát" };
-
+// "Dòng tiền & đối soát" is now the default tab of "Hoa hồng & đối soát"; old links and bookmarks land there.
 export default function Page() {
-  return <ManagerCashflow />;
+  redirect("/manager/transactions");
 }

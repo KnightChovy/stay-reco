@@ -76,6 +76,7 @@ const RECOGNITION: Record<RevenueLineType, string> = {
   STAY: 'Lưu trú',
   NO_SHOW: 'Không đến',
   CANCELLATION_FEE: 'Phí huỷ',
+  HOTEL_CANCELLED: 'Khách sạn huỷ (không có phòng)',
   ADJUSTMENT: 'Điều chỉnh',
 };
 const SETTLEMENT: Record<SettlementStatus, string> = {

@@ -71,7 +71,12 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
     return { ...partner, hotelId, roomTypeId, rooms };
   };
 
-  const roomType = async (token: string, hotelId: string, name: string) => {
+  const roomType = async (
+    token: string,
+    hotelId: string,
+    name: string,
+    basePrice = 1000000,
+  ) => {
     const res = await t
       .api()
       .post(`/api/v1/hotels/${hotelId}/room-types`)
@@ -80,7 +85,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
         name,
         maxOccupancy: 2,
         areaSqm: 30,
-        basePrice: 1000000,
+        basePrice,
         beds: [{ bedTypeId: king, quantity: 1 }],
       })
       .expect(201);
@@ -344,6 +349,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
             roomTypeId: h.roomTypeId,
           },
         ],
+        upgrades: [],
       });
 
       const booking = await t.signInStaff(h.hotelId, 'booking@hotel.test', [
@@ -367,7 +373,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
   describe('POST /bookings/:id/check-in', () => {
     it('gives each room type of a booking as many rooms of its type as it booked', async () => {
       const h = await hotel();
-      const suiteId = await roomType(h.token, h.hotelId, 'Suite');
+      const suiteId = await roomType(h.token, h.hotelId, 'Suite', 1500000);
       const suite = {
         '201': await room(h.token, h.hotelId, suiteId, '201'),
         '202': await room(h.token, h.hotelId, suiteId, '202'),
@@ -387,13 +393,13 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
           guests: 2,
           guestName: 'Nguyễn Văn A',
           contactPhone: '0905123456',
-          expectedTotal: 4000000,
+          expectedTotal: 5000000,
         })
         .expect(201);
       const booking = res.body.data as { id: string; code: string };
       await t.app.get(PaymentConfirmationService).confirm({
         code: booking.code,
-        amount: 4000000,
+        amount: 5000000,
         transactionId: `txn-${booking.code}`,
         paidAt: new Date(),
       });
@@ -416,7 +422,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
         ),
       ).toEqual(['102', '103', '104', '202']);
 
-      // Two Deluxe rooms leave the Suite without a room.
+      // Two Deluxe rooms leave the Suite without a room: a cheaper type is never an upgrade.
       const wrong = await checkIn(h.token, booking.id, {
         roomIds: [h.rooms['101'], h.rooms['102']],
       }).expect(409);
@@ -431,10 +437,63 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       ]);
       expect(await nights(booking.id)).toEqual([
         { date: day(0), room: '103', status: 'BOOKED', price: 1000000 },
-        { date: day(0), room: '202', status: 'BOOKED', price: 1000000 },
+        { date: day(0), room: '202', status: 'BOOKED', price: 1500000 },
         { date: day(1), room: '103', status: 'BOOKED', price: 1000000 },
-        { date: day(1), room: '202', status: 'BOOKED', price: 1000000 },
+        { date: day(1), room: '202', status: 'BOOKED', price: 1500000 },
       ]);
+    });
+
+    it('upgrades for free to a type neither cheaper nor smaller, keeping the booked price', async () => {
+      const h = await hotel();
+      const suiteId = await roomType(h.token, h.hotelId, 'Suite', 1500000);
+      const budgetId = await roomType(h.token, h.hotelId, 'Budget', 800000);
+      const suite = await room(h.token, h.hotelId, suiteId, '201');
+      const budget = await room(h.token, h.hotelId, budgetId, '301');
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+
+      const options = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}/room-options`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(options.body.data.upgrades).toEqual([
+        {
+          id: suite,
+          roomNumber: '201',
+          status: 'AVAILABLE',
+          roomTypeId: suiteId,
+        },
+      ]);
+
+      const down = await checkIn(h.token, booking.id, {
+        roomIds: [budget],
+      }).expect(409);
+      expect(down.body.code).toBe('ROOM_NOT_ASSIGNABLE');
+
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const res = await checkIn(desk.token, booking.id, {
+        roomIds: [suite],
+      }).expect(200);
+      expect(res.body.data.assignedRooms).toEqual([
+        { id: suite, roomNumber: '201', roomTypeId: suiteId },
+      ]);
+      // The guest pays the Deluxe price for the Suite.
+      expect(await nights(booking.id)).toEqual([
+        { date: day(0), room: '201', status: 'BOOKED', price: 1000000 },
+        { date: day(1), room: '201', status: 'BOOKED', price: 1000000 },
+      ]);
+      expect(res.body.data.totalAmount).toBe(2000000);
+      expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
+      expect(await roomStatus(suite)).toBe('OCCUPIED');
+      const audit = await t.prisma.auditLog.findFirstOrThrow({
+        where: { entityId: booking.id, action: 'BOOKING_CHECKED_IN' },
+      });
+      expect(JSON.parse(audit.newValue!)).toEqual({
+        rooms: [{ id: suite, roomNumber: '201', upgradedFrom: h.roomTypeId }],
+      });
     });
 
     it('checks in with the held rooms by default', async () => {
@@ -493,15 +552,15 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       const me = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await paidBooking(me.token, h.roomTypeId);
       const other = await paidBooking(me.token, h.roomTypeId, { from: 1 });
-      const suite = await roomType(h.token, h.hotelId, 'Suite');
-      const suiteRoom = await room(h.token, h.hotelId, suite, '201');
+      const budget = await roomType(h.token, h.hotelId, 'Budget', 800000);
+      const budgetRoom = await room(h.token, h.hotelId, budget, '201');
       await t.prisma.room.update({
         where: { roomId: h.rooms['104'] },
         data: { status: 'CLEANING' },
       });
 
       const refused = [
-        [suiteRoom], // another room type
+        [budgetRoom], // a cheaper room type: never a downgrade
         [h.rooms['102']], // taken by `other` on the second night
         [h.rooms['104']], // still being cleaned
       ];
@@ -647,6 +706,339 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       const suspended = await checkIn(h.token, booking.id).expect(403);
       expect(suspended.body.code).toBe('PARTNER_SUSPENDED');
       expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
+    });
+  });
+
+  describe('POST /rooms/:id/lock with booked nights', () => {
+    const lock = (token: string, roomId: string, body: object = {}) =>
+      t.api().post(`/api/v1/rooms/${roomId}/lock`).set(auth(token)).send(body);
+
+    const actionItems = async (token: string, hotelId: string) =>
+      (
+        await t
+          .api()
+          .get(`/api/v1/hotels/${hotelId}/action-items`)
+          .set(auth(token))
+          .expect(200)
+      ).body.data.items as { type: string }[];
+
+    it('moves the booked nights to a free room of the type, by the owner or FRONT_DESK staff', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+      expect((await nights(booking.id)).map((n) => n.room)).toEqual([
+        '101',
+        '101',
+      ]);
+
+      const other = await t.signInStaff(h.hotelId, 'booking@hotel.test', [
+        'BOOKING',
+      ]);
+      const denied = await lock(other.token, h.rooms['101']).expect(403);
+      expect(denied.body.code).toBe('FORBIDDEN');
+
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const res = await lock(desk.token, h.rooms['101'], {
+        reason: 'Vỡ ống nước',
+      }).expect(200);
+      expect(res.body.data.status).toBe('MAINTENANCE');
+      expect(await nights(booking.id)).toEqual([
+        { date: day(0), room: '102', status: 'BOOKED', price: 1000000 },
+        { date: day(1), room: '102', status: 'BOOKED', price: 1000000 },
+      ]);
+      const audit = await t.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'ROOM_LOCKED' },
+      });
+      expect(audit.hotelStaffId).toBe(desk.id);
+      expect(JSON.parse(audit.newValue!)).toEqual({
+        roomId: h.rooms['101'],
+        reason: 'Vỡ ống nước',
+        force: false,
+        moved: [
+          { date: day(0), code: booking.code, toRoom: '102' },
+          { date: day(1), code: booking.code, toRoom: '102' },
+        ],
+        short: [],
+      });
+      expect(await actionItems(desk.token, h.hotelId)).toEqual([]);
+
+      // The front desk checks in with the room the nights moved to.
+      const checkedIn = await checkIn(desk.token, booking.id).expect(200);
+      expect(checkedIn.body.data.assignedRooms).toEqual([
+        { id: h.rooms['102'], roomNumber: '102', roomTypeId: h.roomTypeId },
+      ]);
+      await t
+        .api()
+        .post(`/api/v1/rooms/${h.rooms['101']}/unlock`)
+        .set(auth(desk.token))
+        .expect(200);
+      expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
+    });
+
+    it('takes a room closed for sale first, so the number on sale stays as set', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+      // 4 rooms, 1 sold: the hotel keeps 2 on sale, so one room is closed each night.
+      await t
+        .api()
+        .patch(`/api/v1/hotels/${h.hotelId}/availability`)
+        .set(auth(h.token))
+        .send({
+          roomTypeId: h.roomTypeId,
+          from: day(0),
+          to: day(1),
+          onSale: 2,
+        })
+        .expect(200);
+      const closed = await t.prisma.roomCalendars.findMany({
+        where: { status: 'BLOCKED' },
+        select: { room: { select: { roomNumber: true } } },
+      });
+      expect(closed.map((c) => c.room.roomNumber)).toEqual(['102', '102']);
+
+      const ids = await t.prisma.roomCalendars.findMany({
+        where: { status: 'BLOCKED' },
+        select: { roomCalendarId: true },
+        orderBy: { date: 'asc' },
+      });
+
+      await lock(h.token, h.rooms['101']).expect(200);
+      expect((await nights(booking.id)).map((n) => n.room)).toEqual([
+        '102',
+        '102',
+      ]);
+      // The closures swap rooms with the booked nights: same rows, still BLOCKED, now on the locked room.
+      const swapped = await t.prisma.roomCalendars.findMany({
+        where: { status: 'BLOCKED' },
+        select: {
+          roomCalendarId: true,
+          room: { select: { roomNumber: true } },
+        },
+        orderBy: { date: 'asc' },
+      });
+      expect(swapped).toEqual(
+        ids.map(({ roomCalendarId }) => ({
+          roomCalendarId,
+          room: { roomNumber: '101' },
+        })),
+      );
+      const onSale = async () =>
+        (
+          (
+            await t
+              .api()
+              .get(`/api/v1/hotels/${h.hotelId}/availability`)
+              .query({ roomTypeId: h.roomTypeId, from: day(0), to: day(1) })
+              .set(auth(h.token))
+              .expect(200)
+          ).body.data as { onSale: number }[]
+        ).map((d) => d.onSale);
+      expect(await onSale()).toEqual([2, 2]);
+
+      // Unlocked, the room is closed again on those nights: still 2 on sale, as the hotel set.
+      await t
+        .api()
+        .post(`/api/v1/rooms/${h.rooms['101']}/unlock`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(await onSale()).toEqual([2, 2]);
+    });
+
+    it('refuses to leave guests without a room unless forced; the front desk then upgrades them', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId, { rooms: 4 });
+
+      const refused = await lock(h.token, h.rooms['101'], {
+        reason: 'Hỏng điều hòa',
+      }).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'ROOM_LOCK_SHORTAGE',
+        details: [
+          {
+            field: 'force',
+            message: `${day(0)}: ${booking.code} has no other room`,
+          },
+          {
+            field: 'force',
+            message: `${day(1)}: ${booking.code} has no other room`,
+          },
+        ],
+      });
+      expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
+      expect(
+        await t.prisma.auditLog.count({ where: { action: 'ROOM_LOCKED' } }),
+      ).toBe(0);
+
+      await lock(h.token, h.rooms['101'], {
+        reason: 'Hỏng điều hòa',
+        force: true,
+      }).expect(200);
+      expect(await roomStatus(h.rooms['101'])).toBe('MAINTENANCE');
+      const audit = await t.prisma.auditLog.findFirstOrThrow({
+        where: { action: 'ROOM_LOCKED' },
+      });
+      expect(JSON.parse(audit.newValue!)).toMatchObject({
+        force: true,
+        moved: [],
+        short: [
+          { date: day(0), code: booking.code },
+          { date: day(1), code: booking.code },
+        ],
+      });
+
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const short = {
+        type: 'BOOKINGS_SHORT_OF_ROOMS',
+        severity: 'CRITICAL',
+        count: 1,
+        params: { bookingIds: [booking.id], dates: [day(0), day(1)] },
+      };
+      expect(await actionItems(desk.token, h.hotelId)).toEqual([short]);
+      expect(await actionItems(h.token, h.hotelId)).toContainEqual(short);
+
+      // The held room is locked: the desk gives a free Suite instead.
+      const suiteId = await roomType(h.token, h.hotelId, 'Suite', 1500000);
+      const suite = await room(h.token, h.hotelId, suiteId, '201');
+      const byDefault = await checkIn(desk.token, booking.id).expect(409);
+      expect(byDefault.body.code).toBe('ROOM_NOT_ASSIGNABLE');
+      await checkIn(desk.token, booking.id, {
+        roomIds: [h.rooms['102'], h.rooms['103'], h.rooms['104'], suite],
+      }).expect(200);
+      expect(await actionItems(desk.token, h.hotelId)).toEqual([]);
+    });
+  });
+
+  describe('POST /bookings/:id/cancel-for-no-room', () => {
+    const cancelForNoRoom = (
+      token: string,
+      id: string,
+      reason = 'Phòng hỏng điều hòa, không còn phòng trống',
+    ) =>
+      t
+        .api()
+        .post(`/api/v1/bookings/${id}/cancel-for-no-room`)
+        .set(auth(token))
+        .send({ reason });
+
+    const inbox = async (token: string) => {
+      await t.app.get(BookingMailer).idle();
+      const res = await t
+        .api()
+        .get('/api/v1/me/notifications')
+        .set(auth(token))
+        .expect(200);
+      return (res.body.data as { title: string }[]).map((n) => n.title);
+    };
+
+    it('refunds everything, still charges the commission and tells the customer and the owner', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const reason = 'Phòng hỏng điều hòa, không còn phòng trống';
+
+      const res = await cancelForNoRoom(desk.token, booking.id).expect(200);
+      expect(res.body.data).toMatchObject({
+        status: 'CANCELLED',
+        paymentStatus: 'REFUNDED',
+        cancelReason: reason,
+        noRoomCancellation: { reason, refund: 2000000, at: expect.any(String) },
+        refund: { status: 'REFUNDED', amount: 2000000 },
+      });
+      expect(
+        (res.body.data.timeline as { event: string }[]).map((e) => e.event),
+      ).toEqual(['CREATED', 'PAID', 'CANCELLED_FOR_NO_ROOM', 'CANCELLED']);
+      expect(await nights(booking.id)).toEqual([]);
+
+      // 2,000,000 back to the customer; 2,000,000 × 8% = 160,000 commission from the hotel's available balance.
+      const rows = await ledger(booking.id);
+      expect(rows).toHaveLength(5);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          ['BOOKING_PAYMENT', 2000000, `sepay:txn-${booking.code}`],
+          ['REFUND', -2000000, `refund:${booking.id}:hotel`],
+          ['REFUND', 2000000, `refund:${booking.id}:customer`],
+          ['COMMISSION', -160000, `commission:${booking.id}:hotel`],
+          ['COMMISSION', 160000, `commission:${booking.id}:platform`],
+        ]),
+      );
+      expect(await balances(h.hotelId)).toEqual({
+        hotel: { pending: 0, available: -160000 },
+        platform: 160000,
+      });
+      const wallet = await t.prisma.wallet.findUniqueOrThrow({
+        where: { customerId: me.id },
+      });
+      expect(wallet.balanceAvailable.toNumber()).toBe(2000000);
+      expect(await t.prisma.policyViolation.count()).toBe(0);
+
+      expect(await inbox(me.token)).toContain(
+        `Khách sạn đã hủy đơn ${booking.code}`,
+      );
+      expect(await inbox(h.token)).toContain(
+        `Đơn ${booking.code} đã bị hủy vì không có phòng`,
+      );
+
+      // Recognised apart, and left out of the effective commission rate.
+      const revenue = await t
+        .api()
+        .get(`/api/v1/hotels/${h.hotelId}/revenue`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(revenue.body.data.byRecognitionType).toContainEqual({
+        type: 'HOTEL_CANCELLED',
+        bookings: 1,
+        amountPaid: 2000000,
+        refunded: 2000000,
+        commission: 160000,
+        netRevenue: -160000,
+      });
+      expect(
+        revenue.body.data.statement.effectiveCommissionRate.value,
+      ).toBeNull();
+      expect(revenue.body.data.reconciliation.difference).toBe(0);
+
+      const again = await cancelForNoRoom(desk.token, booking.id).expect(409);
+      expect(again.body.code).toBe('BOOKING_STATUS_CONFLICT');
+    });
+
+    it('is for the owner or FRONT_DESK staff, with a reason, after a waiting refund request', async () => {
+      const h = await hotel('owner@hotel.test', {
+        freeCancellationDays: null,
+        feePercent: 50,
+      });
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+
+      const other = await t.signInStaff(h.hotelId, 'refund@hotel.test', [
+        'REFUND',
+        'BOOKING',
+      ]);
+      const denied = await cancelForNoRoom(other.token, booking.id).expect(403);
+      expect(denied.body.code).toBe('FORBIDDEN');
+      await cancelForNoRoom(h.token, booking.id, '  ').expect(400);
+      const stranger = await hotel('other@hotel.test');
+      const hidden = await cancelForNoRoom(stranger.token, booking.id).expect(
+        404,
+      );
+      expect(hidden.body.code).toBe('BOOKING_NOT_FOUND');
+
+      await t
+        .api()
+        .post(`/api/v1/bookings/${booking.id}/cancel`)
+        .set(auth(me.token))
+        .send({ reason: 'Plans changed' })
+        .expect(200);
+      const waiting = await cancelForNoRoom(h.token, booking.id).expect(409);
+      expect(waiting.body.code).toBe('REFUND_DECISION_PENDING');
     });
   });
 

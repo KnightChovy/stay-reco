@@ -108,7 +108,7 @@ Common rules, as in the partner dashboard ([partner-dashboard.md §2](./partner-
 | Figure | Definition |
 |---|---|
 | GMV | Sum of `invoice.totalAmount` of the bookings **paid** in the period (`paidAt`), cancelled later included (M5) |
-| Discounts, points | The promotion or voucher discount and the value of the points used, of the same bookings (M4) |
+| Discounts, points | The promotion and voucher discounts and the value of the points used, of the same bookings (M4) |
 | Refunds | Refunds approved in the period (`REFUND` movements credited to customer wallets) |
 | Commission | Commission charged in the period: the platform wallet's `COMMISSION` credits (check-out, no-show or a cancellation fee, BR-13) |
 | Platform revenue | Commission minus the platform wallet's debits in the period (money-rules §5.3) |
@@ -160,14 +160,14 @@ Not given (MO3): last period's number of active partners or hotels, since their 
 
 **`HotelRevenueDetail`** (one hotel, drafts included; unknown id → `404 HOTEL_NOT_FOUND`): `hotel` (+ `status`), `partner` (`id`, `name`, `status`, `commissionRate`), `bookings`, `gmv`, `commission`, `refunds` as `Metric`s, `cancellationRate` as `RateMetric`, `wallet` (`available`, `pending`, `reserved` now, or `null`), `payouts` (`paidCount`, `paidAmount` in the period; `pendingCount`, `pendingAmount` now). The movements come from `…/wallet/transactions`, the same ledger the owner sees.
 
-**`CommissionRow`**: one per booking that is or will be charged: `booking` (`id`, `code`), `hotel`, `checkOutDate`, `booking.status`, `total` (`invoice.totalAmount`), `refunded` (to the customer wallet so far), `rate` (fixed at booking), `amount` (charged, or expected = total × rate rounded half up; for a `CANCELLED` booking, the commission on the fee it kept, (total − refunded) × rate, money-rules §5.4), `status` (`CHARGED` at check-out, no-show or a cancellation that left the hotel a fee; `EXPECTED` for a confirmed or checked-in stay), `chargedAt`. The export adds the columns Đã hoàn and "Đã thu (phí huỷ)". Period on the check-out date; `status` filter; `search` matches the booking code. No refund adjustment (M6).
+**`CommissionRow`**: one per booking that is or will be charged: `booking` (`id`, `code`), `hotel`, `checkOutDate` (planned), `recognizedOn`, `booking.status`, `total` (`invoice.totalAmount`), `refunded` (to the customer wallet so far), `rate` (fixed at booking), `amount` (charged, or expected = total × rate rounded half up; for a `CANCELLED` booking, the commission on the fee it kept, (total − refunded) × rate, money-rules §5.4), `status` (`CHARGED` at check-out, no-show or a cancellation that left the hotel a fee; `EXPECTED` for a confirmed or checked-in stay), `chargedAt`. `recognizedOn` is the day the commission counts, in Vietnam: the day it was charged once it is (also an early check-out, or a cancellation whose stay is still ahead), else the planned check-out date; the platform revenue counts it on the same day. The export adds the columns Ngày ghi nhận, Đã hoàn and "Đã thu (phí huỷ)". The period (any `from`–`to` up to 366 days, today alone included) is on `recognizedOn`, newest first; `status` and `hotelId` filters; `search` matches the booking code and is then not limited to the period, so a code is found wherever its commission falls. No refund adjustment (M6).
 
 **`PlatformCashflow`** (reconciliation, 3.15.4):
 
 ```jsonc
 { "period": { … }, "generatedAt": "…",
   "received": { "sepay": 920000000, "transfers": 412, "wallet": 18000000,     // wallet = paid from customer wallets: no new money
-    "topUps": 6500000, "topUpCount": 5 },  // transfers below a booking total, credited to customer wallets (W4): new money
+    "topUps": 6500000, "topUpCount": 5 },  // wallet top-ups (below a booking total, W4, or free with NAP…): new money
   "split": {                       // where the SePay money of the bookings paid in the period is now
     "refunded": 41000000,          // to customer wallets
     "commission": 52000000,        // charged so far

@@ -49,6 +49,7 @@ import {
   type StatusTone,
 } from "../lib/labels";
 import { BookingDetailDialog } from "./BookingDetailDialog";
+import { DisputeQueue } from "./DisputeQueue";
 import { bookingRoomsLabel } from "@/features/booking/lib/booking-labels";
 
 const PAGE_SIZE = 10;
@@ -136,9 +137,16 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
   const [sort, setSort] =
     useState<(typeof HOTEL_BOOKING_SORTS)[number]>("check-in-asc");
   const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState<string | undefined>(
-    () => searchParams.get("open") ?? undefined,
-  );
+  // `?booking=<id>` is what the dispute notifications link to. A notification opened while already on this page
+  // changes only the query, so a new id in the URL opens that booking.
+  const openParam = searchParams.get("open") ?? searchParams.get("booking") ?? undefined;
+  const [openId, setOpenId] = useState<string | undefined>(openParam);
+  const [shownOpenParam, setShownOpenParam] = useState(openParam);
+  if (shownOpenParam !== openParam) {
+    setShownOpenParam(openParam);
+    if (openParam) setOpenId(openParam);
+  }
+  const { hotel } = usePartnerHotel();
   const debouncedSearch = useDebounce(search.trim());
   const refundQueue = useRefundQueueCount(hotelId);
   const changeRequests = useActionItem(hotelId, "CHANGE_REQUESTS_PENDING");
@@ -270,6 +278,9 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
   }
 
   return (
+    <>
+    {/* Only the owner is notified of disputes, and the list is built from those notifications. */}
+    <DisputeQueue hotelId={hotelId} enabled={hotel?.myRole === "OWNER"} onOpen={setOpenId} />
     <PartnerPanel className="overflow-hidden p-0">
       <div className="border-b px-5 pt-4">
         <Tabs
@@ -309,7 +320,7 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
           <Input
             value={search}
             onChange={(event) => update(setSearch)(event.target.value)}
-            placeholder="Tìm theo mã booking hoặc tên khách"
+            placeholder="Tìm theo mã booking, tên hoặc SĐT khách"
             className="h-10 pl-9"
             maxLength={100}
           />
@@ -463,5 +474,6 @@ function BookingsWorkspace({ hotelId }: { hotelId: string }) {
         onOpenChange={(open) => !open && setOpenId(undefined)}
       />
     </PartnerPanel>
+    </>
   );
 }

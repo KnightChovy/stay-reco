@@ -10,7 +10,6 @@ import type {
   UpdateReviewInput,
   Voucher,
 } from "@stayreco/shared";
-import { useAuthStore } from "@/lib/auth-store";
 import * as rewardsService from "@/services/rewards.service";
 import type { PageParams, WalletTransactionParams } from "@/services/rewards.service";
 import { bookingKeys } from "@/features/booking/api/booking-queries";
@@ -47,11 +46,12 @@ export function useMyLoyaltyEntries(params: PageParams) {
   });
 }
 
-export function useMyVouchers(params: PageParams & { active?: boolean }) {
+export function useMyVouchers(params: PageParams & { active?: boolean }, enabled = true) {
   return useQuery({
     queryKey: rewardsKeys.vouchers(params),
     queryFn: () => rewardsService.getMyVouchers(params),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -138,12 +138,10 @@ export function useVoucherOptions(stay: Omit<DiscountQuoteInput, "code" | "point
   };
 }
 
-/** What a code takes off the stay; 0 when the hotel's own campaign saves more and the code would not be spent. */
+/** What a code takes off the stay, on top of the hotel's promotion (they stack); 0 when it takes nothing. */
 export function voucherSaving(option: VoucherOption) {
-  const discount = option.quote?.discount;
-  return discount?.kind === "VOUCHER" && discount.code?.toUpperCase() === option.voucher.code.toUpperCase()
-    ? discount.amount
-    : 0;
+  const voucher = option.quote?.voucher;
+  return voucher?.code?.toUpperCase() === option.voucher.code.toUpperCase() ? voucher.amount : 0;
 }
 
 // ── Wallet ──────────────────────────────────────────────────
@@ -177,18 +175,6 @@ export function usePayWithWallet() {
 
 export function useMyPreferences() {
   return useQuery({ queryKey: rewardsKeys.preferences(), queryFn: rewardsService.getMyPreferences });
-}
-
-/** The travel style ids a signed-in customer chose (for marking matching hotels); empty for anyone else. */
-export function useMyTravelStyles(): string[] {
-  const isCustomer = useAuthStore((state) => state.user?.role === "customer");
-  const query = useQuery({
-    queryKey: rewardsKeys.preferences(),
-    queryFn: rewardsService.getMyPreferences,
-    enabled: isCustomer,
-  });
-  const value = query.data?.travelStyles;
-  return isCustomer && typeof value === "string" ? value.split(",").map((s) => s.trim()).filter(Boolean) : [];
 }
 
 export function useUpdatePreferences() {

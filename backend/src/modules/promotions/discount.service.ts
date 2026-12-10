@@ -3,7 +3,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { AppliedDiscount } from '@stayreco/shared';
 import { ErrorCode } from '../../common/errors/error-code';
 import { todayInVietnam } from '../../common/http/calendar-date';
 import { toNumber } from '../../common/http/decimal';
@@ -15,16 +14,14 @@ import {
   campaignUsable,
   meetsMinimum,
 } from './discount';
+import {
+  type StayDiscountPart,
+  type StayDiscounts,
+  stayDiscounts,
+} from './stay-discounts';
 
 /** A discount that could apply, with the amount it would take off, before the best one is picked. */
-interface Candidate {
-  kind: 'PROMOTION' | 'VOUCHER';
-  promotionId: string;
-  voucherId: string | null;
-  name: string;
-  code: string | null;
-  amount: Prisma.Decimal;
-}
+type Candidate = StayDiscountPart;
 
 /** The campaign a stay gets by itself and what it takes off, for the search results. */
 export interface AutomaticDiscount {
@@ -55,6 +52,7 @@ function automaticOf(
       voucherId: null,
       name: p.name,
       code: null,
+      platform: p.hotelId === null,
       // A platform campaign is capped at the lowest commission rate (money-rules §2.1).
       amount: campaignDiscount(subtotal, p, p.hotelId === null),
     }))
@@ -68,11 +66,12 @@ const voucherNotFound = () =>
   });
 
 /**
- * Decides the one discount a stay gets (BR-06, money-rules §2.1).
+ * Decides the discounts a stay gets (BR-06, money-rules §2.1, decided 2026-12-03).
  *
- * Two sources. A **promotion** is a campaign the hotel (or the platform) runs; it applies on its own, with nothing
- * typed. A **voucher** is one customer's personal code. A booking takes one or the other, never both, and gets
- * whichever saves more — so typing a code can only ever help.
+ * Two sources. A **promotion** is a campaign the hotel runs; it applies on its own, with nothing typed. A **voucher**
+ * is one customer's personal code. They stack, in that order: the best promotion comes off the rooms, then the
+ * voucher off what the promotion left - so the price a guest saw on the hotel page is the one a code then lowers.
+ * One promotion and one voucher at most; the loyalty points come after both.
  *
  * Nothing here holds or spends anything: quoting a stay is read-only, and the voucher is only marked as used when
  * the booking is actually created.
@@ -82,7 +81,8 @@ export class DiscountService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The discount that applies to a stay of `subtotal` at `hotelId`, with an optional code the customer typed.
+   * The discounts of a stay whose rooms come to `subtotal` at `hotelId`, with an optional code the customer typed:
+   * the best promotion on the rooms, then the code on what the promotion left, its minimum checked against that.
    *
    * A code that cannot be used is an error rather than a silent fallback: a customer who typed one deserves to know
    * why it did not work, instead of watching the total quietly stay the same.
@@ -93,23 +93,15 @@ export class DiscountService {
     subtotal: Prisma.Decimal,
     code?: string,
     today = todayInVietnam(),
-  ): Promise<AppliedDiscount | null> {
-    const [automatic, typed] = await Promise.all([
-      this.automaticCandidates(hotelId, subtotal, today),
-      code
-        ? this.voucherCandidate(customerId, hotelId, subtotal, code, today)
-        : Promise.resolve(null),
-    ]);
-    const picked = bestDiscount(automatic, typed);
-    if (!picked) return null;
-    return {
-      kind: picked.kind,
-      promotionId: picked.promotionId,
-      voucherId: picked.voucherId,
-      name: picked.name,
-      code: picked.code,
-      amount: toNumber(picked.amount),
-    };
+  ): Promise<StayDiscounts> {
+    const promotion = bestDiscount(
+      await this.automaticCandidates(hotelId, subtotal, today),
+    );
+    const left = promotion ? subtotal.minus(promotion.amount) : subtotal;
+    const voucher = code
+      ? await this.voucherCandidate(customerId, hotelId, left, code, today)
+      : null;
+    return stayDiscounts(promotion, voucher);
   }
 
   /**
@@ -157,7 +149,7 @@ export class DiscountService {
       const own = campaigns.filter(
         (p) => p.hotelId === hotelId || p.hotelId === null,
       );
-      const best = bestDiscount(automaticOf(own, subtotal, today), null);
+      const best = bestDiscount(automaticOf(own, subtotal, today));
       const campaign =
         best && own.find((p) => p.promotionId === best.promotionId);
       if (best && campaign) {
@@ -173,7 +165,10 @@ export class DiscountService {
     return out;
   }
 
-  /** The code the customer typed, checked against every reason it might not apply. */
+  /**
+   * The code the customer typed, checked against every reason it might not apply, on `subtotal`: the rooms less the
+   * promotion already taken off them.
+   */
   private async voucherCandidate(
     customerId: string,
     hotelId: string,
@@ -226,32 +221,49 @@ export class DiscountService {
       });
     }
 
+    const platform = voucher.promotion.hotelId === null;
+    const amount = campaignDiscount(subtotal, voucher, platform);
+    // A promotion that took the whole stay leaves the code nothing to take: it stays the customer's for another stay.
+    if (!amount.greaterThan(0)) {
+      throw new ConflictException({
+        code: ErrorCode.VOUCHER_NOT_APPLICABLE,
+        message: 'Nothing is left of the stay for this code to take off',
+      });
+    }
     return {
       kind: 'VOUCHER',
       promotionId: voucher.promotionId,
       voucherId: voucher.voucherId,
       name: voucher.promotion.name,
       code: voucher.code,
-      amount: campaignDiscount(
-        subtotal,
-        voucher,
-        voucher.promotion.hotelId === null,
-      ),
+      amount,
+      platform,
     };
   }
 
   /**
-   * Takes the discount for a booking being created, inside that booking's transaction.
+   * Takes the discounts for a booking being created, inside that booking's transaction: the voucher is marked used,
+   * and the counter of each campaign (the promotion's, the voucher's) raised.
    *
-   * The voucher is marked used and the campaign's counter raised in the same transaction as the booking, under
-   * conditional updates: two bookings racing for the last use of a campaign, or for one voucher, cannot both win.
-   * Returns false when the race was lost; the caller then answers BOOKING_PRICE_CHANGED, so a customer is never
-   * quietly charged more than the total it agreed to.
+   * All under conditional updates: two bookings racing for the last use of a campaign, or for one voucher, cannot
+   * both win. Returns false when a race was lost; the caller then answers BOOKING_PRICE_CHANGED, so a customer is
+   * never quietly charged more than the total it agreed to.
    */
   async consume(
     tx: Prisma.TransactionClient,
-    discount: AppliedDiscount,
+    discounts: StayDiscounts,
     today = todayInVietnam(),
+  ): Promise<boolean> {
+    for (const part of [discounts.promotion, discounts.voucher]) {
+      if (part && !(await this.consumeOne(tx, part, today))) return false;
+    }
+    return true;
+  }
+
+  private async consumeOne(
+    tx: Prisma.TransactionClient,
+    discount: StayDiscountPart,
+    today: string,
   ): Promise<boolean> {
     if (discount.voucherId) {
       const { count } = await tx.voucher.updateMany({
@@ -279,8 +291,9 @@ export class DiscountService {
   }
 
   /**
-   * Gives a discount back when a booking never became a stay: the hold expired unpaid, or the booking was cancelled.
-   * Without this a customer would lose a personal code to a payment they never made.
+   * Gives the discounts back when a booking never became a stay: the hold expired unpaid, or the booking was
+   * cancelled. The voucher is the customer's again and each campaign (the promotion's, the voucher's) gets its use
+   * back. Without this a customer would lose a personal code to a payment they never made.
    */
   async release(
     tx: Prisma.TransactionClient,
@@ -288,9 +301,13 @@ export class DiscountService {
   ): Promise<void> {
     const booking = await tx.booking.findUnique({
       where: { bookingId },
-      select: { voucherId: true, promotionId: true },
+      select: {
+        voucherId: true,
+        promotionId: true,
+        voucher: { select: { promotionId: true } },
+      },
     });
-    if (!booking?.promotionId) return;
+    if (!booking?.promotionId && !booking?.voucherId) return;
 
     if (booking.voucherId) {
       await tx.voucher.updateMany({
@@ -298,9 +315,17 @@ export class DiscountService {
         data: { usedAt: null },
       });
     }
+    // `promotion_id` is the promotion when one applied by itself, else the voucher's campaign: each counted once.
+    const campaigns = [
+      ...new Set(
+        [booking.promotionId, booking.voucher?.promotionId].filter(
+          (id): id is string => !!id,
+        ),
+      ),
+    ];
     // Never below zero, so a double release cannot make a campaign look unused.
     await tx.promotion.updateMany({
-      where: { promotionId: booking.promotionId, currentUses: { gt: 0 } },
+      where: { promotionId: { in: campaigns }, currentUses: { gt: 0 } },
       data: { currentUses: { decrement: 1 } },
     });
     // `booking.voucher_id` is unique, so a dead booking holding the code would block the customer from spending it

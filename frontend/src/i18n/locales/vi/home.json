@@ -129,6 +129,17 @@
       "noEnd": "Không giới hạn thời gian",
       "hotelTitle": "Ưu đãi đang áp dụng",
       "autoApplied": "Tự động trừ vào giá khi đặt, không cần nhập mã."
+    },
+    "vouchers": {
+      "title": "Voucher của bạn",
+      "platform": "Voucher StayReco",
+      "hotel": "Voucher khách sạn",
+      "code": "Mã {{code}}",
+      "empty": "Hiện tại bạn không có voucher nào dùng được ở khách sạn này.",
+      "loading": "Đang tải voucher…",
+      "signIn": "Đăng nhập",
+      "signInHint": "để xem voucher StayReco và voucher khách sạn của bạn.",
+      "howTo": "Chọn voucher ở bước đặt phòng; voucher trừ thêm sau ưu đãi của khách sạn."
     }
   }
 }

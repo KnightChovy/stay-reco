@@ -59,7 +59,10 @@ export type HotelRevenueListQuery = z.infer<typeof hotelRevenueListQuerySchema>;
 export const COMMISSION_STATUSES = ['CHARGED', 'EXPECTED'] as const;
 export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
 
-/** `GET /platform/commissions`: period on the check-out date; `search` matches the booking code. */
+/**
+ * `GET /platform/commissions`: period on the day the commission counts (`recognizedOn`); `search` matches the booking
+ * code and then the period is not applied, so a code is found wherever its commission falls.
+ */
 export const commissionListQuerySchema = listQuerySchema
   .omit({ sort: true })
   .extend({

@@ -52,6 +52,11 @@ export enum AuditAction {
   BOOKING_STAY_RESTORED = 'BOOKING_STAY_RESTORED',
   /** A dispute found the guest came and was turned away: refunded, the booking became CANCELLED (money-rules §7.4). */
   BOOKING_TURNED_AWAY = 'BOOKING_TURNED_AWAY',
+  /**
+   * The hotel had no room for the guest and cancelled: everything paid refunded, commission still charged, no policy
+   * violation; `new_value` holds the reason and the refund (decision 06/12).
+   */
+  BOOKING_CANCELLED_FOR_NO_ROOM = 'BOOKING_CANCELLED_FOR_NO_ROOM',
   /** The customer asked to change guest details; `new_value` holds the changed fields (UC25, decision O11). */
   BOOKING_CHANGE_REQUESTED = 'BOOKING_CHANGE_REQUESTED',
   /** The hotel applied the requested changes to the booking (UC43). */

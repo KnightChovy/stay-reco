@@ -53,7 +53,7 @@ export function NetworkGrowth({ overview }: { overview: PlatformOverview }) {
         href="/manager/partners"
         className="mt-auto inline-flex min-h-10 items-center justify-between border-t border-border pt-3 text-sm font-semibold text-primary hover:underline"
       >
-        Danh sách đối tác
+        Danh sách khách sạn
         <ArrowRight size={14} aria-hidden />
       </Link>
     </ManagerPanel>
@@ -78,7 +78,7 @@ export function MoneyOnPlatform({ overview }: { overview: PlatformOverview }) {
         <p className="text-xs font-semibold text-muted-foreground">Sắp ghi nhận</p>
         <p className="mt-0.5 text-xl font-bold tabular-nums text-primary">{formatMoney(onTheBooks.expectedCommission)}</p>
         <p className="text-xs text-muted-foreground">
-          Hoa hồng dự kiến của {formatCount(onTheBooks.bookings)} booking chưa trả phòng · GMV {formatMoney(onTheBooks.gmv)}
+          Hoa hồng dự kiến của {formatCount(onTheBooks.bookings)} đơn đã thanh toán, chưa trả phòng · tiền khách đặt {formatMoney(onTheBooks.gmv)}
         </p>
       </div>
 
@@ -86,7 +86,7 @@ export function MoneyOnPlatform({ overview }: { overview: PlatformOverview }) {
         <div className="flex justify-between gap-3">
           <dt>
             <span className="block text-foreground">Ví khách sạn</span>
-            <span className="block text-xs text-muted-foreground">Khả dụng, đang chờ và tạm giữ</span>
+            <span className="block text-xs text-muted-foreground">Khả dụng, đang chờ và tạm giữ; “đang chờ” còn gồm hoa hồng StayReco chưa thu</span>
           </dt>
           <dd className="font-semibold tabular-nums">{formatMoney(liabilities.hotelWallets)}</dd>
         </div>
@@ -98,13 +98,16 @@ export function MoneyOnPlatform({ overview }: { overview: PlatformOverview }) {
           <dd className="font-semibold tabular-nums">{formatMoney(liabilities.customerWallets)}</dd>
         </div>
         <div className="flex justify-between gap-3 border-t border-border pt-2.5">
-          <dt className="font-semibold text-foreground">Ví StayReco</dt>
+          <dt>
+            <span className="block font-semibold text-foreground">Ví StayReco</span>
+            <span className="block text-xs text-muted-foreground">Chủ yếu là hoa hồng đã thu trừ các khoản StayReco đã chi, cộng dồn đến nay</span>
+          </dt>
           <dd className="font-bold tabular-nums text-primary">{formatMoney(liabilities.platformWallet)}</dd>
         </div>
       </dl>
 
       <Link
-        href="/manager/cashflow"
+        href="/manager/transactions"
         className="mt-auto inline-flex min-h-10 items-center justify-between border-t border-border pt-3 text-sm font-semibold text-primary hover:underline"
       >
         Dòng tiền & đối soát

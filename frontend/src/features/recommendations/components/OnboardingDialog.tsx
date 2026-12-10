@@ -7,7 +7,6 @@ import Link from "next/link";
 import {
   Building2,
   Check,
-  Compass,
   Copy,
   Gift,
   Loader2,
@@ -15,6 +14,7 @@ import {
   Sparkles,
   Star,
   UserRound,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +22,7 @@ import {
   type CompleteOnboardingInput,
   type Onboarding,
   type OnboardingHotelsQuery,
+  type TravelParty,
   type Voucher,
 } from "@stayreco/shared";
 import {
@@ -35,21 +36,22 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/features/stays/lib/format";
-import { AMENITIES, STYLES } from "@/features/account/lib/preference-options";
+import { AMENITIES, PARTIES } from "@/features/account/lib/preference-options";
 import { describeVoucherDiscount } from "@/features/account/lib/rewards-labels";
 import { useUpdatePreferences } from "@/features/account/api/rewards-queries";
 import { BudgetRange } from "@/features/account/preferences/BudgetRange";
 import { DestinationPicker } from "@/features/account/preferences/DestinationPicker";
 import { MatchSummary } from "@/features/account/preferences/MatchSummary";
-import { ChipPicker, StylePicker } from "@/features/account/preferences/PreferencePickers";
+import { ChipPicker, PartyPicker } from "@/features/account/preferences/PreferencePickers";
 import {
   EMPTY_FORM,
   MAX_CITIES,
   PREFERENCE_KEYS,
+  partyStyles,
   toggleItem,
   type PreferenceForm,
 } from "@/features/account/preferences/preference-model";
-import { useBudgetMatches, usePriceBounds } from "@/features/account/preferences/price-queries";
+import { useBudgetMatches, useCitiesWithoutStyle, usePriceBounds } from "@/features/account/preferences/price-queries";
 import {
   useCompleteOnboarding,
   useSkipOnboarding,
@@ -60,17 +62,17 @@ import { ProfileStep } from "./ProfileStep";
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80";
 
-type StepKey = "profile" | "destinations" | "styles" | "budget" | "extras" | "hotels";
+type StepKey = "profile" | "destinations" | "party" | "budget" | "extras" | "hotels";
 
-const STEPS: StepKey[] = ["profile", "destinations", "styles", "budget", "extras", "hotels"];
+const STEPS: StepKey[] = ["profile", "destinations", "party", "budget", "extras", "hotels"];
 
 /** The three preference answers that lock "Tiếp tục" (Q3); the profile step has its own required fields. */
-const REQUIRED_STEPS: StepKey[] = ["destinations", "styles", "budget"];
+const REQUIRED_STEPS: StepKey[] = ["destinations", "party", "budget"];
 
 const STEP_ICONS: Record<StepKey, LucideIcon> = {
   profile: UserRound,
   destinations: MapPin,
-  styles: Compass,
+  party: Users,
   budget: Wallet,
   extras: Sparkles,
   hotels: Building2,
@@ -79,7 +81,7 @@ const STEP_ICONS: Record<StepKey, LucideIcon> = {
 const TITLE_KEYS: Record<StepKey, string> = {
   profile: "onboarding.titleProfile",
   destinations: "onboarding.titleDestinations",
-  styles: "onboarding.titleStyles",
+  party: "onboarding.titleParty",
   budget: "onboarding.titleBudget",
   extras: "onboarding.titleExtras",
   hotels: "onboarding.titleHotels",
@@ -88,7 +90,7 @@ const TITLE_KEYS: Record<StepKey, string> = {
 const DESC_KEYS: Record<StepKey, string> = {
   profile: "onboarding.descProfile",
   destinations: "onboarding.descDestinations",
-  styles: "onboarding.descStyles",
+  party: "onboarding.descParty",
   budget: "onboarding.descBudget",
   extras: "onboarding.descExtras",
   hotels: "onboarding.descHotels",
@@ -99,7 +101,7 @@ function toHotelsQuery(picks: PreferenceForm): OnboardingHotelsQuery {
   const list = (items: string[]) => (items.length ? items : undefined);
   return {
     cities: list(picks.cities),
-    travelStyles: list(picks.styles),
+    travelParty: (picks.party || undefined) as TravelParty | undefined,
     roomAmenities: list(picks.amenities),
     viewIds: list(picks.views),
     budgetPerNight: picks.budgetMax ? Number(picks.budgetMax) : undefined,
@@ -116,7 +118,7 @@ function toInput(picks: PreferenceForm): CompleteOnboardingInput {
     cities: list(picks.cities),
     hotelIds: list(picks.hotels),
     viewIds: list(picks.views),
-    travelStyles: list(picks.styles),
+    travelParty: (picks.party || undefined) as TravelParty | undefined,
     roomAmenities: list(picks.amenities),
     budgetPerNight: picks.budgetMax ? Number(picks.budgetMax) : undefined,
   };
@@ -126,7 +128,7 @@ function toInput(picks: PreferenceForm): CompleteOnboardingInput {
  * First-login profile and preferences (docs/api/onboarding.md; plan "Sở thích du lịch và gợi ý", Q1–Q8), the same
  * questions as /account/preferences: the profile (`ProfileStep`: phone and date of birth required, saved at once with
  * `PATCH /me/profile`), then one step per required answer, each locking "Tiếp tục" until it is given: destinations,
- * travel styles, the price range (with how many hotels fit, Q7). Then amenities and views and last the hotels that fit
+ * who they travel with, the price range (with how many hotels fit, Q7). Then amenities and views and last the hotels that fit
  * the answers (`GET /me/onboarding/hotels`), both optional. Hotels come last so a customer cannot pick one that
  * contradicts what they just said: changing an earlier answer clears the hotels picked. Finishing earns the platform's
  * welcome voucher, shown at once. A new customer sees it on sign-in (`required`): Escape does not close it, "Bỏ qua"
@@ -168,14 +170,15 @@ export function OnboardingDialog({
   const isLast = stepIndex >= STEPS.length - 1;
   const busy = complete.isPending || skip.isPending || savePreferences.isPending;
   const matches = useBudgetMatches(picks, open && step === "budget");
+  const missingStyle = useCitiesWithoutStyle(picks, open);
   const suggestions = useOnboardingHotels(toHotelsQuery(picks), open && step === "hotels");
 
   // Q3: a step with a required answer locks "Tiếp tục" until it is given.
   const blocker =
     step === "destinations" && !picks.cities.length
       ? t("onboarding.needDestination")
-      : step === "styles" && !picks.styles.length
-        ? t("onboarding.needStyle")
+      : step === "party" && !picks.party
+        ? t("onboarding.needParty")
         : step === "budget" && !picks.budgetMax
           ? t("onboarding.needBudget")
           : null;
@@ -220,14 +223,14 @@ export function OnboardingDialog({
   const answered: Record<StepKey, boolean> = {
     profile: furthest > 0,
     destinations: picks.cities.length > 0,
-    styles: picks.styles.length > 0,
+    party: picks.party !== "",
     budget: picks.budgetMax !== "",
     extras: picks.amenities.length + picks.views.length > 0,
     hotels: picks.hotels.length > 0,
   };
   const summaries: Partial<Record<StepKey, string>> = {
     destinations: picks.cities.join(", "),
-    styles: picks.styles.map((id) => STYLES.find((style) => style.id === id)?.title ?? id).join(", "),
+    party: PARTIES.find((item) => item.id === picks.party)?.title ?? "",
     budget: picks.budgetMax
       ? picks.budgetMin
         ? `${formatMoney(Number(picks.budgetMin))} – ${formatMoney(Number(picks.budgetMax))}`
@@ -388,20 +391,21 @@ export function OnboardingDialog({
                         onChange={(cities) => answer((prev) => ({ ...prev, cities }))}
                         max={MAX_CITIES}
                         labelledBy="onboarding-destinations"
+                        missingStyle={missingStyle}
+                        styles={partyStyles(picks.party)}
                       />
                     </>
                   )}
 
-                  {step === "styles" && (
+                  {step === "party" && (
                     <>
-                      <span id="onboarding-styles" className="sr-only">
-                        {t("onboarding.travelStyles")}
+                      <span id="onboarding-party" className="sr-only">
+                        {t("onboarding.travelParty")}
                       </span>
-                      <StylePicker
-                        value={picks.styles}
-                        onChange={(styles) => answer((prev) => ({ ...prev, styles }))}
-                        labelledBy="onboarding-styles"
-                        className="xl:grid-cols-2"
+                      <PartyPicker
+                        value={picks.party}
+                        onChange={(party) => answer((prev) => ({ ...prev, party }))}
+                        labelledBy="onboarding-party"
                       />
                     </>
                   )}
@@ -427,7 +431,12 @@ export function OnboardingDialog({
                           const bottom = Math.floor(value / 10_000) * 10_000;
                           answer((prev) => ({ ...prev, budgetMin: bottom <= bounds.min ? "" : String(bottom) }));
                         }}
-                        onChangeStyle={() => goTo("styles")}
+                        onChangeStyle={() => goTo("party")}
+                        missingStyle={missingStyle}
+                        styles={partyStyles(picks.party)}
+                        onRemoveCity={(city) =>
+                          answer((prev) => ({ ...prev, cities: prev.cities.filter((item) => item !== city) }))
+                        }
                       />
                     </div>
                   )}

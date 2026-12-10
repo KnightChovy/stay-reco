@@ -264,6 +264,13 @@ describe('Discounts and points on a booking of several room types (e2e)', () => 
       paymentMethod: 'SEPAY',
       subtotal: 5000000,
       addOnsTotal: 0,
+      promotion: {
+        kind: 'PROMOTION',
+        name: 'Giảm 10%',
+        code: null,
+        amount: 500000,
+      },
+      voucher: null,
       discount: {
         kind: 'PROMOTION',
         name: 'Giảm 10%',

@@ -118,7 +118,8 @@
     "actionsFor": "Thao tác với đánh giá của {{name}}",
     "report": "Báo cáo đánh giá",
     "reportHint": "Gửi cho quản lý StayReco xem xét",
-    "reportNeedsLogin": "Cần đăng nhập để báo cáo"
+    "reportNeedsLogin": "Cần đăng nhập để báo cáo",
+    "byTripType": "Điểm theo kiểu chuyến đi (bấm để lọc)"
   },
   "reviewPage": {
     "reasons": {
@@ -187,5 +188,17 @@
       "deadline": "Hạn đánh giá:",
       "policy": "Chỉ khách đã hoàn tất kỳ nghỉ mới được đánh giá, mỗi chuyến đi một đánh giá."
     }
+  },
+  "tripType": {
+    "BUSINESS": "Công tác",
+    "COUPLE": "Cặp đôi",
+    "FAMILY": "Gia đình",
+    "FRIENDS": "Nhóm bạn",
+    "SOLO": "Một mình"
+  },
+  "tripPicker": {
+    "title": "Chuyến này bạn đi theo kiểu nào?",
+    "hint": "Không bắt buộc. Giúp khách sau xem đánh giá của người đi giống mình.",
+    "none": "Không nói"
   }
 }

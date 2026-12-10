@@ -3,21 +3,72 @@
 import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import { EyeOff, History, Sparkles, TriangleAlert } from "lucide-react";
-import type { RecommendationProfile, Recommendations } from "@stayreco/shared";
+import type { RecommendationExplanation, RecommendationProfile, Recommendations } from "@stayreco/shared";
 import { buttonVariants } from "@/components/ui/button";
 import { useMyPreferences } from "@/features/account/api/rewards-queries";
-import { AMENITIES, STYLES } from "@/features/account/lib/preference-options";
+import { AMENITIES, PARTIES } from "@/features/account/lib/preference-options";
 import { PREFERENCE_KEYS } from "@/features/account/preferences/preference-model";
 import { formatMoney } from "@/features/stays/lib/format";
 import { cn } from "@/lib/utils";
+import { groupWords, styleAmenities } from "../lib/group-words";
 
-const styleLabel = (id: string) => STYLES.find((s) => s.id === id)?.title ?? id;
 const amenityLabel = (id: string) => AMENITIES.find((a) => a.id === id)?.label ?? id;
 const PARTY = {
   SOLO: "profile.partySolo",
   COUPLE: "profile.partyCouple",
   GROUP: "profile.partyGroup",
 } as const;
+
+/** Below this share of the score the customer's group is not named: it no longer decides their list. */
+const GROUP_SHOWN = 0.25;
+
+const SHARE_PARTS = [
+  { key: "history", color: "bg-primary" },
+  { key: "content", color: "bg-emerald-500" },
+  { key: "group", color: "bg-amber-400" },
+] as const;
+
+/**
+ * Where the score comes from, in percent: the customer's trips (the history part), their answers (the content part;
+ * for a customer who gave none, the hotels like those they liked) and their group. The model's own weights
+ * (`profile.weights`, the customer side of weights.py), so they add up to 100; a part under 1% is left out, and
+ * nothing is drawn when one part is all of it.
+ */
+function ShareBar({ weights }: { weights: RecommendationProfile["weights"] }) {
+  const { t } = useTranslation("recommendations");
+  // Answers given: what is not history is theirs (weights.py puts nothing on the group then).
+  const stated = weights.group === 0;
+  const parts = SHARE_PARTS.map((part) => ({ ...part, pct: Math.round(weights[part.key] * 100) })).filter(
+    (part) => part.pct >= 1,
+  );
+  // One part alone (a new customer: all their answers, or all their group) says nothing the sentence above does not.
+  if (parts.length < 2) return null;
+  // Rounded parts may add up to 99 or 101: the last takes the difference, so the bar reads 100%.
+  parts[parts.length - 1].pct = 100 - parts.slice(0, -1).reduce((sum, part) => sum + part.pct, 0);
+  const label = (key: (typeof SHARE_PARTS)[number]["key"]) =>
+    key === "content" && !stated ? t("profile.share.contentLiked") : t(`profile.share.${key}`);
+  return (
+    <div className="mt-3 max-w-xl space-y-1.5">
+      <div
+        className="flex h-2 overflow-hidden rounded-full bg-muted"
+        role="img"
+        aria-label={parts.map((part) => `${part.pct}% ${label(part.key)}`).join(", ")}
+      >
+        {parts.map((part) => (
+          <span key={part.key} className={part.color} style={{ width: `${part.pct}%` }} />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {parts.map((part) => (
+          <li key={part.key} className="flex items-center gap-1.5">
+            <span className={cn("size-2 rounded-full", part.color)} aria-hidden />
+            <span className="font-semibold text-foreground">{part.pct}%</span> {label(part.key)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * "Hệ thống hiểu bạn thế nào": what the customer's list is built from (`profile` of `GET /me/recommendations`): how
@@ -28,9 +79,13 @@ const PARTY = {
 export function RecommendationProfileCard({
   profile,
   source,
+  group,
 }: {
   profile: RecommendationProfile;
   source: Recommendations["source"];
+  /** The customer's demographic group (`explanation.groupReview` of an item of their list), named here once so the
+   * cards can say "Nhóm khách giống bạn" without repeating it. */
+  group?: RecommendationExplanation["groupReview"];
 }) {
   const { t } = useTranslation("recommendations");
   const { stays, weights, preferences, excluded, budgetConflict, learned } = profile;
@@ -42,7 +97,9 @@ export function RecommendationProfileCard({
       : t("profile.under", { price: formatMoney(preferences.budgetPerNight) })
     : null;
   const liked = [
-    ...preferences.travelStyles.map(styleLabel),
+    ...(preferences.travelParty ? [PARTIES.find((p) => p.id === preferences.travelParty)?.title ?? preferences.travelParty] : []),
+    // A style picked on the older preferences screen still steers the list, but is not shown as a choice: a hotel
+    // style is named by its amenities (below), and "Công tác" would name a guess about the guest's trips.
     ...preferences.cities,
     ...preferences.roomAmenities.map(amenityLabel),
     ...(budget ? [budget] : []),
@@ -83,6 +140,18 @@ export function RecommendationProfileCard({
             {basis}
             {source === "PREFERENCES" && ` ${t("profile.updatingSoon")}`}
           </p>
+          {/* The group only while it still carries a real share: a regular's list is their trips, not their age. */}
+          {group && weights.group >= GROUP_SHOWN && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              <Trans
+                ns="recommendations"
+                i18nKey="profile.group"
+                values={{ label: groupWords(group, t) }}
+                components={{ b: <strong className="font-semibold text-foreground" /> }}
+              />
+            </p>
+          )}
+          <ShareBar weights={weights} />
         </div>
       </div>
 
@@ -99,7 +168,7 @@ export function RecommendationProfileCard({
                   ns="recommendations"
                   i18nKey="profile.conflictNone"
                   values={{
-                    styles: budgetConflict.styles.map(styleLabel).join(", "),
+                    styles: styleAmenities(budgetConflict.styles, t),
                     where: budgetConflict.cities.length
                       ? t("profile.inCities", { cities: budgetConflict.cities.join(", ") })
                       : "",
@@ -111,7 +180,7 @@ export function RecommendationProfileCard({
                   ns="recommendations"
                   i18nKey="profile.conflictBudget"
                   values={{
-                    styles: budgetConflict.styles.map(styleLabel).join(", "),
+                    styles: styleAmenities(budgetConflict.styles, t),
                     budget: formatMoney(budgetConflict.budgetPerNight),
                     where: budgetConflict.cities.length
                       ? t("profile.inCities", { cities: budgetConflict.cities.join(", ") })
@@ -141,7 +210,10 @@ export function RecommendationProfileCard({
             </p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5">
               {[
-                ...learned.styles.map(styleLabel),
+                // What those hotels have in common, as amenities: a guess about the trips ("công tác") is not shown.
+                ...(learned.styles.length
+                  ? [t("profile.learnedAmenities", { amenities: styleAmenities(learned.styles, t) })]
+                  : []),
                 ...learned.cities,
                 ...(learned.party ? [t(PARTY[learned.party])] : []),
                 ...(learned.priceRange
@@ -157,6 +229,16 @@ export function RecommendationProfileCard({
                 </li>
               ))}
             </ul>
+            {/* What they chose still counts for a regular (a smaller nudge): shown so a change they save is visible. */}
+            {choseAnything && (
+              <p className="mt-1.5 text-xs text-foreground">
+                <span className="font-semibold">{t("profile.chosenTitle")}:</span>{" "}
+                {[
+                  ...liked,
+                  ...(preferences.pickedHotels > 0 ? [t("profile.pickedHotels", { count: preferences.pickedHotels })] : []),
+                ].join(" · ")}
+              </p>
+            )}
             <p className="mt-1.5 text-xs text-muted-foreground">
               {t("profile.learnedBasis", { count: learned.liked })}{" "}
               <Link href="/account/preferences" className="font-semibold text-primary hover:underline">

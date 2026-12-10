@@ -1,10 +1,27 @@
-import { countPhrases, fold, hotelStyles, tasteFit } from './onboarding-taste';
+import {
+  countPhrases,
+  fold,
+  HOTEL_STYLES,
+  hotelStyles,
+  partyPrice,
+  tasteFit,
+  wantedStyles,
+} from './onboarding-taste';
 
 const noViews = new Map<string, string>();
-const hotel = (text: string, amenityIds: string[] = []) => ({
+const hotel = (
+  text: string,
+  amenityIds: string[] = [],
+  amenityNames: string[] = [],
+) => ({
   text,
   amenityIds: new Set(amenityIds),
+  amenityNames: new Set(amenityNames),
 });
+/** The amenities that make a hotel of each style (`HOTEL_STYLES`). */
+const WORK = [...HOTEL_STYLES.business.amenities];
+const RESORT = [...HOTEL_STYLES.resort.amenities];
+const FAMILY = [...HOTEL_STYLES.family.amenities];
 const answers = (
   travelStyles: string[],
   roomAmenities: string[] = [],
@@ -23,27 +40,24 @@ describe('onboarding taste fit', () => {
     expect(countPhrases(fold('Hồ Xuân Hương Homestay'), ['hồ bơi'])).toBe(0);
   });
 
-  it('fits a hotel to its own style, not to a style it mentions in passing', () => {
+  it('fits a hotel to the styles of its amenities, not to the words of its description', () => {
     const business = hotel(
-      'Hàn Executive Hotel. Khách sạn trung tâm, phòng họp, bàn làm việc, wifi tốc độ cao, gần bãi biển và spa.',
+      'Hàn Executive Hotel. Khu nghỉ dưỡng ven biển, spa, villa, thư giãn.',
+      [],
+      WORK,
     );
     expect(tasteFit(business, answers(['business']), noViews)).toMatchObject({
       fits: true,
-      matches: ['Công tác'],
+      matches: WORK,
     });
     expect(tasteFit(business, answers(['resort']), noViews).fits).toBe(false);
-  });
-
-  it('needs two phrases of a style: one mention is not a style', () => {
-    expect(
-      tasteFit(hotel('Có hồ bơi vô cực.'), answers(['resort']), noViews).fits,
-    ).toBe(false);
   });
 
   it('adds the amenities and views picked to the score and the labels', () => {
     const resort = hotel(
       'Sơn Trà Resort & Spa. Khu nghỉ dưỡng ven biển, hồ bơi, thư giãn.',
       ['view-1'],
+      RESORT,
     );
     const fit = tasteFit(
       resort,
@@ -51,11 +65,7 @@ describe('onboarding taste fit', () => {
       new Map([['view-1', 'Hướng biển']]),
     );
     const bare = tasteFit(resort, answers(['resort']), noViews);
-    expect(fit.matches).toEqual([
-      'Nghỉ dưỡng & thư giãn',
-      'Hồ bơi',
-      'Hướng biển',
-    ]);
+    expect(fit.matches).toEqual([...RESORT, 'Hướng biển']);
     expect(fit.score).toBeGreaterThan(bare.score);
   });
 
@@ -75,25 +85,46 @@ describe('onboarding taste fit', () => {
 });
 
 describe('hotel styles (the badges on a card)', () => {
-  it('reads the styles a hotel is, strongest first, and none from a text that says too little', () => {
-    expect(
-      hotelStyles(
-        'Sơn Trà Resort & Spa: khu nghỉ dưỡng ven biển, bãi biển riêng, hồ bơi vô cực, spa và villa.',
-      ),
-    ).toEqual(['resort']);
-    expect(
-      hotelStyles(
-        'Family Resort: phòng gia đình, kids club, khu vui chơi trẻ em, bãi biển riêng và hồ bơi vô cực.',
-      ),
-    ).toEqual(['family']); // 6 family phrases against 3 resort ones: under 75%, it is a family hotel
-    expect(hotelStyles('Khách sạn Bạch Đằng, 20 phòng.')).toEqual([]);
+  it('needs every amenity of a style, whatever the description says', () => {
+    expect(hotelStyles(WORK)).toEqual(['business']);
+    expect(hotelStyles(WORK.slice(0, 2))).toEqual([]);
+    expect(hotelStyles(['Hồ bơi'])).toEqual([]);
+    expect(hotelStyles([...RESORT, ...FAMILY, 'Bữa sáng'])).toEqual([
+      'resort',
+      'family',
+    ]);
+    expect(hotelStyles([])).toEqual([]);
   });
 
-  it('does not call a business hotel a resort for mentioning the beach once', () => {
-    expect(
-      hotelStyles(
-        'Executive Hotel ở trung tâm: phòng họp, bàn làm việc, wifi tốc độ cao, gần bãi biển.',
-      ),
-    ).toEqual(['business']);
+  it('a family party wants family hotels; an older style answer still counts if it is a hotel style', () => {
+    expect(wantedStyles([], 'family')).toEqual(['family']);
+    expect(wantedStyles([], 'solo')).toEqual([]);
+    expect(wantedStyles(['nature', 'resort'], 'couple')).toEqual(['resort']);
+    expect(wantedStyles(['family'], 'family')).toEqual(['family']);
+  });
+
+  it('offers a family hotel at onboarding to a family party by its amenities', () => {
+    const kids = hotel('Khách sạn Bãi Trước, 20 phòng.', [], FAMILY);
+    const plain = hotel('Khách sạn gia đình, trẻ em, kids club.');
+    const wanted = answers(wantedStyles([], 'family'));
+    expect(tasteFit(kids, wanted, noViews).fits).toBe(true);
+    expect(tasteFit(plain, wanted, noViews).fits).toBe(false);
+  });
+});
+
+describe('the room that suits a party', () => {
+  const offers = [
+    { guests: 1, price: 120_000 },
+    { guests: 2, price: 260_000 },
+    { guests: 4, price: 450_000 },
+  ];
+  it('is the cheapest room type holding that party, or none', () => {
+    expect(partyPrice(offers, 'solo')).toBe(120_000);
+    expect(partyPrice(offers, 'couple')).toBe(260_000);
+    expect(partyPrice(offers, 'family')).toBe(450_000);
+    expect(partyPrice([{ guests: 2, price: 400_000 }], 'family')).toBeNull();
+    // No top: one guest may take a room for four.
+    expect(partyPrice([{ guests: 4, price: 450_000 }], 'solo')).toBe(450_000);
+    expect(partyPrice(offers, null)).toBeNull();
   });
 });

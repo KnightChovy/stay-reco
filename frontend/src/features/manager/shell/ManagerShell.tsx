@@ -8,8 +8,8 @@ import {
   Building2,
   ChartNoAxesCombined,
   Handshake,
-  Landmark,
   LayoutDashboard,
+  Scale,
   ShieldAlert,
   Wallet,
   WalletCards,
@@ -24,6 +24,7 @@ import Navbar from "@/components/common/navbar/Navbar";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useAuthStore } from "@/lib/auth-store";
 import { usePendingPayoutCount, usePendingVerificationCount } from "../api/manager-queries";
+import { useOpenDisputeCount } from "../disputes/ManagerDisputes";
 
 /**
  * Sidebar dropdowns, in display order, as in the partner portal; "Tổng quan điều hành" has no section, so it stays on
@@ -42,7 +43,7 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
   },
   {
     href: "/manager/partners",
-    label: "Đối tác khách sạn",
+    label: "Khách sạn",
     icon: Building2,
     section: "Đối tác & rủi ro",
   },
@@ -59,15 +60,23 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     section: "Đối tác & rủi ro",
   },
   {
+    // Holds the money of the bookings in dispute: it was reachable only from the dashboard queue.
+    href: "/manager/disputes",
+    label: "Khiếu nại đặt phòng",
+    icon: Scale,
+    section: "Đối tác & rủi ro",
+  },
+  {
     href: "/manager/revenue",
     label: "Doanh thu nền tảng",
     icon: ChartNoAxesCombined,
     section: "Tài chính nền tảng",
   },
   {
-    href: "/manager/cashflow",
-    label: "Dòng tiền & đối soát",
-    icon: Landmark,
+    // The cashflow / reconciliation report and the platform commission, one page with two tabs.
+    href: "/manager/transactions",
+    label: "Hoa hồng & đối soát",
+    icon: WalletCards,
     section: "Tài chính nền tảng",
   },
   {
@@ -76,25 +85,20 @@ const navigation: Omit<SidebarItem, "isActive">[] = [
     icon: Banknote,
     section: "Tài chính nền tảng",
   },
-  {
-    href: "/manager/transactions",
-    label: "Hoa hồng nền tảng",
-    icon: WalletCards,
-    section: "Tài chính nền tảng",
-  },
 ];
 
 /**
  * MGR-05: where the header search looks. Each of these pages reads `?search=` into its own search box
- * (`useUrlSearch`); the first one is used from every other page.
+ * (`useUrlSearch`); pages without a list of their own (dashboard, compliance, disputes, profile) search the hotels,
+ * the first entry, so the box never offers "Tìm hồ sơ xác minh…" on a page that is not about verifications.
  */
 const headerSearch: { path: string; placeholder: string; hash?: string }[] = [
-  { path: "/manager/verifications", placeholder: "Tìm hồ sơ xác minh theo tên khách sạn" },
   { path: "/manager/partners", placeholder: "Tìm khách sạn hoặc đối tác" },
+  { path: "/manager/verifications", placeholder: "Tìm hồ sơ xác minh theo tên khách sạn" },
   // The hotel table is below the totals and the chart, so the link scrolls to it.
   { path: "/manager/revenue", placeholder: "Tìm doanh thu theo khách sạn hoặc đối tác", hash: "#hotels" },
   { path: "/manager/payouts", placeholder: "Tìm yêu cầu rút tiền theo khách sạn hoặc đối tác" },
-  { path: "/manager/transactions", placeholder: "Tìm hoa hồng theo mã booking (SR-…)" },
+  { path: "/manager/transactions", placeholder: "Tìm hoa hồng theo mã đơn (SR-…)" },
 ];
 
 export function ManagerShell({ children }: { children: ReactNode }) {
@@ -103,12 +107,14 @@ export function ManagerShell({ children }: { children: ReactNode }) {
   const user = useAuthStore((state) => state.user);
   const { count: pendingVerifications } = usePendingVerificationCount();
   const { count: pendingPayouts } = usePendingPayoutCount();
+  const openDisputes = useOpenDisputeCount();
   const counts: Record<string, number> = {
     "/manager/verifications": pendingVerifications,
     "/manager/payouts": pendingPayouts,
+    "/manager/disputes": openDisputes,
   };
   // MGR-01: a new manager page starts at the top. Without this the window kept the previous page's scroll position
-  // (e.g. the bottom of /manager/revenue opened /manager/cashflow at its bottom too).
+  // (e.g. the bottom of /manager/revenue opened /manager/transactions at its bottom too).
   // A link to a section (`#unmatched`) is left to the page, which scrolls there once its data is in.
   useEffect(() => {
     if (window.location.hash) return;

@@ -46,7 +46,11 @@ import {
   rateMetric,
   ratio,
 } from '../stats/stats-math';
-import { BOOKING_CAMPAIGN, BOOKING_SOURCE } from '../stats/stats.service';
+import {
+  BOOKING_CAMPAIGN,
+  BOOKING_PLATFORM_DISCOUNT,
+  BOOKING_SOURCE,
+} from '../stats/stats.service';
 import { PLATFORM_WALLET_ID } from '../wallets/wallet-ledger';
 
 const ZERO = new Prisma.Decimal(0);
@@ -336,9 +340,10 @@ export class PlatformStatsService {
   }
 
   /**
-   * Commission per booking (SRS 3.15.3, M6), by check-out date: `CHARGED` when the platform's commission movement
-   * exists (a stay, a no-show, or a cancellation that left the hotel a fee), `EXPECTED` for a stay still confirmed or
-   * under way. A cancellation refunded in full, or made before cancellation fees paid commission, is not listed.
+   * Commission per booking (SRS 3.15.3, M6), by the day it is recognised (`RECOGNIZED_ON`): `CHARGED` when the
+   * platform's commission movement exists (a stay, a no-show, or a cancellation that left the hotel a fee), `EXPECTED`
+   * for a stay still confirmed or under way. A cancellation refunded in full, or made before cancellation fees paid
+   * commission, is not listed.
    */
   async commissions(
     query: CommissionListQuery,
@@ -356,7 +361,7 @@ export class PlatformStatsService {
     const [rows, [{ total }]] = await Promise.all([
       this.prisma.$queryRaw<CommissionSqlRow[]>`
         ${commissionColumns} ${from}
-        ORDER BY b.check_out_date DESC, i.invoice_number
+        ORDER BY ${RECOGNIZED_ON} DESC, i.invoice_number
         LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}`,
       this.prisma.$queryRaw<
         { total: number }[]
@@ -380,7 +385,7 @@ export class PlatformStatsService {
       LEFT JOIN promotion pp ON pp.promotion_id = b.promotion_id
       LEFT JOIN voucher v ON v.voucher_id = b.voucher_id
       WHERE ${where}
-      ORDER BY b.check_out_date DESC, i.invoice_number`;
+      ORDER BY ${RECOGNIZED_ON} DESC, i.invoice_number`;
     return rows.map(toCommissionRow);
   }
 
@@ -552,6 +557,7 @@ export class PlatformStatsService {
         coalesce(v.discount_type, pp.discount_type) AS "discountType",
         coalesce(v.discount_value, pp.discount_value) AS "discountValue",
         v.max_discount AS "maxDiscount",
+        ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied",
         (SELECT sum(ap.amount) FROM applied ap WHERE ap.booking_id = b.booking_id::text) AS discount,
         EXISTS (SELECT 1 FROM proposed pr WHERE pr.booking_id = b.booking_id::text) AS "viaAssistant"
       FROM invoice i
@@ -562,9 +568,11 @@ export class PlatformStatsService {
       LEFT JOIN voucher v ON v.voucher_id = b.voucher_id
       WHERE ${where}`;
     return rows.map((r) => {
-      const platformDiscount = r.platformWide
-        ? (r.discount ?? platformDiscountOf(platformDiscountSourceOf(r)))
-        : ZERO;
+      const platformDiscount =
+        r.platformApplied ??
+        (r.platformWide
+          ? (r.discount ?? platformDiscountOf(platformDiscountSourceOf(r)))
+          : ZERO);
       const open = r.status === 'CONFIRMED' || r.status === 'CHECKED_IN';
       return {
         status: r.status,
@@ -737,7 +745,6 @@ export class PlatformStatsService {
     const charged = statuses.includes('CHARGED');
     const expected = statuses.includes('EXPECTED');
     const filters = [
-      Prisma.sql`b.check_out_date BETWEEN ${period.from}::date AND ${period.to}::date`,
       charged && expected
         ? Prisma.sql`(c.wallet_transaction_id IS NOT NULL OR b.status IN ('CONFIRMED', 'CHECKED_IN'))`
         : charged
@@ -746,9 +753,14 @@ export class PlatformStatsService {
     ];
     if (query.hotelId)
       filters.push(Prisma.sql`b.hotel_id = ${query.hotelId}::uuid`);
+    // A booking code is looked up wherever its commission falls; otherwise the period is on the day it is recognised.
     if (query.search) {
       filters.push(
         Prisma.sql`i.invoice_number ILIKE ${`%${escapeLike(query.search)}%`}`,
+      );
+    } else {
+      filters.push(
+        Prisma.sql`${RECOGNIZED_ON} BETWEEN ${period.from}::date AND ${period.to}::date`,
       );
     }
     return { period, where: Prisma.join(filters, ' AND ') };
@@ -765,6 +777,8 @@ interface CommissionSource {
   discountType: DiscountType | null;
   discountValue: Prisma.Decimal | null;
   maxDiscount: Prisma.Decimal | null;
+  /** The platform discount kept with the booking since discounts stack (2026-12-03); null on earlier bookings. */
+  platformApplied: Prisma.Decimal | null;
 }
 
 interface CommissionSqlRow extends CommissionSource {
@@ -774,6 +788,7 @@ interface CommissionSqlRow extends CommissionSource {
   hotelId: string;
   hotelName: string;
   checkOutDate: string;
+  recognizedOn: string;
   refunded: Prisma.Decimal;
   charged: Prisma.Decimal | null;
   chargedAt: Date | null;
@@ -819,12 +834,21 @@ const expectedCommission = (r: CommissionSource) =>
   commissionAfterPlatformDiscount(
     r.total,
     r.rate,
-    platformDiscountOf(platformDiscountSourceOf(r)),
+    r.platformApplied ?? platformDiscountOf(platformDiscountSourceOf(r)),
   );
+
+/**
+ * The day a booking's commission counts (aliases `b` and `c`, the platform's commission row): the day it was charged,
+ * in Vietnam, once it is (check-out, also an early one, a no-show, or the cancellation that left the hotel a fee), else
+ * the planned check-out date. The platform revenue counts the commission on the same day.
+ */
+const RECOGNIZED_ON = Prisma.sql`(CASE WHEN c.wallet_transaction_id IS NOT NULL
+  THEN (c.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date ELSE b.check_out_date END)`;
 
 const commissionColumns = Prisma.sql`
   SELECT b.booking_id AS "bookingId", i.invoice_number AS code, b.status::text AS status, h.hotel_id AS "hotelId",
-    h.name AS "hotelName", b.check_out_date::text AS "checkOutDate", i.total_amount AS total, b.commission_rate AS rate,
+    h.name AS "hotelName", b.check_out_date::text AS "checkOutDate", ${RECOGNIZED_ON}::text AS "recognizedOn",
+    i.total_amount AS total, b.commission_rate AS rate,
     (SELECT coalesce(sum(wt.amount), 0) FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
       WHERE wt.booking_id = b.booking_id AND wt.type = 'REFUND' AND w.owner_type = 'CUSTOMER') AS refunded,
     c.amount AS charged, c.created_at AS "chargedAt",
@@ -832,12 +856,14 @@ const commissionColumns = Prisma.sql`
     (pp.promotion_id IS NOT NULL AND pp.hotel_id IS NULL) AS "platformWide",
     coalesce(v.discount_type, pp.discount_type) AS "discountType",
     coalesce(v.discount_value, pp.discount_value) AS "discountValue",
-    v.max_discount AS "maxDiscount"`;
+    v.max_discount AS "maxDiscount",
+    ${BOOKING_PLATFORM_DISCOUNT} AS "platformApplied"`;
 
 const toCommissionRow = (r: CommissionSqlRow): CommissionRow => ({
   booking: { id: r.bookingId, code: r.code, status: r.status },
   hotel: { id: r.hotelId, name: r.hotelName },
   checkOutDate: r.checkOutDate,
+  recognizedOn: r.recognizedOn,
   total: money(r.total),
   refunded: money(r.refunded),
   rate: money(r.rate),

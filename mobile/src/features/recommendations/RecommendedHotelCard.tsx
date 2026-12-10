@@ -9,9 +9,15 @@ import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
 import { defaultStay, formatVnd } from '@/lib/stay';
+import { WhyRecommendedButton } from './WhyRecommended';
 
-/** Một khách sạn mô hình gợi ý: lý do chọn, nhãn "Mới" (chưa có đánh giá), giá cơ bản mỗi đêm. */
-export function RecommendedHotelCard({ hotel }: { hotel: RecommendedHotel }) {
+/** Giá trên ngân sách nhưng chưa tới mức `overBudget` (quá 20%) của backend: chỉ nhắc nhẹ, như web. */
+export const isSlightlyOverBudget = (hotel: RecommendedHotel, budgetPerNight?: number | null) =>
+  !hotel.explanation?.overBudget && budgetPerNight != null && budgetPerNight > 0 && hotel.pricePerNightFrom !== null && hotel.pricePerNightFrom > budgetPerNight;
+
+/** Một khách sạn mô hình gợi ý: lý do chọn, nhãn "Mới" (chưa có đánh giá), giá cơ bản mỗi đêm, nhãn so với ngân sách. */
+export function RecommendedHotelCard({ hotel, budgetPerNight }: { hotel: RecommendedHotel; budgetPerNight?: number | null }) {
+  const slightlyOver = isSlightlyOverBudget(hotel, budgetPerNight);
   const open = () => router.push({ pathname: '/hotels/[id]', params: { ...defaultStay(), destination: hotel.city, id: hotel.id } });
   return (
     <PressableScale onPress={open} scaleTo={0.98} accessibilityLabel={`Xem ${hotel.name}`} className="overflow-hidden rounded-lg bg-surface-container-lowest shadow-card">
@@ -49,9 +55,20 @@ export function RecommendedHotelCard({ hotel }: { hotel: RecommendedHotel }) {
             </Text>
           </View>
         )}
+        <WhyRecommendedButton hotel={hotel} slightlyOverBudget={slightlyOver} />
         <Text variant="label" weight="bold" color={colors.primary}>
           {hotel.pricePerNightFrom != null ? `Từ ${formatVnd(hotel.pricePerNightFrom)} / đêm` : 'Xem giá theo ngày'}
         </Text>
+        {hotel.pricePerNightFrom != null && hotel.explanation?.overBudget && (
+          <Text variant="caption" weight="semibold" color={colors.secondary}>
+            Trên ngân sách bạn đặt
+          </Text>
+        )}
+        {hotel.pricePerNightFrom != null && slightlyOver && (
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            Hơi cao hơn ngân sách
+          </Text>
+        )}
       </View>
     </PressableScale>
   );

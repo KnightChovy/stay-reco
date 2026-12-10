@@ -26,6 +26,8 @@ export const partnerKeys = {
     [...partnerKeys.all, 'verifications', hotelId] as const,
   verification: (requestId: string) =>
     [...partnerKeys.all, 'verification', requestId] as const,
+  verificationDraft: (hotelId: string) =>
+    [...partnerKeys.all, 'verification-draft', hotelId] as const,
   pricingRules: (hotelId: string) =>
     [...partnerKeys.all, 'pricing-rules', hotelId] as const,
   pricePreview: (roomTypeId: string, date: string, bookedOn: string) =>
@@ -165,6 +167,15 @@ export function useVerificationRequest(requestId: string | undefined) {
     queryKey: partnerKeys.verification(requestId ?? ''),
     queryFn: () => partnerService.getVerificationRequest(requestId!),
     enabled: !!requestId,
+  });
+}
+
+/** Owner only: the verification information imported from the workbook, to prefill the wizard. */
+export function useVerificationDraft(hotelId: string | undefined) {
+  return useQuery({
+    queryKey: partnerKeys.verificationDraft(hotelId ?? ''),
+    queryFn: () => partnerService.getVerificationDraft(hotelId!),
+    enabled: !!hotelId,
   });
 }
 

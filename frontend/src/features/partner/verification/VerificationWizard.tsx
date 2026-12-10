@@ -7,8 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   FileCheck2,
+  History,
   MapPinned,
   ShieldCheck,
+  Undo2,
   UploadCloud,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import {
   UPLOAD_RULES,
   type Hotel,
   type SubmitVerificationInput,
+  type VerificationDraft,
   type VerificationRequest,
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
@@ -47,7 +50,8 @@ import {
   usePartnerActions,
   useUnsavedChanges,
 } from "../components";
-import { documentTypeLabels } from "../lib/labels";
+import { documentTypeLabels, formatDateTime, verificationFieldLabel } from "../lib/labels";
+import { DocumentLink } from "./DocumentLink";
 
 type LegalKey = keyof SubmitVerificationInput["legal"];
 type BeneficiaryKey = keyof SubmitVerificationInput["beneficiary"];
@@ -122,24 +126,51 @@ type Values = {
   property: Record<PropertyKey, string>;
 };
 
-type DocumentSlot = { fileId?: string; fileName?: string; uploading?: boolean; error?: string };
+type PreviousDocument = { documentId: string; fileId: string; uploadedAt: string };
 
-/** Starts from the previous request (full detail) when re-submitting, otherwise from the hotel's own data. */
-function initialValues(hotel: Hotel, email: string, previous?: VerificationRequest): Values {
+type DocumentSlot = {
+  fileId?: string;
+  fileName?: string;
+  uploading?: boolean;
+  error?: string;
+  /** The file sent with the previous request: kept (its `fileId` sent again) until the partner replaces it. */
+  previous?: PreviousDocument;
+};
+
+type DocumentSlots = Partial<Record<DocumentType, DocumentSlot>>;
+
+/** A re-submission starts with the previous request's files; a backend without `fileId` leaves them to upload again. */
+function initialDocuments(previous?: VerificationRequest): DocumentSlots {
+  const slots: DocumentSlots = {};
+  for (const doc of previous?.documents ?? []) {
+    if (!doc.fileId || !documentSlots.includes(doc.documentType)) continue;
+    const kept = { documentId: doc.id, fileId: doc.fileId, uploadedAt: doc.uploadedAt };
+    slots[doc.documentType] = { fileId: doc.fileId, previous: kept };
+  }
+  return slots;
+}
+
+const keepsPrevious = (slot?: DocumentSlot) => !!slot?.previous && slot.fileId === slot.previous.fileId;
+
+/**
+ * Starts from the previous request (full detail) when re-submitting, otherwise from the verification draft imported
+ * from Excel, then from the hotel's own data for what neither gives.
+ */
+function initialValues(hotel: Hotel, email: string, previous?: VerificationRequest, draft?: VerificationDraft): Values {
   const pick = <K extends string>(keys: K[], source: Record<string, unknown> | null | undefined, fallback: Partial<Record<K, string>>) =>
     Object.fromEntries(
       keys.map((key) => [key, source?.[key] != null ? String(source[key]) : (fallback[key] ?? "")]),
     ) as Record<K, string>;
 
   return {
-    legal: pick(legalFields.map((field) => field.key), previous?.legal, {
+    legal: pick(legalFields.map((field) => field.key), previous?.legal ?? draft?.legal, {
       contactPhone: hotel.phone ?? "",
       notificationEmail: email,
     }),
-    beneficiary: pick(beneficiaryFields.map((field) => field.key), previous?.beneficiary, {}),
+    beneficiary: pick(beneficiaryFields.map((field) => field.key), previous?.beneficiary ?? draft?.beneficiary, {}),
     property: pick(
       [...propertyFields.map((field) => field.key), "starRating", "surveyNotes"] as PropertyKey[],
-      previous?.property,
+      previous?.property ?? draft?.property,
       {
         tradeName: hotel.name,
         propertyType: "Khách sạn",
@@ -162,23 +193,28 @@ export function VerificationWizard({
   hotel,
   email,
   previous,
+  draft,
   onSubmitted,
 }: {
   hotel: Hotel;
   email: string;
   previous?: VerificationRequest;
+  /** Imported from the Excel workbook; used only when there is no previous request. */
+  draft?: VerificationDraft;
   onSubmitted: () => void;
 }) {
   const { showNotice } = usePartnerActions();
   const [step, setStep] = useState(0);
-  const [initial] = useState(() => initialValues(hotel, email, previous));
+  const [initial] = useState(() => initialValues(hotel, email, previous, draft));
   const [values, setValues] = useState(initial);
-  const [documents, setDocuments] = useState<Partial<Record<DocumentType, DocumentSlot>>>({});
+  const [initialDocs] = useState(() => initialDocuments(previous));
+  const [documents, setDocuments] = useState(initialDocs);
   const [commitment, setCommitment] = useState(false);
-  // Typed fields and uploaded files would be lost on leaving: the request is only stored when it is sent.
-  useUnsavedChanges(
-    JSON.stringify(values) !== JSON.stringify(initial) || Object.values(documents).some((slot) => slot?.fileId),
+  const documentsChanged = documentSlots.some(
+    (type) => (documents[type]?.fileId ?? null) !== (initialDocs[type]?.fileId ?? null),
   );
+  // Typed fields and uploaded files would be lost on leaving: the request is only stored when it is sent.
+  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(initial) || documentsChanged);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -257,14 +293,23 @@ export function VerificationWizard({
       setDocuments((prev) => ({ ...prev, [type]: { ...prev[type], error: "Tệp vượt quá 10 MB." } }));
       return;
     }
-    setDocuments((prev) => ({ ...prev, [type]: { fileName: file.name, uploading: true } }));
+    // `previous` stays on the slot whatever happens, so the partner can go back to the file already sent.
+    setDocuments((prev) => ({ ...prev, [type]: { previous: prev[type]?.previous, fileName: file.name, uploading: true } }));
     setErrors((prev) => ({ ...prev, [`document.${type}`]: "" }));
     try {
       const { fileId } = await partnerService.uploadVerificationDocument(file);
-      setDocuments((prev) => ({ ...prev, [type]: { fileId, fileName: file.name } }));
+      setDocuments((prev) => ({ ...prev, [type]: { previous: prev[type]?.previous, fileId, fileName: file.name } }));
     } catch (error) {
-      setDocuments((prev) => ({ ...prev, [type]: { error: getApiErrorMessage(error) } }));
+      setDocuments((prev) => ({ ...prev, [type]: { previous: prev[type]?.previous, error: getApiErrorMessage(error) } }));
     }
+  }
+
+  function keepPrevious(type: DocumentType) {
+    setDocuments((prev) => {
+      const kept = prev[type]?.previous;
+      return kept ? { ...prev, [type]: { fileId: kept.fileId, previous: kept } } : prev;
+    });
+    setErrors((prev) => ({ ...prev, [`document.${type}`]: "" }));
   }
 
   /** Brings the new step into view: on a long page the next step would otherwise start off screen. */
@@ -351,6 +396,21 @@ export function VerificationWizard({
   const current = steps[step];
   const StepIcon = current.icon;
   const requiredUploaded = REQUIRED_VERIFICATION_DOCUMENTS.filter((type) => documents[type]?.fileId).length;
+  const hasPreviousDocuments = Object.values(initialDocs).some((slot) => slot?.previous);
+  const keptCount = documentSlots.filter((type) => keepsPrevious(documents[type])).length;
+  const newCount = documentSlots.filter((type) => documents[type]?.fileId && !keepsPrevious(documents[type])).length;
+  // Starting from the approved request (an update of an active hotel) rather than one sent back for changes.
+  const isUpdate = previous?.status === "APPROVED";
+  const changedFields = (["legal", "beneficiary", "property"] as const).flatMap((group) =>
+    Object.keys(values[group])
+      .filter((key) => (values[group] as Record<string, string>)[key] !== (initial[group] as Record<string, string>)[key])
+      .map((key) => verificationFieldLabel(`${group}.${key}`)),
+  );
+  const changedDocuments = documentSlots
+    .filter((type) => (documents[type]?.fileId ?? null) !== (initialDocs[type]?.fileId ?? null))
+    .map((type) => documentTypeLabels[type]);
+  // Nothing changed since the previous request: an update has nothing to send; a re-submission is worth a second look.
+  const unchanged = !!previous && changedFields.length === 0 && changedDocuments.length === 0;
 
   return (
     <div ref={rootRef} className="scroll-mt-24 space-y-5">
@@ -447,11 +507,35 @@ export function VerificationWizard({
 
           {step === 2 && (
             <div className="space-y-3">
+              {hasPreviousDocuments && (
+                <div role="note" className="flex items-start gap-3 rounded-xl bg-info-soft p-4 text-sm text-info">
+                  <History size={18} className="mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <strong className="block">
+                      {isUpdate ? "Giấy tờ của hồ sơ đã duyệt được giữ lại" : "Giấy tờ đã nộp ở hồ sơ trước được giữ lại"}
+                    </strong>
+                    <p className="mt-1 opacity-90">
+                      {isUpdate
+                        ? "Chỉ thay giấy tờ có thay đổi (ví dụ giấy phép mới cấp lại)."
+                        : "Chỉ cần thay những giấy tờ StayReco yêu cầu sửa."}{" "}
+                      Tờ nào không thay sẽ được gửi lại đúng tệp cũ.
+                    </p>
+                    {previous?.reason && (
+                      <p className="mt-2 whitespace-pre-line rounded-lg bg-card/70 p-3 text-xs text-foreground">
+                        <span className="mb-1 block font-semibold text-danger">Góp ý của StayReco</span>
+                        {previous.reason}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               {documentSlots.map((type) => {
                 const slot = documents[type];
                 const required = REQUIRED_VERIFICATION_DOCUMENTS.includes(type);
                 const error = slot?.error || errors[`document.${type}`];
                 const inputId = `verification-document-${type}`;
+                const kept = keepsPrevious(slot);
+                const replaced = !!slot?.previous && !kept;
                 return (
                   <div key={type} className="flex flex-col gap-3 rounded-xl bg-muted p-4 sm:flex-row sm:items-center">
                     <span
@@ -460,40 +544,61 @@ export function VerificationWizard({
                         slot?.fileId ? "bg-success-soft text-success" : "bg-brand-accent-soft text-brand-accent",
                       )}
                     >
-                      {slot?.fileId ? <FileCheck2 size={18} /> : <UploadCloud size={18} />}
+                      {kept ? <History size={18} /> : slot?.fileId ? <FileCheck2 size={18} /> : <UploadCloud size={18} />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <strong className="text-sm text-primary">
                         {documentTypeLabels[type]}
                         {required ? <span className="text-danger"> *</span> : <span className="font-normal text-muted-foreground"> (không bắt buộc)</span>}
                       </strong>
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                        {slot?.uploading ? `Đang tải ${slot.fileName}...` : (slot?.fileName ?? "Chưa có tệp")}
-                      </p>
+                      {kept && slot?.previous ? (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          <span>Giữ tệp đã nộp lúc {formatDateTime(slot.previous.uploadedAt)}</span>
+                          <DocumentLink documentId={slot.previous.documentId} label="Xem tệp" />
+                        </p>
+                      ) : (
+                        <p className="mt-1 truncate text-xs text-muted-foreground">
+                          {slot?.uploading
+                            ? `Đang tải ${slot.fileName}...`
+                            : slot?.fileId
+                              ? `${replaced ? "Tệp mới: " : ""}${slot.fileName}`
+                              : replaced
+                                ? "Tệp cũ đã bỏ, chưa có tệp mới"
+                                : "Chưa có tệp"}
+                        </p>
+                      )}
                       {error && (
                         <p role="alert" className="mt-1 text-xs text-danger">
                           {error}
                         </p>
                       )}
                     </div>
-                    <input
-                      id={inputId}
-                      type="file"
-                      accept={UPLOAD_RULES.document.mimeTypes.join(",")}
-                      className="sr-only"
-                      onChange={(event) => void handleFile(type, event)}
-                      disabled={slot?.uploading}
-                    />
-                    <label
-                      htmlFor={inputId}
-                      className={cn(
-                        "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border bg-card px-2.5 text-[0.8rem] font-semibold text-primary hover:bg-primary/5",
-                        slot?.uploading && "pointer-events-none opacity-50",
+                    <div className="flex shrink-0 items-center gap-1">
+                      {replaced && !slot?.uploading && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => keepPrevious(type)}>
+                          <Undo2 />
+                          Dùng lại tệp cũ
+                        </Button>
                       )}
-                    >
-                      {slot?.uploading ? <Spinner className="size-3.5" /> : <UploadCloud size={14} />}
-                      {slot?.fileId ? "Đổi tệp" : "Tải tệp lên"}
-                    </label>
+                      <input
+                        id={inputId}
+                        type="file"
+                        accept={UPLOAD_RULES.document.mimeTypes.join(",")}
+                        className="sr-only"
+                        onChange={(event) => void handleFile(type, event)}
+                        disabled={slot?.uploading}
+                      />
+                      <label
+                        htmlFor={inputId}
+                        className={cn(
+                          "inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border bg-card px-2.5 text-[0.8rem] font-semibold text-primary hover:bg-primary/5",
+                          slot?.uploading && "pointer-events-none opacity-50",
+                        )}
+                      >
+                        {slot?.uploading ? <Spinner className="size-3.5" /> : <UploadCloud size={14} />}
+                        {slot?.fileId ? "Thay tệp" : "Tải tệp lên"}
+                      </label>
+                    </div>
                   </div>
                 );
               })}
@@ -520,9 +625,38 @@ export function VerificationWizard({
               />
               <ReviewRow
                 title="Tài liệu"
-                detail={`${requiredUploaded}/${REQUIRED_VERIFICATION_DOCUMENTS.length} tài liệu bắt buộc${documents.OTHER?.fileId ? " · có chứng nhận hạng sao" : ""}`}
+                detail={[
+                  `${requiredUploaded}/${REQUIRED_VERIFICATION_DOCUMENTS.length} tài liệu bắt buộc`,
+                  documents.OTHER?.fileId ? "có chứng nhận hạng sao" : "",
+                  hasPreviousDocuments ? `${keptCount} giữ tệp cũ · ${newCount} tệp mới` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
                 onEdit={() => goTo(2)}
               />
+              {previous && !unchanged && (
+                <div className="rounded-xl border border-info/30 p-4 text-sm">
+                  <strong className="text-primary">Thay đổi so với hồ sơ {isUpdate ? "đã duyệt" : "trước"}</strong>
+                  {changedFields.length > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Thông tin: <span className="text-foreground">{changedFields.join(", ")}</span>
+                    </p>
+                  )}
+                  {changedDocuments.length > 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Giấy tờ: <span className="text-foreground">{changedDocuments.join(", ")}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+              {unchanged && (
+                <p role="note" className="flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-xs text-warning">
+                  <History size={14} className="mt-0.5 shrink-0" />
+                  {isUpdate
+                    ? "Bạn chưa sửa mục nào so với hồ sơ đã duyệt. Sửa thông tin hoặc thay giấy tờ cần cập nhật rồi gửi."
+                    : "Bạn chưa thay đổi gì so với hồ sơ trước. Hãy kiểm tra lại góp ý của StayReco trước khi gửi."}
+                </p>
+              )}
               <label className="mt-2 flex items-start gap-3 rounded-xl bg-brand-accent-soft p-4 text-sm">
                 <Checkbox className="mt-0.5" checked={commitment} onCheckedChange={setCommitment} />
                 <span>Tôi cam kết toàn bộ thông tin và hồ sơ tải lên là chính xác, đúng pháp luật.</span>
@@ -548,7 +682,7 @@ export function VerificationWizard({
                 <ChevronRight />
               </Button>
             ) : (
-              <SubmitButton pending={submit.isPending} disabled={!commitment}>
+              <SubmitButton pending={submit.isPending} disabled={!commitment || (isUpdate && unchanged)}>
                 <ShieldCheck />
                 Gửi hồ sơ thẩm định
               </SubmitButton>

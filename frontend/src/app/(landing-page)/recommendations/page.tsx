@@ -35,7 +35,6 @@ export default function RecommendationsPage() {
   const items = query.data?.items ?? [];
   const personalized = !!query.data?.personalized;
   const fromPreferences = query.data?.source === 'PREFERENCES';
-  const chosenStyles = all.data?.profile?.preferences.travelStyles ?? [];
 
   // Just after onboarding (finished or skipped): wait for the model's own list instead of showing the interim one,
   // then say it is ready. Given up after PENDING_LIST_MS (45 s), when whatever there is shows.
@@ -154,7 +153,11 @@ export default function RecommendationsPage() {
               )}
 
               {isCustomer && all.data?.profile && (
-                <RecommendationProfileCard profile={all.data.profile} source={all.data.source} />
+                <RecommendationProfileCard
+                  profile={all.data.profile}
+                  source={all.data.source}
+                  group={all.data.items.find((hotel) => hotel.explanation?.groupReview)?.explanation?.groupReview}
+                />
               )}
 
               {cities.length > 1 && (
@@ -217,7 +220,11 @@ export default function RecommendationsPage() {
                   )}
                 >
                   {items.map((hotel) => (
-                    <RecommendedHotelCard chosenStyles={chosenStyles} key={hotel.id} hotel={hotel} />
+                    <RecommendedHotelCard
+                      budgetPerNight={all.data?.profile?.preferences.budgetPerNight}
+                      key={hotel.id}
+                      hotel={hotel}
+                    />
                   ))}
                 </div>
               )}

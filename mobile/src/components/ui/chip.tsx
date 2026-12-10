@@ -30,12 +30,13 @@ export function Chip({ label, icon, tone = 'neutral', onPress, onLongPress, acce
   const content = (
     <>
       {icon && <Icon name={icon} size={14} color={t.fg} />}
-      <Text variant="caption" weight="medium" color={t.fg}>
+      {/* Co lại và xuống dòng khi nhãn dài hơn khung, không tràn ra ngoài. */}
+      <Text variant="caption" weight="medium" color={t.fg} className="flex-shrink">
         {label}
       </Text>
     </>
   );
-  const cls = `flex-row items-center self-start gap-1 px-2.5 py-[5px] rounded-full ${t.bg} ${className}`;
+  const cls = `max-w-full flex-row items-center self-start gap-1 px-2.5 py-[5px] rounded-full ${t.bg} ${className}`;
   return onPress ? (
     <Pressable accessibilityRole="button" accessibilityHint={accessibilityHint} onPress={onPress} onLongPress={onLongPress} className={cls} style={style}>
       {content}

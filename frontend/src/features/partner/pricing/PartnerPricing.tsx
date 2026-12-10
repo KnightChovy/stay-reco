@@ -46,8 +46,8 @@ export default function PartnerPricing() {
   return (
     <div className="space-y-6">
       <PartnerTitle
-        title="Luật giá & mùa vụ"
-        description="Điều chỉnh giá cơ bản của loại phòng theo mùa, theo ngày trong tuần, khi khách đặt sớm hoặc đặt phút chót. Mỗi đêm chỉ áp dụng một luật."
+        title="Giá phòng"
+        description="Bình thường khách trả giá cơ bản của loại phòng. Ở đây bạn đặt giá đặc biệt cho dịp lễ Tết, cuối tuần, hoặc giảm giá cho khách đặt sớm, đặt sát ngày. Mỗi đêm chỉ tính theo một giá."
       />
       {isSuspended && <SuspendedBanner />}
       {isLoading ? (
@@ -65,18 +65,19 @@ export default function PartnerPricing() {
 
 function describeAdjustment(rule: PricingRule) {
   const value = rule.adjustmentValue;
-  if (rule.adjustmentType === "SET_PRICE") return `Giá ${formatMoney(value)}`;
-  const sign = value > 0 ? "+" : "−";
+  if (rule.adjustmentType === "SET_PRICE") return `Giá mới ${formatMoney(value)}`;
+  const direction = value > 0 ? "Tăng" : "Giảm";
   const magnitude = Math.abs(value);
-  return rule.adjustmentType === "PERCENT" ? `${sign}${magnitude}%` : `${sign}${formatMoney(magnitude)}`;
+  return rule.adjustmentType === "PERCENT" ? `${direction} ${magnitude}%` : `${direction} ${formatMoney(magnitude)}`;
 }
 
 function describeCondition(rule: PricingRule) {
   const parts: string[] = [];
   if (rule.validFrom && rule.validTo) parts.push(`${formatDate(rule.validFrom)} – ${formatDate(rule.validTo)}`);
-  if (rule.dayOfWeek) parts.push(dayOfWeekLabels[rule.dayOfWeek]);
-  if (rule.minDaysBefore != null) parts.push(`đặt trước ≥ ${rule.minDaysBefore} ngày`);
-  if (rule.maxDaysBefore != null) parts.push(`đặt trước ≤ ${rule.maxDaysBefore} ngày`);
+  if (rule.dayOfWeek) parts.push(`chỉ ${dayOfWeekLabels[rule.dayOfWeek]}`);
+  if (rule.minDaysBefore != null) parts.push(`đặt trước từ ${rule.minDaysBefore} ngày`);
+  if (rule.maxDaysBefore != null)
+    parts.push(rule.maxDaysBefore === 0 ? "đặt ngay trong ngày nhận phòng" : `đặt trong vòng ${rule.maxDaysBefore} ngày`);
   return parts.join(" · ") || "Mọi đêm";
 }
 
@@ -95,11 +96,15 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
 
   const toggle = usePartnerMutation(
     ({ id, isActive }: { id: string; isActive: boolean }) => partnerService.updatePricingRule(id, { isActive }),
-    { invalidate, successMessage: (rule) => (rule.isActive ? `Đã bật luật ${rule.name}.` : `Đã tắt luật ${rule.name}.`) },
+    {
+      invalidate,
+      successMessage: (rule) =>
+        rule.isActive ? `Đã áp dụng lại giá ${rule.name}.` : `Đã tạm ngưng giá ${rule.name}.`,
+    },
   );
   const remove = usePartnerMutation((id: string) => partnerService.deletePricingRule(id), {
     invalidate,
-    successMessage: "Đã xoá luật giá.",
+    successMessage: "Đã xoá giá đặc biệt.",
     onSuccess: () => setDeleting(undefined),
   });
 
@@ -110,7 +115,7 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
       <EmptyPanel
         icon={Tags}
         title="Chưa có loại phòng"
-        description="Luật giá điều chỉnh giá cơ bản của từng loại phòng. Hãy tạo loại phòng ở Kho phòng trước."
+        description="Giá đặc biệt được tính từ giá cơ bản của từng loại phòng. Hãy tạo loại phòng ở mục Phòng & loại phòng trước."
         action={
           <Link href="/partner/rooms" className={buttonVariants()}>
             <BedDouble />
@@ -124,7 +129,7 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
   const columns: CommonTableColumn<PricingRule>[] = [
     {
       id: "name",
-      header: "Luật giá",
+      header: "Giá đặc biệt",
       cell: (rule) => (
         <div>
           <strong className="block text-primary">{rule.name}</strong>
@@ -134,22 +139,27 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
     },
     {
       id: "type",
-      header: "Loại",
+      header: "Dùng khi",
       cell: (rule) =>
         pricingRuleTypeLabels[rule.ruleType as keyof typeof pricingRuleTypeLabels]?.label ?? rule.ruleType,
     },
-    { id: "condition", header: "Áp dụng khi", className: "text-muted-foreground", cell: describeCondition },
-    { id: "adjustment", header: "Điều chỉnh", cell: (rule) => <strong>{describeAdjustment(rule)}</strong> },
-    { id: "priority", header: "Ưu tiên", align: "center", cell: (rule) => rule.priority },
+    { id: "condition", header: "Ngày áp dụng", className: "text-muted-foreground", cell: describeCondition },
+    { id: "adjustment", header: "Giá", cell: (rule) => <strong>{describeAdjustment(rule)}</strong> },
+    {
+      id: "priority",
+      header: <span title="Khi một đêm khớp nhiều giá đặc biệt, giá có số ưu tiên lớn hơn được dùng.">Ưu tiên</span>,
+      align: "center",
+      cell: (rule) => rule.priority,
+    },
     {
       id: "active",
-      header: "Bật",
+      header: "Đang dùng",
       cell: (rule) => (
         <Switch
           checked={rule.isActive}
           disabled={!canEdit || (toggle.isPending && toggle.variables?.id === rule.id)}
           onCheckedChange={(isActive) => toggle.mutate({ id: rule.id, isActive })}
-          aria-label={rule.isActive ? `Tắt luật ${rule.name}` : `Bật luật ${rule.name}`}
+          aria-label={rule.isActive ? `Tạm ngưng giá ${rule.name}` : `Áp dụng lại giá ${rule.name}`}
         />
       ),
     },
@@ -194,7 +204,7 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
           {canEdit && (
             <Button onClick={() => setEditing({ open: true })}>
               <Plus />
-              Thêm luật giá
+              Thêm giá đặc biệt
             </Button>
           )}
         </div>
@@ -209,7 +219,7 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
               columns={columns}
               getRowId={(rule) => rule.id}
               isLoading={rulesQuery.isLoading}
-              emptyMessage="Chưa có luật giá: mọi đêm đang dùng giá cơ bản của loại phòng."
+              emptyMessage="Chưa có giá đặc biệt: mọi đêm đang tính theo giá cơ bản của loại phòng."
               className="rounded-none border-0"
               tableClassName="min-w-[860px]"
             />
@@ -230,9 +240,9 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(open) => !open && setDeleting(undefined)}
-        title={`Xoá luật ${deleting?.name ?? ""}?`}
-        description="Các booking đã đặt giữ nguyên giá; booking mới sẽ không dùng luật này nữa."
-        confirmLabel="Xoá luật giá"
+        title={`Xoá giá ${deleting?.name ?? ""}?`}
+        description="Các booking đã đặt giữ nguyên giá; booking mới sẽ không dùng giá này nữa."
+        confirmLabel="Xoá giá đặc biệt"
         destructive
         pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
@@ -244,7 +254,7 @@ function PricingWorkspace({ hotelId }: { hotelId: string }) {
 /** The backend computes the price (the FE never does); this asks it for one night. */
 function PricePreviewPanel({ roomTypes }: { roomTypes: RoomType[] }) {
   const today = todayInVietnam();
-  // `?date=` comes from the dashboard's "ngày tới công suất cao" item: show the current price of that night.
+  // `?date=` comes from the dashboard's "ngày tới lấp đầy cao" item: show the current price of that night.
   const linkedDate = useSearchParams().get("date");
   const [roomTypeId, setRoomTypeId] = useState(roomTypes[0]?.id ?? "");
   const [date, setDate] = useState(() =>
@@ -257,8 +267,9 @@ function PricePreviewPanel({ roomTypes }: { roomTypes: RoomType[] }) {
     <PartnerPanel className="h-fit space-y-4 p-5">
       <div className="flex items-center gap-2">
         <Calculator size={18} className="text-primary" />
-        <h2 className="font-bold text-primary">Xem trước giá một đêm</h2>
+        <h2 className="font-bold text-primary">Khách sẽ trả bao nhiêu?</h2>
       </div>
+      <p className="text-xs text-muted-foreground">Chọn một đêm để xem giá khách phải trả cho đêm đó.</p>
       <FormField label="Loại phòng">
         <NativeSelect value={roomTypeId} onChange={(event) => setRoomTypeId(event.target.value)} className="w-full">
           {roomTypes.map((type) => (
@@ -271,7 +282,7 @@ function PricePreviewPanel({ roomTypes }: { roomTypes: RoomType[] }) {
       <FormField label="Ngày nhận phòng">
         <DateInput value={date} onChange={setDate} />
       </FormField>
-      <FormField label="Ngày khách đặt" hint="Ảnh hưởng luật đặt sớm / phút chót.">
+      <FormField label="Ngày khách đặt" hint="Dùng để thử giá cho khách đặt sớm hoặc đặt sát ngày.">
         <DateInput value={bookedOn} max={date || undefined} onChange={setBookedOn} />
       </FormField>
       <div className="rounded-xl bg-muted p-4">
@@ -281,12 +292,12 @@ function PricePreviewPanel({ roomTypes }: { roomTypes: RoomType[] }) {
           <p className="text-sm text-danger">Không tính được giá cho ngày này.</p>
         ) : preview.data ? (
           <div className="space-y-1">
-            <strong className="block text-xl text-primary">{formatMoney(preview.data.price)}</strong>
+            <strong className="block text-xl text-primary">{formatMoney(preview.data.price)} / đêm</strong>
             <p className="text-xs text-muted-foreground">Giá cơ bản {formatMoney(preview.data.basePrice)}</p>
             {preview.data.rule ? (
-              <StatusBadge tone="info">Áp dụng: {preview.data.rule.name}</StatusBadge>
+              <StatusBadge tone="info">Đang dùng giá: {preview.data.rule.name}</StatusBadge>
             ) : (
-              <StatusBadge tone="muted">Không có luật nào khớp</StatusBadge>
+              <StatusBadge tone="muted">Đêm này tính giá cơ bản</StatusBadge>
             )}
           </div>
         ) : (

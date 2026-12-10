@@ -35,6 +35,10 @@ export function DateInput({
   disabled,
   invalid,
   className,
+  id,
+  yearPicker = false,
+  showToday = true,
+  defaultMonth,
   "aria-label": ariaLabel,
 }: {
   value: string;
@@ -47,6 +51,13 @@ export function DateInput({
   disabled?: boolean;
   invalid?: boolean;
   className?: string;
+  id?: string;
+  /** Month and year dropdowns in the caption (from `min` to `max`), for dates years away such as a birthday. */
+  yearPicker?: boolean;
+  /** The "Hôm nay" shortcut under the calendar. */
+  showToday?: boolean;
+  /** "YYYY-MM-DD": the month the calendar opens on while there is no value. */
+  defaultMonth?: string;
   "aria-label"?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -58,6 +69,7 @@ export function DateInput({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        id={id}
         disabled={disabled}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
@@ -76,40 +88,49 @@ export function DateInput({
           mode="single"
           locale={vi}
           selected={selected}
-          defaultMonth={selected ?? (min ? toDate(min) : undefined)}
+          defaultMonth={selected ?? (defaultMonth ? toDate(defaultMonth) : min ? toDate(min) : undefined)}
           disabled={bounds}
+          {...(yearPicker && {
+            captionLayout: "dropdown" as const,
+            startMonth: min ? toDate(min) : undefined,
+            endMonth: max ? toDate(max) : undefined,
+          })}
           onSelect={(date) => {
             if (!date) return;
             onChange(toValue(date));
             setOpen(false);
           }}
         />
-        <div className="flex justify-between gap-2 border-t p-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onChange(todayInVietnam());
-              setOpen(false);
-            }}
-          >
-            Hôm nay
-          </Button>
-          {clearable && value && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onChange("");
-                setOpen(false);
-              }}
-            >
-              Xoá ngày
-            </Button>
-          )}
-        </div>
+        {(showToday || (clearable && value)) && (
+          <div className="flex justify-between gap-2 border-t p-2">
+            {showToday && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onChange(todayInVietnam());
+                  setOpen(false);
+                }}
+              >
+                Hôm nay
+              </Button>
+            )}
+            {clearable && value && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  onChange("");
+                  setOpen(false);
+                }}
+              >
+                Xoá ngày
+              </Button>
+            )}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

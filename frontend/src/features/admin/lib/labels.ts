@@ -26,7 +26,7 @@ export const roleDescriptions: Record<Role, string> = {
   HOTEL_PARTNER: "Quản lý các khách sạn thuộc sở hữu: phòng, giá, đặt phòng, nhân viên và quyền nhân viên; các nghiệp vụ cần chủ khách sạn quyết định.",
   HOTEL_STAFF: "Làm việc trong khách sạn được phân công. Các thao tác đặt phòng, lễ tân, chăm sóc khách, hoàn tiền và marketing phụ thuộc nhóm quyền được chủ khách sạn cấp.",
   PLATFORM_MANAGER: "Thẩm định khách sạn, xử lý tuân thủ và yêu cầu chi tiền, theo dõi báo cáo toàn nền tảng; gửi đề nghị tạm ngưng đối tác để admin quyết định.",
-  ADMIN: "Quản lý tài khoản, mời quản lý nền tảng, quyết định tạm ngưng và khôi phục đối tác, đặt hoa hồng; xem nhật ký, giao dịch và cấu hình thanh toán. Không tự động có quyền vận hành khách sạn.",
+  ADMIN: "Quản lý tài khoản, mời quản lý nền tảng, quyết định tạm ngưng và khôi phục đối tác, đặt hoa hồng nền tảng; xem nhật ký, giao dịch và cấu hình thanh toán. Không tự động có quyền vận hành khách sạn.",
 };
 
 export const accountStatusLabels: Record<AccountStatus, Labelled> = {
@@ -124,7 +124,7 @@ const auditActionLabels: Record<string, string> = {
   PAYOUT_REJECTED: "Từ chối rút tiền",
   PAYOUT_CANCELLED: "Hủy yêu cầu rút tiền",
   PAYOUT_ACCOUNT_VIEWED: "Xem số tài khoản nhận tiền",
-  COMMISSION_RATE_CHANGED: "Đổi tỉ lệ hoa hồng",
+  COMMISSION_RATE_CHANGED: "Đổi tỉ lệ hoa hồng nền tảng",
   PARTNER_REINSTATED: "Khôi phục đối tác",
   SUSPENSION_REQUESTED: "Đề nghị tạm ngưng đối tác",
   SUSPENSION_APPROVED: "Chấp thuận tạm ngưng đối tác",
@@ -188,7 +188,7 @@ export function auditDescription(entry: Pick<AuditLogEntry, "action" | "details"
 
 export const walletTxnTypeLabels: Record<string, string> = {
   BOOKING_PAYMENT: "Thanh toán đơn",
-  COMMISSION: "Hoa hồng",
+  COMMISSION: "Hoa hồng nền tảng",
   PAYOUT: "Rút tiền",
   REFUND: "Hoàn tiền",
   TOPUP: "Nạp tiền",
@@ -207,7 +207,7 @@ export const detailKeyLabels: Record<string, string> = {
   amount: "Số tiền",
   transactionId: "Mã giao dịch",
   bankReference: "Mã tham chiếu ngân hàng",
-  commission: "Hoa hồng",
+  commission: "Hoa hồng nền tảng",
   refundAmount: "Số tiền hoàn",
   fee: "Phí",
   lateFee: "Phí trả muộn",

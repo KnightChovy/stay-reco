@@ -159,12 +159,14 @@ describe('Promotions, vouchers and discounts (e2e)', () => {
         subtotal: 2000000,
         expectedTotal: 1800000,
       });
-      expect(res.body.data.discount).toMatchObject({
+      const promotion = {
         kind: 'PROMOTION',
         name: 'Giảm 10% tháng 11',
         code: null,
         amount: 200000,
-      });
+      };
+      expect(res.body.data).toMatchObject({ promotion, voucher: null });
+      expect(res.body.data.discount).toMatchObject(promotion);
     });
 
     it('answers no discount when nothing applies', async () => {
@@ -195,9 +197,11 @@ describe('Promotions, vouchers and discounts (e2e)', () => {
 
       const code = await issue(h.token, idOf(promo), guest.id);
       const withCode = await quote(guest.token, h.roomTypeId, code).expect(200);
-      expect(withCode.body.data.discount).toMatchObject({
-        kind: 'VOUCHER',
-        amount: 600000,
+      expect(withCode.body.data).toMatchObject({
+        promotion: null,
+        voucher: { kind: 'VOUCHER', code, amount: 600000 },
+        discount: { kind: 'VOUCHER', code, amount: 600000 },
+        expectedTotal: 1400000,
       });
     });
 
@@ -240,7 +244,7 @@ describe('Promotions, vouchers and discounts (e2e)', () => {
       expect(res.body.data.discount).toBeNull();
     });
 
-    it('takes the larger of several campaigns, never both', async () => {
+    it('takes the larger of several campaigns, one promotion only', async () => {
       const h = await hotel();
       const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
       await campaign(h.token, h.hotelId, {
@@ -255,50 +259,154 @@ describe('Promotions, vouchers and discounts (e2e)', () => {
       }).expect(201);
 
       const res = await quote(guest.token, h.roomTypeId).expect(200);
-      expect(res.body.data.discount).toMatchObject({
+      expect(res.body.data.promotion).toMatchObject({
         name: 'Lớn',
         amount: 500000,
       });
+      expect(res.body.data.voucher).toBeNull();
       expect(res.body.data.expectedTotal).toBe(1500000);
     });
 
-    it('prefers the typed code when it saves more, and keeps the campaign when it saves less', async () => {
-      const h = await hotel();
-      const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
-      await campaign(h.token, h.hotelId, {
-        name: 'Tự động 10%',
-        discountType: 'PERCENTAGE',
-        discountValue: 10,
-      }).expect(201);
-      const big = await campaign(h.token, h.hotelId, {
-        name: 'Mã riêng 30%',
-        discountType: 'PERCENTAGE',
-        discountValue: 30,
-      }).expect(201);
-      const small = await campaign(h.token, h.hotelId, {
-        name: 'Mã riêng nhỏ',
-        discountType: 'FIXED_AMOUNT',
-        discountValue: 50000,
-      }).expect(201);
+    describe('a code on top of the promotion', () => {
+      /** The hotel's 10 % promotion, and a code-only campaign of `body` with one code for the guest. */
+      const setUp = async (body: object, voucher: object = {}) => {
+        const h = await hotel();
+        const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+        const auto = await campaign(h.token, h.hotelId, {
+          name: 'Tự động 10%',
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+        }).expect(201);
+        const promo = await campaign(h.token, h.hotelId, {
+          name: 'Mã riêng',
+          requiresCode: true,
+          ...body,
+        }).expect(201);
+        const code = await issue(h.token, idOf(promo), guest.id, voucher);
+        return { h, guest, code, auto: idOf(auto), promo: idOf(promo) };
+      };
 
-      const bigCode = await issue(h.token, idOf(big), guest.id);
-      const better = await quote(guest.token, h.roomTypeId, bigCode).expect(
-        200,
-      );
-      expect(better.body.data.discount).toMatchObject({
-        kind: 'VOUCHER',
-        code: bigCode,
-        amount: 600000,
+      it('takes the code off what the promotion left: 2,000,000 − 10 % − 30 %', async () => {
+        const { h, guest, code } = await setUp({
+          discountType: 'PERCENTAGE',
+          discountValue: 30,
+        });
+        const res = await quote(guest.token, h.roomTypeId, code).expect(200);
+        expect(res.body.data).toMatchObject({
+          subtotal: 2000000,
+          promotion: {
+            kind: 'PROMOTION',
+            name: 'Tự động 10%',
+            code: null,
+            voucherId: null,
+            amount: 200000,
+          },
+          // 30 % of the 1,800,000 the promotion left.
+          voucher: { kind: 'VOUCHER', name: 'Mã riêng', code, amount: 540000 },
+          // The one line older app builds read: both, as the sum.
+          discount: {
+            kind: 'VOUCHER',
+            name: 'Tự động 10% + Mã riêng',
+            code,
+            amount: 740000,
+          },
+          expectedTotal: 1260000,
+        });
       });
 
-      // A code that saves less leaves the customer on the better automatic campaign.
-      const smallCode = await issue(h.token, idOf(small), guest.id);
-      const worse = await quote(guest.token, h.roomTypeId, smallCode).expect(
-        200,
-      );
-      expect(worse.body.data.discount).toMatchObject({
-        kind: 'PROMOTION',
-        amount: 200000,
+      it('adds a fixed code smaller than the promotion instead of dropping it', async () => {
+        const { h, guest, code } = await setUp({
+          discountType: 'FIXED_AMOUNT',
+          discountValue: 50000,
+        });
+        const res = await quote(guest.token, h.roomTypeId, code).expect(200);
+        expect(res.body.data.promotion.amount).toBe(200000);
+        expect(res.body.data.voucher.amount).toBe(50000);
+        expect(res.body.data.expectedTotal).toBe(1750000);
+      });
+
+      it("still caps the code at the voucher's maxDiscount", async () => {
+        const { h, guest, code } = await setUp(
+          { discountType: 'PERCENTAGE', discountValue: 50 },
+          { maxDiscount: 300000 },
+        );
+        // 50 % of 1,800,000 would be 900,000.
+        const res = await quote(guest.token, h.roomTypeId, code).expect(200);
+        expect(res.body.data.voucher.amount).toBe(300000);
+        expect(res.body.data.expectedTotal).toBe(1500000);
+      });
+
+      it('checks the minimum of the code against what the promotion left', async () => {
+        // The rooms come to 2,000,000, but after the promotion the stay is 1,800,000.
+        const { h, guest, code } = await setUp({
+          discountType: 'FIXED_AMOUNT',
+          discountValue: 100000,
+          minBookingAmount: 2000000,
+        });
+        const res = await quote(guest.token, h.roomTypeId, code);
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('VOUCHER_NOT_APPLICABLE');
+      });
+
+      it('books both, shows them apart on the invoice, and gives both back when the hold expires', async () => {
+        const { h, guest, code, auto, promo } = await setUp({
+          discountType: 'FIXED_AMOUNT',
+          discountValue: 300000,
+        });
+        const res = await book(guest.token, h.roomTypeId, 1500000, code).expect(
+          201,
+        );
+        const bookingId = idOf(res);
+        expect(res.body.data.invoice).toMatchObject({
+          subtotal: 2000000,
+          promotion: { kind: 'PROMOTION', name: 'Tự động 10%', amount: 200000 },
+          voucher: { kind: 'VOUCHER', name: 'Mã riêng', code, amount: 300000 },
+          discount: { kind: 'VOUCHER', code, amount: 500000 },
+          points: null,
+          total: 1500000,
+        });
+        const booking = await t.prisma.booking.findUniqueOrThrow({
+          where: { bookingId },
+          include: { invoice: true },
+        });
+        expect(booking.promotionId).toBe(auto);
+        expect(booking.voucherId).not.toBeNull();
+        expect(booking.invoice?.discountAmount.toNumber()).toBe(500000);
+        const uses = async () =>
+          (
+            await t.prisma.promotion.findMany({
+              where: { promotionId: { in: [auto, promo] } },
+              orderBy: { name: 'asc' },
+            })
+          ).map((p) => [p.name, p.currentUses]);
+        expect(await uses()).toEqual([
+          ['Mã riêng', 1],
+          ['Tự động 10%', 1],
+        ]);
+
+        await t.prisma.roomCalendars.updateMany({
+          where: { bookingId },
+          data: { holdExpiresAt: new Date(Date.now() - 60_000) },
+        });
+        await t.app.get(HoldExpiryService).expireDue();
+
+        expect(
+          (await t.prisma.voucher.findFirstOrThrow({ where: { code } })).usedAt,
+        ).toBeNull();
+        expect(await uses()).toEqual([
+          ['Mã riêng', 0],
+          ['Tự động 10%', 0],
+        ]);
+        // The expired booking still shows what it was given.
+        const shown = await t
+          .api()
+          .get(`/api/v1/bookings/${bookingId}`)
+          .set(auth(guest.token))
+          .expect(200);
+        expect(shown.body.data.invoice).toMatchObject({
+          promotion: { amount: 200000 },
+          voucher: { code, amount: 300000 },
+        });
       });
     });
 

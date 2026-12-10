@@ -6,12 +6,10 @@ import type { IconName } from '@/components/ui/icon';
  * bằng dấu phẩy) và recommender đọc: không bao giờ đổi tên.
  */
 export const STYLES: { id: string; title: string; icon: IconName; desc: string }[] = [
-  { id: 'resort', title: 'Nghỉ dưỡng & thư giãn', icon: 'beach_access', desc: 'Khu nghỉ dưỡng yên tĩnh, view biển hoặc sông' },
-  { id: 'nature', title: 'Thiên nhiên & sinh thái', icon: 'forest', desc: 'Nhà gỗ trong rừng thông, khu du lịch sinh thái' },
-  { id: 'foodie', title: 'Ẩm thực & văn hoá', icon: 'restaurant', desc: 'Khách sạn nhỏ gần phố cổ và quán ăn ngon' },
-  { id: 'business', title: 'Công tác', icon: 'work', desc: 'Khách sạn trung tâm, có bàn làm việc' },
-  { id: 'family', title: 'Gia đình & trẻ nhỏ', icon: 'group', desc: 'Phòng rộng, hồ bơi và khu vui chơi' },
-  { id: 'chill', title: 'Cà phê & chụp ảnh', icon: 'local_cafe', desc: 'Homestay (nhà dân) thiết kế đẹp, nhiều góc chụp' },
+  // Nhãn khách sạn đọc từ tiện nghi (shared TRAVEL_STYLES); bản web đã thay câu hỏi này bằng "Bạn hay đi với ai?".
+  { id: 'resort', title: 'Nghỉ dưỡng', icon: 'beach_access', desc: 'Có hồ bơi và spa' },
+  { id: 'business', title: 'Công tác', icon: 'work', desc: 'Có Wi-Fi miễn phí, bàn làm việc và lễ tân 24/7' },
+  { id: 'family', title: 'Gia đình & trẻ nhỏ', icon: 'group', desc: 'Có khu vui chơi trẻ em' },
 ];
 
 export const AMENITIES = [
@@ -25,22 +23,20 @@ export const AMENITIES = [
   { id: 'parking', label: 'Chỗ đậu xe' },
 ];
 
-export const BUDGETS = [
-  { id: '', label: 'Không giới hạn' },
-  { id: '1000000', label: 'Dưới 1 triệu' },
-  { id: '2000000', label: 'Dưới 2 triệu' },
-  { id: '4000000', label: 'Dưới 4 triệu' },
-  { id: '8000000', label: 'Dưới 8 triệu' },
-];
-
 /** Key màn /account/preferences sở hữu trong `customer_preference`; danh sách lưu ngăn bằng dấu phẩy. */
 export const PREF_KEYS = {
   styles: 'travelStyles',
   amenities: 'roomAmenities',
+  views: 'preferredViews',
+  /** Khách sạn yêu thích, id ngăn bằng dấu phẩy. */
+  hotels: 'likedHotels',
   city: 'favouriteCity',
   /** Tối đa 5 thành phố, cách nhau bởi dấu phẩy; recommender đọc key này trước `favouriteCity`. */
   cities: 'preferredCities',
+  /** Đầu trên khoảng giá mỗi đêm. */
   budget: 'budgetPerNight',
+  /** Đầu dưới, chỉ lưu khi có đầu trên. */
+  budgetMin: 'budgetMin',
 } as const;
 
 export const splitList = (value: string | undefined) => (value ? value.split(',').filter(Boolean) : []);

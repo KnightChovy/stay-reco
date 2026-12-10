@@ -1,128 +1,98 @@
 /**
  * How well a hotel fits the answers given on the first steps of onboarding, so the hotel step offers only hotels that
- * agree with them (docs/api/onboarding.md, "Hotels that fit the answers").
+ * agree with them (docs/api/onboarding.md, "Hotels that fit the answers"), and which styles a hotel is.
  *
- * There is no "style" column on a hotel, so the fit is read from what the hotel says about itself: its name, its
- * description and its amenities, against the words of each travel style. The vocabulary is the recommender's own
- * (`STYLE_WORDS` and `AMENITY_WORDS` in recommender/reco_pipeline.py), written as phrases so that "hồ bơi" does not
- * match every hotel on Hồ Xuân Hương street. Keep the two in step: a style the screen offers here is the style the
- * recommender then looks for.
+ * There is no "style" column on a hotel, and its description is the owner's own words, so a style is never read from
+ * the text: a hotel is of a style when it lists every amenity of that style (hotel or room amenities), a fact a guest
+ * can check on the hotel's page. Large booking sites label hotels the same way, by property type and amenities. A
+ * style no amenity can vouch for ("nature", "food & culture", "café & photos") is not a label.
  *
- * KEEP IN STEP with recommender/styles.py, which holds a copy of `STYLE_PHRASES`, `STYLE_FIT_MIN_HITS` and
- * `STYLE_DOMINANCE` and ranks the recommendations by the same rule: change both files together.
+ * KEEP IN STEP with recommender/styles.py (`STYLE_AMENITIES`), which labels hotels by the same rule for the
+ * recommendations: change both files together.
  */
 
-/** The travel styles of the preferences screen (frontend `STYLES`), with the phrases a hotel of that style uses. */
-export const STYLE_PHRASES: Record<
+/**
+ * The hotel styles (shared `TRAVEL_STYLES`), each with the catalogue amenity names a hotel must list, all of them, to
+ * be of it.
+ */
+export const HOTEL_STYLES: Record<
   string,
-  { label: string; phrases: string[] }
+  { label: string; amenities: readonly string[] }
 > = {
   resort: {
-    label: 'Nghỉ dưỡng & thư giãn',
-    phrases: [
-      'nghỉ dưỡng',
-      'ven biển',
-      'bãi biển',
-      'hướng biển',
-      'hồ bơi vô cực',
-      'spa',
-      'villa',
-      'thư giãn',
-      'trăng mật',
-      'yoga',
-      'resort',
-      'beach',
-      'ocean',
-      'bay retreat',
-    ],
-  },
-  nature: {
-    label: 'Thiên nhiên & sinh thái',
-    phrases: [
-      'nhà gỗ',
-      'rừng thông',
-      'sinh thái',
-      'thiên nhiên',
-      'trekking',
-      'vườn',
-      'núi',
-      'bungalow',
-      'lửa trại',
-      'bình minh',
-      'eco lodge',
-      'pine hill',
-      'mountain',
-    ],
-  },
-  foodie: {
-    label: 'Ẩm thực & văn hoá',
-    phrases: [
-      'phố cổ',
-      'ẩm thực',
-      'quán ăn',
-      'chợ đêm',
-      'văn hoá',
-      'di sản',
-      'di tích',
-      'nấu ăn',
-      'nhà cổ',
-      'đường phố',
-      'heritage',
-      'old quarter',
-      'lantern',
-      'boutique',
-    ],
+    label: 'Nghỉ dưỡng',
+    amenities: ['Hồ bơi', 'Spa & massage'],
   },
   business: {
     label: 'Công tác',
-    phrases: [
-      'trung tâm',
-      'công tác',
-      'phòng họp',
-      'bàn làm việc',
-      'wifi tốc độ cao',
-      'doanh nhân',
-      'hội nghị',
-      'văn phòng',
-      'business',
-      'executive',
-      'city tower',
-      'plaza',
-    ],
+    amenities: ['Wi-Fi miễn phí', 'Bàn làm việc', 'Lễ tân 24/7'],
   },
   family: {
     label: 'Gia đình & trẻ nhỏ',
-    phrases: [
-      'gia đình',
-      'trẻ em',
-      'trẻ nhỏ',
-      'khu vui chơi',
-      'kids club',
-      'em bé',
-      'cả nhà',
-      'công viên nước',
-      'family',
-      'kids',
-      'holiday',
-    ],
-  },
-  chill: {
-    label: 'Cà phê & chụp ảnh',
-    phrases: [
-      'homestay',
-      'cà phê',
-      'chụp ảnh',
-      'góc chụp',
-      'decor',
-      'vintage',
-      'check-in',
-      'sống ảo',
-      'coffee',
-      'studio',
-      'little house',
-    ],
+    amenities: ['Khu vui chơi trẻ em'],
   },
 };
+
+/**
+ * Who the guest usually travels with (`travelParty`), asked at onboarding instead of a purpose: a trip's purpose
+ * changes from one stay to the next, the people a guest travels with much less.
+ */
+export const TRAVEL_PARTY_STYLES: Readonly<Record<string, readonly string[]>> =
+  {
+    solo: [],
+    couple: [],
+    family: ['family'],
+    group: [],
+  };
+
+/**
+ * The room each party needs: how many guests a room type must hold, [fewest, most] (null for no top). No top for any
+ * party: one guest may take a room for four, as on any booking site, and the price quoted is the cheapest room that
+ * holds them; a family is still not offered a tower of doubles. KEEP IN STEP with recommender/styles.py `PARTY_ROOMS`.
+ */
+export const PARTY_ROOMS: Readonly<
+  Record<string, readonly [number, number | null]>
+> = {
+  solo: [1, null],
+  couple: [2, null],
+  family: [3, null],
+  group: [3, null],
+};
+
+/** How a reason names the room that suits each party. */
+export const PARTY_ROOM_WORDS: Readonly<Record<string, string>> = {
+  solo: 'phòng cho 1 người',
+  couple: 'phòng cho 2 người',
+  family: 'phòng cho gia đình',
+  group: 'phòng cho nhóm',
+};
+
+/**
+ * The cheapest base price per night of a room type that suits the party, from (guests it holds, price) offers; null
+ * when no room suits it, or the party is not one of `PARTY_ROOMS`.
+ */
+export function partyPrice(
+  offers: readonly { guests: number; price: number }[],
+  party?: string | null,
+): number | null {
+  const room = PARTY_ROOMS[party ?? ''];
+  if (!room) return null;
+  const [low, high] = room;
+  const fits = offers
+    .filter((o) => o.guests >= low && (high === null || o.guests <= high))
+    .map((o) => o.price);
+  return fits.length ? Math.min(...fits) : null;
+}
+
+/** The hotel styles a guest's answers ask for: a family party wants family hotels; older answers' styles still count. */
+export function wantedStyles(
+  travelStyles: readonly string[],
+  travelParty?: string | null,
+): string[] {
+  const wanted = new Set(travelStyles.filter((s) => s in HOTEL_STYLES));
+  for (const s of TRAVEL_PARTY_STYLES[travelParty ?? ''] ?? []) wanted.add(s);
+  return [...wanted];
+}
 
 /** The room amenities of the preferences screen (frontend `AMENITIES`), with the phrases that say a hotel has one. */
 export const AMENITY_PHRASES: Record<
@@ -151,13 +121,9 @@ export const AMENITY_PHRASES: Record<
   },
 };
 
-/** A style counts as a fit from this many of its phrases: one phrase is a hotel mentioning a pool, not a resort. */
-export const STYLE_FIT_MIN_HITS = 2;
-/** A style fits only with at least this share of the hits of the hotel's strongest style. */
-export const STYLE_DOMINANCE = 0.75;
-/** A style's phrases beyond this many add nothing, so one long description cannot outrank a better fit. */
-const STYLE_HITS_CAP = 5;
-/** What one matched amenity or view is worth against one style phrase. */
+/** What a style the hotel is of is worth against one matched amenity or view (EXTRA_WEIGHT). */
+const STYLE_WEIGHT = 2;
+/** What one matched amenity or view is worth. */
 const EXTRA_WEIGHT = 0.75;
 
 /** Lower case, no Vietnamese marks, đ as d, one space between words: the form every phrase is matched in. */
@@ -177,26 +143,16 @@ export function countPhrases(folded: string, phrases: string[]): number {
   return phrases.filter((p) => padded.includes(` ${fold(p)} `)).length;
 }
 
-/**
- * The travel styles a hotel is, strongest first: at least STYLE_FIT_MIN_HITS phrases of the style and at least
- * STYLE_DOMINANCE of its strongest style, the rule of `tasteFit` and of recommender/styles.py `hotel_styles`. Empty
- * when the text says too little to tell.
- */
-export function hotelStyles(text: string): string[] {
-  const folded = fold(text);
-  const hits = Object.entries(STYLE_PHRASES).map(
-    ([id, s]) => [id, countPhrases(folded, s.phrases)] as const,
-  );
-  const strongest = Math.max(...hits.map(([, n]) => n));
-  return hits
-    .filter(
-      ([, n]) => n >= STYLE_FIT_MIN_HITS && n >= strongest * STYLE_DOMINANCE,
-    )
-    .sort((x, y) => y[1] - x[1])
+/** The styles a hotel is, in the order of `HOTEL_STYLES`: those whose every amenity it lists. */
+export function hotelStyles(amenityNames: Iterable<string>): string[] {
+  const names = new Set(amenityNames);
+  return Object.entries(HOTEL_STYLES)
+    .filter(([, s]) => s.amenities.every((name) => names.has(name)))
     .map(([id]) => id);
 }
 
 export interface TasteAnswers {
+  /** The hotel styles the answers ask for (`wantedStyles`). */
   travelStyles: string[];
   roomAmenities: string[];
   viewIds: string[];
@@ -207,16 +163,18 @@ export interface HotelText {
   text: string;
   /** The ids of its amenities, hotel and room types together (a view is one of them). */
   amenityIds: Set<string>;
+  /** The names of the same amenities, which decide its styles (`hotelStyles`). */
+  amenityNames: Set<string>;
 }
 
 export interface TasteFit {
   /** Higher is a better fit; 0 when nothing of the answers is in the hotel. */
   score: number;
-  /** Whether it fits the answers enough to be offered: a chosen style when one was chosen, else an amenity or view. */
+  /** Whether it fits the answers enough to be offered: a wanted style when there is one, else an amenity or view. */
   fits: boolean;
   /** Style and amenity labels, then view names, for the card. */
   matches: string[];
-  /** The chosen travel style ids the hotel is of. */
+  /** The wanted style ids the hotel is of. */
   styles: string[];
 }
 
@@ -228,31 +186,14 @@ export function tasteFit(
 ): TasteFit {
   const folded = fold(hotel.text);
   const matches: string[] = [];
-  let score = 0;
-  let styleFits = 0;
-  const styles: string[] = [];
-
-  // Every hotel also mentions a second style in passing (a business hotel near the beach, a resort with a café), so
-  // a style fits only when it is one of the hotel's strongest, not merely mentioned.
-  const hitsOf = Object.fromEntries(
-    Object.entries(STYLE_PHRASES).map(([id, s]) => [
-      id,
-      countPhrases(folded, s.phrases),
-    ]),
+  const own = new Set(hotelStyles(hotel.amenityNames));
+  const styles = answers.travelStyles.filter(
+    (id) => id in HOTEL_STYLES && own.has(id),
   );
-  const strongest = Math.max(...Object.values(hitsOf));
+  // Named by the amenities that make the style, never by its name: "Hồ bơi", not "Nghỉ dưỡng".
+  for (const id of styles) matches.push(...HOTEL_STYLES[id].amenities);
+  let score = styles.length * STYLE_WEIGHT;
 
-  for (const id of answers.travelStyles) {
-    const style = STYLE_PHRASES[id];
-    if (!style) continue;
-    const hits = hitsOf[id];
-    if (hits >= STYLE_FIT_MIN_HITS && hits >= strongest * STYLE_DOMINANCE) {
-      styleFits++;
-      styles.push(id);
-      matches.push(style.label);
-      score += Math.min(hits, STYLE_HITS_CAP);
-    }
-  }
   let extras = 0;
   for (const id of answers.roomAmenities) {
     const amenity = AMENITY_PHRASES[id];
@@ -269,11 +210,11 @@ export function tasteFit(
   }
   score += extras * EXTRA_WEIGHT;
 
-  // A chosen style is the strongest answer: a hotel of none of the chosen styles is left out even if it has a pool.
+  // A wanted style is the strongest answer: a hotel of none of them is left out even if it has a pool.
   const fits = answers.travelStyles.length
-    ? styleFits > 0
+    ? styles.length > 0
     : answers.roomAmenities.length || answers.viewIds.length
       ? extras > 0
       : true;
-  return { score, fits, matches, styles };
+  return { score, fits, matches: [...new Set(matches)], styles };
 }

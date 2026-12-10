@@ -95,6 +95,33 @@ export const documentTypeLabels: Record<DocumentType, string> = {
   OTHER: 'Quyết định công nhận hạng sao',
 };
 
+/** Verification fields by path (`draft.missing` of the Excel import, e.g. `legal.taxCode`). */
+const verificationFieldLabels: Record<string, string> = {
+  'legal.legalName': 'Tên pháp nhân',
+  'legal.taxCode': 'Mã số thuế',
+  'legal.businessType': 'Loại hình doanh nghiệp',
+  'legal.representativeName': 'Người đại diện',
+  'legal.representativeTitle': 'Chức danh người đại diện',
+  'legal.representativeIdNumber': 'Số CCCD / hộ chiếu',
+  'legal.contactPhone': 'Điện thoại liên hệ',
+  'legal.notificationEmail': 'Email nhận kết quả',
+  'beneficiary.bankName': 'Ngân hàng',
+  'beneficiary.accountNumber': 'Số tài khoản',
+  'beneficiary.accountHolder': 'Chủ tài khoản',
+  'property.tradeName': 'Tên thương mại',
+  'property.propertyType': 'Loại hình lưu trú',
+  'property.starRating': 'Hạng sao',
+  'property.physicalRooms': 'Số phòng vật lý',
+  'property.propertyManager': 'Người quản lý cơ sở',
+  'property.licensedAddress': 'Địa chỉ theo giấy phép',
+  'property.landmark': 'Mốc nhận diện',
+  'property.frontDeskHours': 'Giờ lễ tân',
+};
+
+export function verificationFieldLabel(path: string) {
+  return verificationFieldLabels[path] ?? path;
+}
+
 const moneyFormat = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -171,23 +198,23 @@ export const pricingRuleTypeLabels: Record<
   { label: string; description: string }
 > = {
   SEASON: {
-    label: 'Theo mùa / dịp',
-    description: 'Áp dụng cho các đêm trong khoảng ngày (lễ, Tết, cao điểm).',
+    label: 'Lễ, Tết, mùa cao điểm',
+    description: 'Giá khác cho các đêm trong một khoảng ngày bạn chọn.',
   },
   EARLY_BIRD: {
-    label: 'Đặt sớm',
-    description: 'Khách đặt trước ngày nhận phòng ít nhất N ngày.',
+    label: 'Khách đặt sớm',
+    description: 'Khi khách đặt phòng trước ngày nhận phòng nhiều ngày.',
   },
   LAST_MINUTE: {
-    label: 'Phút chót',
-    description: 'Khách đặt trong vòng N ngày trước ngày nhận phòng.',
+    label: 'Khách đặt sát ngày',
+    description: 'Khi khách đặt phòng chỉ vài ngày trước ngày nhận phòng.',
   },
 };
 
 export const adjustmentTypeLabels: Record<PriceAdjustmentType, string> = {
-  SET_PRICE: 'Đặt giá cố định',
-  AMOUNT: 'Cộng / trừ số tiền',
-  PERCENT: 'Cộng / trừ phần trăm',
+  SET_PRICE: 'Đổi thành một giá mới',
+  AMOUNT: 'Tăng hoặc giảm một số tiền',
+  PERCENT: 'Tăng hoặc giảm theo phần trăm',
 };
 
 export const dayOfWeekLabels: Record<DayOfWeek, string> = {

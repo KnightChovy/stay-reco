@@ -78,7 +78,7 @@ export const voucherResponseSchema = z
   .register(responseSchemas, { id: 'Voucher' });
 export type Voucher = z.infer<typeof voucherResponseSchema>;
 
-/** The one discount that was applied, and where it came from. */
+/** A discount that was applied (the promotion or the voucher), and where it came from. */
 export const appliedDiscountResponseSchema = z
   .object({
     kind: z.enum(['PROMOTION', 'VOUCHER']),
@@ -92,18 +92,32 @@ export const appliedDiscountResponseSchema = z
 export type AppliedDiscount = z.infer<typeof appliedDiscountResponseSchema>;
 
 /**
- * `POST /bookings/quote-discount`: the stay total, the discount that would apply and what the customer would pay.
+ * `POST /bookings/quote-discount`: the stay total, the discounts that would apply and what the customer would pay.
  * `expectedTotal` is what `POST /bookings` must be sent.
  */
 export const discountQuoteResponseSchema = z
   .object({
     subtotal: z.number().describe('Sum of the nightly prices for every room, before any discount.'),
-    discount: appliedDiscountResponseSchema.nullable().describe('null when nothing applies.'),
-    points: pointsQuoteResponseSchema.nullable().describe('The loyalty points part; null when no programme is running.'),
+    promotion: appliedDiscountResponseSchema
+      .nullable()
+      .describe("The hotel's promotion that applies by itself, taken off the rooms; null when none does."),
+    voucher: appliedDiscountResponseSchema
+      .nullable()
+      .describe('The code that was sent, taken off what the promotion left; null without a code.'),
+    discount: appliedDiscountResponseSchema
+      .nullable()
+      .describe(
+        'Deprecated, for app builds made before promotions and vouchers stacked: the promotion or the voucher, or both as one line (both names, the voucher code, the sum). Use `promotion` and `voucher`.',
+      ),
+    points: pointsQuoteResponseSchema
+      .nullable()
+      .describe('The loyalty points part, on what the discounts left; null when no programme is running.'),
     addOnsTotal: z.number().describe('The add-ons sent, at their current prices; never discounted.'),
     expectedTotal: z
       .number()
-      .describe('subtotal - discount - points (never below 0) + addOnsTotal; send this to POST /bookings.'),
+      .describe(
+        'subtotal - promotion - voucher - points (never below 0) + addOnsTotal; send this to POST /bookings.',
+      ),
   })
   .register(responseSchemas, { id: 'DiscountQuote' });
 export type DiscountQuote = z.infer<typeof discountQuoteResponseSchema>;

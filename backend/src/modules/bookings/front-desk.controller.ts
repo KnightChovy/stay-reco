@@ -71,7 +71,7 @@ export class FrontDeskController {
   @ApiOperation({
     summary: 'Rooms that can be assigned at check-in',
     description:
-      'UC38, BR-10. Only a booking check-in accepts now, with the same errors (`BOOKING_STATUS_CONFLICT`, `REFUND_DECISION_PENDING`, `CHECK_IN_NOT_OPEN`). `held`: the rooms it holds on the remaining nights, with their status. `available`: other rooms of the booked type that are `AVAILABLE` and free on every remaining night (from today, or the check-in date when it is ahead, to the night before check-out).',
+      'UC38, BR-10. Only a booking check-in accepts now, with the same errors (`BOOKING_STATUS_CONFLICT`, `REFUND_DECISION_PENDING`, `CHECK_IN_NOT_OPEN`). `held`: the rooms it holds on the remaining nights, with their status. `available`: other rooms of the booked type that are `AVAILABLE` and free on every remaining night (from today, or the check-in date when it is ahead, to the night before check-out). `upgrades`: rooms, free the same way, of the hotel\x27s other types the guest can be moved up to for free: base price and maximum occupancy not below the booked type\x27s.',
   })
   @ApiHotelAccess('member', ErrorCode.BOOKING_NOT_FOUND)
   @ApiAccess(FRONT_DESK_ACCESS)
@@ -91,7 +91,7 @@ export class FrontDeskController {
   @ApiOperation({
     summary: 'Check the guest in',
     description:
-      'UC36. Only a `CONFIRMED` booking with a `PAID` invoice, from the check-in date to the day before check-out (otherwise `CHECK_IN_NOT_OPEN`); a waiting refund request answers `REFUND_DECISION_PENDING`. `roomIds` (as many as the booking\x27s rooms) picks the rooms, otherwise the held rooms are used; each must be of the booked type, `AVAILABLE` and free on the remaining nights (`ROOM_NOT_ASSIGNABLE`). The booking becomes `CHECKED_IN`, the remaining nights move to the rooms, the rooms become `OCCUPIED` and `assignedRooms` lists them.',
+      'UC36. Only a `CONFIRMED` booking with a `PAID` invoice, from the check-in date to the day before check-out (otherwise `CHECK_IN_NOT_OPEN`); a waiting refund request answers `REFUND_DECISION_PENDING`. `roomIds` (as many as the booking\x27s rooms) picks the rooms, otherwise the held rooms are used; each must be of the booked type or an upgrade of it (see `room-options`), `AVAILABLE` and free on the remaining nights, and each booked type must get as many rooms as it booked (`ROOM_NOT_ASSIGNABLE`). An upgrade is free: the nights keep the booked price. The booking becomes `CHECKED_IN`, the remaining nights move to the rooms, the rooms become `OCCUPIED` and `assignedRooms` lists them.',
   })
   @ApiHotelAccess('member', ErrorCode.BOOKING_NOT_FOUND)
   @ApiAccess(FRONT_DESK_ACCESS)

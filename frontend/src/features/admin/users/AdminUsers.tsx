@@ -310,7 +310,7 @@ export default function AdminUsers() {
       <PageTitle
         eyebrow="Identity & Access • Tài khoản hệ thống"
         title="Quản lý Người dùng & Tài khoản Hệ thống"
-        description="Mời quản lý nền tảng, khóa hoặc mở khóa tài khoản, đặt tỉ lệ hoa hồng và quyết định yêu cầu tạm ngưng đối tác."
+        description="Mời quản lý nền tảng, khóa hoặc mở khóa tài khoản, đặt tỉ lệ hoa hồng nền tảng và quyết định yêu cầu tạm ngưng đối tác."
         action={<Button onClick={() => setInviteOpen(true)}><UserPlus />Mời quản lý nền tảng</Button>}
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Flag, Loader2, MessageSquareText, RotateCcw, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ReviewListQuery } from "@stayreco/shared";
+import type { ReviewListQuery, TripType } from "@stayreco/shared";
 import Pagination from "@/components/common/pagination/Pagination";
 import { Button } from "@/components/ui/button";
 import i18n from "@/i18n";
@@ -39,9 +39,10 @@ export function HotelReviews({ hotelId }: { hotelId: string }) {
   const { t } = useTranslation("reviews");
   const [sort, setSort] = useState<ReviewListQuery["sort"]>("newest");
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
+  const [tripType, setTripType] = useState<TripType | undefined>(undefined);
   const [page, setPage] = useState(1);
   const summaryQuery = useHotelRatingSummary(hotelId);
-  const reviewsQuery = useHotelReviews(hotelId, { sort, minRating, page, pageSize: PAGE_SIZE });
+  const reviewsQuery = useHotelReviews(hotelId, { sort, minRating, tripType, page, pageSize: PAGE_SIZE });
   const summary = summaryQuery.data;
   const reviews = reviewsQuery.data?.reviews ?? [];
   const meta = reviewsQuery.data?.meta;
@@ -62,9 +63,14 @@ export function HotelReviews({ hotelId }: { hotelId: string }) {
     setReporting(target);
   };
 
-  const changeFilter = (next: { sort?: ReviewListQuery["sort"]; minRating?: number | undefined }) => {
+  const changeFilter = (next: {
+    sort?: ReviewListQuery["sort"];
+    minRating?: number | undefined;
+    tripType?: TripType | undefined;
+  }) => {
     if (next.sort !== undefined) setSort(next.sort);
     if ("minRating" in next) setMinRating(next.minRating);
+    if ("tripType" in next) setTripType(next.tripType);
     setPage(1);
   };
 
@@ -146,6 +152,43 @@ export function HotelReviews({ hotelId }: { hotelId: string }) {
             </div>
           </div>
 
+          {summary.byTripType.length > 0 && (
+            <div className="mt-5 space-y-2">
+              <p id="reviews-by-trip" className="text-xs font-semibold text-muted-foreground">
+                {t("hotelReviews.byTripType")}
+              </p>
+              {/* Booking.com's traveller types: what each kind of guest gave, as they said it when reviewing. */}
+              <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="reviews-by-trip">
+                {summary.byTripType.map((item) => {
+                  const active = tripType === item.tripType;
+                  return (
+                    <button
+                      key={item.tripType}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => changeFilter({ tripType: active ? undefined : item.tripType })}
+                      className={cn(
+                        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors",
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-foreground hover:bg-muted",
+                      )}
+                    >
+                      <span className="font-semibold">{t(`tripType.${item.tripType}`)}</span>
+                      <span className="inline-flex items-center gap-0.5 font-bold">
+                        {item.average.toFixed(1)} <Star className="size-3 fill-current" aria-hidden />
+                      </span>
+                      <span className={active ? "text-primary-foreground/80" : "text-muted-foreground"}>
+                        ({item.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("hotelReviews.sortLabel")}>
               {SORTS.map((item) => (
@@ -201,7 +244,10 @@ export function HotelReviews({ hotelId }: { hotelId: string }) {
                       </span>
                       <div>
                         <p className="text-sm font-semibold text-foreground">{review.authorName}</p>
-                        <p className="text-xs text-muted-foreground">{t("hotelReviews.stayedUntil", { date: formatDate(review.stayedAt) })}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {review.tripType && <>{t(`tripType.${review.tripType}`)} · </>}
+                          {t("hotelReviews.stayedUntil", { date: formatDate(review.stayedAt) })}
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1">

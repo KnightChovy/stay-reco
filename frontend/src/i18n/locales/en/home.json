@@ -131,6 +131,17 @@
       "noEnd": "No end date",
       "hotelTitle": "Deals that apply here",
       "autoApplied": "Taken off the price automatically, no code needed."
+    },
+    "vouchers": {
+      "title": "Your vouchers",
+      "platform": "StayReco voucher",
+      "hotel": "Hotel voucher",
+      "code": "Code {{code}}",
+      "empty": "You have no vouchers you can use at this hotel right now.",
+      "loading": "Loading vouchers…",
+      "signIn": "Sign in",
+      "signInHint": "to see your StayReco and hotel vouchers.",
+      "howTo": "Pick a voucher when booking; it comes off after the hotel's promotion."
     }
   }
 }

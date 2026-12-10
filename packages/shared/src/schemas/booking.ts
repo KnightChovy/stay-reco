@@ -25,6 +25,15 @@ export const BOOKING_LIMITS = {
   maxGuests: 30,
   maxDaysAhead: 365,
   holdMinutes: 15,
+  /** Bookings one customer may hold unpaid at once (A1, 2026-12-09): a free hold cannot be repeated to block rooms. */
+  maxUnpaid: 2,
+  /**
+   * A2 (2026-12-09): this many holds expiring unpaid within `expiredHoldsWindowHours` stop the customer from booking for
+   * `expiredHoldsBlockHours` after the last of them.
+   */
+  expiredHoldsToBlock: 5,
+  expiredHoldsWindowHours: 24,
+  expiredHoldsBlockHours: 24,
   guestNameMax: 100,
   specialRequestsMax: 500,
   cancelReasonMax: 500,
@@ -33,9 +42,15 @@ export const BOOKING_LIMITS = {
 } as const;
 
 export const HOTEL_SORTS = ['recommended', 'price-asc', 'price-desc', 'star-desc'] as const;
-/** The travel style ids of the preferences screen, of hotel badges and of the recommender. */
-export const TRAVEL_STYLES = ['resort', 'nature', 'foodie', 'business', 'family', 'chill'] as const;
+/**
+ * The hotel style ids of the badges, the search filter and the recommender. Each is read from the amenities a hotel
+ * lists (backend onboarding-taste.ts `HOTEL_STYLES`, recommender/styles.py), never from its description.
+ */
+export const TRAVEL_STYLES = ['resort', 'business', 'family'] as const;
 export type TravelStyle = (typeof TRAVEL_STYLES)[number];
+/** Who a guest usually travels with (`travelParty`), asked at onboarding in place of a travel style. */
+export const TRAVEL_PARTIES = ['solo', 'couple', 'family', 'group'] as const;
+export type TravelParty = (typeof TRAVEL_PARTIES)[number];
 
 interface Stay {
   checkIn: string;
@@ -80,7 +95,7 @@ export const hotelSearchQuerySchema = listQuerySchema
     starRating: repeatedQuery(z.coerce.number().int().min(1).max(5)).optional(),
     amenityIds: repeatedQuery(z.uuid()).pipe(z.array(z.uuid()).max(20)).optional(),
     freeCancellation: z.stringbool().optional(),
-    /** Only hotels of this travel style, read from their own text by the rule the recommender ranks by. */
+    /** Only hotels of this style, read from the amenities they list by the rule the recommender ranks by. */
     style: z.enum(TRAVEL_STYLES).optional(),
     /** Only hotels where a campaign takes something off this stay by itself. */
     hasPromotion: z.stringbool().optional(),
@@ -398,6 +413,12 @@ export const checkInSchema = z.strictObject({
     .optional(),
 });
 export type CheckInInput = z.infer<typeof checkInSchema>;
+
+/** The hotel cannot give the guest a room (a breakdown, a room sold twice): the whole payment goes back. */
+export const cancelForNoRoomSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(BOOKING_LIMITS.cancelReasonMax),
+});
+export type CancelForNoRoomInput = z.infer<typeof cancelForNoRoomSchema>;
 
 /**
  * `POST /bookings/:id/check-out` (UC39, decisions L4–L6): without `lateFee` the fee computed under the hotel policy is

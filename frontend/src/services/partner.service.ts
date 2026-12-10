@@ -25,6 +25,8 @@ import type {
   CreatePricingRuleInput,
   CreatePromotionInput,
   CreateRoomsBulkInput,
+  DraftDocuments,
+  DraftDocumentUpload,
   HotelBookingsQuery,
   IssueVouchersInput,
   LateCheckoutPolicyInput,
@@ -39,6 +41,7 @@ import type {
   CreateRoomTypeInput,
   Hotel,
   HotelImage,
+  HotelImportResult,
   HotelRevenue,
   HotelRevenueLineQuery,
   RevenueLine,
@@ -63,13 +66,16 @@ import type {
   StaffMember,
   StaffPermission,
   StatsGranularity,
+  SubmitVerificationDraftInput,
   SubmitVerificationInput,
+  UpdateDraftDocumentInput,
   UpdateHotelImageInput,
   UpdateHotelInput,
   UpdateRoomInput,
   UpdateRoomTypeImageInput,
   UpdateRoomTypeInput,
   UploadedDocument,
+  VerificationDraft,
   VerificationFileLink,
   VerificationRequest,
   Voucher,
@@ -362,6 +368,92 @@ export async function activateStaff(staffId: string) {
 /** Cancels a pending invitation (only while INVITED). */
 export async function cancelStaffInvitation(staffId: string) {
   await api.delete(`/hotel-staff/${staffId}`);
+}
+
+// ── Import from Excel (docs/api/partner.md "Import from Excel") ──
+
+/** The onboarding workbook (the body is the file). `example` fills it with a sample hotel. */
+export async function downloadHotelImportTemplate(example = false) {
+  const response = await api.get<Blob>("/hotels/import/template", {
+    params: { example: String(example) },
+    responseType: "blob",
+    timeout: 60_000,
+  });
+  return {
+    file: response.data,
+    fileName:
+      attachmentName(response.headers["content-disposition"]) ??
+      (example ? "StayReco_hotel_import_example.xlsx" : "StayReco_hotel_import.xlsx"),
+  };
+}
+
+/**
+ * Checks (`dryRun`) or imports the workbook: without `hotelId` it creates a DRAFT hotel, with one it replaces that
+ * DRAFT hotel's details, rooms and verification draft. A problem in any sheet is a 400 VALIDATION_ERROR whose
+ * `details[].field` is `<sheet>!<cell>`.
+ */
+export async function importHotelWorkbook(
+  file: File,
+  { dryRun, hotelId }: { dryRun: boolean; hotelId?: string },
+) {
+  const { data } = await api.post<APIResponse<HotelImportResult>>(
+    hotelId ? `/hotels/${hotelId}/import` : "/hotels/import",
+    fileForm(file),
+    { ...multipart, params: { dryRun: String(dryRun) } },
+  );
+  return data.data;
+}
+
+/** What the workbook's verification sheet gave, to prefill the wizard; `updatedAt` is null when nothing was imported. */
+export async function getVerificationDraft(hotelId: string) {
+  const { data } = await api.get<APIResponse<VerificationDraft>>(
+    `/hotels/${hotelId}/verification-draft`,
+  );
+  return data.data;
+}
+
+/**
+ * Adds documents to the draft, several at once (repeated `files` field). The type of each is guessed from its name;
+ * `uploaded[i].guessed === false` means it was kept as OTHER and the partner should pick the type.
+ */
+export async function uploadDraftDocuments(hotelId: string, files: File[]) {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  const { data } = await api.post<APIResponse<DraftDocumentUpload>>(
+    `/hotels/${hotelId}/verification-draft/documents`,
+    form,
+    { ...multipart, timeout: 120_000 },
+  );
+  return data.data;
+}
+
+/** Corrects a guessed type; the draft's file already of that type (unless OTHER) is dropped. */
+export async function changeDraftDocumentType(
+  hotelId: string,
+  documentId: string,
+  input: UpdateDraftDocumentInput,
+) {
+  const { data } = await api.patch<APIResponse<DraftDocuments>>(
+    `/hotels/${hotelId}/verification-draft/documents/${documentId}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function removeDraftDocument(hotelId: string, documentId: string) {
+  const { data } = await api.delete<APIResponse<DraftDocuments>>(
+    `/hotels/${hotelId}/verification-draft/documents/${documentId}`,
+  );
+  return data.data;
+}
+
+/** Sends the draft for review, like the wizard's request; the hotel becomes PENDING_VERIFICATION, the draft is cleared. */
+export async function submitVerificationDraft(hotelId: string) {
+  const { data } = await api.post<APIResponse<VerificationRequest>>(
+    `/hotels/${hotelId}/verification-draft/submit`,
+    { commitment: true } satisfies SubmitVerificationDraftInput,
+  );
+  return data.data;
 }
 
 // ── Verification ────────────────────────────────────────────

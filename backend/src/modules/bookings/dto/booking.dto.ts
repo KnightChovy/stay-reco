@@ -16,6 +16,7 @@ import {
   myBookingsQuerySchema,
   rejectChangeSchema,
   rejectRefundSchema,
+  cancelForNoRoomSchema,
 } from '@stayreco/shared';
 import { zodDto } from '../../../common/pipes/validation';
 
@@ -25,6 +26,7 @@ export class MyBookingsQueryDto extends zodDto(myBookingsQuerySchema) {}
 export class HotelBookingsQueryDto extends zodDto(hotelBookingsQuerySchema) {}
 export class ForwardRefundDto extends zodDto(forwardRefundSchema) {}
 export class RejectRefundDto extends zodDto(rejectRefundSchema) {}
+export class CancelForNoRoomDto extends zodDto(cancelForNoRoomSchema) {}
 export class BookingLookupQueryDto extends zodDto(bookingLookupQuerySchema) {}
 export class CheckInDto extends zodDto(checkInSchema) {}
 export class CheckOutDto extends zodDto(checkOutSchema) {}

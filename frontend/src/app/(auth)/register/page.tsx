@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
+  ArrowLeft,
 } from 'lucide-react';
 import { postLoginPath, useAuthStore } from '@/lib/auth-store';
 import { GoogleSignInButton } from '@/features/auth/GoogleSignInButton';
@@ -103,9 +104,9 @@ function RegisterPageContent() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-sans antialiased text-foreground">
-      <main className="flex-1 flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans antialiased text-foreground">
+      <main className="flex min-h-0 flex-1">
+        <div className="grid w-full flex-1 grid-cols-1 bg-white lg:grid-cols-12">
           
           {/* Left / Branding Section */}
           <div className="hidden lg:col-span-5 bg-gradient-to-br from-primary to-[#122e44] text-white p-8 lg:p-10 flex-col justify-between relative overflow-hidden lg:flex">
@@ -166,8 +167,11 @@ function RegisterPageContent() {
           </div>
 
           {/* Right / Content Section */}
-          <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
-            <div className="max-w-md mx-auto w-full">
+          <div className="lg:col-span-7 overflow-y-auto p-6 flex flex-col relative pt-14 lg:pt-6">
+            <Link href="/" className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+              <ArrowLeft className="size-3.5" aria-hidden /> {t('errorPage.home', { ns: 'common' })}
+            </Link>
+            <div className="max-w-md mx-auto my-auto w-full">
               {pendingEmail ? (
                 /* Email OTP verification step */
                 <OtpVerification
@@ -177,11 +181,11 @@ function RegisterPageContent() {
               ) : (
                 /* Registration Form */
                 <>
-                  <div className="mb-6">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 text-xs font-semibold mb-3">
+                  <div className="mb-4">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 text-xs font-semibold mb-2">
                       <Sparkles className="size-3.5" /> {t('register.badge')}
                     </span>
-                    <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+                    <h1 className="text-2xl font-bold text-foreground tracking-tight">
                       {t('verifyEmail.createAccount')}
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1.5">
@@ -189,7 +193,7 @@ function RegisterPageContent() {
                     </p>
                   </div>
 
-                  <form onSubmit={handleSubmit} className="space-y-3.5">
+                  <form onSubmit={handleSubmit} className="space-y-3">
                     <div className="space-y-1">
                       <Label htmlFor="fullName" className="text-xs sm:text-sm font-semibold">
                         {t('register.fullName')}
@@ -202,7 +206,7 @@ function RegisterPageContent() {
                           placeholder={t('register.fullNamePlaceholder')}
                           value={formData.fullName}
                           onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                          className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
+                          className="pl-10 h-10 text-sm focus-visible:ring-primary"
                           required
                         />
                       </div>
@@ -220,11 +224,13 @@ function RegisterPageContent() {
                           placeholder={t('login.emailPlaceholder')}
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          className="pl-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
+                          className="pl-10 h-10 text-sm focus-visible:ring-primary"
                           required
                         />
                       </div>
                     </div>
+
+                    <div className="grid gap-3.5 sm:grid-cols-2">
 
                     <div className="space-y-1">
                       <Label htmlFor="password" className="text-xs sm:text-sm font-semibold">
@@ -238,7 +244,7 @@ function RegisterPageContent() {
                           placeholder={t('password.placeholder')}
                           value={formData.password}
                           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                          className="pl-10 pr-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
+                          className="pl-10 pr-10 h-10 text-sm focus-visible:ring-primary"
                           required
                         />
                         <button
@@ -264,7 +270,7 @@ function RegisterPageContent() {
                           placeholder={t('register.confirmPlaceholder')}
                           value={formData.confirmPassword}
                           onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                          className="pl-10 pr-10 h-10 sm:h-11 text-sm focus-visible:ring-primary"
+                          className="pl-10 pr-10 h-10 text-sm focus-visible:ring-primary"
                           required
                         />
                         <button
@@ -277,6 +283,9 @@ function RegisterPageContent() {
                         </button>
                       </div>
                     </div>
+
+                    </div>
+
 
                     <div className="flex items-start space-x-2 pt-1">
                       <Checkbox
@@ -302,7 +311,7 @@ function RegisterPageContent() {
                     <Button
                       type="submit"
                       disabled={isLoading}
-                      className="w-full h-10 sm:h-11 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm transition-all shadow-sm gap-2 mt-2 disabled:opacity-70"
+                      className="w-full h-10 bg-primary text-primary-foreground hover:bg-[#193b56] font-semibold text-sm transition-all shadow-sm gap-2 mt-2 disabled:opacity-70"
                     >
                       <span>{isLoading ? t('register.submitting') : t('register.submit')}</span>
                       {!isLoading && <ArrowRight className="size-4" />}
@@ -311,7 +320,7 @@ function RegisterPageContent() {
 
                   <GoogleSignInButton onCredential={handleGoogle} text="signup_with" disabled={isLoading} />
 
-                  <div className="mt-6 text-center text-xs sm:text-sm text-muted-foreground">
+                  <div className="mt-4 text-center text-xs sm:text-sm text-muted-foreground">
                     {t('register.haveAccount')}{' '}
                     <Link href={loginHref} className="font-semibold text-primary hover:underline">
                       {t('register.loginHere')}

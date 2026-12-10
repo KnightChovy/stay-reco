@@ -7,8 +7,11 @@ import { statsRangeQuerySchema, statsSeriesQuerySchema } from './stats';
  * the day its outcome is known, and a later correction is a line of the period it was decided in.
  */
 
-/** How a booking earned the hotel money: a stay (checked out), a no-show, or the fee kept on a cancellation. */
-export const RECOGNITION_TYPES = ['STAY', 'NO_SHOW', 'CANCELLATION_FEE'] as const;
+/**
+ * How a booking was recognised: a stay (checked out), a no-show, the fee kept on a cancellation, or a cancellation by
+ * the hotel that had no room for the guest (all refunded, commission still charged).
+ */
+export const RECOGNITION_TYPES = ['STAY', 'NO_SHOW', 'CANCELLATION_FEE', 'HOTEL_CANCELLED'] as const;
 export type RecognitionType = (typeof RECOGNITION_TYPES)[number];
 
 /** Statement lines: a recognised booking, or a correction of one decided later (a dispute refund). */

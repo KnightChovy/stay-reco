@@ -58,10 +58,16 @@ function initialValues(rule: PricingRule | undefined, roomTypeId: string): Value
   };
 }
 
+const valueLabels: Record<PriceAdjustmentType, string> = {
+  SET_PRICE: "Giá mới mỗi đêm (VND)",
+  AMOUNT: "Tăng hoặc giảm bao nhiêu tiền (VND)",
+  PERCENT: "Tăng hoặc giảm bao nhiêu phần trăm (%)",
+};
+
 const valueHints: Record<PriceAdjustmentType, string> = {
-  SET_PRICE: "Giá mỗi đêm mới (VND), lớn hơn 0.",
-  AMOUNT: "Số tiền cộng thêm mỗi đêm (VND); số âm để giảm giá.",
-  PERCENT: `Phần trăm so với giá cơ bản, từ ${PRICING_LIMITS.percentMin} đến +${PRICING_LIMITS.percentMax}; số âm để giảm giá.`,
+  SET_PRICE: "Khách trả đúng giá này cho mỗi đêm, thay cho giá cơ bản.",
+  AMOUNT: "Số dương là tăng giá, số âm là giảm giá. Ví dụ: 100000 là tăng 100.000 ₫, -50000 là giảm 50.000 ₫ mỗi đêm.",
+  PERCENT: `Số dương là tăng giá, số âm là giảm giá (từ ${PRICING_LIMITS.percentMin} đến ${PRICING_LIMITS.percentMax}). Ví dụ: 20 là tăng 20%, -10 là giảm 10%.`,
 };
 
 export function PricingRuleDialog({
@@ -84,10 +90,10 @@ export function PricingRuleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{rule ? `Sửa luật giá ${rule.name}` : "Thêm luật giá"}</DialogTitle>
+          <DialogTitle>{rule ? `Sửa giá ${rule.name}` : "Thêm giá đặc biệt"}</DialogTitle>
           <DialogDescription>
-            Mỗi đêm chỉ áp dụng một luật: luật đang bật có độ ưu tiên cao nhất khớp với đêm đó. Thay đổi chỉ áp dụng cho
-            booking mới.
+            Đặt một giá khác với giá cơ bản cho những đêm bạn chọn. Giá mới chỉ áp dụng cho các booking đặt sau khi lưu;
+            booking đã đặt giữ nguyên giá.
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -130,7 +136,7 @@ function PricingRuleForm({
           partnerService.createPricingRule(hotelId, input as CreatePricingRuleInput),
     {
       invalidate: () => [partnerKeys.pricingRules(hotelId), [...partnerKeys.all, "price-preview"]],
-      successMessage: rule ? "Đã cập nhật luật giá." : "Đã thêm luật giá.",
+      successMessage: rule ? "Đã lưu giá đặc biệt." : "Đã thêm giá đặc biệt.",
       errorNotice: false,
       onSuccess: onSaved,
     },
@@ -201,13 +207,13 @@ function PricingRuleForm({
             ))}
           </NativeSelect>
         </FormField>
-        <FormField label="Tên luật" required error={errors.name} hint="Ví dụ: Tết 2027, Cuối tuần hè">
+        <FormField label="Đặt tên để dễ nhận ra" required error={errors.name} hint="Ví dụ: Tết 2027, Cuối tuần hè, Đặt sớm 30 ngày">
           <Input value={values.name} onChange={(event) => set("name", event.target.value)} maxLength={100} />
         </FormField>
       </div>
 
       <fieldset>
-        <legend className="mb-2 text-xs font-semibold">Loại luật</legend>
+        <legend className="mb-2 text-xs font-semibold">Dùng giá này khi nào?</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {PRICING_RULE_TYPES.map((type) => (
             <label
@@ -233,7 +239,7 @@ function PricingRuleForm({
       </fieldset>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField label="Cách điều chỉnh" required error={errors.adjustmentType}>
+        <FormField label="Giá thay đổi thế nào?" required error={errors.adjustmentType}>
           <NativeSelect
             value={values.adjustmentType}
             onChange={(event) => set("adjustmentType", event.target.value as PriceAdjustmentType)}
@@ -247,7 +253,7 @@ function PricingRuleForm({
           </NativeSelect>
         </FormField>
         <FormField
-          label={values.adjustmentType === "PERCENT" ? "Mức điều chỉnh (%)" : "Mức điều chỉnh (VND)"}
+          label={valueLabels[values.adjustmentType]}
           required
           error={errors.adjustmentValue}
           hint={valueHints[values.adjustmentType]}
@@ -259,10 +265,10 @@ function PricingRuleForm({
           />
         </FormField>
         <FormField
-          label="Áp dụng từ đêm"
+          label="Từ ngày"
           required={values.ruleType === "SEASON"}
           error={errors.validFrom}
-          hint={values.ruleType === "SEASON" ? undefined : "Để trống để áp dụng mọi ngày."}
+          hint={values.ruleType === "SEASON" ? undefined : "Để trống nếu dùng quanh năm."}
         >
           <DateInput
             value={values.validFrom}
@@ -271,7 +277,12 @@ function PricingRuleForm({
             invalid={!!errors.validFrom}
           />
         </FormField>
-        <FormField label="Đến đêm (gồm cả đêm này)" required={values.ruleType === "SEASON"} error={errors.validTo}>
+        <FormField
+          label="Đến ngày"
+          required={values.ruleType === "SEASON"}
+          error={errors.validTo}
+          hint="Tính cả đêm của ngày này."
+        >
           <DateInput
             value={values.validTo}
             min={values.validFrom || undefined}
@@ -280,7 +291,7 @@ function PricingRuleForm({
             invalid={!!errors.validTo}
           />
         </FormField>
-        <FormField label="Chỉ áp dụng vào" error={errors.dayOfWeek}>
+        <FormField label="Chỉ dùng vào thứ" error={errors.dayOfWeek}>
           <NativeSelect value={values.dayOfWeek} onChange={(event) => set("dayOfWeek", event.target.value)} className="w-full">
             <NativeSelectOption value="">Mọi ngày trong tuần</NativeSelectOption>
             {Object.values(DayOfWeek).map((day) => (
@@ -292,10 +303,10 @@ function PricingRuleForm({
         </FormField>
         {values.ruleType === "EARLY_BIRD" && (
           <FormField
-            label="Đặt trước ít nhất (ngày)"
+            label="Khách đặt trước ít nhất bao nhiêu ngày?"
             required
             error={errors.minDaysBefore}
-            hint={`1–${PRICING_LIMITS.earlyBirdMaxDays} ngày trước ngày nhận phòng.`}
+            hint={`Từ 1 đến ${PRICING_LIMITS.earlyBirdMaxDays}. Ví dụ: 30 là khách đặt trước ngày nhận phòng từ 30 ngày trở lên.`}
           >
             <Input
               value={values.minDaysBefore}
@@ -306,10 +317,10 @@ function PricingRuleForm({
         )}
         {values.ruleType === "LAST_MINUTE" && (
           <FormField
-            label="Đặt trước nhiều nhất (ngày)"
+            label="Khách đặt trước nhiều nhất bao nhiêu ngày?"
             required
             error={errors.maxDaysBefore}
-            hint={`0–${PRICING_LIMITS.lastMinuteMaxDays}; 0 = đặt ngay trong ngày nhận phòng.`}
+            hint={`Từ 0 đến ${PRICING_LIMITS.lastMinuteMaxDays}. Ví dụ: 2 là khách đặt trong vòng 2 ngày trước khi đến; 0 là đặt ngay trong ngày nhận phòng.`}
           >
             <Input
               value={values.maxDaysBefore}
@@ -319,10 +330,10 @@ function PricingRuleForm({
           </FormField>
         )}
         <FormField
-          label="Độ ưu tiên"
+          label="Mức ưu tiên"
           required
           error={errors.priority}
-          hint={`0–${PRICING_LIMITS.maxPriority}; số lớn hơn thắng khi nhiều luật cùng khớp.`}
+          hint={`Từ 0 đến ${PRICING_LIMITS.maxPriority}. Nếu một đêm khớp nhiều giá đặc biệt, giá có số lớn hơn được dùng.`}
         >
           <Input value={values.priority} onChange={(event) => set("priority", event.target.value)} inputMode="numeric" />
         </FormField>
@@ -330,14 +341,14 @@ function PricingRuleForm({
 
       <label className="flex items-center gap-2.5 text-sm">
         <Checkbox checked={values.isActive} onCheckedChange={(checked) => set("isActive", checked)} />
-        Bật luật này
+        Áp dụng giá này ngay sau khi lưu
       </label>
 
       <FormAlert message={formError} />
       <div className="flex justify-end">
         <SubmitButton pending={mutation.isPending}>
           <Save />
-          {rule ? "Lưu luật giá" : "Thêm luật giá"}
+          {rule ? "Lưu thay đổi" : "Thêm giá đặc biệt"}
         </SubmitButton>
       </div>
     </form>

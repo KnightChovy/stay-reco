@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import * as disputesService from "@/services/disputes.service";
 import { EvidenceList, SupplementForm } from "./evidence";
 export { evidenceHints, EvidenceHints, EvidenceList, EvidencePicker, type PickedFile } from "./evidence";
+export { AnswerDeadline, answerDueAt, HotelDisputeAnswer } from "./hotel-answer";
 import { disputeKeys } from "./keys";
 
 /**
@@ -109,7 +110,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 /**
  * A dispute as everyone reads it: what the customer said, the hotel's side, their files (each side sees its own, the
  * manager both), what they added when asked, and the decision. `canSupplement` shows the form to the side StayReco
- * asked for more evidence (the hotel's owner; the customer always).
+ * asked for more evidence (the hotel's owner or staff; staff without REFUND get a 403 that says so; the customer always).
  */
 export function DisputeSummary({
   dispute,

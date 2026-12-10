@@ -32,6 +32,7 @@ const HIGH_DEMAND = 90;
 const SEVERITY: Record<ActionItemType, ActionItemSeverity> = {
   VERIFICATION_NEEDS_REVISION: 'CRITICAL',
   OVERDUE_CHECKOUTS: 'CRITICAL',
+  BOOKINGS_SHORT_OF_ROOMS: 'CRITICAL',
   REFUND_REQUESTS_PENDING: 'WARNING',
   CHANGE_REQUESTS_PENDING: 'WARNING',
   SETUP_INCOMPLETE: 'WARNING',
@@ -46,8 +47,8 @@ type Item = Omit<ActionItem, 'severity'>;
 
 /**
  * "Việc cần làm" (docs/api/partner-dashboard.md §4.1): one item per type with a count, ordered as `ACTION_ITEM_TYPES`
- * (which follows the severities). Staff only get the types of their permission groups: overdue check-outs for
- * `FRONT_DESK`, refund requests for `REFUND`, change requests for `BOOKING`.
+ * (which follows the severities). Staff only get the types of their permission groups: overdue check-outs and bookings
+ * short of rooms for `FRONT_DESK`, refund requests for `REFUND`, change requests for `BOOKING`.
  */
 @Injectable()
 export class ActionItemsService {
@@ -61,7 +62,10 @@ export class ActionItemsService {
     const owner = access.role === 'OWNER';
     const checks: Promise<Item[]>[] = [];
     if (owner || access.permissions.includes('FRONT_DESK')) {
-      checks.push(this.overdueCheckouts(hotelId, now));
+      checks.push(
+        this.overdueCheckouts(hotelId, now),
+        this.shortOfRooms(hotelId, now),
+      );
     }
     if (owner || access.permissions.includes('REFUND')) {
       checks.push(this.refundRequests(hotelId));
@@ -186,6 +190,48 @@ export class ActionItemsService {
           },
         ]
       : [];
+  }
+
+  /**
+   * Confirmed bookings left on a locked room on a night from today on when their room type has more stays and holds
+   * that night than rooms not locked: a room was locked with `force` (decision 06/12). The item goes once a room of the
+   * type is free for them (the room unlocked, another stay cancelled). `dates` are the nights short.
+   */
+  private async shortOfRooms(hotelId: string, now: Date): Promise<Item[]> {
+    const today = todayInVietnam(now);
+    const rows = await this.prisma.$queryRaw<
+      { booking_id: string; date: string }[]
+    >`
+      WITH types AS (
+        SELECT room_type_id FROM room_type WHERE hotel_id = ${hotelId}::uuid
+      ),
+      usable AS (
+        SELECT r.room_type_id, count(*) AS rooms FROM room r JOIN types USING (room_type_id)
+        WHERE r.status <> 'MAINTENANCE' GROUP BY r.room_type_id
+      ),
+      stays AS (
+        SELECT r.room_type_id, rc.date, count(*) AS stays
+        FROM room_calendars rc JOIN room r ON r.room_id = rc.room_id JOIN types USING (room_type_id)
+        WHERE rc.date >= ${today}::date AND rc.status IN ('BOOKED', 'HELD')
+        GROUP BY r.room_type_id, rc.date
+      )
+      SELECT DISTINCT rc.booking_id, rc.date::text AS date
+      FROM stays s
+      LEFT JOIN usable u ON u.room_type_id = s.room_type_id
+      JOIN room r ON r.room_type_id = s.room_type_id AND r.status = 'MAINTENANCE'
+      JOIN room_calendars rc ON rc.room_id = r.room_id AND rc.date = s.date AND rc.status IN ('BOOKED', 'HELD')
+      JOIN booking b ON b.booking_id = rc.booking_id AND b.status = 'CONFIRMED'
+      WHERE s.stays > coalesce(u.rooms, 0)
+      ORDER BY date, rc.booking_id`;
+    if (!rows.length) return [];
+    const bookingIds = [...new Set(rows.map((r) => r.booking_id))];
+    return [
+      {
+        type: 'BOOKINGS_SHORT_OF_ROOMS',
+        count: bookingIds.length,
+        params: { bookingIds, dates: [...new Set(rows.map((r) => r.date))] },
+      },
+    ];
   }
 
   /** Change requests waiting for the hotel (O11); `oldestAt` is when the oldest one was made. */

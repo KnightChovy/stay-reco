@@ -7,14 +7,27 @@
     "pickedSimilar": "Giống <b>{{name}}</b> mà bạn đã chọn khi đăng ký.",
     "history": "Những khách có cùng sở thích với bạn rất thích nơi này.",
     "group": "Được những khách giống bạn đánh giá cao.",
-    "styles": "Đúng phong cách {{styles}} bạn thích.",
+    "groupReview": "Khách <b>{{group}}</b> giống bạn chấm {{rating}}★ ({{count}} đánh giá).",
+    "styles": "Có {{amenities}}, đúng điều bạn chọn.",
     "inCity": "Ở {{city}}, nơi bạn muốn đến.",
     "newHotel": "Khách sạn mới trên StayReco, chưa có đánh giá.",
     "outsideCity": "Ngoài những nơi bạn chọn, nhưng hợp với bạn.",
     "overBudget": "Giá cao hơn ngân sách bạn đặt.",
     "trigger": "Lý do gợi ý",
     "title": "Vì sao {{name}} hợp với bạn?",
-    "description": "Những lý do chúng tôi gợi ý nơi này cho riêng bạn."
+    "description": "Những lý do chúng tôi gợi ý nơi này cho riêng bạn.",
+    "slightlyOverBudget": "Giá cao hơn ngân sách bạn đặt một chút.",
+    "partyRoom": {
+      "solo": "Có phòng cho 1 người, từ {{price}}/đêm.",
+      "couple": "Có phòng cho 2 người, từ {{price}}/đêm.",
+      "family": "Có phòng cho gia đình, từ {{price}}/đêm.",
+      "group": "Có phòng cho nhóm, từ {{price}}/đêm."
+    },
+    "styleAmenities": {
+      "resort": "hồ bơi, spa & massage",
+      "business": "Wi-Fi miễn phí, bàn làm việc, lễ tân 24/7",
+      "family": "khu vui chơi trẻ em"
+    }
   },
   "home": {
     "eyebrowPersonal": "Dành riêng cho bạn",
@@ -36,7 +49,8 @@
     "perNight": "/ đêm",
     "overBudget": "Trên ngân sách bạn đặt",
     "seePriceByDate": "Xem giá theo ngày đi",
-    "viewRooms": "Xem phòng"
+    "viewRooms": "Xem phòng",
+    "slightlyOverBudget": "Hơi cao hơn ngân sách"
   },
   "profileStep": {
     "genderMale": "Nam",
@@ -60,6 +74,7 @@
     "start": "Bắt đầu"
   },
   "profile": {
+    "group": "Nhóm khách giống bạn: <b>{{label}}</b>.",
     "partySolo": "Đi một mình",
     "partyCouple": "Đi hai người",
     "partyGroup": "Đi cùng gia đình, nhóm",
@@ -79,8 +94,8 @@
     "title": "Vì sao bạn thấy những gợi ý này",
     "updatingSoon": "Danh sách sẽ được cập nhật thêm sau vài giây.",
     "inCities": " ở {{cities}}",
-    "conflictNone": "Chưa có khách sạn <b>{{styles}}</b>{{where}}.",
-    "conflictBudget": "Không có khách sạn <b>{{styles}}</b> nào dưới <b>{{budget}}/đêm</b>{{where}}. Rẻ nhất từ <b>{{cheapest}}</b>.",
+    "conflictNone": "Chưa có khách sạn nào có <b>{{styles}}</b>{{where}}.",
+    "conflictBudget": "Không có khách sạn nào có <b>{{styles}}</b> dưới <b>{{budget}}/đêm</b>{{where}}. Rẻ nhất từ <b>{{cheapest}}</b>.",
     "conflictNote": "Danh sách vẫn ưu tiên khách sạn đúng gu, nơi gần khoảng giá nhất lên trước.",
     "editBudget": "Sửa ngân sách",
     "learnedTitle_one": "Từ {{count}} chuyến đi, bạn có xu hướng thích",
@@ -96,7 +111,14 @@
     "nothingChosen": "Bạn chưa chọn gì.",
     "chooseNow": "Chọn ngay",
     "excludedTitle": "Không gợi ý lại",
-    "none": "Không có."
+    "none": "Không có.",
+    "learnedAmenities": "Có {{amenities}}",
+    "share": {
+      "history": "từ các chuyến đi của bạn",
+      "content": "từ sở thích bạn chọn",
+      "contentLiked": "từ khách sạn giống nơi bạn thích",
+      "group": "từ nhóm khách giống bạn"
+    }
   },
   "onboarding": {
     "step": "Bước {{current}}/{{total}}",
@@ -115,7 +137,6 @@
     "priceFrom": "Từ {{price}} / đêm",
     "overBudget": "trên ngân sách",
     "matches": "Hợp: {{matches}}",
-    "travelStyles": "Phong cách du lịch",
     "amenities": "Tiện nghi ưu tiên",
     "views": "Tầm nhìn yêu thích",
     "budget": "Ngân sách mỗi đêm",
@@ -124,15 +145,12 @@
     "back": "Quay lại",
     "finish": "Hoàn tất & nhận voucher",
     "continue": "Tiếp tục",
-    "titleStyles": "Bạn thích kiểu chuyến đi nào?",
     "titleBudget": "Khoảng giá mỗi đêm",
     "titleExtras": "Tiện nghi và tầm nhìn",
     "descDestinations": "Chọn ít nhất 1 thành phố bạn muốn đến. Trả lời đủ để nhận voucher chào mừng.",
-    "descStyles": "Chọn ít nhất 1 phong cách. StayReco ưu tiên khách sạn đúng gu trước tiên.",
     "descBudget": "Kéo hai đầu hoặc nhập số để chọn khoảng giá bạn muốn trả mỗi đêm.",
     "descExtras": "Tuỳ chọn: chọn thêm để gợi ý sát hơn, hoặc bấm Tiếp tục.",
     "needDestination": "Chọn ít nhất 1 điểm đến để tiếp tục",
-    "needStyle": "Chọn ít nhất 1 phong cách để tiếp tục",
     "needBudget": "Chọn khoảng giá để tiếp tục",
     "railTitle": "Cá nhân hoá gợi ý",
     "railSubtitle": "Khoảng 1 phút",
@@ -140,7 +158,7 @@
     "stepLabel": {
       "profile": "Thông tin cá nhân",
       "destinations": "Điểm đến",
-      "styles": "Phong cách",
+      "party": "Đi với ai",
       "budget": "Khoảng giá",
       "extras": "Tiện nghi & tầm nhìn",
       "hotels": "Khách sạn yêu thích"
@@ -149,7 +167,11 @@
     "voucherHint": "Hoàn tất để nhận mã giảm giá cho lần đặt phòng đầu tiên.",
     "upTo": "Tối đa {{price}}",
     "pickedCount_one": "Đã chọn {{count}}",
-    "pickedCount_other": "Đã chọn {{count}}"
+    "pickedCount_other": "Đã chọn {{count}}",
+    "travelParty": "Bạn hay đi với ai",
+    "titleParty": "Bạn hay đi với ai?",
+    "descParty": "Chọn 1. StayReco dùng để gợi ý phòng hợp số người, đi gia đình thì ưu tiên nơi có khu vui chơi trẻ em.",
+    "needParty": "Chọn bạn hay đi với ai để tiếp tục"
   },
   "welcome": {
     "title": "Cảm ơn bạn!",
@@ -191,5 +213,19 @@
     "emptyCityDetail": "Thử điểm đến khác hoặc tìm phòng theo ngày bạn đi.",
     "emptyDetail": "Gợi ý sẽ sớm có. Trong lúc chờ, bạn có thể tìm phòng theo điểm đến và ngày đi.",
     "searchRooms": "Tìm phòng"
+  },
+  "group": {
+    "gender": {
+      "MALE": "nam",
+      "FEMALE": "nữ",
+      "OTHER": ""
+    },
+    "age": {
+      "<25": "dưới 25 tuổi",
+      "25-34": "25–34 tuổi",
+      "35-44": "35–44 tuổi",
+      "45+": "từ 45 tuổi"
+    },
+    "from": "người {{nationality}}"
   }
 }

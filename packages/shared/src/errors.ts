@@ -64,6 +64,8 @@ export const ErrorCode = {
   ROOM_TYPE_IN_USE: 'ROOM_TYPE_IN_USE',
   /** The room is occupied and cannot be locked. */
   ROOM_NOT_LOCKABLE: 'ROOM_NOT_LOCKABLE',
+  /** Locking the room leaves booked guests of its type without a room on some night; send `force` to lock anyway. */
+  ROOM_LOCK_SHORTAGE: 'ROOM_LOCK_SHORTAGE',
 
   // Verification
   /** Verification request or document does not exist or the caller cannot see it. */
@@ -94,6 +96,8 @@ export const ErrorCode = {
   // Bookings
   /** Not enough rooms of the type left for every night of the stay (MSG12). */
   ROOM_SOLD_OUT: 'ROOM_SOLD_OUT',
+  UNPAID_BOOKINGS_LIMIT: 'UNPAID_BOOKINGS_LIMIT',
+  TOO_MANY_EXPIRED_HOLDS: 'TOO_MANY_EXPIRED_HOLDS',
   /** The total differs from `expectedTotal`; `details` holds the new total (MSG13). */
   BOOKING_PRICE_CHANGED: 'BOOKING_PRICE_CHANGED',
   /** Booking does not exist or the caller cannot see it. */

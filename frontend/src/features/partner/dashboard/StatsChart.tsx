@@ -37,7 +37,7 @@ export function StatsChart({ series, metric }: { series: HotelStatsSeries; metri
 
   const config = {
     [metric]: { label: barMetrics[metric].label, color: "var(--chart-1)" },
-    occupancyRate: { label: "Công suất", color: "var(--chart-2)" },
+    occupancyRate: { label: "Tỉ lệ lấp đầy", color: "var(--chart-2)" },
   } satisfies ChartConfig;
 
   return (
@@ -78,7 +78,7 @@ export function StatsChart({ series, metric }: { series: HotelStatsSeries; metri
                 <div className="flex w-full items-center justify-between gap-4">
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <span className="size-2.5 rounded-xs" style={{ backgroundColor: item.color }} />
-                    {name === "occupancyRate" ? "Công suất" : barMetrics[metric].label}
+                    {name === "occupancyRate" ? "Tỉ lệ lấp đầy" : barMetrics[metric].label}
                   </span>
                   <span className="font-medium tabular-nums text-foreground">
                     {name === "occupancyRate"

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { alert } from '@/lib/alert';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +18,16 @@ import { cancelBooking, getBooking, getCancellationQuote } from '@/services/book
 
 type ApiError = AxiosError<{ code?: string; message?: string }>;
 
+/** Cùng danh sách và cùng chữ gửi tới khách sạn với trang huỷ của web. */
+const REASONS = [
+  { value: 'schedule_change', label: 'Thay đổi lịch trình' },
+  { value: 'found_other', label: 'Tìm được chỗ nghỉ khác phù hợp hơn' },
+  { value: 'health', label: 'Vấn đề sức khoẻ' },
+  { value: 'weather', label: 'Thời tiết không thuận lợi' },
+  { value: 'other', label: 'Lý do khác' },
+];
+const FEEDBACK_MAX = 400;
+
 export default function CancelBookingScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,15 +40,18 @@ export default function CancelBookingScreen() {
     enabled: !!id,
     gcTime: 0,
   });
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState('schedule_change');
+  const [feedback, setFeedback] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
-    const input = cancelBookingSchema.safeParse({ reason });
+    // Như web: "Lý do: góp ý", cắt ở giới hạn của backend.
+    const text = `${REASONS.find((r) => r.value === reason)?.label ?? 'Huỷ đặt phòng'}${feedback.trim() ? `: ${feedback.trim()}` : ''}`.slice(0, BOOKING_LIMITS.cancelReasonMax);
+    const input = cancelBookingSchema.safeParse({ reason: text });
     if (!input.success) {
-      setError('Vui lòng nhập lý do hủy phòng.');
+      setError('Vui lòng chọn lý do hủy phòng.');
       return;
     }
     setError('');
@@ -101,7 +114,7 @@ export default function CancelBookingScreen() {
               ? q.freeUntil
                 ? `Bạn đang trong thời gian hủy miễn phí (đến ${new Date(q.freeUntil).toLocaleString('vi-VN')}).`
                 : 'Hủy đơn này không mất phí.'
-              : `Đã quá thời gian hủy miễn phí, phí hủy là ${q.feePercent}% số tiền đã thanh toán.`}
+              : `Đã quá thời gian hủy miễn phí, phí hủy là ${q.feePercent}% tiền phòng; dịch vụ đặt kèm được hoàn đủ.`}
           </Text>
         </View>
 
@@ -142,14 +155,33 @@ export default function CancelBookingScreen() {
           <Text variant="label" weight="bold">
             Lý do hủy phòng
           </Text>
+          <View accessibilityRole="radiogroup" className="gap-2">
+            {REASONS.map((r) => {
+              const on = r.value === reason;
+              return (
+                <Pressable
+                  key={r.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => setReason(r.value)}
+                  className={`min-h-11 flex-row items-center gap-2.5 rounded-md border px-3 py-2.5 ${on ? 'border-primary bg-primary-fixed' : 'border-outline-variant'}`}
+                >
+                  <Icon name={on ? 'radio_button_checked' : 'radio_button_unchecked'} size={20} color={on ? colors.primary : colors.outline} />
+                  <Text variant="small" weight={on ? 'semibold' : 'regular'} className="flex-1">
+                    {r.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <TextInput
             multiline
-            maxLength={BOOKING_LIMITS.cancelReasonMax}
-            accessibilityLabel="Lý do hủy phòng"
-            placeholder="Ví dụ: Thay đổi lịch trình, tìm được chỗ nghỉ khác..."
+            maxLength={FEEDBACK_MAX}
+            accessibilityLabel="Góp ý thêm cho khách sạn"
+            placeholder="Góp ý thêm (không bắt buộc)"
             placeholderTextColor={colors.outline}
-            value={reason}
-            onChangeText={setReason}
+            value={feedback}
+            onChangeText={setFeedback}
             className="min-h-20 rounded-md bg-surface-container-low p-3 font-be-regular text-sm text-on-surface"
           />
           <Text variant="caption" color={colors.onSurfaceVariant}>

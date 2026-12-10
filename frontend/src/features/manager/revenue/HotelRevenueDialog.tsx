@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { HotelRevenueDetail, Metric, RateMetric } from "@stayreco/shared";
+import type { HotelRevenueDetail, Metric, RateMetric, WalletTransaction } from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,16 +73,21 @@ function HotelRevenueBody({ detail, range }: { detail: HotelRevenueDetail; range
         {detail.partner.status !== "APPROVED" && (
           <StatusBadge tone={partnerStatus.tone}>{partnerStatus.label}</StatusBadge>
         )}
-        <span className="text-muted-foreground">· Hoa hồng {percentFormat.format(detail.partner.commissionRate)}%</span>
+        <span className="text-muted-foreground">· Mức hoa hồng {percentFormat.format(detail.partner.commissionRate)}% cho đơn đặt từ nay</span>
       </div>
 
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Tiền khách đặt tính theo ngày thanh toán, hoa hồng theo ngày khách trả phòng, nên hai số này không chia cho nhau
+        được.
+      </p>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Figure label="Booking" metric={detail.bookings} format={(v) => (v == null ? "—" : countFormat.format(v))} />
-        <Figure label="GMV" metric={detail.gmv} format={formatMoney} />
-        <Figure label="Hoa hồng" metric={detail.commission} format={formatMoney} />
+        <Figure label="Đơn đã thanh toán" metric={detail.bookings} format={(v) => (v == null ? "—" : countFormat.format(v))} />
+        <Figure label="Tiền khách đặt" metric={detail.gmv} format={formatMoney} />
+        <Figure label="Hoa hồng đã thu" metric={detail.commission} format={formatMoney} />
         <Figure label="Hoàn tiền" metric={detail.refunds} format={formatMoney} good="down" />
         <Figure
-          label="Tỉ lệ huỷ"
+          label="Tỷ lệ huỷ"
           metric={detail.cancellationRate}
           format={(v) => (v == null ? "—" : `${percentFormat.format(v)}%`)}
           good="down"
@@ -93,11 +98,18 @@ function HotelRevenueBody({ detail, range }: { detail: HotelRevenueDetail; range
         <section className="rounded-xl border p-4">
           <h3 className="text-sm font-bold text-primary">Ví khách sạn hiện tại</h3>
           {detail.wallet ? (
-            <dl className="mt-2 space-y-1.5 text-sm">
-              <Line label="Khả dụng" value={formatMoney(detail.wallet.available)} strong />
-              <Line label="Đang chờ" value={formatMoney(detail.wallet.pending)} />
-              <Line label="Tạm giữ" value={formatMoney(detail.wallet.reserved)} />
-            </dl>
+            <>
+              <dl className="mt-2 space-y-1.5 text-sm">
+                <Line label="Khả dụng" value={formatMoney(detail.wallet.available)} strong />
+                <Line label="Đang chờ" value={formatMoney(detail.wallet.pending)} />
+                <Line label="Tạm giữ" value={formatMoney(detail.wallet.reserved)} />
+              </dl>
+              {/* The hotel wallet is credited the whole payment; the commission leaves it at check-out. */}
+              <p className="mt-2 text-xs text-muted-foreground">
+                “Đang chờ” là toàn bộ tiền khách trả cho các đơn chưa trả phòng, gồm cả phần hoa hồng StayReco sẽ thu
+                khi khách trả phòng.
+              </p>
+            </>
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">Khách sạn chưa có ví.</p>
           )}
@@ -159,10 +171,41 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
+type Txn = WalletTransaction;
+type LedgerRow = { kind: "txn"; txn: Txn } | { kind: "settlement"; id: string; txn: Txn; amount: number };
+
+/**
+ * A settlement is written as two movements of one booking, pending −X then available +X, so the balance column dipped
+ * and came back. Two adjacent `SETTLEMENT` rows of the same booking that cancel out are shown as one transfer, with
+ * the balance after both (unchanged, since the balance is available + pending).
+ */
+function ledgerRows(transactions: Txn[]): LedgerRow[] {
+  const rows: LedgerRow[] = [];
+  for (let index = 0; index < transactions.length; index++) {
+    const txn = transactions[index];
+    const next = transactions[index + 1];
+    if (
+      next &&
+      txn.type === "SETTLEMENT" &&
+      next.type === "SETTLEMENT" &&
+      txn.booking?.id === next.booking?.id &&
+      txn.amount + next.amount === 0
+    ) {
+      const later = next.createdAt > txn.createdAt ? next : txn;
+      rows.push({ kind: "settlement", id: `${txn.id}+${next.id}`, txn: later, amount: Math.abs(txn.amount) });
+      index++;
+    } else {
+      rows.push({ kind: "txn", txn });
+    }
+  }
+  return rows;
+}
+
 function WalletLedger({ hotelId, range }: { hotelId: string; range: { from: string; to: string } }) {
   const [page, setPage] = useState(1);
   const query = useHotelWalletTransactions(hotelId, { ...range, page, pageSize: LEDGER_PAGE_SIZE });
   const transactions = query.data?.transactions ?? [];
+  const rows = ledgerRows(transactions);
   const meta = query.data?.meta;
 
   return (
@@ -184,29 +227,43 @@ function WalletLedger({ hotelId, range }: { hotelId: string; range: { from: stri
                 <tr className="border-y text-left text-xs text-muted-foreground">
                   <th scope="col" className="px-4 py-2 font-semibold">Thời gian</th>
                   <th scope="col" className="px-3 py-2 font-semibold">Loại</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Booking</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">Đơn</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">Số tiền</th>
                   <th scope="col" className="px-4 py-2 text-right font-semibold">Số dư sau</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {transactions.map((txn) => (
-                  <tr key={txn.id} className="border-b last:border-0">
-                    <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{formatDateTime(txn.createdAt)}</td>
-                    <td className="px-3 py-2">{walletTxnTypeLabels[txn.type]}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{txn.booking?.code ?? "—"}</td>
-                    <td
-                      className={cn(
-                        "whitespace-nowrap px-3 py-2 text-right font-semibold",
-                        txn.amount > 0 ? "text-success" : txn.amount < 0 ? "text-danger" : "",
+                {rows.map((row) => {
+                  const { txn } = row;
+                  return (
+                    <tr key={row.kind === "settlement" ? row.id : txn.id} className="border-b last:border-0">
+                      <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{formatDateTime(txn.createdAt)}</td>
+                      <td className="px-3 py-2">
+                        {row.kind === "settlement"
+                          ? `Chuyển ${formatMoney(row.amount)} từ Đang chờ sang Khả dụng`
+                          : walletTxnTypeLabels[txn.type]}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">{txn.booking?.code ?? "—"}</td>
+                      {row.kind === "settlement" ? (
+                        <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+                          <span className="sr-only">Tổng số dư không đổi</span>
+                          <span aria-hidden>±0 ₫</span>
+                        </td>
+                      ) : (
+                        <td
+                          className={cn(
+                            "whitespace-nowrap px-3 py-2 text-right font-semibold",
+                            txn.amount > 0 ? "text-success" : txn.amount < 0 ? "text-danger" : "",
+                          )}
+                        >
+                          {txn.amount > 0 ? "+" : ""}
+                          {formatMoney(txn.amount)}
+                        </td>
                       )}
-                    >
-                      {txn.amount > 0 ? "+" : ""}
-                      {formatMoney(txn.amount)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right">{formatMoney(txn.balanceAfter)}</td>
-                  </tr>
-                ))}
+                      <td className="whitespace-nowrap px-4 py-2 text-right">{formatMoney(txn.balanceAfter)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

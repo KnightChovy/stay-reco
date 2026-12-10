@@ -161,6 +161,19 @@ export const SocialPlatform = {
 export type SocialPlatform = (typeof SocialPlatform)[keyof typeof SocialPlatform];
 
 /** Why a review, or one of its photos, was flagged for a platform manager (R11). */
+/**
+ * What kind of trip a reviewed stay was, as the guest says when reviewing (Booking.com's traveller types): the purpose
+ * of one trip, never a label of the guest or of the hotel. The hotel page shows the rating each kind of guest gives.
+ */
+export const TripType = {
+  BUSINESS: 'BUSINESS',
+  COUPLE: 'COUPLE',
+  FAMILY: 'FAMILY',
+  FRIENDS: 'FRIENDS',
+  SOLO: 'SOLO',
+} as const;
+export type TripType = (typeof TripType)[keyof typeof TripType];
+
 export const ReportReason = {
   /** Abusive, obscene or otherwise offensive. */
   OFFENSIVE: 'OFFENSIVE',

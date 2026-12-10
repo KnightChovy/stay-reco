@@ -2,7 +2,7 @@
 
 > Rules for every API: [api-guide.md](../api-guide.md). Design and decisions W1–W12: [design/onboarding-welcome-voucher.md](../design/onboarding-welcome-voucher.md). Money: [money-rules.md §2.1, §5.4](../money-rules.md).
 
-When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then travel styles and a price range (these three are required, together), then the optional room amenities and views, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform. A new customer cannot skip it (W12).
+When a customer signs in, the frontend asks `GET /me/onboarding`. On `NEW` it shows a screen to pick destinations, then who the customer usually travels with and a price range (these three are required, together), then the optional room amenities and views, and last the hotels that fit those answers. Finishing saves the picks as the customer's preferences and gives them a **welcome voucher** from the platform. A new customer cannot skip it (W12).
 
 ```
 NEW ──────────────finish──────────────→ COMPLETED
@@ -16,7 +16,7 @@ SKIPPED (an account from before) ──finish──┘
 | Method | Path | Who | Body | Answer |
 |---|---|---|---|---|
 | GET | `/me/onboarding` | customer | | `Onboarding` |
-| GET | `/me/onboarding/hotels` | customer | `?cities=&travelStyles=&roomAmenities=&viewIds=&budgetPerNight=` (`onboardingHotelsQuerySchema`, lists repeated) | `OnboardingHotelSuggestion[]` |
+| GET | `/me/onboarding/hotels` | customer | `?cities=&travelParty=&travelStyles=&roomAmenities=&viewIds=&budgetPerNight=` (`onboardingHotelsQuerySchema`, lists repeated) | `OnboardingHotelSuggestion[]` |
 | POST | `/me/onboarding` | customer | `completeOnboardingSchema` | `Onboarding` (200) |
 | POST | `/me/onboarding/skip` | customer | | always 403 `ONBOARDING_REQUIRED` (skipping was removed 2026-11-26) |
 
@@ -33,15 +33,15 @@ SKIPPED (an account from before) ──finish──┘
   "voucher": null                        // the welcome code once issued, shaped as in GET /me/vouchers
 }
 
-// GET /me/onboarding/hotels?cities=Đà Nẵng&travelStyles=resort&roomAmenities=pool&budgetPerNight=2000000
+// GET /me/onboarding/hotels?cities=Đà Nẵng&travelParty=couple&roomAmenities=pool&budgetPerNight=2000000
 [ { "id": "…", "name": "Sơn Trà Resort & Spa", "city": "Đà Nẵng", "starRating": 4, "imageUrl": "https://…",
     "rating": 4.1, "reviewCount": 118,
-    "matches": ["Nghỉ dưỡng & thư giãn", "Hồ bơi"],   // what of the answers it fits, for the card
+    "matches": ["Hồ bơi"],   // what of the answers it fits, for the card
     "pricePerNightFrom": 2600000, "overBudget": false } ]   // up to 12, best fit first
 
-// POST /me/onboarding  (cities, travelStyles and budgetPerNight required; the rest optional)
+// POST /me/onboarding  (cities, travelParty and budgetPerNight required; the rest optional)
 { "cities": ["Đà Nẵng"], "hotelIds": ["…"], "viewIds": ["…"],
-  "travelStyles": ["resort"], "roomAmenities": ["pool", "breakfast"],
+  "travelParty": "couple", "roomAmenities": ["pool", "breakfast"],
   "budgetMin": 500000, "budgetPerNight": 2000000 }   // the price range; budgetMin left out when it starts at the cheapest
 ```
 
@@ -52,12 +52,13 @@ SKIPPED (an account from before) ──finish──┘
 - **The order of the screen: destinations, then taste, then hotels.** Hotels come last so a customer cannot pick one that contradicts what they just said (a resort lover ticking three homestays, decision W11). The hotel step asks `GET /me/onboarding/hotels` with the answers given so far; when the customer goes back and changes one, drop the hotels they had ticked, since those were offered for the old answers.
 - **Hotels that fit the answers** (`GET /me/onboarding/hotels`):
   - Only bookable hotels in the cities picked; every city when none was picked.
-  - A hotel fits a travel style when its name, description, amenities and room types use at least two of that style's phrases **and** that style is one of its strongest. A business hotel that mentions the beach once is not a resort. The phrases are the recommender's own vocabulary (`STYLE_WORDS` in `recommender/reco_pipeline.py`), kept in `backend/src/modules/onboarding/onboarding-taste.ts`: change both together.
-  - With a style chosen, only hotels of a chosen style are offered. With no style, a room amenity or view picked decides; with nothing picked, every hotel is offered.
-  - Ranked by fit: style phrases matched, then each amenity and view picked that the hotel has, then rating, reviews and name. `matches` lists them in words for the card.
+  - A hotel is of a style when it lists every amenity of that style, hotel or room amenities (changed 2026-12-08; the text of the listing is no longer read): `resort` = Hồ bơi + Spa & massage, `business` = Wi-Fi miễn phí + Bàn làm việc + Lễ tân 24/7, `family` = Khu vui chơi trẻ em. The rule is `HOTEL_STYLES` in `backend/src/modules/onboarding/onboarding-taste.ts` and `STYLE_AMENITIES` in `recommender/styles.py`: change both together.
+  - The styles asked for are `wantedStyles(travelStyles, travelParty)`: `travelParty=family` asks for `family` hotels; `travelStyles` (still sent by the mobile app and kept from older answers) counts when it is one of the three styles. With a style asked for, only hotels of it are offered. With none, a room amenity or view picked decides; with nothing picked, every hotel is offered.
+  - Ranked by fit: style, then each amenity and view picked that the hotel has, then rating, reviews and name. `matches` lists them in words for the card (amenities, never a style's name).
+  - `travelParty` also decides the room: the price compared with the budget is that of the cheapest room type holding the party (solo 1 guest, couple 2, family and group 3 or more, `PARTY_ROOMS`), and a hotel with no such room comes last.
   - A hotel whose cheapest night is more than 20% over `budgetPerNight` comes last with `overBudget: true` (the recommender's `BUDGET_SLACK`).
   - At most 12. An empty list means nothing fits: say so and let the customer finish without a hotel.
-- **Three required answers** (plan "Sở thích du lịch và gợi ý", Q1/Q3, 2026-12-03; replaced "any 3 picks"): at least one city, at least one travel style and `budgetPerNight` (the top of the price range). A missing one is `400 VALIDATION_ERROR` with `details[].field` `cities`, `travelStyles` or `budgetPerNight` (`message: "required"`). `budgetMin` (the bottom of the range) is optional and must be below `budgetPerNight` (`field: "budgetMin"`). Room amenities, views and hotels stay optional. The rule is `requiredPreferenceAnswers` in `@stayreco/shared`, the one `PUT /me/preferences` applies too.
+- **Three required answers** (plan "Sở thích du lịch và gợi ý", Q1/Q3, 2026-12-03; replaced "any 3 picks"): at least one city, `travelParty` (`solo`, `couple`, `family`, `group`; replaced the travel-style question 2026-12-08, a client that still sends `travelStyles` passes with it instead) and `budgetPerNight` (the top of the price range). A missing one is `400 VALIDATION_ERROR` with `details[].field` `cities`, `travelParty` or `budgetPerNight` (`message: "required"`). `budgetMin` (the bottom of the range) is optional and must be below `budgetPerNight` (`field: "budgetMin"`). Room amenities, views and hotels stay optional. The rule is `requiredPreferenceAnswers` in `@stayreco/shared`, the one `PUT /me/preferences` applies too.
 - **What is offered.** Destinations, hotels and views come from `options`: only bookable hotels and their cities, and the catalog amenities of the **Tầm nhìn** category. Sending anything else is `400 VALIDATION_ERROR`, with `details[].field` such as `cities.0`. Travel styles and room amenities are the frontend's own lists, the same ids `/account/preferences` uses (`resort`, `pool`, …); lowercase letters, digits and hyphens.
 - **Where the picks go** (`customer_preference`, comma-separated lists as `/account/preferences` writes them):
 
@@ -67,7 +68,7 @@ SKIPPED (an account from before) ──finish──┘
   | `preferredCities` | `cities` | all of them |
   | `likedHotels` | `hotelIds` | |
   | `preferredViews` | `viewIds` | amenity ids |
-  | `travelStyles`, `roomAmenities` | as sent | same keys as `/account/preferences` |
+  | `travelParty`, `travelStyles`, `roomAmenities` | as sent | same keys as `/account/preferences` |
   | `budgetPerNight` | `budgetPerNight` | top of the price range, whole dong |
   | `budgetMin` | `budgetMin` | bottom of the price range, whole dong; removed when left out |
   | `onboardingStatus`, `onboardingAt` | | `COMPLETED` / `SKIPPED`, and when |

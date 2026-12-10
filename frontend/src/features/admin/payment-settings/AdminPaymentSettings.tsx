@@ -102,7 +102,7 @@ export default function AdminPaymentSettings() {
           <dl className="grid gap-4 md:grid-cols-3">
             <Tile label="Giữ phòng chờ thanh toán">{s.paymentHoldMinutes} phút</Tile>
             <Tile label="Giữ tiền trong ví">{s.walletHoldDays} ngày</Tile>
-            <Tile label="Hoa hồng mặc định">{s.defaultCommissionRate}%</Tile>
+            <Tile label="Hoa hồng nền tảng mặc định">{s.defaultCommissionRate}%</Tile>
           </dl>
         </Panel>
         <Panel className="gap-5 p-6">

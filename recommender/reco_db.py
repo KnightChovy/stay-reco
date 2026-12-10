@@ -92,7 +92,13 @@ def load_hotels(conn):
                (SELECT MIN(p.price_per_night)::float FROM room_type rt
                   JOIN price p ON p.room_type_id = rt.room_type_id
                  WHERE rt.hotel_id = h.hotel_id AND p.room_id IS NULL AND p.rule_type = 'BASE'
-                   AND p.is_active) AS min_price
+                   AND p.is_active) AS min_price,
+               -- Each room type as "guests:cheapest base price", ";"-joined, for the room that suits a party.
+               COALESCE((SELECT string_agg(rt.max_occupancy || ':' || x.price, ';') FROM room_type rt
+                           JOIN LATERAL (SELECT MIN(p.price_per_night)::float AS price FROM price p
+                                          WHERE p.room_type_id = rt.room_type_id AND p.room_id IS NULL
+                                            AND p.rule_type = 'BASE' AND p.is_active) x ON x.price IS NOT NULL
+                          WHERE rt.hotel_id = h.hotel_id), '') AS room_offers
         FROM hotel h JOIN hotel_partner hp ON hp.hotel_partner_id = h.hotel_partner_id
         WHERE h.status = 'ACTIVE' AND hp.status <> 'SUSPENDED'
         ORDER BY h.hotel_id
@@ -126,7 +132,7 @@ def load_customers(conn, customer_ids=None):
         SELECT customer_id::text AS user_id, preference_key, preference_value
         FROM customer_preference
         WHERE preference_key IN ('likedHotels', 'favouriteCity', 'preferredCities', 'roomAmenities',
-                                 'preferredViews', 'travelStyles', 'budgetPerNight', 'budgetMin')
+                                 'preferredViews', 'travelStyles', 'travelParty', 'budgetPerNight', 'budgetMin')
               {"AND customer_id = ANY(%(ids)s::uuid[])" if only else ""}
     """, {"ids": ids} if only else None)
     by_user = {u: dict(zip(g["preference_key"], g["preference_value"])) for u, g in prefs.groupby("user_id")}
@@ -134,6 +140,8 @@ def load_customers(conn, customer_ids=None):
     today = date.today()
     df["age_group"] = [_age_group(d, today) for d in df["date_of_birth"]]
     df["country"] = df["nationality"].fillna("").map(lambda s: fold(s) or None)
+    # The nationality as typed, for the reason line ("khách … người Việt Nam"): `country` is folded for grouping.
+    df["country_label"] = df["nationality"].fillna("").map(lambda s: s.strip() or None)
     df["preferences"] = df["user_id"].map(lambda u: by_user.get(u, {}))
     return df.drop(columns=["date_of_birth", "nationality"])
 
@@ -250,6 +258,10 @@ def write_customer(conn, run_id, customer_id, rows):
 
     Upserted on (run, customer, hotel) so a booking already pointing at a row keeps it. A hotel that has dropped out of
     the list is deleted, unless a booking points at it: that one is kept with no rank, after the rest.
+
+    created_at is reset on update too: the backend serves this list only if it was written after the customer last
+    changed their preferences (recommendations.service.ts, knownTo). Left at the first write, a customer whose list
+    holds the same hotels as before would be ranked from their preferences alone, as if they had no stay, for good.
     """
     rows = list(rows)
     with conn.cursor() as cur:
@@ -258,7 +270,7 @@ def write_customer(conn, run_id, customer_id, rows):
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (model_run_id, customer_id, hotel_id)
             DO UPDATE SET score = EXCLUDED.score, rank = EXCLUDED.rank, reason = EXCLUDED.reason,
-                          explanation = EXCLUDED.explanation
+                          explanation = EXCLUDED.explanation, created_at = CURRENT_TIMESTAMP
         """, [(run_id, *row[:5], _explanation(row)) for row in rows])
         kept = [row[1] for row in rows]
         cur.execute("""

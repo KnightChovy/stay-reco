@@ -100,7 +100,7 @@
     "stars_other": "{{count}} stars",
     "staff": "Staff",
     "role": "Hotel staff",
-    "searchPlaceholder": "Search booking code or guest name"
+    "searchPlaceholder": "Search booking code, guest name or phone"
   },
   "common": {
     "loading": "Loading…",
@@ -246,10 +246,14 @@
     "draw": "Draw picture"
   },
   "desk": {
-    "codeLabel": "Booking code or QR token",
+    "codeLabel": "Booking code, phone number or QR token",
     "scan": "Scan QR code",
     "find": "Find booking",
-    "loadFailed": "Could not load the list"
+    "loadFailed": "Could not load the list",
+    "phoneTitle": "Bookings matching phone {{phone}}",
+    "phoneEmpty": "No booking matches this phone number",
+    "phoneEmptyDescription": "Try the full number, the phone used to book, or the booking code.",
+    "phoneGroup": "Results"
   },
   "generate": {
     "pickTitle_one": "Pick 1 of {{count}} version",
@@ -332,6 +336,8 @@
     "loadFailed": "Could not load the booking",
     "loadFailedHint": "The booking does not exist, does not belong to your hotel, or you lack the BOOKING/REFUND permission.",
     "handleChange": "Handle change request",
+    "answerDispute": "Answer the dispute",
+    "disputeTitle": "The guest disputed this booking",
     "forwardRefund": "Forward refund",
     "refresh": "Refresh",
     "refreshDescription": "Reload the booking from the system",

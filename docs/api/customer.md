@@ -87,6 +87,8 @@ The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accep
 - `guests` above the sum of `rooms` × `maxOccupancy` over the items → `400 VALIDATION_ERROR` on `guests`. A room type twice or more than 8 rooms in total → `400 VALIDATION_ERROR` on `items`. A room type that is not on sale (hotel not bookable, no base price), or room types of two hotels → `404 ROOM_TYPE_NOT_FOUND`. Only `CUSTOMER` accounts book (`403 FORBIDDEN` otherwise).
 - On success the rooms are held for **15 minutes** (BR-03), the booking is `PENDING`, its invoice is `UNPAID`, and the booking code (`SR-YYMMDD-XXXX`) is the transfer content. The price, the cancellation terms and the commission rate are fixed on the booking from now on (BR-07, BR-09).
 - Two customers booking the last room at the same time: one gets the hold, the other `ROOM_SOLD_OUT`.
+- **At most 2 unpaid bookings** per customer (decision A1, 2026-12-09): a customer who already holds 2 bookings still waiting for payment (`PENDING`, hold not over) gets `409 UNPAID_BOOKINGS_LIMIT`, and nothing is held. `details` lists those bookings, `[{ "field": "bookings", "message": "SR-261209-0842" }, …]`, so the screen can link to them: pay one, cancel it, or wait for its hold to end. Without it, one account could hold a hotel's last rooms again and again for free.
+- **Holds left to expire** (decision A2, 2026-12-09): a customer who let **5 holds expire unpaid within 24 hours** cannot book for **24 hours after the last of them**: `409 TOO_MANY_EXPIRED_HOLDS` with `details: [{ "field": "retryAt", "message": "2026-12-10T08:15:00.000Z" }]`; show the time (Vietnam time) and nothing else changes. A hold's end is its start plus 15 minutes. Paid, confirmed and cancelled bookings do not count; only holds that ended `EXPIRED`.
 - A hold not paid in time: the booking becomes `EXPIRED`, its invoice `FAILED`, and the rooms are released (a job runs every minute).
 
 **Testing without a transfer (development only).** `POST /dev/bookings/:id/simulate-payment` (the customer who booked) runs the same confirmation as a matching SePay transfer of exactly the total and returns the `CONFIRMED` booking; `?amount=` below the total simulates a wallet top-up instead (W4). It exists only when the backend runs with `PAYMENT_SIMULATOR=true` and `NODE_ENV` is not `production`, otherwise it answers `404`; it answers `409 BOOKING_STATUS_CONFLICT` when the booking is no longer `PENDING`.
@@ -226,10 +228,12 @@ Every in-app notification is also **pushed to the phones** the account is signed
     "paymentMethod": "SEPAY",             // WALLET once paid from the wallet
     "subtotal": 4000000,                  // rooms + prepaid add-ons
     "addOnsTotal": 0,                     // prepaid add-ons inside subtotal, never discounted
-    "discount": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 400000 },   // null: none; code null for a PROMOTION; still shown once a cancellation gave the code back
+    "promotion": { "kind": "PROMOTION", "name": "Giảm 5% tháng 11", "code": null, "amount": 200000 },  // null: none; taken off the rooms
+    "voucher": { "kind": "VOUCHER", "name": "Giảm 10%", "code": "SUMMER10", "amount": 380000 },      // null: none; taken off what the promotion left
+    "discount": { "kind": "VOUCHER", "name": "Giảm 5% tháng 11 + Giảm 10%", "code": "SUMMER10", "amount": 580000 },   // deprecated, for older app builds: one part, or both as one line; all three still shown once a cancellation gave the code back
     "points": null,                       // { "used": 5000, "amount": 500000 } when points were spent
     "tax": 0,                             // always 0 for now: prices include tax
-    "total": 3600000,                     // subtotal − discount − points + tax
+    "total": 3420000,                     // subtotal − promotion − voucher − points + tax
     "frontDeskDue": 0,                    // front-desk add-ons, collected at check-out, not in total
     "currency": "VND" },
   "addOns": [],                           // BookingAddOn[], see api/add-ons.md
@@ -272,4 +276,4 @@ Every in-app notification is also **pushed to the phones** the account is signed
 
 ## Common error codes
 
-`HOTEL_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `BOOKING_PRICE_CHANGED`, `BOOKING_NOT_FOUND`, `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED`, `VALIDATION_ERROR` (dates, guests, rooms). Meanings: [api-guide.md §4.3](../api-guide.md#43-error-codes).
+`HOTEL_NOT_FOUND`, `ROOM_TYPE_NOT_FOUND`, `ROOM_SOLD_OUT`, `UNPAID_BOOKINGS_LIMIT`, `TOO_MANY_EXPIRED_HOLDS`, `BOOKING_PRICE_CHANGED`, `BOOKING_NOT_FOUND`, `BOOKING_STATUS_CONFLICT`, `CANCELLATION_NOT_ALLOWED`, `VALIDATION_ERROR` (dates, guests, rooms). Meanings: [api-guide.md §4.3](../api-guide.md#43-error-codes).

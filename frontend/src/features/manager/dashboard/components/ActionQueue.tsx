@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   ArrowLeftRight,
+  CalendarClock,
   ArrowRight,
   BadgeCheck,
   Banknote,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import type { PlatformOverview } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
+import { useOverdueCommissions } from "../../api/manager-queries";
 import { ManagerPanel } from "../../components";
 import { formatMoney, formatWaiting } from "../../lib/labels";
 
@@ -30,6 +32,8 @@ type QueueItem = {
   tone: Tone;
   /** No list for it on the manager portal (it waits for the admin or for a hotel): the card says who acts. */
   href?: string;
+  /** The link's words; "Xử lý ngay" by default. */
+  action?: string;
   owner?: string;
 };
 
@@ -45,10 +49,21 @@ function waitedFor(iso: string | null) {
   return iso ? `Cũ nhất đã chờ ${formatWaiting(iso)}` : "";
 }
 
-function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
+type Overdue = { count: number; amount: number; complete: boolean };
+
+function itemsOf(queue: PlatformOverview["queue"], overdue: Overdue): QueueItem[] {
   const { verifications, payouts, disputes, contentReports, complianceCases, suspensionRequests, refundsPending, unmatched } =
     queue;
   return [
+    {
+      // Not in the overview: read from the commission list (still EXPECTED after the planned check-out).
+      title: "Quá ngày trả phòng – chưa chốt",
+      count: overdue.count,
+      detail: `${overdue.complete ? "" : "Ít nhất "}${formatMoney(overdue.amount)} hoa hồng chưa thu · khách sạn chưa bấm trả phòng`,
+      icon: CalendarClock,
+      tone: overdue.count > 0 ? "danger" : "clear",
+      href: "/manager/transactions?view=commissions&status=overdue",
+    },
     {
       title: "Khiếu nại đặt phòng",
       count: disputes.open,
@@ -100,7 +115,7 @@ function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
       detail: `${formatMoney(unmatched.amount)} cần hoàn tay cho khách`,
       icon: ArrowLeftRight,
       tone: unmatched.count > 0 ? "warning" : "clear",
-      href: "/manager/cashflow#unmatched",
+      href: "/manager/transactions#unmatched",
     },
     {
       title: "Hoàn tiền khách sạn chưa duyệt",
@@ -108,15 +123,18 @@ function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
       detail: waitedFor(refundsPending.oldestRequestedAt),
       icon: ReceiptText,
       tone: refundsPending.count > 0 ? "warning" : "clear",
-      owner: "Khách sạn đang giữ, StayReco theo dõi",
+      // No manager list of these exists: the card says plainly that nothing is asked of the manager.
+      owner: "Chỉ theo dõi: khách sạn duyệt hoàn tiền, bạn không cần thao tác",
     },
     {
       title: "Đề nghị tạm ngưng",
       count: suspensionRequests.pending,
-      detail: "",
+      detail: "Admin quyết định; đề nghị nằm trong hồ sơ vi phạm đã gửi",
       icon: UserX,
       tone: suspensionRequests.pending > 0 ? "warning" : "clear",
-      owner: "Đang chờ admin quyết định",
+      // Each request was sent from a compliance case, whose dialog shows it.
+      href: "/manager/compliance",
+      action: "Xem hồ sơ vi phạm",
     },
   ];
 }
@@ -126,7 +144,8 @@ function itemsOf(queue: PlatformOverview["queue"]): QueueItem[] {
  * one line instead of a wall of zero cards, so the cards on screen are the work.
  */
 export function ActionQueue({ queue }: { queue: PlatformOverview["queue"] }) {
-  const items = itemsOf(queue);
+  const overdue = useOverdueCommissions();
+  const items = itemsOf(queue, overdue);
   const open = items.filter((item) => item.count > 0).sort((a, b) => order[a.tone] - order[b.tone]);
   const clear = items.filter((item) => item.count === 0);
 
@@ -206,11 +225,11 @@ function QueueCard({ item }: { item: QueueItem }) {
       )}
       {item.href ? (
         <span className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-primary">
-          Xử lý ngay
+          {item.action ?? "Xử lý ngay"}
           <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </span>
       ) : (
-        <span className="mt-auto block pt-3 text-xs text-muted-foreground">{item.owner}</span>
+        <span className="mt-auto block pt-3 text-xs font-medium text-muted-foreground">{item.owner}</span>
       )}
     </>
   );

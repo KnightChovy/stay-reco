@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { managerKeys, usePlatformOverview } from "../api/manager-queries";
-import { ErrorPanel, ManagerPanel, ManagerTitle } from "../components";
-import { formatShortDate, periodPresetLabels, presetRange, type PeriodPreset } from "../lib/dates";
+import { ErrorPanel, ManagerPanel, ManagerTitle, PeriodFilter, usePeriodFilter } from "../components";
+import { formatShortDate } from "../lib/dates";
 import { formatDateTime, formatMoney } from "../lib/labels";
 import { RevenueChart, revenueMetrics, type RevenueMetric } from "../revenue/RevenueChart";
 import { ActionQueue } from "./components/ActionQueue";
@@ -26,9 +26,9 @@ import { SourcesPanel } from "./components/SourcesPanel";
  */
 export default function ManagerDashboard() {
   const queryClient = useQueryClient();
-  const [preset, setPreset] = useState<PeriodPreset>("30d");
+  const period = usePeriodFilter();
   const [chartMetric, setChartMetric] = useState<RevenueMetric>("gmv");
-  const range = presetRange(preset);
+  const range = period.range;
   const overview = usePlatformOverview(range);
   const refreshing = useIsFetching({ queryKey: managerKeys.all }) > 0;
   const data = overview.data;
@@ -40,19 +40,7 @@ export default function ManagerDashboard() {
         description="Việc đang chờ nền tảng, hiệu quả kinh doanh và những khách sạn cần chú ý trên toàn mạng lưới."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Chọn kỳ thống kê" className="flex flex-wrap gap-1.5">
-              {(Object.keys(periodPresetLabels) as PeriodPreset[]).map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={preset === value ? "default" : "outline"}
-                  aria-pressed={preset === value}
-                  onClick={() => setPreset(value)}
-                >
-                  {periodPresetLabels[value]}
-                </Button>
-              ))}
-            </div>
+            <PeriodFilter period={period} />
             <Button
               size="icon-sm"
               variant="outline"
@@ -87,7 +75,7 @@ export default function ManagerDashboard() {
                 Kiểm tra đối soát trước khi duyệt rút tiền cho đối tác.
               </p>
               <Link
-                href="/manager/cashflow"
+                href="/manager/transactions"
                 className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold underline underline-offset-2"
               >
                 Mở dòng tiền & đối soát
@@ -119,9 +107,6 @@ export default function ManagerDashboard() {
                 </div>
               </div>
               <RevenueChart revenue={data} metric={chartMetric} />
-              <p className="mt-2 text-xs text-muted-foreground">
-                GMV và booking theo ngày thanh toán; hoa hồng theo ngày khách trả phòng hoặc không đến.
-              </p>
             </ManagerPanel>
             <RegionPanel overview={data} />
           </div>

@@ -196,6 +196,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `ROOM_LIMIT_REACHED` | 409 | No room configuration yet, or more rooms than its declared total (also when lowering the total below existing rooms) | "Room limit reached", link to room configuration |
 | `ROOM_TYPE_IN_USE` | 409 | Deleting a room type that still has rooms or bookings | "Remove its rooms first" |
 | `ROOM_NOT_LOCKABLE` | 409 | Locking a room that has a guest (`OCCUPIED`), or unlocking a room that is not locked | "The room is occupied" / reload the room |
+| `ROOM_LOCK_SHORTAGE` | 409 | Locking the room leaves booked guests of its type without a room on some night; `details` lists `<date>: <code>` | Show the bookings and ask to confirm; send `force: true` to lock anyway |
 | `VERIFICATION_PENDING` | 409 | A verification request is already waiting for review | Show the pending request |
 | `VERIFICATION_DOCUMENTS_MISSING` | 400 | A required document is missing (business license, fire safety, security certificate) | Highlight the missing documents |
 | `VERIFICATION_ALREADY_DECIDED` | 409 | Reviewing a request that already has a decision | Reload the request |
@@ -205,6 +206,8 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `UPLOAD_UNAVAILABLE` | 503 | File storage not configured or unreachable | "Upload is temporarily unavailable" |
 | `IMAGE_NOT_FOUND` | 404 | Image doesn't exist or belongs to a hotel the caller doesn't manage | Reload the image list |
 | `IMAGE_LIMIT_REACHED` | 409 | The hotel already has 30 images | "Delete an image before adding more" |
+| `UNPAID_BOOKINGS_LIMIT` | 409 | The customer already holds 2 bookings waiting for payment (A1); `details` lists them as `{ field: "bookings", message: "<code>" }` | "Bạn đang có 2 đơn chưa thanh toán": link to them, pay or cancel one first |
+| `TOO_MANY_EXPIRED_HOLDS` | 409 | The customer let 5 holds expire unpaid within 24 hours (A2) and cannot book until 24 hours after the last of them; `details: [{ field: "retryAt", message: "<ISO time>" }]` | "Bạn đã để nhiều đơn hết hạn không thanh toán. Bạn có thể đặt phòng lại sau <retryAt>" |
 | `ROOM_SOLD_OUT` | 409 | Not enough rooms of a room type left for every night of the stay; `details[0].field` names the booking item (`items.1.rooms`) | MSG12, go back to the hotel page |
 | `BOOKING_PRICE_CHANGED` | 409 | The total differs from `expectedTotal`; `details` holds the new total | MSG13, ask the customer to confirm the new total |
 | `BOOKING_NOT_FOUND` | 404 | Booking doesn't exist or the caller cannot see it | Reload the list |
@@ -219,7 +222,7 @@ There is no `status` field in the body; the HTTP status is already available as 
 | `VOUCHER_INVALID` | 400 | The voucher QR token was edited or is not a StayReco voucher | MSG20, ask for the booking code |
 | `CHECK_IN_NOT_OPEN` | 409 | Check-in before the check-in date, or on / after the check-out date | "Check-in is open from <check-in date>" |
 | `REFUND_DECISION_PENDING` | 409 | Check-in or no-show while a refund request waits for the hotel | "Decide the refund request first" |
-| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type not booked, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
+| `ROOM_NOT_ASSIGNABLE` | 409 | A chosen room is of a room type neither booked nor an upgrade of one, not `AVAILABLE`, or taken on a remaining night, or a booked room type does not get its number of rooms | Reload the room options |
 | `NO_SHOW_NOT_ALLOWED` | 409 | Marking a no-show before the day after the check-in date | "Possible from <day after check-in>" |
 | `ROOM_STATUS_CONFLICT` | 409 | Marking a room cleaned when it is not `CLEANING` | Reload the room |
 | `CHANGE_REQUEST_PENDING` | 409 | The booking already has a change request waiting | Show the waiting request |

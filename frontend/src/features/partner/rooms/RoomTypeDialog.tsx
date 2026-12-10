@@ -43,7 +43,7 @@ export function RoomTypeDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{roomType ? `Sửa loại phòng ${roomType.name}` : "Thêm loại phòng"}</DialogTitle>
-          <DialogDescription>Giá cơ bản là giá mỗi đêm trước khi áp dụng luật giá theo mùa.</DialogDescription>
+          <DialogDescription>Giá cơ bản là giá mỗi đêm bình thường. Giá lễ Tết, cuối tuần hay giảm giá đặt sớm được đặt riêng ở mục Giá phòng.</DialogDescription>
         </DialogHeader>
         {open && (
           <RoomTypeForm

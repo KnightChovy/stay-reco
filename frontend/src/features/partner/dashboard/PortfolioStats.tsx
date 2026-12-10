@@ -50,7 +50,7 @@ function PortfolioTable({
             <th scope="col" className="py-2 pr-3 font-semibold">Khách sạn</th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">Doanh thu phòng</th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">Thực nhận</th>
-            <th scope="col" className="px-3 py-2 text-right font-semibold">Công suất</th>
+            <th scope="col" className="px-3 py-2 text-right font-semibold">Lấp đầy</th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">Đánh giá</th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">Cần xử lý</th>
             <th scope="col" className="py-2 pl-3">
