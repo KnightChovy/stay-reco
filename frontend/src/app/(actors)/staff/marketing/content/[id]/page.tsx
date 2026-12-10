@@ -48,6 +48,7 @@ import {
 import { SchedulePanel } from "@/features/staff/marketing/SchedulePanel";
 import { BlogPublishPanel } from "@/features/staff/marketing/BlogPublishPanel";
 import { AiImagePanel } from "@/features/staff/marketing/AiImagePanel";
+import { PostExtrasPanel } from "@/features/staff/marketing/PostExtrasPanel";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -139,6 +140,8 @@ function ContentDetail({ contentId }: { contentId: string }) {
       key={`${content.id}-${content.status}`}
       content={content}
       hotelId={hotel?.summary.id}
+      hotelName={hotel?.summary.name}
+      city={hotel?.summary.city}
       generated={generated}
       onDeleted={() => router.replace("/staff/marketing/content")}
     />
@@ -148,11 +151,15 @@ function ContentDetail({ contentId }: { contentId: string }) {
 function ContentWorkspace({
   content,
   hotelId,
+  hotelName,
+  city,
   generated,
   onDeleted,
 }: {
   content: MarketingContent;
   hotelId: string | undefined;
+  hotelName?: string;
+  city?: string;
   generated: boolean;
   onDeleted: () => void;
 }) {
@@ -323,6 +330,15 @@ function ContentWorkspace({
                   <span className="shrink-0 text-muted-foreground">{t("marketingDetail.bodyCount", { count: editor.body.trim().length })}</span>
                 </div>
               </div>
+              <PostExtrasPanel
+                body={editor.body}
+                onBodyChange={editor.setBody}
+                disabled={busy}
+                hotelId={hotelId}
+                hotelName={hotelName}
+                city={city}
+                hasImage={!!content.mediaUrl}
+              />
             </>
           ) : (
             <article className="space-y-2">
