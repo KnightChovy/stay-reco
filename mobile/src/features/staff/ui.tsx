@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,8 +9,9 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
-import { apiErrorMessage } from '@/services/ApiService';
-import { cleanRoom, getMyHotels } from '@/services/staff.service';
+import { Input } from '@/components/ui/input';
+import { apiErrorInfo, apiErrorMessage } from '@/services/ApiService';
+import { cleanRoom, getMyHotels, lockRoom, unlockRoom } from '@/services/staff.service';
 import { usePullRefresh } from '@/components/ui/pull-refresh';
 
 /** Màu nhấn của portal staff bên web (#934a33) cho nút chính. */
@@ -238,6 +239,90 @@ export function CleanRoomButton({ roomId, roomNumber }: { roomId: string; roomNu
         </Text>
       )}
     </View>
+  );
+}
+
+/** Mở khoá phòng bảo trì (`POST /rooms/:id/unlock`, FRONT_DESK). */
+export function UnlockRoomButton({ roomId, roomNumber }: { roomId: string; roomNumber: string }) {
+  const queryClient = useQueryClient();
+  const unlock = useMutation({ mutationFn: () => unlockRoom(roomId), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }) });
+  return (
+    <View className="items-end gap-1">
+      <Button label={unlock.isPending ? 'Đang lưu…' : 'Mở khoá'} leadingIcon="lock_open" variant="secondary" size="sm" disabled={unlock.isPending} onPress={() => unlock.mutate()} />
+      {unlock.isError && (
+        <Text variant="caption" color={colors.error}>
+          {apiErrorMessage(unlock.error, `Không mở khoá được phòng ${roomNumber}.`)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+// "<ngày>: <mã đơn> has no other room": mỗi đêm một dòng trong `details` của ROOM_LOCK_SHORTAGE.
+const shortageLine = (message: string) => {
+  const m = message.match(/^(.+?): (.+) has no other room$/);
+  return m ? `${m[1]} · ${m[2]}` : message;
+};
+
+/**
+ * Khoá phòng (`POST /rooms/:id/lock`). Khách đã đặt tự được dời sang phòng trống cùng hạng; hết phòng thì backend trả
+ * ROOM_LOCK_SHORTAGE, sheet liệt kê các đêm bị ảnh hưởng và nút "Vẫn khoá" gửi lại với `force: true`.
+ */
+export function LockRoomButton({ roomId, roomNumber }: { roomId: string; roomNumber: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const lock = useMutation({
+    mutationFn: (force: boolean) => lockRoom(roomId, { ...(reason.trim() ? { reason: reason.trim() } : {}), ...(force ? { force: true } : {}) }),
+    onSuccess: () => {
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['staff'] });
+    },
+  });
+  const close = () => {
+    setOpen(false);
+    setReason('');
+    lock.reset();
+  };
+  const { code, details } = apiErrorInfo(lock.error);
+  const shortage = code === 'ROOM_LOCK_SHORTAGE';
+
+  return (
+    <>
+      <Button label="Khoá phòng" leadingIcon="lock" variant="secondary" size="sm" onPress={() => setOpen(true)} />
+      <Sheet visible={open} onClose={close} title={`Khoá phòng ${roomNumber}`}>
+        <Text variant="small" color={colors.onSurfaceVariant}>
+          Phòng khoá không nhận khách mới. Khách đã đặt phòng này sẽ được tự động dời sang phòng trống cùng hạng.
+        </Text>
+        <Input label="Lý do (không bắt buộc)" value={reason} onChangeText={setReason} maxLength={500} placeholder="Ví dụ: hỏng điều hoà, rò nước…" editable={!lock.isPending} />
+        {shortage ? (
+          <Card>
+            <Text variant="label" weight="bold" color={colors.error}>
+              Không còn phòng trống để dời khách
+            </Text>
+            <Text variant="small">Các khách này sẽ chưa có phòng:</Text>
+            {details.map((d, i) => (
+              <Text key={i} variant="caption">
+                {shortageLine(d.message)}
+              </Text>
+            ))}
+          </Card>
+        ) : (
+          lock.isError && (
+            <Text variant="caption" color={colors.error}>
+              {apiErrorMessage(lock.error, `Không khoá được phòng ${roomNumber}.`)}
+            </Text>
+          )
+        )}
+        <Button
+          label={lock.isPending ? 'Đang lưu…' : shortage ? 'Vẫn khoá' : 'Khoá phòng'}
+          leadingIcon="lock"
+          disabled={lock.isPending}
+          onPress={() => lock.mutate(shortage)}
+        />
+        <Button label="Huỷ" variant="ghost" disabled={lock.isPending} onPress={close} />
+      </Sheet>
+    </>
   );
 }
 

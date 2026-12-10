@@ -121,6 +121,20 @@ export const getRooms = async (hotelId: string, params: Partial<RoomListQuery> =
   return data.data;
 };
 
+/**
+ * Lễ tân (FRONT_DESK) khoá/mở khoá như chủ khách sạn. Khách đã đặt được tự dời sang phòng trống cùng hạng; hết phòng thì
+ * 409 ROOM_LOCK_SHORTAGE, gửi lại với `force: true` để vẫn khoá. `force` chưa có trong LockRoomInput của @stayreco/shared.
+ */
+export const lockRoom = async (roomId: string, input: { reason?: string; force?: boolean }) => {
+  const { data } = await apiService.post<APIResponse<Room>>(`/rooms/${roomId}/lock`, input);
+  return data.data;
+};
+
+export const unlockRoom = async (roomId: string) => {
+  const { data } = await apiService.post<APIResponse<Room>>(`/rooms/${roomId}/unlock`);
+  return data.data;
+};
+
 /** Phòng đã dọn xong: `CLEANING` → `AVAILABLE` (quyền FRONT_DESK). */
 export const cleanRoom = async (roomId: string) => {
   const { data } = await apiService.post<APIResponse<Room>>(`/rooms/${roomId}/clean`);

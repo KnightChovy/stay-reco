@@ -118,6 +118,21 @@ export async function checkOutBooking(bookingId: string, input: CheckOutInput = 
   return data.data;
 }
 
+/**
+ * FRONT_DESK may lock like the owner. Guests booked on the room are moved to a free room of the same type; when none is
+ * free the backend answers 409 ROOM_LOCK_SHORTAGE, and `force: true` locks anyway (those guests are left without a room).
+ * `force` is not in the shared `LockRoomInput` yet.
+ */
+export async function lockRoom(roomId: string, input: { reason?: string; force?: boolean }) {
+  const { data } = await api.post<APIResponse<Room>>(`/rooms/${roomId}/lock`, input);
+  return data.data;
+}
+
+export async function unlockRoom(roomId: string) {
+  const { data } = await api.post<APIResponse<Room>>(`/rooms/${roomId}/unlock`);
+  return data.data;
+}
+
 /** `CLEANING` → `AVAILABLE` after the room is cleaned. */
 export async function cleanRoom(roomId: string) {
   const { data } = await api.post<APIResponse<Room>>(`/rooms/${roomId}/clean`);

@@ -1,7 +1,7 @@
 {
   "rooms": {
     "title": "Tình trạng phòng",
-    "subtitle": "Phòng khách vừa trả chuyển sang “Đang dọn”; bấm “Đã dọn xong” khi phòng sẵn sàng đón khách mới. Khoá phòng bảo trì do chủ khách sạn thực hiện.",
+    "subtitle": "Phòng khách vừa trả chuyển sang “Đang dọn”; bấm “Đã dọn xong” khi phòng sẵn sàng đón khách mới. Lễ tân có thể khoá phòng để bảo trì và mở khoá lại.",
     "refresh": "Làm mới",
     "filterByStatus": "Lọc theo trạng thái",
     "filterByType": "Lọc theo hạng phòng",
@@ -15,7 +15,24 @@
     "noFloor": "Chưa ghi tầng",
     "floor": "Tầng {{floor}}",
     "markCleanedAria": "Đánh dấu phòng {{room}} đã dọn xong",
-    "markCleaned": "Đã dọn xong"
+    "markCleaned": "Đã dọn xong",
+    "lock": {
+      "button": "Khoá phòng",
+      "aria": "Khoá phòng {{room}}",
+      "title": "Khoá phòng {{room}}",
+      "description": "Phòng khoá sẽ không nhận khách mới. Khách đã đặt phòng này sẽ được tự động dời sang phòng trống cùng hạng.",
+      "reason": "Lý do (không bắt buộc)",
+      "reasonPlaceholder": "Ví dụ: hỏng điều hoà, rò nước…",
+      "cancel": "Huỷ",
+      "confirm": "Khoá phòng",
+      "force": "Vẫn khoá",
+      "shortageTitle": "Không còn phòng trống để dời khách",
+      "shortageWarning": "Các khách này sẽ chưa có phòng. Các đêm và mã đơn bị ảnh hưởng:"
+    },
+    "unlock": {
+      "button": "Mở khoá",
+      "aria": "Mở khoá phòng {{room}}"
+    }
   },
   "promotions": {
     "tabs": {
@@ -71,7 +88,9 @@
       "changes": "{{count}} yêu cầu đổi booking chờ xử lý",
       "oldest": "Yêu cầu cũ nhất lúc {{time}}",
       "highDemand": "{{count}} ngày tới lấp đầy từ {{threshold}}%",
-      "highDemandDetail": "Sớm nhất {{date}}."
+      "highDemandDetail": "Sớm nhất {{date}}.",
+      "shortOfRooms": "{{count}} booking đang thiếu phòng",
+      "shortOfRoomsDetail": "Phòng bị khoá nên khách chưa có phòng; sớm nhất {{date}}."
     },
     "actions": {
       "title": "Việc cần xử lý",
