@@ -587,6 +587,71 @@ describe('Bookings with a hold (e2e)', () => {
   });
 
   describe('GET /bookings/:id', () => {
+    it("shows the hotel what the customer's other bookings at this hotel came to", async () => {
+      const h = await hotel(8);
+      const elsewhere = await hotel(2);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const paid = async (roomTypeId: string) => {
+        const res = await book(customer.token, booking(roomTypeId)).expect(201);
+        await t
+          .api()
+          .post(`/api/v1/dev/bookings/${res.body.data.id}/simulate-payment`)
+          .set(auth(customer.token))
+          .expect(200);
+        return res.body.data.id as string;
+      };
+      const ended = async (
+        status: 'COMPLETED' | 'NO_SHOW' | 'CANCELLED',
+        roomTypeId = h.roomTypeId,
+      ) => {
+        const bookingId = await paid(roomTypeId);
+        await t.prisma.booking.update({
+          where: { bookingId },
+          data: { status },
+        });
+        return bookingId;
+      };
+      await ended('COMPLETED');
+      await ended('NO_SHOW');
+      await ended('CANCELLED');
+      // Not the customer's doing: the hotel had no room.
+      const noRoom = await ended('CANCELLED');
+      await t.prisma.auditLog.create({
+        data: {
+          action: 'BOOKING_CANCELLED_FOR_NO_ROOM',
+          entityType: 'booking',
+          entityId: noRoom,
+        },
+      });
+      // Another hotel's bookings are never shown.
+      await ended('NO_SHOW', elsewhere.roomTypeId);
+      const expired = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      await t.prisma.booking.update({
+        where: { bookingId: expired.body.data.id },
+        data: { status: 'EXPIRED' },
+      });
+
+      const current = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      const url = `/api/v1/bookings/${current.body.data.id as string}`;
+      const forHotel = await t.api().get(url).set(auth(h.token)).expect(200);
+      expect(forHotel.body.data.guestHistory).toEqual({
+        completed: 1,
+        noShows: 1,
+        cancelled: 1,
+        expired: 1,
+      });
+      const forCustomer = await t
+        .api()
+        .get(url)
+        .set(auth(customer.token))
+        .expect(200);
+      expect(forCustomer.body.data.guestHistory).toBeNull();
+    });
+
     it('is visible to the customer, the owner and staff with BOOKING, REFUND or FRONT_DESK only', async () => {
       const h = await hotel();
       const other = await hotel();

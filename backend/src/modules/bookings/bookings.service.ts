@@ -72,6 +72,7 @@ import {
   bookingBlockedUntil,
   EXPIRED_HOLDS_LOOKBACK_MS,
 } from './expired-holds';
+import { guestHistoryAt } from './guest-history';
 import { assertCanSeeBookings } from './booking-access';
 import { loadBookingHistory, type StayRoom } from './booking-history';
 import { loadInvoiceParts } from './booking-invoice';
@@ -593,12 +594,16 @@ export class BookingsService {
           })
         : null;
     const walletBalance = wallet ? toNumber(wallet.balanceAvailable) : 0;
+    const guestHistory = forHotel
+      ? await guestHistoryAt(this.prisma, booking)
+      : null;
     return toBooking(
       booking,
       (input) => this.sepay.details({ ...input, walletBalance }),
       history,
       rooms,
       invoiceParts,
+      guestHistory,
     );
   }
 

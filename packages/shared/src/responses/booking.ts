@@ -540,6 +540,22 @@ export const bookingResponseSchema = bookingSummaryResponseSchema
       .describe(
         "Why it was cancelled: the customer's reason, or the hotel's when `noRoomCancellation` is set.",
       ),
+    guestHistory: z
+      .object({
+        completed: z.number().int().describe("Stays checked out."),
+        noShows: z.number().int().describe("Bookings marked no-show, and not reversed by a dispute."),
+        cancelled: z
+          .number()
+          .int()
+          .describe(
+            "Bookings the customer cancelled (with or without a fee); not the ones the hotel cancelled for no room or a dispute ended.",
+          ),
+        expired: z.number().int().describe("Holds left to expire unpaid."),
+      })
+      .nullable()
+      .describe(
+        "For the hotel only (null for the customer), decision A4: what this customer's **other** bookings at this hotel came to. Grounds for a refund rejected as `FRAUD_SUSPECTED`; other hotels are never shown.",
+      ),
     noRoomCancellation: z
       .object({ reason: z.string(), refund: z.number(), at: isoDateTime() })
       .nullable()
