@@ -372,6 +372,11 @@ function BookingContent() {
             void quoteQuery.refetch();
             return;
           }
+          if (code === 'TOO_MANY_EXPIRED_HOLDS') {
+            // Blocked for a while after too many unpaid holds ran out; nothing was held.
+            setFormError(getApiErrorMessage(error));
+            return;
+          }
           if (code === 'UNPAID_BOOKINGS_LIMIT') {
             // Nothing was held: the customer pays or cancels one of the bookings listed, then books again.
             setUnpaidCodes(getApiErrorDetails(error).map((detail) => detail.message));

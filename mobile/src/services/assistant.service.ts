@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { fetch as expoFetch } from "expo/fetch";
 import type { APIResponse, AssistantMessage, AssistantReply, Booking, Conversation, ConversationSummary, EscalateConversationInput } from "@stayreco/shared";
 import { BOOKING_LIMITS } from "@stayreco/shared";
+import { tooManyExpiredHoldsMessage } from "@/lib/stay";
 import { isAxiosError } from "axios";
 import { apiService, refreshSession, session } from "./ApiService";
 
@@ -123,7 +124,7 @@ export const confirmCancellation = async (conversationId: string, proposalId: st
 };
 
 /** Lỗi axios hoặc lỗi của streamReply (cùng dạng `response.data`). */
-const errorBody = (error: unknown) => (error as { response?: { data?: { code?: string; message?: string } } } | null)?.response?.data;
+const errorBody = (error: unknown) => (error as { response?: { data?: { code?: string; message?: string; details?: { field?: string; message: string }[] } } } | null)?.response?.data;
 /**
  * "Gặp nhân viên": chuyển cuộc trò chuyện cho nhân viên khách sạn. Trợ lý im lặng, tin nhắn sau của khách chờ nhân viên,
  * câu trả lời của họ về dạng tin `STAFF`. Bỏ `hotelId` được khi cuộc trò chuyện đã có khách sạn.
@@ -160,6 +161,8 @@ export function chatErrorMessage(error: unknown): string {
       return "Thông tin gửi đi chưa hợp lệ.";
     case "ROOM_SOLD_OUT":
       return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
+    case "TOO_MANY_EXPIRED_HOLDS":
+      return tooManyExpiredHoldsMessage(errorBody(error)?.details?.find((d) => d.field === "retryAt")?.message);
     case "UNPAID_BOOKINGS_LIMIT":
       return `Bạn đang có ${BOOKING_LIMITS.maxUnpaid} đơn chưa thanh toán. Vui lòng thanh toán hoặc hủy một đơn trước khi đặt thêm.`;
     default:

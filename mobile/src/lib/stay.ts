@@ -5,6 +5,23 @@ export type Stay = { destination: string; checkIn: string; checkOut: string; gue
 
 export const DEFAULT_DESTINATION = 'Đà Nẵng';
 
+/** Một thời điểm ISO (UTC) thành `HH:mm dd/MM/yyyy` giờ Việt Nam (UTC+7, không đổi giờ mùa hè); undefined nếu không đọc được. */
+export function formatRetryAt(iso: string | undefined): string | undefined {
+  const time = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(time)) return undefined;
+  const vn = new Date(time + 7 * 60 * 60 * 1000);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${two(vn.getUTCHours())}:${two(vn.getUTCMinutes())} ${two(vn.getUTCDate())}/${two(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()}`;
+}
+
+/** Câu báo khi bị chặn đặt phòng vì để quá nhiều đơn giữ phòng hết hạn (409 TOO_MANY_EXPIRED_HOLDS, `retryAt` trong `details`). */
+export function tooManyExpiredHoldsMessage(retryAtIso: string | undefined) {
+  const retryAt = formatRetryAt(retryAtIso);
+  return retryAt
+    ? `Bạn đã để nhiều đơn hết hạn không thanh toán. Bạn có thể đặt phòng lại sau ${retryAt}.`
+    : 'Bạn đã để nhiều đơn hết hạn không thanh toán nên tạm thời chưa đặt phòng được. Vui lòng thử lại sau.';
+}
+
 export const formatVnd = (value: number) => `${Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
 
 /** `YYYY-MM-DD` theo giờ máy (không dùng toISOString vì có thể lệch ngày). */

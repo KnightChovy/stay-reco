@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
+import { GuestHistoryLine } from "@/features/booking/components/GuestHistory";
 import { BookingTimeline } from "@/features/booking/components/BookingTimeline";
 import { FrontDeskAddOns } from "@/features/booking/components/FrontDeskAddOns";
 import { validateWith } from "@/lib/api-error";
@@ -181,6 +182,8 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
               <p className="text-xs text-muted-foreground">
                 Chỉ được từ chối vì một trong các lý do dưới đây. Khách bị từ chối có thể báo sự cố để StayReco phân xử.
               </p>
+              {/* Evidence for choosing FRAUD_SUSPECTED: how this guest behaved at the hotel before. */}
+              <GuestHistoryLine booking={booking} className="font-medium text-foreground" />
               <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Lý do từ chối">
                 {rejectReasons.map((item) => (
                   <button
@@ -264,6 +267,8 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
           <Row label="Đặt lúc">{formatDateTime(booking.createdAt)}</Row>
         </div>
       </section>
+
+      <GuestHistoryLine booking={booking} className="rounded-lg bg-muted/60 px-3 py-2" />
 
       <section>
         <h3 className="mb-2 text-sm font-bold text-primary">Hoá đơn</h3>

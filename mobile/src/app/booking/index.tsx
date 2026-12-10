@@ -18,7 +18,7 @@ import { colors } from '@/constants/theme';
 import { BookingProgress } from '@/features/booking/BookingProgress';
 import { PriceLine } from '@/features/booking/PriceLine';
 import { images } from '@/lib/mock-data';
-import { arrivalWindows, bookingItemsFromParams, bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
+import { arrivalWindows, tooManyExpiredHoldsMessage, bookingItemsFromParams, bookingItemsParam, formatDate, formatVnd, nightsBetween, stayFromParams } from '@/lib/stay';
 import { createBooking } from '@/services/bookings.service';
 import { getDiscountQuote, getMyVouchers } from '@/services/rewards.service';
 import { hotelListingQuery } from '@/services/stays.service';
@@ -229,6 +229,9 @@ export default function BookingInfoScreen() {
         setUsePoints(false);
         void queryClient.invalidateQueries({ queryKey: ['discount-quote'] });
         setError('Số điểm StayMiles không còn đủ. Vui lòng kiểm tra lại tổng tiền.');
+      } else if (body?.code === 'TOO_MANY_EXPIRED_HOLDS') {
+        // Bị chặn một lúc vì để quá nhiều đơn giữ phòng hết hạn; chưa giữ phòng nào.
+        setError(tooManyExpiredHoldsMessage(body.details?.find((d) => d.field === 'retryAt')?.message));
       } else if (body?.code === 'UNPAID_BOOKINGS_LIMIT') {
         // Chưa giữ phòng nào: khách thanh toán hoặc hủy một đơn rồi đặt lại.
         setUnpaidCodes(body.details?.map((d) => d.message) ?? []);

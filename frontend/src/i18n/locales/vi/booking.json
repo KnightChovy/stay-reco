@@ -435,5 +435,9 @@
     "notBooked": "Chưa đặt được phòng",
     "onlyLeft_other": "{{name}} chỉ còn {{count}} phòng cho khoảng ngày này.",
     "secure": "Thanh toán an toàn; hệ thống tự xác nhận khi nhận được tiền."
+  },
+  "guestHistory": {
+    "line": "Khách này tại khách sạn: {{completed}} lần ở · {{noShows}} lần không đến · {{cancelled}} lần huỷ · {{expired}} lần bỏ giữ phòng",
+    "newGuest": "Khách mới tại khách sạn"
   }
 }
