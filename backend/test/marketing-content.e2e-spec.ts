@@ -156,7 +156,12 @@ describe('Marketing content and approval (e2e)', () => {
     beforeEach(() => {
       t.ai.answer = {
         variants: [
-          { title: 'Sông Hàn gọi', body: 'Bản một.' },
+          {
+            title: 'Sông Hàn gọi',
+            // A model that slips puts a link and the hashtags in the text anyway.
+            body: 'Bản một. Đặt tại https://example.com/x\n\n#SongHan #StayReco',
+            hashtags: ['#SongHan', 'Đà Nẵng', '#StayReco'],
+          },
           { title: '', body: 'Bản hai.' },
           { title: 'Cuối tuần', body: 'Bản ba.' },
           { title: 'Thừa', body: 'Bản bốn, model viết dư.' },
@@ -175,9 +180,13 @@ describe('Marketing content and approval (e2e)', () => {
       }).expect(200);
 
       expect(res.body.data).toEqual([
-        { title: 'Sông Hàn gọi', body: 'Bản một.' },
-        { title: null, body: 'Bản hai.' },
-        { title: 'Cuối tuần', body: 'Bản ba.' },
+        {
+          title: 'Sông Hàn gọi',
+          body: 'Bản một. Đặt tại',
+          hashtags: ['#SongHan', '#ĐàNẵng', '#StayReco'],
+        },
+        { title: null, body: 'Bản hai.', hashtags: [] },
+        { title: 'Cuối tuần', body: 'Bản ba.', hashtags: [] },
       ]);
       expect(t.ai.calls).toHaveLength(1);
       const call = t.ai.calls[0];
@@ -185,6 +194,86 @@ describe('Marketing content and approval (e2e)', () => {
       expect(call.prompt).toContain('Instagram');
       expect(call.prompt).toContain('3 different versions');
       expect(call.system).toContain('Never invent a fact');
+      expect(call.system).toContain('Never write a URL');
+      expect(call.prompt).toContain('hashtags');
+      expect(await t.prisma.marketingContent.count()).toBe(0);
+    });
+
+    it('saves the hashtags and the link staff chose, and lets them be changed or removed', async () => {
+      const h = await hotel();
+      const page = `http://localhost:3001/hotels/${h.hotelId}`;
+      const created = await t
+        .api()
+        .post(`/api/v1/hotels/${h.hotelId}/marketing-content`)
+        .set(auth(h.token))
+        .send({
+          contentType: 'POST',
+          body: 'Bản một.',
+          hashtags: ['ĐàNẵng', '#StayReco'],
+          linkUrl: page,
+        })
+        .expect(201);
+      expect(created.body.data).toMatchObject({
+        hashtags: ['#ĐàNẵng', '#StayReco'],
+        linkUrl: page,
+      });
+      const id = idOf(created);
+
+      const edited = await t
+        .api()
+        .patch(`/api/v1/marketing-content/${id}`)
+        .set(auth(h.token))
+        .send({ hashtags: [], linkUrl: null })
+        .expect(200);
+      expect(edited.body.data).toMatchObject({
+        hashtags: [],
+        linkUrl: null,
+        body: 'Bản một.',
+      });
+
+      // A piece written before the fields existed has none.
+      const plain = await t
+        .api()
+        .post(`/api/v1/hotels/${h.hotelId}/marketing-content`)
+        .set(auth(h.token))
+        .send({ contentType: 'POST', body: 'Bản hai. #DaNang' })
+        .expect(201);
+      expect(plain.body.data).toMatchObject({ hashtags: [], linkUrl: null });
+    });
+
+    it('refuses a link away from StayReco and more than ten hashtags, on the field', async () => {
+      const h = await hotel();
+      const send = (body: object) =>
+        t
+          .api()
+          .post(`/api/v1/hotels/${h.hotelId}/marketing-content`)
+          .set(auth(h.token))
+          .send({ contentType: 'POST', body: 'Bản một.', ...body })
+          .expect(400);
+
+      const away = await send({ linkUrl: 'https://example.com/hotels/1' });
+      expect(away.body).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        details: [
+          {
+            field: 'linkUrl',
+            message: 'the link must point to the StayReco site',
+          },
+        ],
+      });
+      const many = await send({
+        hashtags: Array.from({ length: 11 }, (_, i) => `#tag${i}`),
+      });
+      expect(many.body.details).toEqual([
+        { field: 'hashtags', message: 'at most 10 hashtags' },
+      ]);
+      const spaced = await send({ hashtags: ['#Đà Nẵng'] });
+      expect(spaced.body.details).toEqual([
+        {
+          field: 'hashtags',
+          message: 'a hashtag has letters, digits and _ only',
+        },
+      ]);
       expect(await t.prisma.marketingContent.count()).toBe(0);
     });
 

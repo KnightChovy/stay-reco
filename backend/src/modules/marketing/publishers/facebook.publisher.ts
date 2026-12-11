@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SocialPlatform } from '@stayreco/shared';
 import type { Env } from '../../../config/env';
+import { composeText } from '../post-extras';
 import { graphCall } from './graph-api';
 import type {
   PostMetrics,
@@ -40,9 +41,15 @@ export class FacebookPublisher implements SocialPublisher {
     this.version = config.get('META_GRAPH_VERSION', { infer: true });
   }
 
+  /**
+   * The title is prepended rather than sent separately: a Page post has one text field, not a headline and a body.
+   * The hashtags close the text on a line of their own.
+   *
+   * The link goes where Facebook makes the most of it. A text post sends it as `link`, so Facebook draws a preview
+   * card from the page, and it is left out of the text so it does not show twice. A photo post cannot carry `link`
+   * at all, so there it is a line of the caption, before the hashtags: readable and tappable, but with no card.
+   */
   async publish(target: PublishTarget, post: PublishablePost): Promise<string> {
-    // The title is prepended rather than sent separately: a Page post has one text field, not a headline and a body.
-    const message = post.title ? `${post.title}\n\n${post.body}` : post.body;
     const answer = await graphCall<{ id: string; post_id?: string }>(
       'Facebook',
       this.version,
@@ -50,8 +57,14 @@ export class FacebookPublisher implements SocialPublisher {
       {
         access_token: target.accessToken,
         ...(post.mediaUrl
-          ? { url: post.mediaUrl, caption: message }
-          : { message }),
+          ? {
+              url: post.mediaUrl,
+              caption: composeText({ ...post, link: post.linkUrl }),
+            }
+          : {
+              message: composeText(post),
+              ...(post.linkUrl && { link: post.linkUrl }),
+            }),
       },
     );
     return answer.post_id ?? answer.id;

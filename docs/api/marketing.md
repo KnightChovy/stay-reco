@@ -110,6 +110,7 @@ Every generate call carries the same rules, and they are the reason this is safe
 - never promise anything about availability or refunds
 - no superlatives it cannot back up
 - write as the hotel, not as an assistant describing one
+- never write a URL, and keep hashtags out of the text: they come back in `hashtags`
 
 A hotel's own `forbiddenWords` are added on top. Both are tested, so the rules cannot drift into a constant nothing reads.
 
@@ -121,10 +122,38 @@ A hotel's own `forbiddenWords` are added on top. Both are tested, so the rules c
 { "id": "…", "status": "DRAFT", "contentType": "POST",
   "title": "Cuối tuần bên sông Hàn",
   "body": "Mình còn vài phòng hướng biển cho cuối tuần này…",
+  "hashtags": ["#AnNhiênRiverside", "#ĐàNẵng", "#StayReco"],
+  "linkUrl": "https://stayreco.vn/hotels/…",
   "authorName": "Nguyễn Thị B", "rejectedReason": null, "createdAt": "…" }
 ```
 
 `platform` shapes the length and tone — a TikTok caption is not written like a blog post. `rejectedReason` is read back from the audit log, so the writer sees why rather than guessing.
+
+## Hashtags and the link back to StayReco
+
+A post's hashtags and its link are fields of their own, not text at the end of `body`. The owner sees them apart when approving, and each platform gets them in the form it can use.
+
+| Field | Type | Rule |
+|---|---|---|
+| `hashtags` | `string[]`, default `[]` | at most 10; each `#` then letters (Vietnamese included), digits or `_`, no spaces, 50 characters at most; no two the same whatever their case. A missing `#` is added. |
+| `linkUrl` | `string \| null`, default `null` | at most 500 characters; **the host of `WEB_APP_URL`** only, over https (http only when the site itself is, i.e. a local run). Any page there: `/hotels/:hotelId`, `/hotels/:hotelId/rooms/:roomId`, `/blog/:slug`. |
+
+- `createContentSchema` and `updateContentSchema` take both. On `PATCH`, `hashtags: []` removes every hashtag and `linkUrl: null` removes the link. Changing either is an edit like any other: an approved or scheduled piece goes back to `DRAFT`.
+- A wrong value is a `400 VALIDATION_ERROR` on the field itself, `details: [{ "field": "hashtags" | "linkUrl", "message": … }]`. The messages: `at most 10 hashtags`, `a hashtag has letters, digits and _ only`, `a hashtag has at most 50 characters`, `a hashtag is repeated`, `the link must be an http(s) address`, `the link must point to the StayReco site`.
+- `variants` answers `hashtags` (3 to 5) for each version, and its `body` has neither hashtags nor links. The model is told to make them from the hotel's name, its city and `#StayReco`; what it writes is cleaned (a `#` added, spaces dropped, repeats removed, five at most) and any URL it put in the text is taken out. The link is staff's to choose.
+- `generate` saves its draft with the hashtags it wrote and `linkUrl` set to the hotel's page, `${WEB_APP_URL}/hotels/:hotelId`.
+- Pieces saved before these fields existed have `[]` and `null`. Hashtags still in their `body` are posted as they are, and a hashtag the body already has is not added a second time.
+
+**How each platform posts them.**
+
+| Platform | Text | Hashtags | Link |
+|---|---|---|---|
+| Facebook, no picture (`/feed`) | title, body | a line after the text | sent as `link`: Facebook draws a preview card from the page. Not repeated in the text. |
+| Facebook, with a picture (`/photos`) | title, body | the last line | a line of the caption before the hashtags. A photo post takes no `link`, so there is no card. |
+| Instagram | title, body | a line after the text | left out: a caption cannot open a link. |
+| TikTok | not built | | |
+
+**Tracking.** The link is saved as staff wrote it, and that is what the owner sees. When it is posted, the backend adds `utm_source=<facebook|instagram>&utm_medium=social&utm_campaign=<marketing content id>`, so a visit to the site can be traced to the post. A link that already has a `utm_*` parameter is sent as it is.
 
 ## Ideas come from the hotel's own figures
 

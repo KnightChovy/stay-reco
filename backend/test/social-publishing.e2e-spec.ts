@@ -120,6 +120,7 @@ describe('Social accounts, scheduling and publishing (e2e)', () => {
     t.ai.answer = {
       title: 'Cuối tuần bên sông Hàn',
       body: 'Mình còn vài phòng hướng biển cho cuối tuần này, bạn ghé nhé.',
+      hashtags: ['An Nhiên', '#StayReco'],
     };
   });
 
@@ -370,6 +371,35 @@ describe('Social accounts, scheduling and publishing (e2e)', () => {
       // Claimed by the request: the timer firing next must not post it a second time.
       expect(await runJob()).toEqual({ published: 0, failed: 0 });
       expect(t.publisher.posts).toHaveLength(1);
+    });
+
+    it('sends the hashtags and the link, tagged with where the visit comes from, and keeps the saved link clean', async () => {
+      const h = await hotel('owner@hotel.test');
+      const accountId = idOf(await connect(h.token, h.hotelId).expect(201));
+      const contentId = await approvedContent(h.token, h.hotelId);
+      const page = `http://localhost:3001/hotels/${h.hotelId}`;
+      // A generated piece leads to the hotel's page until staff pick another.
+      expect(
+        await t.prisma.marketingContent.findUniqueOrThrow({
+          where: { marketingContentId: contentId },
+          select: { linkUrl: true, hashtags: true },
+        }),
+      ).toEqual({ linkUrl: page, hashtags: ['#AnNhiên', '#StayReco'] });
+
+      await schedule(h.token, contentId, {
+        socialAccountId: accountId,
+        publishNow: true,
+      }).expect(201);
+      expect(t.publisher.posts[0]).toMatchObject({
+        hashtags: ['#AnNhiên', '#StayReco'],
+        linkUrl: `${page}?utm_source=facebook&utm_medium=social&utm_campaign=${contentId}`,
+      });
+      const saved = await t
+        .api()
+        .get(`/api/v1/marketing-content/${contentId}`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(saved.body.data.linkUrl).toBe(page);
     });
 
     it('answers a refused post-now with FAILED and the platform words', async () => {

@@ -15,6 +15,10 @@ export interface PublishablePost {
   title: string | null;
   body: string;
   mediaUrl: string | null;
+  /** Each with its "#"; each publisher puts them after the text. */
+  hashtags: readonly string[];
+  /** The StayReco page to lead to, its tracking parameters already added; null for none. */
+  linkUrl: string | null;
 }
 
 /** How a post did, in the four numbers every platform can give in some form. */

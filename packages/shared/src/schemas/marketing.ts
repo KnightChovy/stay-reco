@@ -1,11 +1,11 @@
-import { z } from 'zod';
+import { z } from "zod";
 import {
   ContentStatus,
   ContentType,
   ScheduleStatus,
   SocialPlatform,
-} from '../enums';
-import { listQuerySchema, repeatedQuery } from './common';
+} from "../enums";
+import { listQuerySchema, repeatedQuery } from "./common";
 
 /**
  * The hotel's brand voice (M1). An owner pastes posts they are happy with and the model describes the voice; the
@@ -19,7 +19,7 @@ export const updateBrandVoiceSchema = z
     /** Words the writer must never use, comma separated. */
     forbiddenWords: z.string().trim().max(1000).nullable().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'at least one field must be given');
+  .refine((v) => Object.keys(v).length > 0, "at least one field must be given");
 export type UpdateBrandVoiceInput = z.infer<typeof updateBrandVoiceSchema>;
 
 /** `POST /hotels/:hotelId/brand-voice/learn`: the posts to read the voice out of. */
@@ -41,6 +41,64 @@ export const generateContentSchema = z.strictObject({
 });
 export type GenerateContentInput = z.infer<typeof generateContentSchema>;
 
+/** The most hashtags one post may carry. */
+export const MAX_HASHTAGS = 10;
+/** The longest hashtag, its "#" included. */
+export const MAX_HASHTAG_LENGTH = 50;
+/** A hashtag: "#" then letters (Vietnamese included), digits or "_", nothing else. */
+export const HASHTAG_PATTERN = /^#[\p{L}\p{N}_]+$/u;
+
+/** "đà_nẵng" → "#đà_nẵng": the "#" is added when it is missing; anything else is left for the check to judge. */
+export const withHashTag = (raw: string) => {
+  const tag = raw.trim();
+  return tag.startsWith("#") ? tag : `#${tag}`;
+};
+
+/**
+ * A post's hashtags: at most 10, each "#" + letters, digits or "_" (50 characters at most), none repeated whatever
+ * its case. Checked as one field, so an error answers `field: "hashtags"` rather than `hashtags.3`.
+ */
+export const hashtagsSchema = z
+  .array(z.string())
+  .transform((tags) => tags.map(withHashTag))
+  .superRefine((tags, ctx) => {
+    if (tags.length > MAX_HASHTAGS) {
+      ctx.addIssue({
+        code: "custom",
+        message: `at most ${MAX_HASHTAGS} hashtags`,
+      });
+    }
+    if (tags.some((t) => !HASHTAG_PATTERN.test(t))) {
+      ctx.addIssue({
+        code: "custom",
+        message: "a hashtag has letters, digits and _ only",
+      });
+    }
+    if (tags.some((t) => t.length > MAX_HASHTAG_LENGTH)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `a hashtag has at most ${MAX_HASHTAG_LENGTH} characters`,
+      });
+    }
+    if (new Set(tags.map((t) => t.toLowerCase())).size !== tags.length) {
+      ctx.addIssue({ code: "custom", message: "a hashtag is repeated" });
+    }
+  });
+
+/**
+ * The link a post leads back to, or null for none. Only the shape is checked here; that it points at the StayReco
+ * site (the host of `WEB_APP_URL`) is checked by the backend, which knows that host.
+ */
+export const postLinkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) => /^https?:\/\/[^\s/]+/i.test(v) && URL.canParse(v),
+    "the link must be an http(s) address",
+  )
+  .nullable();
+
 /** How many versions `POST .../marketing-content/variants` writes for staff to choose from. */
 export const CONTENT_VARIANTS = 3;
 
@@ -52,6 +110,9 @@ export const createContentSchema = z.strictObject({
   contentType: z.enum(ContentType),
   title: z.string().trim().max(255).nullable().optional(),
   body: z.string().trim().min(1).max(10_000),
+  hashtags: hashtagsSchema.optional(),
+  /** The page on the StayReco site the post leads to, e.g. `${WEB_APP_URL}/hotels/:hotelId`. */
+  linkUrl: postLinkSchema.optional(),
 });
 export type CreateContentInput = z.infer<typeof createContentSchema>;
 
@@ -68,8 +129,12 @@ export const updateContentSchema = z
     title: z.string().trim().max(255).nullable().optional(),
     body: z.string().trim().min(1).max(10_000).optional(),
     mediaUrl: z.string().trim().max(500).nullable().optional(),
+    /** `[]` removes them all. */
+    hashtags: hashtagsSchema.optional(),
+    /** `null` removes it. */
+    linkUrl: postLinkSchema.optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'at least one field must be given');
+  .refine((v) => Object.keys(v).length > 0, "at least one field must be given");
 export type UpdateContentInput = z.infer<typeof updateContentSchema>;
 
 /** `POST /marketing-content/:id/reject`: the owner says why, so the writer can fix it. */
@@ -79,10 +144,12 @@ export const rejectContentSchema = z.strictObject({
 export type RejectContentInput = z.infer<typeof rejectContentSchema>;
 
 /** `GET /hotels/:hotelId/marketing-content`: newest first; `status` and `contentType` may each be repeated. */
-export const contentListQuerySchema = listQuerySchema.omit({ sort: true, search: true }).extend({
-  status: repeatedQuery(z.enum(ContentStatus)).optional(),
-  contentType: repeatedQuery(z.enum(ContentType)).optional(),
-});
+export const contentListQuerySchema = listQuerySchema
+  .omit({ sort: true, search: true })
+  .extend({
+    status: repeatedQuery(z.enum(ContentStatus)).optional(),
+    contentType: repeatedQuery(z.enum(ContentType)).optional(),
+  });
 export type ContentListQuery = z.infer<typeof contentListQuerySchema>;
 
 /**
@@ -106,7 +173,9 @@ export const connectSocialAccountSchema = z.strictObject({
   /** When the token stops working, if the platform said. A token past this is not used. */
   expiresAt: z.iso.datetime().nullable().optional(),
 });
-export type ConnectSocialAccountInput = z.infer<typeof connectSocialAccountSchema>;
+export type ConnectSocialAccountInput = z.infer<
+  typeof connectSocialAccountSchema
+>;
 
 /**
  * `POST /hotels/:hotelId/social-accounts/facebook/exchange`: the second step of the owner-facing connect flow.
@@ -163,8 +232,8 @@ export const scheduleContentSchema = z
     publishNow: z.boolean().optional(),
   })
   .refine((v) => !(v.publishNow && v.scheduledAt), {
-    path: ['scheduledAt'],
-    message: 'publishNow takes no scheduledAt',
+    path: ["scheduledAt"],
+    message: "publishNow takes no scheduledAt",
   });
 export type ScheduleContentInput = z.infer<typeof scheduleContentSchema>;
 
@@ -179,7 +248,7 @@ export const scheduleListQuerySchema = listQuerySchema
      * `scheduled-asc` (default): soonest first, "post now" rows on top, for the calendar. `published-desc`: the
      * latest published first, for figures and for finding a post that just went out.
      */
-    sort: z.enum(['scheduled-asc', 'published-desc']).default('scheduled-asc'),
+    sort: z.enum(["scheduled-asc", "published-desc"]).default("scheduled-asc"),
     platform: repeatedQuery(z.enum(SocialPlatform)).optional(),
     /** Only posts due on or after this instant; with `until`, the window a calendar screen shows. */
     from: z.iso.datetime().optional(),
