@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { daysBetween } from '@stayreco/shared';
 import {
+  addDays,
   toCalendarDate,
   vietnamDateTime,
 } from '../../common/http/calendar-date';
@@ -48,10 +49,11 @@ const detailsSelect = {
       hotelPartner: {
         select: { userAccount: { select: { email: true } } },
       },
-      // The staff who handle refunds (slide 08) or bookings (change requests), only while their account is active.
+      // The staff who handle refunds (slide 08), bookings (change requests) or the front desk (automatic check-outs),
+      // only while their account is active.
       hotelStaffs: {
         where: {
-          permissions: { hasSome: ['REFUND', 'BOOKING'] },
+          permissions: { hasSome: ['REFUND', 'BOOKING', 'FRONT_DESK'] },
           userAccount: { status: 'ACTIVE' },
         },
         select: {
@@ -384,6 +386,46 @@ export class BookingMailer {
           `Xem đơn: ${this.customerLink(b)}`,
         ],
       );
+    });
+  }
+
+  /**
+   * A stay the system checked out at 00:00 of the second day after its check-out date (decision 2026-12-11): an
+   * in-app notification only, to the owner and the active staff with FRONT_DESK, so someone checks the rooms.
+   */
+  autoCheckedOut(bookingId: string) {
+    return this.safely(bookingId, async (b) => {
+      const { checkedInRooms } = await loadBookingHistory(
+        this.prisma,
+        bookingId,
+      );
+      const rooms = (checkedInRooms ?? []).map((r) => r.roomNumber).join(', ');
+      const closedOn = day(addDays(toCalendarDate(b.checkOutDate), 2));
+      const subject = `Đơn ${code(b)} đã được tự động trả phòng`;
+      const lines = [
+        `Đơn ${code(b)} (khách ${b.guestName}, trả phòng ngày ${day(toCalendarDate(b.checkOutDate))}) chưa được trả phòng nên hệ thống đã tự trả phòng lúc 00:00 ngày ${closedOn}.` +
+          (rooms
+            ? ` Phòng ${rooms} chuyển sang Đang dọn: hãy kiểm tra phòng rồi bấm Dọn xong.`
+            : '') +
+          ' Đơn tự trả phòng không ghi phí trả phòng muộn.',
+      ];
+      await this.notify(
+        b.hotel.hotelPartnerId,
+        'BOOKING',
+        subject,
+        lines,
+        PARTNER_PATH,
+      );
+      for (const s of b.hotel.hotelStaffs) {
+        if (!s.permissions.includes('FRONT_DESK')) continue;
+        await this.notify(
+          s.hotelStaffId,
+          'BOOKING',
+          subject,
+          lines,
+          staffPath(b),
+        );
+      }
     });
   }
 

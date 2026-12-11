@@ -49,6 +49,7 @@ export type ActionItemSeverity = (typeof ACTION_ITEM_SEVERITIES)[number];
 export const ACTION_ITEM_TYPES = [
   'VERIFICATION_NEEDS_REVISION',
   'OVERDUE_CHECKOUTS',
+  'DEPARTURES_NEEDED_FOR_ARRIVALS',
   'BOOKINGS_SHORT_OF_ROOMS',
   'REFUND_REQUESTS_PENDING',
   'CHANGE_REQUESTS_PENDING',
@@ -76,6 +77,8 @@ export const actionItemResponseSchema = z
   .discriminatedUnion('type', [
     item('VERIFICATION_NEEDS_REVISION', { requestId: z.uuid() }),
     item('OVERDUE_CHECKOUTS', { bookingIds: z.array(z.uuid()) }),
+    // Guests due out today (or staying past it) whose room type lacks free rooms for today's arrivals (2026-12-11).
+    item('DEPARTURES_NEEDED_FOR_ARRIVALS', { bookingIds: z.array(z.uuid()), roomTypeIds: z.array(z.uuid()) }),
     item('BOOKINGS_SHORT_OF_ROOMS', { bookingIds: z.array(z.uuid()), dates: z.array(calendarDate()) }),
     item('REFUND_REQUESTS_PENDING', { oldestAt: isoDateTime() }),
     item('CHANGE_REQUESTS_PENDING', { oldestAt: isoDateTime() }),

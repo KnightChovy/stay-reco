@@ -160,9 +160,18 @@ export async function loadBookingHistory(
   let lateCheckout: LateCheckoutRecord | null = null;
   // Not narrowed to null: the loop below reads it after earlier rows set it.
   let changeRequest = null as ChangeRequest | null;
+  const events: BookingHistory['events'] = [];
   for (const row of rows) {
     const action = row.action as HistoryAction;
     const value = JSON.parse(row.newValue ?? '{}') as Record<string, unknown>;
+    // A check-out the system made two days after the check-out date (decision 2026-12-11) has its own entry.
+    events.push({
+      at: row.createdAt,
+      event:
+        action === AuditAction.BOOKING_CHECKED_OUT && value.automatic
+          ? 'AUTO_CHECKED_OUT'
+          : HISTORY_ACTIONS[action],
+    });
     if (action === AuditAction.BOOKING_CANCEL_REQUESTED) {
       cancelRequest = {
         ...(value as Omit<CancelRequest, 'at'>),
@@ -217,10 +226,7 @@ export async function loadBookingHistory(
     checkedInRooms,
     lateCheckout,
     changeRequest,
-    events: rows.map((r) => ({
-      at: r.createdAt,
-      event: HISTORY_ACTIONS[r.action as HistoryAction],
-    })),
+    events,
   };
 }
 
