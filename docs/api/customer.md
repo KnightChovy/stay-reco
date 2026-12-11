@@ -249,7 +249,8 @@ Every in-app notification is also **pushed to the phones** the account is signed
                                           //   "requestedAt": "…", "decidedAt": null, "reason": null }
   "timeline": [ { "at": "…", "event": "CREATED" }, { "at": "…", "event": "PAID" } ] }
 // timeline events: CREATED, PAID, EXPIRED, CANCEL_REQUESTED, REFUND_FORWARDED, REFUND_APPROVED, REFUND_REJECTED, CANCELLED,
-//   CHECKED_IN, COMPLETED, NO_SHOW, CHANGE_REQUESTED, CHANGE_ACCEPTED, CHANGE_REJECTED (phase 3)
+//   CHECKED_IN, COMPLETED, AUTO_CHECKED_OUT (checked out by the system), NO_SHOW, CHANGE_REQUESTED, CHANGE_ACCEPTED,
+//   CHANGE_REJECTED (phase 3)
 
 // RoomOptions (phase 3, staff)
 { "held": [ { "id": "uuid", "roomNumber": "501", "status": "AVAILABLE" } ],
