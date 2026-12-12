@@ -236,7 +236,7 @@ export function MatchSummary({
     summary = (
       <Box tone="info" icon="info">
         <Text variant="small" color={colors.onSurfaceVariant}>
-          Chọn điểm đến, phong cách và khoảng giá để xem có bao nhiêu khách sạn phù hợp.
+          Chọn điểm đến, tiện ích và khoảng giá để xem có bao nhiêu khách sạn phù hợp.
         </Text>
       </Box>
     );
@@ -260,7 +260,7 @@ export function MatchSummary({
     summary = (
       <Box tone="ok" icon="check_circle">
         <Text variant="small" color={colors.tertiary}>
-          {matches.capped ? `Có từ ${matches.count} khách sạn trở lên` : `Có ${matches.count} khách sạn`} đúng phong cách, điểm đến và khoảng giá bạn
+          {matches.capped ? `Có từ ${matches.count} khách sạn trở lên` : `Có ${matches.count} khách sạn`} đúng tiện ích, điểm đến và khoảng giá bạn
           chọn.
         </Text>
       </Box>
@@ -270,15 +270,15 @@ export function MatchSummary({
       <Box tone="warn" icon="warning">
         <Text variant="small" color={fg}>
           {matches.noStyleHere
-            ? 'Chưa có khách sạn phong cách này ở điểm đến bạn chọn.'
-            : 'Không có khách sạn nào đúng phong cách và điểm đến trong khoảng giá này.'}
+            ? 'Chưa có khách sạn nào có tiện ích này ở điểm đến bạn chọn.'
+            : 'Không có khách sạn nào đúng tiện ích và điểm đến trong khoảng giá này.'}
         </Text>
         <View className="flex-row flex-wrap gap-2">
           {matches.widenMaxTo !== null && <WarnAction strong label={`Nới khoảng giá tới ${formatVnd(matches.widenMaxTo)}`} onPress={() => onWidenMax(matches.widenMaxTo!)} />}
           {matches.widenMinTo !== null && (
             <WarnAction strong label={`Hạ mức thấp nhất xuống ${formatVnd(matches.widenMinTo)}`} onPress={() => onWidenMin(matches.widenMinTo!)} />
           )}
-          <WarnAction label="Đổi phong cách" onPress={onChangeStyle} />
+          <WarnAction label="Đổi tiện ích" onPress={onChangeStyle} />
         </View>
         <Text variant="caption" color={fg}>
           Bạn vẫn lưu được: danh sách sẽ ưu tiên khách sạn đúng gu, nơi gần khoảng giá nhất lên trước.

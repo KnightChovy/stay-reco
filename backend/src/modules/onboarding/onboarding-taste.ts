@@ -20,15 +20,15 @@ export const HOTEL_STYLES: Record<
   { label: string; amenities: readonly string[] }
 > = {
   resort: {
-    label: 'Nghỉ dưỡng',
+    label: 'Hồ bơi & spa',
     amenities: ['Hồ bơi', 'Spa & massage'],
   },
   business: {
-    label: 'Công tác',
+    label: 'Chỗ làm việc',
     amenities: ['Wi-Fi miễn phí', 'Bàn làm việc', 'Lễ tân 24/7'],
   },
   family: {
-    label: 'Gia đình & trẻ nhỏ',
+    label: 'Khu vui chơi trẻ em',
     amenities: ['Khu vui chơi trẻ em'],
   },
 };

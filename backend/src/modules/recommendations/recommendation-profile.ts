@@ -51,6 +51,8 @@ export class RecommendationProfiles {
   async of(
     customerId: string,
     items: RecommendedHotel[],
+    /** The list was ranked from their answers alone, until the model rescores them. */
+    fromAnswers = false,
   ): Promise<RecommendationProfile> {
     const [prefs, ratings, upcoming] = await Promise.all([
       this.prisma.customerPreference.findMany({
@@ -77,10 +79,13 @@ export class RecommendationProfiles {
     const explained = items.flatMap((item) =>
       item.explanation ? [item.explanation] : [],
     );
-    const stays = explained[0]?.stays ?? ratings.length;
+    // The stays the customer really has. A list ranked from their answers alone (they just changed them, and the
+    // model has not rescored them yet) says 0 stays, which would tell a regular "you have no trips yet".
+    const stays = Math.max(explained[0]?.stays ?? 0, ratings.length);
     // The customer's side of the formula (weights.py): how far the model trusts their history, n / (n + k). Read per
-    // hotel it is lower on a new hotel, which has no history of its own; that is shown on the hotel's "Vì sao?".
-    const history = stays / (stays + K_USER);
+    // hotel it is lower on a new hotel, which has no history of its own; that is shown on the hotel's "Vì sao?". An
+    // interim list leans on the answers only, whatever the history.
+    const history = fromAnswers ? 0 : stays / (stays + K_USER);
     // What is not history goes to their preferences; when they gave none, it moves from their group to the content
     // part (the hotels like those they liked) as stays come, n / (n + K_CONTENT), as weights.py splits it.
     const stated = explained.some((e) => e.weights.group === 0);

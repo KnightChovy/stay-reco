@@ -7,13 +7,14 @@
  * model makes up would still be re-priced at confirmation, which is the backstop.
  */
 
+/**
+ * What a hotel of each style has, in the words the model may repeat: a style is read from amenities, so it is said as
+ * amenities ("có hồ bơi và spa"), never as a guess about the trip ("công tác").
+ */
 export const STYLE_LABELS: Record<string, string> = {
-  resort: 'nghỉ dưỡng & thư giãn',
-  nature: 'thiên nhiên & sinh thái',
-  foodie: 'ẩm thực & văn hoá',
-  business: 'công tác',
-  family: 'gia đình & trẻ nhỏ',
-  chill: 'cà phê & chụp ảnh',
+  resort: 'có hồ bơi và spa',
+  business: 'có chỗ làm việc (Wi-Fi miễn phí, bàn làm việc, lễ tân 24/7)',
+  family: 'có khu vui chơi trẻ em',
 };
 
 /** Who the guest usually travels with (`travelParty`), as the prompt says it. */
@@ -46,12 +47,13 @@ export function systemPrompt(input: {
 }) {
   const weekday = WEEKDAYS[new Date(`${input.today}T00:00:00Z`).getUTCDay()];
   const p = input.preferences;
+  // Only the styles still offered; an old answer ("nature", "chill") names nothing a hotel can be checked for.
+  const wanted = (p.travelStyles ?? '')
+    .split(',')
+    .filter((s) => s in STYLE_LABELS)
+    .map((s) => STYLE_LABELS[s]);
   const known = [
-    p.travelStyles &&
-      `phong cách: ${p.travelStyles
-        .split(',')
-        .map((s) => STYLE_LABELS[s] ?? s)
-        .join(', ')}`,
+    wanted.length > 0 && `muốn khách sạn ${wanted.join('; ')}`,
     p.travelParty &&
       `thường đi: ${PARTY_LABELS[p.travelParty] ?? p.travelParty}`,
     (p.preferredCities || p.favouriteCity) &&

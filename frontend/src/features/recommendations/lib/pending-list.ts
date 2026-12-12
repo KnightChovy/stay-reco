@@ -33,8 +33,12 @@ export const usePendingList = create<{
 /**
  * Whether a page should show "Đang chuẩn bị gợi ý riêng cho bạn…" for a customer's list from `source`: while waiting
  * and the model's list is not in yet. Ends the wait when it comes (`ready`) or after PENDING_LIST_MS.
+ *
+ * `updating` is the server's own word that the model is rescoring this customer (their answers changed moments ago,
+ * on this device or another): the page waits for that list too rather than showing the interim one, which may differ
+ * from it. The server stops saying so after a minute, and then whatever there is shows.
  */
-export function useWaitingForOwnList(source: string | undefined, isCustomer: boolean) {
+export function useWaitingForOwnList(source: string | undefined, isCustomer: boolean, updating = false) {
   const since = usePendingList((state) => state.since);
   const { done, giveUp } = usePendingList.getState();
   useEffect(() => {
@@ -43,5 +47,5 @@ export function useWaitingForOwnList(source: string | undefined, isCustomer: boo
     const timer = setTimeout(giveUp, Math.max(0, PENDING_LIST_MS - (Date.now() - since)));
     return () => clearTimeout(timer);
   }, [since, source, done, giveUp]);
-  return isCustomer && since !== null && source !== "MODEL";
+  return isCustomer && source !== "MODEL" && (since !== null || updating);
 }

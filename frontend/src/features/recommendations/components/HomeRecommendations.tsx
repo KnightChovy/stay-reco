@@ -16,9 +16,10 @@ export function HomeRecommendations() {
   const { t } = useTranslation("recommendations");
   const query = useRecommendations({ limit: 4 });
   // Just after onboarding the model's own list is seconds away: placeholders until it comes.
-  const waiting = useWaitingForOwnList(query.data?.source, isCustomer);
+  const waiting = useWaitingForOwnList(query.data?.source, isCustomer, query.data?.updating);
   const items = query.data?.items ?? [];
-  if (query.error || (query.data && items.length === 0)) return null;
+  // Empty while the model rescores a customer who cleared their answers: wait with the placeholders, do not hide.
+  if (query.error || (query.data && items.length === 0 && !waiting)) return null;
 
   const personalized = !!query.data?.personalized;
 

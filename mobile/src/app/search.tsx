@@ -286,7 +286,7 @@ export default function SearchScreen() {
             <View className="flex-1">
               <Text variant="h2">Bộ lọc tìm kiếm</Text>
               <Text variant="small" color={colors.onSurfaceVariant}>
-                Tùy chỉnh theo phong cách nghỉ dưỡng của bạn
+                Lọc theo tiện ích khách sạn có
               </Text>
             </View>
             <Pressable accessibilityLabel="Đóng" onPress={closeFilter} className="h-10 w-10 items-center justify-center">
@@ -296,7 +296,7 @@ export default function SearchScreen() {
           <ScrollView contentContainerClassName="gap-6 p-5" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             <View className="gap-2.5">
               <Text variant="label" weight="bold">
-                Phong cách
+                Tiện ích nổi bật
               </Text>
               <View className="flex-row flex-wrap gap-2">
                 {STYLES.map((st) => (

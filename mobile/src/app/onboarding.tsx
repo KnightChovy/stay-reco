@@ -29,7 +29,7 @@ const REQUIRED_STEPS: StepKey[] = ['destinations', 'styles', 'budget'];
 const TITLES: Record<StepKey, string> = {
   profile: 'Hoàn thiện hồ sơ',
   destinations: 'Bạn muốn đi đâu?',
-  styles: 'Bạn thích kiểu chuyến đi nào?',
+  styles: 'Bạn muốn khách sạn có gì?',
   budget: 'Khoảng giá mỗi đêm',
   extras: 'Tiện nghi và tầm nhìn',
   hotels: 'Khách sạn hợp gu của bạn',
@@ -37,7 +37,7 @@ const TITLES: Record<StepKey, string> = {
 const DESCRIPTIONS: Record<StepKey, string> = {
   profile: 'Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân.',
   destinations: 'Chọn ít nhất 1 thành phố bạn muốn đến. Trả lời đủ để nhận voucher chào mừng.',
-  styles: 'Chọn ít nhất 1 phong cách. StayReco ưu tiên khách sạn đúng gu trước tiên.',
+  styles: 'Chọn ít nhất 1 mục. StayReco ưu tiên khách sạn có đúng tiện ích đó.',
   budget: 'Kéo hai đầu hoặc nhập số để chọn khoảng giá bạn muốn trả mỗi đêm.',
   extras: 'Tuỳ chọn: chọn thêm để gợi ý sát hơn, hoặc bấm Tiếp tục.',
   hotels: 'Tuỳ chọn: chọn những nơi bạn thấy thích, dựa trên các câu trả lời vừa rồi.',
@@ -218,7 +218,7 @@ export default function OnboardingScreen() {
     step === 'destinations' && !picks.cities.length
       ? 'Chọn ít nhất 1 điểm đến để tiếp tục'
       : step === 'styles' && !picks.styles.length
-        ? 'Chọn ít nhất 1 phong cách để tiếp tục'
+        ? 'Chọn ít nhất 1 mục để tiếp tục'
         : step === 'budget' && !picks.budgetMax
           ? 'Chọn khoảng giá để tiếp tục'
           : null;
@@ -347,7 +347,7 @@ export default function OnboardingScreen() {
                 </View>
               ) : !suggestions.data.length ? (
                 <Text variant="small" color={colors.onSurfaceVariant} center>
-                  Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi điểm đến hay phong cách.
+                  Chưa có khách sạn nào ở điểm đến bạn chọn hợp với gu này. Bạn có thể hoàn tất luôn, hoặc quay lại đổi điểm đến hay tiện ích.
                 </Text>
               ) : (
                 <View className="flex-row flex-wrap justify-between gap-y-3">

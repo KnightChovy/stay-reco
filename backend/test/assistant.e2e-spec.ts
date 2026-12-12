@@ -374,6 +374,55 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(pub.body.data.profile).toBeNull();
     });
 
+    it('keeps counting the trips of a regular who just changed their answers, while the list follows the answers', async () => {
+      const stayed = await hotel('Sơn Trà Resort & Spa', 'a@hotel.test');
+      const me = await t.signIn('CUSTOMER', 'me@guest.test');
+      const booking = await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(me.token))
+        .send({
+          roomTypeId: stayed.roomTypeId,
+          checkIn: day(10),
+          checkOut: day(12),
+          rooms: 1,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 2000000,
+        })
+        .expect(201);
+      await t.prisma.review.create({
+        data: {
+          customerId: me.id,
+          hotelId: stayed.hotelId,
+          bookingId: idOf(booking),
+          overallRating: 4.8,
+          content: 'Phòng sạch, nhân viên chu đáo',
+        },
+      });
+      await run(me.id, [stayed.hotelId]);
+      // Answers changed after the run: its list is no longer theirs until the model rescores them.
+      await t.prisma.customerPreference.create({
+        data: {
+          customerId: me.id,
+          preferenceKey: 'preferredCities',
+          preferenceValue: 'Đà Nẵng',
+        },
+      });
+
+      const res = await t
+        .api()
+        .get('/api/v1/me/recommendations')
+        .set(auth(me.token))
+        .expect(200);
+      expect(res.body.data.source).toBe('PREFERENCES');
+      expect(res.body.data.profile).toMatchObject({
+        stays: 1,
+        weights: { history: 0, content: 1, group: 0 },
+      });
+    });
+
     it('says when no hotel of the chosen style is within budget, and lists hotels of one style on request', async () => {
       const kids = await hotel('Mỹ Khê Kids Club Hotel', 'a@hotel.test');
       const cafe = await hotel('Trại Mát Coffee House', 'b@hotel.test');

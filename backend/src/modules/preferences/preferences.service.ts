@@ -35,6 +35,13 @@ const amountOf = (value: string | undefined) => {
  * the recommender of [phase 5] to read. The backend does not interpret the keys, so a new preference needs no
  * migration and no backend change; the FE and the recommender agree on their names.
  */
+/**
+ * When the customer last saved their preferences, kept as a row of its own. Clearing every answer deletes the rows
+ * whose time said the model's list was out of date; this one stays, so the recommendations still know the list is
+ * stale and that a rescoring is on its way. Never returned by `get`.
+ */
+export const CHANGED_AT_KEY = 'preferencesChangedAt';
+
 @Injectable()
 export class PreferencesService {
   constructor(
@@ -49,7 +56,9 @@ export class PreferencesService {
     });
     return {
       preferences: Object.fromEntries(
-        rows.map((r) => [r.preferenceKey, r.preferenceValue]),
+        rows
+          .filter((r) => r.preferenceKey !== CHANGED_AT_KEY)
+          .map((r) => [r.preferenceKey, r.preferenceValue]),
       ),
     };
   }
@@ -84,7 +93,10 @@ export class PreferencesService {
           where: { customerId, preferenceKey: { in: removed } },
         });
       }
-      for (const [key, value] of entries) {
+      for (const [key, value] of [
+        ...entries,
+        [CHANGED_AT_KEY, new Date().toISOString()] as const,
+      ]) {
         if (value === null) continue;
         // `customer_preference` has no unique key on (customer, key), so the write is a delete-then-insert.
         await tx.customerPreference.deleteMany({

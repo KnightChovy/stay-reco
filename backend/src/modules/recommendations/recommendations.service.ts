@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 import { HotelStyles } from './hotel-styles';
+import { ModelRefreshService } from './model-refresh.service';
 import { PreferenceRanking } from './preference-ranking';
 import { RecommendationProfiles } from './recommendation-profile';
 
@@ -47,6 +48,12 @@ export interface PersonalScore {
  *
  * Hotels are re-checked against BR-01 when served, so a hotel suspended since the run is never shown.
  */
+/**
+ * How long after a change of answers the page waits for the model's own list: a rescoring takes about 2 seconds with
+ * Python beside the API, and up to a minute when the recommender service on Render has to wake first.
+ */
+const RESCORING_WINDOW_MS = 60_000;
+
 @Injectable()
 export class RecommendationsService {
   constructor(
@@ -54,6 +61,7 @@ export class RecommendationsService {
     private readonly preferences: PreferenceRanking,
     private readonly profiles: RecommendationProfiles,
     private readonly styles: HotelStyles,
+    private readonly model: ModelRefreshService,
   ) {}
 
   async list(
@@ -88,8 +96,11 @@ export class RecommendationsService {
         customerId,
         scope ?? undefined,
       );
-      if (ranked) {
-        const top = ranked.slice(0, query.limit);
+      // The model is rescoring them: the page waits for that list, even with no answers left to rank from (they
+      // cleared them), rather than show the list the model wrote for their old answers.
+      const updating = !!run && (await this.rescoring(customerId));
+      if (ranked || updating) {
+        const top = (ranked ?? []).slice(0, query.limit);
         const cards = await this.cards(top.map((r) => r.hotelId));
         const items: RecommendedHotel[] = top.flatMap((r) => {
           const card = cards.get(r.hotelId);
@@ -112,7 +123,8 @@ export class RecommendationsService {
           source: 'PREFERENCES',
           modelRun,
           items,
-          profile: await this.profiles.of(customerId, items),
+          profile: await this.profiles.of(customerId, items, true),
+          updating,
         };
       }
     }
@@ -314,6 +326,21 @@ export class RecommendationsService {
         ];
       }),
     );
+  }
+
+  /**
+   * Whether the model is most likely rescoring this customer now: their answers changed moments ago and a rescoring
+   * was asked for then (`ModelRefreshService`). The page waits for it rather than showing the interim list, which may
+   * differ from the model's. Past the window the rescoring is taken to have failed and the interim list is shown.
+   */
+  private async rescoring(customerId: string) {
+    if (!this.model.enabled) return false;
+    const changed = await this.prisma.customerPreference.aggregate({
+      where: { customerId },
+      _max: { updatedAt: true },
+    });
+    const at = changed._max.updatedAt?.getTime();
+    return at !== undefined && Date.now() - at < RESCORING_WINDOW_MS;
   }
 
   /** Whether the run wrote a list for this customer. */

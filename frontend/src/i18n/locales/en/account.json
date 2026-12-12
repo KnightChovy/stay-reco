@@ -164,15 +164,15 @@
   "preferences": {
     "styles": {
       "resort": {
-        "title": "Resort",
+        "title": "Pool & spa",
         "desc": "Has a pool and a spa"
       },
       "business": {
-        "title": "Business",
+        "title": "Workspace",
         "desc": "Free Wi-Fi, a work desk and a 24-hour front desk"
       },
       "family": {
-        "title": "Family & kids",
+        "title": "Kids' play area",
         "desc": "Has a kids' play area"
       }
     },
@@ -217,7 +217,7 @@
       "makeFirst": "Make {{city}} the top priority",
       "noMatch": "No city on StayReco matches this name.",
       "loading": "Loading destinations…",
-      "noStyleInCity": "No {{styles}} hotel in {{city}} yet"
+      "noStyleInCity": "No hotel with {{styles}} in {{city}} yet"
     },
     "budgetTitle": "Budget per night",
     "budgetHint": "Drag both ends or type amounts. Hotels slightly outside the range are still suggested, just ranked lower.",
@@ -286,7 +286,7 @@
       "unavailable": "Hotel no longer listed",
       "remove": "Remove {{name}}",
       "suggestedTitle": "Fits your choices",
-      "answerFirst": "Pick a destination or a style to see hotels that fit.",
+      "answerFirst": "Pick a destination or who you travel with to see hotels that fit.",
       "searching": "Looking for hotels that fit…",
       "loadError": "Couldn't load hotel suggestions.",
       "noSuggestions": "No other hotel fits your current choices.",
@@ -296,19 +296,19 @@
       "count_other": "{{count}} hotels picked"
     },
     "matches": {
-      "incomplete": "Pick a destination, a style and a price range to see how many hotels fit.",
+      "incomplete": "Pick a destination, who you travel with and a price range to see how many hotels fit.",
       "loading": "Counting hotels that fit…",
       "error": "Couldn't count the hotels that fit. You can still save.",
-      "found_one": "{{count}} hotel fits your style, destination and price range.",
-      "found_other": "{{count}} hotels fit your style, destination and price range.",
-      "manyFound": "{{count}} or more hotels fit your style, destination and price range.",
-      "noneInRange": "No hotel of your style at your destination is in this price range.",
-      "noStyleHere": "No hotel of this style at the destination you picked yet.",
+      "found_one": "{{count}} hotel fits your destination, price range and picks.",
+      "found_other": "{{count}} hotels fit your destination, price range and picks.",
+      "manyFound": "{{count}} or more hotels fit your destination, price range and picks.",
+      "noneInRange": "No hotel that fits your picks at your destination is in this price range.",
+      "noStyleHere": "No hotel with these amenities at the destination you picked yet.",
       "widenMax": "Widen the range to {{price}}",
       "widenMin": "Lower the minimum to {{price}}",
-      "changeStyle": "Change style",
+      "changeStyle": "Change amenities",
       "canStillSave": "You can still save: the list will put hotels of your style first, the closest to your range on top.",
-      "cityMissingStyle": "{{city}} has no {{styles}} hotel yet, so it will not appear in your suggestions.",
+      "cityMissingStyle": "{{city}} has no hotel with {{styles}} yet, so it will not appear in your suggestions.",
       "removeCity": "Remove {{city}}"
     },
     "summary": {
