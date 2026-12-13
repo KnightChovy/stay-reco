@@ -140,6 +140,7 @@ export function toBooking(
   history: BookingHistory,
   assignedRooms: AssignedRoom[],
   invoiceParts: InvoiceParts,
+  guestHistory: Booking['guestHistory'] = null,
 ): Booking {
   const {
     cancelRequest,
@@ -196,6 +197,7 @@ export function toBooking(
         ? { reason: rejection.reason, at: rejection.at.toISOString() }
         : null,
     cancelReason: noRoomCancellation?.reason ?? cancelRequest?.reason ?? null,
+    guestHistory,
     noRoomCancellation: noRoomCancellation && {
       reason: noRoomCancellation.reason,
       refund: noRoomCancellation.refund,
