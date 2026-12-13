@@ -27,6 +27,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { BookingCancellationService } from '../bookings/booking-cancellation.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { AiSettingsService } from '../ai-settings/ai-settings.service';
+import { BookingLimitsService } from '../booking-limits/booking-limits.service';
 import { AiService } from '../marketing/ai.service';
 import {
   maskCardNumbers,
@@ -103,6 +104,7 @@ export class AssistantService {
     private readonly cancellations: BookingCancellationService,
     private readonly handoff: HandoffService,
     private readonly settings: AiSettingsService,
+    private readonly limits: BookingLimitsService,
   ) {}
 
   /**
@@ -477,6 +479,7 @@ export class AssistantService {
       preferences: customer.preferences,
       lookup,
       grounded: settings.groundedAnswers,
+      limits: await this.limits.limits(),
     });
 
     let text = '';

@@ -165,6 +165,20 @@ UC78, SRS 3.16.4, decision M10: **read-only**. The values are server environment
     { "name": "WEBHOOK_RECEIVED", "ok": false, "message": "No webhook in the last 7 days" } ] }
 ```
 
+## Stay limits of every booking
+
+Added 2026-12-13 (review 3: the number of rooms was fixed in code). The most nights, rooms, room types and guests one booking may have. Until the admin saves any, the defaults of `BOOKING_LIMITS` decide (30 nights, 8 rooms over all room types, 5 room types, 30 guests). Saved limits are one `ai_config` row (`platform.bookingLimits`, JSON, no hotel); every server reads them again within 15 seconds.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/booking-limits` (public) | - | `BookingLimits`: `{ maxNights, maxRooms, maxItems, maxGuests }` in force, for the pickers of web, mobile and the assistant |
+| GET | `/admin/booking-limits` | - | `AdminBookingLimits`: the limits in force, `defaults`, `ceilings`, `updatedAt` (null while the defaults are in force) |
+| PUT | `/admin/booking-limits` | `{ maxNights, maxRooms, maxItems, maxGuests }`, all four | `AdminBookingLimits`; audited `BOOKING_LIMITS_UPDATED` with before and after |
+
+- Each limit from 1 to its ceiling: nights 90, rooms 50, room types 10, guests 200 (`BOOKING_LIMIT_CEILINGS`); past it `400 VALIDATION_ERROR` on that field. `maxItems` above `maxRooms` → on `maxItems`, `maxRooms` above `maxGuests` → on `maxRooms` (a booking needs a room per room type and a guest per room).
+- The request schemas only stop at the ceilings. The backend checks the limits in force in search (`GET /hotels` and its filter suggestions), the hotel and room type pages, `POST /bookings/discount-quote`, `POST /bookings` and the assistant's proposals, with the same `400 VALIDATION_ERROR` as before: `checkOut` "at most N nights", `rooms` "at most N rooms" (or `items` "at most N rooms in total"), `items` "at most N room types", `guests` "at most N guests".
+- New searches, quotes and bookings only: bookings already made are kept as they are. The database allows up to 50 rooms of a room type in a booking (`booking_item_num_rooms_range`).
+
 ## System AI settings (UC81)
 
 SRS 3.16.8. Until the admin saves anything the server environment decides (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`, `AI_MONTHLY_BUDGET_USD`, `AI_ASSISTANT_MONTHLY_BUDGET_USD`). Saved settings are one `ai_config` row (`platform.ai`, JSON), the key another (`platform.apiKey`, AES-256-GCM with `BENEFICIARY_ENCRYPTION_KEY`); every server reads them again within 15 seconds.

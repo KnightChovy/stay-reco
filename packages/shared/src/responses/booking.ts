@@ -830,3 +830,27 @@ export const priceRangeResponseSchema = z
   })
   .register(responseSchemas, { id: "PriceRange" });
 export type PriceRange = z.infer<typeof priceRangeResponseSchema>;
+
+const stayLimitsShape = {
+  maxNights: z.number().int(),
+  maxRooms: z.number().int().describe("Rooms of one booking, over all its room types."),
+  maxItems: z.number().int().describe("Room types of one booking."),
+  maxGuests: z.number().int(),
+};
+
+/** `GET /booking-limits` (public): the stay limits in force, set by the admin. */
+export const bookingLimitsResponseSchema = z
+  .object(stayLimitsShape)
+  .register(responseSchemas, { id: "BookingLimits" });
+export type BookingLimits = z.infer<typeof bookingLimitsResponseSchema>;
+
+/** `GET /admin/booking-limits`: the limits in force, what they were before any change, and how high they may go. */
+export const adminBookingLimitsResponseSchema = z
+  .object({
+    ...stayLimitsShape,
+    defaults: z.object(stayLimitsShape).describe("The limits before the admin changes any."),
+    ceilings: z.object(stayLimitsShape).describe("The most each limit may be set to."),
+    updatedAt: isoDateTime().nullable().describe("Null while the defaults are in force."),
+  })
+  .register(responseSchemas, { id: "AdminBookingLimits" });
+export type AdminBookingLimits = z.infer<typeof adminBookingLimitsResponseSchema>;

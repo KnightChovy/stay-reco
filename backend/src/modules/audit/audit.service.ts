@@ -154,6 +154,8 @@ export enum AuditAction {
   DISPUTE_EVIDENCE_ADDED = 'DISPUTE_EVIDENCE_ADDED',
   /** The admin changed the system AI settings (UC81); `new_value` holds before and after. */
   AI_SETTINGS_UPDATED = 'AI_SETTINGS_UPDATED',
+  /** The admin changed the stay limits of every booking (nights, rooms, room types, guests); before and after. */
+  BOOKING_LIMITS_UPDATED = 'BOOKING_LIMITS_UPDATED',
   /** The admin set or cleared the Gemini key; only its last 4 characters are kept. */
   AI_API_KEY_CHANGED = 'AI_API_KEY_CHANGED',
   /** A knowledge article was written, changed or removed (3.4.5). */

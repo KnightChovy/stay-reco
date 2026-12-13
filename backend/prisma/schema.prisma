@@ -565,7 +565,7 @@ model BookingItem {
   bookingId     String   @map("booking_id") @db.Uuid
   /// Kept even after room_calendars rows are released (cancel / no-show), so the item never loses its type.
   roomTypeId    String   @map("room_type_id") @db.Uuid
-  /// Rooms of this type held or booked (1–8, at most 8 over the booking).
+  /// Rooms of this type held or booked: within the booking limits the admin sets (default 8 over the booking), CHECK 1–50.
   numRooms      Int      @map("num_rooms")
   /// [{ date, price }] per room, fixed at booking time (BR-09).
   nightlyPrices Json     @map("nightly_prices")

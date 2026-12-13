@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DiscountType } from '../enums';
 import { addOnLinesSchema } from './add-on';
-import { BOOKING_LIMITS, bookingItemInputSchema, bookingItemsOf } from './booking';
+import { BOOKING_LIMIT_CEILINGS, bookingItemInputSchema, bookingItemsOf } from './booking';
 import { dateSchema, listQuerySchema, moneySchema } from './common';
 
 /**
@@ -124,8 +124,8 @@ export type PublicPromotionListQuery = z.infer<typeof publicPromotionListQuerySc
 
 /**
  * `POST /bookings/discount-quote`: what a stay would cost with the discounts applied, before the customer commits.
- * The same stay fields as `POST /bookings`, plus the typed code: `items` (1–5 room types of one hotel, at most 8 rooms
- * in total), or the older `roomTypeId` with `rooms`, never both. Sent on every keystroke-free "Apply" click, so it
+ * The same stay fields as `POST /bookings`, plus the typed code: `items` (room types of one hotel, within the booking
+ * limits in force), or the older `roomTypeId` with `rooms`, never both. Sent on every keystroke-free "Apply" click, so it
  * holds nothing and changes nothing.
  */
 export const discountQuoteSchema = z
@@ -133,13 +133,13 @@ export const discountQuoteSchema = z
     items: z
       .array(bookingItemInputSchema)
       .min(1)
-      .max(BOOKING_LIMITS.maxItems)
+      .max(BOOKING_LIMIT_CEILINGS.maxItems)
       .refine((items) => new Set(items.map((i) => i.roomTypeId)).size === items.length, 'room types must be different')
       .optional(),
     /** @deprecated send `items`. */
     roomTypeId: z.uuid().optional(),
     /** @deprecated send `items`; 1 when left out. */
-    rooms: z.number().int().min(1).max(BOOKING_LIMITS.maxRooms).optional(),
+    rooms: z.number().int().min(1).max(BOOKING_LIMIT_CEILINGS.maxRooms).optional(),
     checkIn: dateSchema,
     checkOut: dateSchema,
     /** The code the customer typed; left out to see the automatic campaigns only. */
@@ -159,8 +159,8 @@ export const discountQuoteSchema = z
       return;
     }
     const total = bookingItemsOf(v).reduce((n, i) => n + i.rooms, 0);
-    if (total > BOOKING_LIMITS.maxRooms) {
-      ctx.addIssue({ code: 'custom', path: ['items'], message: `at most ${BOOKING_LIMITS.maxRooms} rooms in total` });
+    if (total > BOOKING_LIMIT_CEILINGS.maxRooms) {
+      ctx.addIssue({ code: 'custom', path: ['items'], message: `at most ${BOOKING_LIMIT_CEILINGS.maxRooms} rooms in total` });
     }
   });
 export type DiscountQuoteInput = z.infer<typeof discountQuoteSchema>;
