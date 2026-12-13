@@ -429,6 +429,27 @@ export class BookingMailer {
     });
   }
 
+  /**
+   * The morning of the check-out day (decision 2026-12-13): the guest in house is reminded of the hotel's check-out time
+   * and its late check-out fee, so they leave on time or tell the front desk first. In the app and on their phone only.
+   */
+  checkOutReminder(bookingId: string) {
+    return this.safely(bookingId, async (b) => {
+      const checkOut = fromTime(b.hotel.checkOutTime) ?? DEFAULT_CHECK_OUT_TIME;
+      await this.notify(
+        b.customerId,
+        'BOOKING',
+        `${CHECK_OUT_REMINDER_TITLE} trước ${checkOut} – đơn ${code(b)}`,
+        [
+          `Đơn ${code(b)} tại ${b.hotel.name} trả phòng hôm nay (${day(toCalendarDate(b.checkOutDate))}) trước ${checkOut}.`,
+          ...lateCheckoutLine(b),
+          'Cần ở thêm, hãy báo lễ tân trước giờ trả phòng.',
+        ],
+        customerPath(b),
+      );
+    });
+  }
+
   /** Resolves once the emails already started are sent (tests wait on it instead of guessing a delay). */
   async idle() {
     while (this.pending.size) await Promise.all([...this.pending]);
@@ -572,8 +593,13 @@ export class BookingMailer {
 
 const code = (b: Details) => b.invoice!.invoiceNumber;
 
+/** How every check-out reminder's title starts: the reminder job finds the ones already sent by it. */
+export const CHECK_OUT_REMINDER_TITLE = 'Hôm nay trả phòng';
+
 /** App paths the notifications open (O12). */
-const customerPath = (b: Details) => `/account/bookings/${b.bookingId}`;
+export const customerBookingPath = (bookingId: string) =>
+  `/account/bookings/${bookingId}`;
+const customerPath = (b: Details) => customerBookingPath(b.bookingId);
 const staffPath = (b: Details) => `/staff/bookings/${b.bookingId}`;
 const PARTNER_PATH = '/partner/bookings';
 

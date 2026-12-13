@@ -12,6 +12,7 @@ import { BookingsController } from './bookings.controller';
 import { BookingCancellationService } from './booking-cancellation.service';
 import { BookingMailer } from './booking-mailer';
 import { BookingsService } from './bookings.service';
+import { CheckOutReminderService } from './check-out-reminder.service';
 import { ChangeRequestsController } from './change-requests.controller';
 import { ChangeRequestsService } from './change-requests.service';
 import { DisputesController } from './disputes.controller';
@@ -50,6 +51,7 @@ import { SettlementService } from './settlement.service';
     BookingCancellationService,
     BookingMailer,
     ChangeRequestsService,
+    CheckOutReminderService,
     DisputesService,
     FrontDeskService,
     HotelBookingsService,
