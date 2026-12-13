@@ -66,9 +66,10 @@ function reasonsFor(hotel: RecommendedHotel, t: TFunction, slightlyOverBudget: b
     });
   }
   // Guests of the same gender, age group and nationality: their own mean and how many reviews it is from, when the
-  // group part carried the hotel or the group rated it well.
+  // group part carried the hotel, or had some say in its score and the group rated it well. A frequent guest whose
+  // group part weighs nothing is not told their group's rating, since it played no part.
   const group = e.groupReview;
-  if (group && (e.weights.group >= 0.5 || group.rating >= 4)) {
+  if (group && (e.weights.group >= 0.5 || (e.weights.group > 0 && group.rating >= 4))) {
     reasons.push({
       icon: <Users className="size-4 text-primary" aria-hidden />,
       text: (
@@ -110,10 +111,12 @@ function reasonsFor(hotel: RecommendedHotel, t: TFunction, slightlyOverBudget: b
       text: t("why.newHotel"),
     });
   }
-  if (e.inCity === false) {
+  // Outside the cities they picked: said only when their own stay here is not already the reason, and tied to their
+  // trips, which are what brought a hotel elsewhere onto the list.
+  if (e.inCity === false && e.own === null) {
     reasons.push({
       icon: <MapPin className="size-4 text-muted-foreground" aria-hidden />,
-      text: t("why.outsideCity"),
+      text: t(e.stays > 0 ? "why.outsideCityTrips" : "why.outsideCity", { city: hotel.city }),
     });
   }
   if (e.overBudget) {
