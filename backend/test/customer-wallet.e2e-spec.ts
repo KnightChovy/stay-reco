@@ -394,6 +394,26 @@ describe('Customer wallet and preferences (e2e)', () => {
       });
     });
 
+    it('remembers when they were last saved, even once every key is removed, without showing it', async () => {
+      const guest = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const save = (preferences: object) =>
+        t
+          .api()
+          .put('/api/v1/me/preferences')
+          .set(auth(guest.token))
+          .send({ preferences })
+          .expect(200);
+      await save({ city: 'Đà Nẵng' });
+      const cleared = await save({ city: null });
+
+      expect(cleared.body.data.preferences).toEqual({});
+      // What tells the recommendations the model's list is out of date, and that a rescoring is coming.
+      const marker = await t.prisma.customerPreference.findFirstOrThrow({
+        where: { customerId: guest.id, preferenceKey: 'preferencesChangedAt' },
+      });
+      expect(Date.now() - marker.updatedAt.getTime()).toBeLessThan(60_000);
+    });
+
     it('keeps the three travel answers together: all of them or none', async () => {
       const guest = await t.signIn('CUSTOMER', 'answers@guest.test');
       const put = (preferences: Record<string, string | null>) =>

@@ -1,5 +1,6 @@
 import { vietnamDateTime } from '../src/common/http/calendar-date';
 import { CHANGE_CLOSED_REASON } from '../src/modules/bookings/booking-history';
+import { AutoCheckOutService } from '../src/modules/bookings/auto-check-out.service';
 import { BookingMailer } from '../src/modules/bookings/booking-mailer';
 import {
   type MailMessage,
@@ -1433,6 +1434,189 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       const stranger = await hotel('other@hotel.test');
       await checkOut(stranger.token, booking.id).expect(404);
       expect(await ledger(booking.id)).toHaveLength(1);
+    });
+  });
+
+  describe('automatic check-out', () => {
+    it('checks a stay out at 00:00 two days after its check-out date, without a late fee', async () => {
+      const h = await hotel();
+      // A late check-out policy whose fee would be due: the automatic check-out still records none.
+      await t
+        .api()
+        .patch(`/api/v1/hotels/${h.hotelId}/late-checkout-policy`)
+        .set(auth(h.token))
+        .send({
+          graceMinutes: 0,
+          cutoffTime: '00:00',
+          beforeCutoffPercent: 50,
+          afterCutoffPercent: 100,
+        })
+        .expect(200);
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      await t.signInStaff(h.hotelId, 'booking@hotel.test', ['BOOKING']);
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await paidBooking(me.token, h.roomTypeId);
+      await checkIn(h.token, booking.id).expect(200);
+      await shift(booking.id, 2); // the check-out date is today
+
+      const job = t.app.get(AutoCheckOutService);
+      // The whole next day is left to the front desk.
+      expect(await job.checkOutDue(vietnamDateTime(day(1), '23:59'))).toBe(0);
+      expect(await job.checkOutDue(vietnamDateTime(day(2), '00:00'))).toBe(1);
+      expect(await job.checkOutDue(vietnamDateTime(day(2), '00:05'))).toBe(0);
+
+      const res = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        status: 'COMPLETED',
+        lateCheckout: null,
+      });
+      expect(
+        (res.body.data.timeline as { event: string }[]).map((e) => e.event),
+      ).toEqual(['CREATED', 'PAID', 'CHECKED_IN', 'AUTO_CHECKED_OUT']);
+      expect(await roomStatus(h.rooms['101'])).toBe('CLEANING');
+      expect(await ledger(booking.id)).toEqual([
+        ['BOOKING_PAYMENT', 2000000, `sepay:txn-${booking.code}`],
+        ['COMMISSION', -160000, `commission:${booking.id}:hotel`],
+        ['COMMISSION', 160000, `commission:${booking.id}:platform`],
+      ]);
+      const audit = await t.prisma.auditLog.findFirstOrThrow({
+        where: { entityId: booking.id, action: 'BOOKING_CHECKED_OUT' },
+      });
+      expect([audit.hotelStaffId, audit.hotelPartnerId]).toEqual([null, null]);
+      expect(JSON.parse(audit.newValue!)).toEqual({
+        commission: 160000,
+        releasedNights: [],
+        automatic: true,
+      });
+
+      // The owner and the front desk are told in the app, nobody by email.
+      await t.app.get(BookingMailer).idle();
+      const told = await t.prisma.notification.findMany({
+        where: { title: { contains: 'tự động trả phòng' } },
+        select: { userAccountId: true, message: true, link: true },
+      });
+      expect(told.map((n) => n.userAccountId).sort()).toEqual(
+        [h.id, desk.id].sort(),
+      );
+      expect(told[0].message).toContain('Phòng 101 chuyển sang Đang dọn');
+      expect(
+        t.outbox.filter((m) => m.subject.includes('tự động trả phòng')),
+      ).toEqual([]);
+    });
+
+    it('checks out once when the front desk and the job race, and leaves other stays alone', async () => {
+      const h = await hotel();
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const racing = await paidBooking(me.token, h.roomTypeId);
+      const leavingToday = await paidBooking(me.token, h.roomTypeId);
+      const notArrived = await paidBooking(me.token, h.roomTypeId);
+      await checkIn(h.token, racing.id).expect(200);
+      await checkIn(h.token, leavingToday.id).expect(200);
+      await shift(racing.id, 4); // checked out two days ago
+      await shift(leavingToday.id, 2);
+      await shift(notArrived.id, 4);
+
+      const job = t.app.get(AutoCheckOutService);
+      const [count, desk] = await Promise.all([
+        job.checkOutDue(),
+        checkOut(h.token, racing.id),
+      ]);
+      expect(count + (desk.status === 200 ? 1 : 0)).toBe(1);
+      expect(await ledger(racing.id)).toHaveLength(3);
+      const statuses = await t.prisma.booking.findMany({
+        where: {
+          bookingId: { in: [racing.id, leavingToday.id, notArrived.id] },
+        },
+        select: { bookingId: true, status: true },
+      });
+      expect(
+        Object.fromEntries(statuses.map((b) => [b.bookingId, b.status])),
+      ).toEqual({
+        [racing.id]: 'COMPLETED',
+        [leavingToday.id]: 'CHECKED_IN',
+        // Only guests in house: a booking never checked in is the no-show job's.
+        [notArrived.id]: 'CONFIRMED',
+      });
+    });
+  });
+
+  describe('departures needed for arrivals', () => {
+    const items = async (token: string, hotelId: string) =>
+      (
+        await t
+          .api()
+          .get(`/api/v1/hotels/${hotelId}/action-items`)
+          .set(auth(token))
+          .expect(200)
+      ).body.data.items as { type: string; severity: string }[];
+
+    it('asks the front desk to check a guest out when today’s arrivals need their room', async () => {
+      const h = await hotel();
+      const setCheckOutTime = (time: string) =>
+        t.prisma.hotel.update({
+          where: { hotelId: h.hotelId },
+          data: { checkOutTime: new Date(`1970-01-01T${time}:00.000Z`) },
+        });
+      // Before the check-out time whatever the hour of the test.
+      await setCheckOutTime('23:59');
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const staying = await paidBooking(me.token, h.roomTypeId);
+      await checkIn(h.token, staying.id).expect(200); // room 101
+      await shift(staying.id, 2); // leaves today
+      const departure = (severity: string) => ({
+        type: 'DEPARTURES_NEEDED_FOR_ARRIVALS',
+        severity,
+        count: 1,
+        params: { bookingIds: [staying.id], roomTypeIds: [h.roomTypeId] },
+      });
+
+      // Three rooms free, three arriving: enough.
+      const three = await paidBooking(me.token, h.roomTypeId, { rooms: 3 });
+      expect(
+        (await items(h.token, h.hotelId)).map((i) => i.type),
+      ).not.toContain('DEPARTURES_NEEDED_FOR_ARRIVALS');
+
+      // Four arriving: room 101 is needed today.
+      await t
+        .api()
+        .post(`/api/v1/bookings/${three.id}/cancel`)
+        .set(auth(me.token))
+        .send({ reason: 'Plans changed' })
+        .expect(200);
+      await paidBooking(me.token, h.roomTypeId, { rooms: 4 });
+      expect(await items(h.token, h.hotelId)).toContainEqual(
+        departure('WARNING'),
+      );
+      await setCheckOutTime('00:00');
+      expect(await items(h.token, h.hotelId)).toContainEqual(
+        departure('CRITICAL'),
+      );
+
+      const desk = await t.signInStaff(h.hotelId, 'desk@hotel.test', [
+        'FRONT_DESK',
+      ]);
+      const bookings = await t.signInStaff(h.hotelId, 'booking@hotel.test', [
+        'BOOKING',
+      ]);
+      expect((await items(desk.token, h.hotelId)).map((i) => i.type)).toEqual([
+        'OVERDUE_CHECKOUTS',
+        'DEPARTURES_NEEDED_FOR_ARRIVALS',
+      ]);
+      expect(
+        (await items(bookings.token, h.hotelId)).map((i) => i.type),
+      ).not.toContain('DEPARTURES_NEEDED_FOR_ARRIVALS');
+
+      // Once the guest is out, the room being cleaned counts as free.
+      await checkOut(h.token, staying.id).expect(200);
+      expect(
+        (await items(h.token, h.hotelId)).map((i) => i.type),
+      ).not.toContain('DEPARTURES_NEEDED_FOR_ARRIVALS');
     });
   });
 

@@ -51,6 +51,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
+import { GuestHistoryLine } from "@/features/booking/components/GuestHistory";
 import { BookingTimeline } from "@/features/booking/components/BookingTimeline";
 import { FrontDeskAddOns } from "@/features/booking/components/FrontDeskAddOns";
 import { DisputeSummary, HotelDisputeAnswer, useBookingDispute } from "@/features/disputes";
@@ -374,6 +375,7 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 {t("bookingDetail.holdUntil", { time: formatDateTime(booking.holdExpiresAt) })}
               </p>
             )}
+            <GuestHistoryLine booking={booking} className="rounded-lg bg-muted/60 px-3 py-2" />
             <BookingInvoice booking={booking} />
           </Card>
 

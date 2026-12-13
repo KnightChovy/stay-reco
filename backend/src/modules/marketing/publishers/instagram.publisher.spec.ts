@@ -14,6 +14,8 @@ describe('InstagramPublisher', () => {
     title: null,
     body: 'Phòng hướng biển cho cuối tuần',
     mediaUrl: 'https://res.cloudinary.com/demo/image/upload/room.jpg',
+    hashtags: [] as string[],
+    linkUrl: null as string | null,
   };
 
   let calls: { method: string; path: string; params: URLSearchParams }[] = [];
@@ -103,6 +105,19 @@ describe('InstagramPublisher', () => {
     expect(
       order.indexOf(`${target.accountName}/media_publish`),
     ).toBeGreaterThan(order.lastIndexOf('CONTAINER'));
+  });
+
+  it('ends the caption with the hashtags, and leaves out the link, which a caption cannot open', async () => {
+    stub([container, statuses('FINISHED'), published]);
+    await publisher().publish(target, {
+      ...post,
+      hashtags: ['#DaNang', '#StayReco'],
+      linkUrl: 'https://stayreco.vn/hotels/h1',
+    });
+    const media = calls.find((c) => c.path.endsWith('/media'))!;
+    expect(media.params.get('caption')).toBe(
+      'Phòng hướng biển cho cuối tuần\n\n#DaNang #StayReco',
+    );
   });
 
   it('fails at once, with the reason, when the container comes back ERROR', async () => {

@@ -122,3 +122,9 @@ export function apiErrorMessage(error: unknown, fallback: string) {
   if (__DEV__) console.warn("[api]", res?.status ?? "network", res?.config.url ?? "", message ?? error);
   return fallback;
 }
+
+/** `code` và `details` của body lỗi backend (vd. 409 ROOM_LOCK_SHORTAGE liệt kê từng đêm trong `details`). */
+export function apiErrorInfo(error: unknown): { code?: string; details: { field: string; message: string }[] } {
+  const body = (isAxiosError(error) ? error.response?.data : undefined) as { code?: string; details?: { field: string; message: string }[] } | undefined;
+  return { code: body?.code, details: body?.details ?? [] };
+}

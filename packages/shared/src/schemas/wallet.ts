@@ -19,3 +19,15 @@ export const walletTransactionListQuerySchema = listQuerySchema
     }
   });
 export type WalletTransactionListQuery = z.infer<typeof walletTransactionListQuerySchema>;
+
+/**
+ * A free top-up of the customer wallet (decision 2026-12-09): the amount the QR asks for. The wallet is credited what
+ * actually arrives; the money can be spent on bookings but is never paid back out to a bank account.
+ */
+export const WALLET_TOP_UP_LIMITS = { min: 10_000, max: 50_000_000 } as const;
+
+/** `POST /me/wallet/top-up`. */
+export const walletTopUpSchema = z.strictObject({
+  amount: z.number().int().min(WALLET_TOP_UP_LIMITS.min).max(WALLET_TOP_UP_LIMITS.max),
+});
+export type WalletTopUpInput = z.infer<typeof walletTopUpSchema>;

@@ -368,6 +368,7 @@
     "agreeRequired": "Vui lòng đồng ý chính sách huỷ phòng và điều khoản dịch vụ.",
     "requoting": "Tổng tiền đang được tính lại. Vui lòng đợi giây lát rồi bấm lại.",
     "soldOut": "{{name}} đã hết trong những ngày này. Vui lòng bớt số phòng hoặc chọn hạng phòng khác.",
+    "viewUnpaid": "Xem đơn chưa thanh toán trong “Sắp tới”",
     "roomType": "Hạng phòng",
     "createFailed": "Không thể tạo đặt phòng. Vui lòng thử lại.",
     "missingTitle": "Thiếu thông tin đặt phòng",
@@ -434,5 +435,9 @@
     "notBooked": "Chưa đặt được phòng",
     "onlyLeft_other": "{{name}} chỉ còn {{count}} phòng cho khoảng ngày này.",
     "secure": "Thanh toán an toàn; hệ thống tự xác nhận khi nhận được tiền."
+  },
+  "guestHistory": {
+    "line": "Khách này tại khách sạn: {{completed}} lần ở · {{noShows}} lần không đến · {{cancelled}} lần huỷ · {{expired}} lần bỏ giữ phòng",
+    "newGuest": "Khách mới tại khách sạn"
   }
 }

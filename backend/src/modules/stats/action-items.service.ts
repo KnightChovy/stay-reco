@@ -32,6 +32,8 @@ const HIGH_DEMAND = 90;
 const SEVERITY: Record<ActionItemType, ActionItemSeverity> = {
   VERIFICATION_NEEDS_REVISION: 'CRITICAL',
   OVERDUE_CHECKOUTS: 'CRITICAL',
+  // CRITICAL once one of the guests is past the check-out time (set on the item).
+  DEPARTURES_NEEDED_FOR_ARRIVALS: 'WARNING',
   BOOKINGS_SHORT_OF_ROOMS: 'CRITICAL',
   REFUND_REQUESTS_PENDING: 'WARNING',
   CHANGE_REQUESTS_PENDING: 'WARNING',
@@ -43,12 +45,13 @@ const SEVERITY: Record<ActionItemType, ActionItemSeverity> = {
   HIGH_DEMAND_DATES: 'INFO',
 };
 
-type Item = Omit<ActionItem, 'severity'>;
+/** The severity comes from `SEVERITY` unless the item sets its own. */
+type Item = Omit<ActionItem, 'severity'> & { severity?: ActionItemSeverity };
 
 /**
  * "Việc cần làm" (docs/api/partner-dashboard.md §4.1): one item per type with a count, ordered as `ACTION_ITEM_TYPES`
- * (which follows the severities). Staff only get the types of their permission groups: overdue check-outs and bookings
- * short of rooms for `FRONT_DESK`, refund requests for `REFUND`, change requests for `BOOKING`.
+ * (which follows the severities). Staff only get the types of their permission groups: overdue check-outs, departures
+ * needed for arrivals and bookings short of rooms for `FRONT_DESK`, refund requests for `REFUND`, change requests for `BOOKING`.
  */
 @Injectable()
 export class ActionItemsService {
@@ -64,6 +67,7 @@ export class ActionItemsService {
     if (owner || access.permissions.includes('FRONT_DESK')) {
       checks.push(
         this.overdueCheckouts(hotelId, now),
+        this.departuresForArrivals(hotelId, now),
         this.shortOfRooms(hotelId, now),
       );
     }
@@ -90,7 +94,8 @@ export class ActionItemsService {
     return {
       generatedAt: now.toISOString(),
       items: items.map(
-        (i) => ({ ...i, severity: SEVERITY[i.type] }) as ActionItem,
+        (i) =>
+          ({ ...i, severity: i.severity ?? SEVERITY[i.type] }) as ActionItem,
       ),
     };
   }
@@ -190,6 +195,75 @@ export class ActionItemsService {
           },
         ]
       : [];
+  }
+
+  /**
+   * Guests to remind to check out on time (decision 2026-12-11): stays still CHECKED_IN whose check-out date is today
+   * or past, in a room type where today's arrivals not yet checked in need more rooms than are free or being cleaned.
+   * A guest's room type is the one of the room they hold on their last night (an upgrade counts as the new type).
+   * WARNING before the hotel's check-out time, CRITICAL once one of these guests is past it. Upgrades for the
+   * arrivals are not counted.
+   */
+  private async departuresForArrivals(
+    hotelId: string,
+    now: Date,
+  ): Promise<Item[]> {
+    const today = todayInVietnam(now);
+    const rows = await this.prisma.$queryRaw<
+      { booking_id: string; room_type_id: string; check_out_date: string }[]
+    >`
+      WITH departing AS (
+        SELECT DISTINCT b.booking_id, r.room_type_id, b.check_out_date
+        FROM booking b
+        JOIN room_calendars rc ON rc.booking_id = b.booking_id AND rc.date = b.check_out_date - 1
+        JOIN room r ON r.room_id = rc.room_id AND r.status = 'OCCUPIED'
+        WHERE b.hotel_id = ${hotelId}::uuid AND b.status = 'CHECKED_IN' AND b.check_out_date <= ${today}::date
+      ),
+      arriving AS (
+        SELECT r.room_type_id, count(*) AS rooms
+        FROM room_calendars rc
+        JOIN room r ON r.room_id = rc.room_id
+        JOIN booking b ON b.booking_id = rc.booking_id
+        WHERE b.hotel_id = ${hotelId}::uuid AND b.status = 'CONFIRMED'
+          AND b.check_in_date = ${today}::date AND rc.date = ${today}::date
+        GROUP BY r.room_type_id
+      ),
+      free AS (
+        SELECT r.room_type_id, count(*) AS rooms
+        FROM room r JOIN room_type t ON t.room_type_id = r.room_type_id
+        WHERE t.hotel_id = ${hotelId}::uuid AND r.status IN ('AVAILABLE', 'CLEANING')
+        GROUP BY r.room_type_id
+      )
+      SELECT d.booking_id, d.room_type_id, d.check_out_date::text AS check_out_date
+      FROM departing d
+      JOIN arriving a ON a.room_type_id = d.room_type_id
+      LEFT JOIN free f ON f.room_type_id = d.room_type_id
+      WHERE a.rooms > coalesce(f.rooms, 0)
+      ORDER BY d.check_out_date, d.booking_id`;
+    if (!rows.length) return [];
+    const hotel = await this.prisma.hotel.findUniqueOrThrow({
+      where: { hotelId },
+      select: { checkOutTime: true },
+    });
+    const checkOutAt = vietnamDateTime(
+      today,
+      fromTime(hotel.checkOutTime) ?? DEFAULT_CHECK_OUT_TIME,
+    );
+    const late = rows.some(
+      (r) => r.check_out_date < today || now >= checkOutAt,
+    );
+    const bookingIds = [...new Set(rows.map((r) => r.booking_id))];
+    return [
+      {
+        type: 'DEPARTURES_NEEDED_FOR_ARRIVALS',
+        severity: late ? 'CRITICAL' : 'WARNING',
+        count: bookingIds.length,
+        params: {
+          bookingIds,
+          roomTypeIds: [...new Set(rows.map((r) => r.room_type_id))],
+        },
+      },
+    ];
   }
 
   /**

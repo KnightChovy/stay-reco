@@ -170,6 +170,32 @@ interface RecordSheet {
   sheet: string;
   rows: Map<string, number>;
   values: Map<string, unknown>;
+  /** Cells already reported as unreadable ("Phải là số"): the schema would only add "Bắt buộc nhập" for them. */
+  unreadable: Set<string>;
+}
+
+/** The room-number problems of `expandRoomNumbers` (English, shared with the API) in Vietnamese. */
+const ROOM_NUMBER_PROBLEMS: [RegExp, (...m: string[]) => string][] = [
+  [/^name at least one room$/, () => 'Bắt buộc nhập'],
+  [
+    /^"(.*)": both ends need the same prefix$/,
+    (x) => `"${x}": hai đầu khoảng phải cùng chữ đứng trước`,
+  ],
+  [
+    /^"(.*)": the range goes down$/,
+    (x) => `"${x}": khoảng số phòng phải tăng dần`,
+  ],
+  [/^at most (\d+) rooms at once$/, (n) => `Tối đa ${n} phòng mỗi lần`],
+  [/^"(.*)" is longer than 20 characters$/, (x) => `"${x}" dài quá 20 ký tự`],
+  [/^written twice: (.*)$/, (list) => `Ghi trùng: ${list}`],
+];
+
+export function roomNumberProblem(message: string): string {
+  for (const [pattern, say] of ROOM_NUMBER_PROBLEMS) {
+    const m = pattern.exec(message);
+    if (m) return say(...m.slice(1));
+  }
+  return message;
 }
 
 export async function parseHotelWorkbook(
@@ -222,21 +248,24 @@ export async function parseHotelWorkbook(
     const byKey = new Map(fields.map((f) => [f.key, f]));
     const rows = new Map<string, number>();
     const values = new Map<string, unknown>();
+    const unreadable = new Set<string>();
     ws.eachRow((row, n) => {
       const key = cellText(row.getCell(1).value);
       const field = byKey.get(key);
       if (n === 1 || !field) return;
       rows.set(key, n);
       const { value, error } = convert(field, cellText(row.getCell(3).value));
-      if (error) problem(name, `C${n}`, `${field.label}: ${error}`);
-      else if (value !== undefined) values.set(key, value);
+      if (error) {
+        problem(name, `C${n}`, `${field.label}: ${error}`);
+        unreadable.add(key);
+      } else if (value !== undefined) values.set(key, value);
     });
     for (const f of fields) {
       if (f.required && !rows.has(f.key)) {
         problem(name, '', `Thiếu dòng "${f.label}": hãy dùng file mẫu`);
       }
     }
-    return { sheet: name, rows, values };
+    return { sheet: name, rows, values, unreadable };
   };
   const cellOf = (r: RecordSheet, key: string) =>
     r.rows.has(key) ? `C${r.rows.get(key)}` : '';
@@ -252,6 +281,7 @@ export async function parseHotelWorkbook(
     if (result.success) return;
     for (const issue of result.error.issues) {
       const key = keyOf(issue.path);
+      if (r.unreadable.has(key)) continue;
       problem(
         r.sheet,
         cellOf(r, key),
@@ -466,11 +496,15 @@ export async function parseHotelWorkbook(
       notes: values.get('notes'),
     });
     if (!r.success) {
+      // One problem per cell: an empty "Số phòng" is only "Bắt buộc nhập", not also "name at least one room".
+      const reported = new Set<string>();
       for (const issue of r.error.issues) {
         const key = String(issue.path[0] ?? 'rooms');
+        if (reported.has(key)) continue;
+        reported.add(key);
         const message =
           key === 'rooms' && issue.code === 'custom'
-            ? `Số phòng: ${issue.message}`
+            ? `Số phòng: ${roomNumberProblem(issue.message)}`
             : `${fieldLabel(ROOM_COLUMNS, key)}: ${vietnamese(issue, key)}`;
         problem(SHEET.rooms, at(key), message);
       }

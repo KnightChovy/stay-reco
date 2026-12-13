@@ -19,10 +19,12 @@ const quick: { icon: IconName; label: string; href: Href }[] = [
 ];
 
 // Chỉ các mục staff xử lý được trên mobile; mục khác (thiết lập, xác minh…) là việc của chủ khách sạn.
-const actionLabels: Partial<Record<ActionItem['type'], { icon: IconName; label: string; href: Href }>> = {
+const actionLabels: Partial<Record<ActionItem['type'] | 'BOOKINGS_SHORT_OF_ROOMS', { icon: IconName; label: string; href: Href }>> = {
   OVERDUE_CHECKOUTS: { icon: 'schedule', label: 'Khách quá giờ trả phòng', href: '/staff/bookings?filter=CHECKED_IN' },
   REFUND_REQUESTS_PENDING: { icon: 'currency_exchange', label: 'Yêu cầu hoàn tiền đang chờ', href: '/staff/refunds' },
   CHANGE_REQUESTS_PENDING: { icon: 'edit_note', label: 'Yêu cầu đổi thông tin đang chờ', href: '/staff/bookings?filter=CHANGES' },
+  // Loại mới của API khoá phòng, chưa có trong union ActionItem của @stayreco/shared.
+  BOOKINGS_SHORT_OF_ROOMS: { icon: 'bed', label: 'Booking đang thiếu phòng', href: '/staff/rooms' },
 };
 const severityTone: Record<ActionItem['severity'], Tone> = { CRITICAL: 'danger', WARNING: 'warning', INFO: 'neutral' };
 

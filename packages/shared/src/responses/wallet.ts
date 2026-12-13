@@ -44,7 +44,10 @@ export const hotelBeneficiaryResponseSchema = z
   });
 export type HotelBeneficiary = z.infer<typeof hotelBeneficiaryResponseSchema>;
 
-/** `GET /me/wallet`: what the customer holds. Only refunds fill it, and only a whole booking may be paid from it. */
+/**
+ * `GET /me/wallet`: what the customer holds. Refunds and top-ups fill it, only a whole booking may be paid from it,
+ * and it is never paid back out to a bank account.
+ */
 export const customerWalletResponseSchema = z
   .object({
     balanceAvailable: z.number().describe('What can be spent on a booking right now.'),
@@ -57,3 +60,25 @@ export const customerWalletResponseSchema = z
     description: "The signed-in customer's wallet balance.",
   });
 export type CustomerWallet = z.infer<typeof customerWalletResponseSchema>;
+
+/** `POST /me/wallet/top-up`: where to transfer to fill the wallet (decision 2026-12-09). Nothing is stored. */
+export const walletTopUpResponseSchema = z
+  .object({
+    method: z.literal('SEPAY'),
+    bankName: z.string(),
+    accountNumber: z.string(),
+    accountName: z.string(),
+    amount: z.number().describe('The amount asked for, filled in the QR. The wallet is credited what actually arrives.'),
+    transferContent: z
+      .string()
+      .describe(
+        'Must be copied exactly: `NAP` and 12 characters of the account. The same for every top-up of this customer.',
+      ),
+    qrImageUrl: z.url().describe('VietQR image with the amount and the content filled in.'),
+  })
+  .register(responseSchemas, {
+    id: 'WalletTopUp',
+    description:
+      'Transfer details for a wallet top-up. The money can pay bookings but cannot be withdrawn: say so before the customer transfers.',
+  });
+export type WalletTopUp = z.infer<typeof walletTopUpResponseSchema>;

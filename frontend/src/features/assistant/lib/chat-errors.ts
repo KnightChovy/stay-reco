@@ -29,6 +29,9 @@ export function chatErrorMessage(error: unknown): string {
       return getApiErrorMessage(error, i18n.t("assistant:errors.invalid"));
     case "ROOM_SOLD_OUT":
       return i18n.t("assistant:errors.soldOut");
+    case "UNPAID_BOOKINGS_LIMIT":
+    case "TOO_MANY_EXPIRED_HOLDS":
+      return getApiErrorMessage(error);
     default:
       if (error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "ECONNABORTED") {
         return i18n.t("assistant:errors.timeout");

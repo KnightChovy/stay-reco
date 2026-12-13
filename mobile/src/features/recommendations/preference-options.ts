@@ -7,9 +7,9 @@ import type { IconName } from '@/components/ui/icon';
  */
 export const STYLES: { id: string; title: string; icon: IconName; desc: string }[] = [
   // Nhãn khách sạn đọc từ tiện nghi (shared TRAVEL_STYLES); bản web đã thay câu hỏi này bằng "Bạn hay đi với ai?".
-  { id: 'resort', title: 'Nghỉ dưỡng', icon: 'beach_access', desc: 'Có hồ bơi và spa' },
-  { id: 'business', title: 'Công tác', icon: 'work', desc: 'Có Wi-Fi miễn phí, bàn làm việc và lễ tân 24/7' },
-  { id: 'family', title: 'Gia đình & trẻ nhỏ', icon: 'group', desc: 'Có khu vui chơi trẻ em' },
+  { id: 'resort', title: 'Hồ bơi & spa', icon: 'beach_access', desc: 'Có hồ bơi và spa' },
+  { id: 'business', title: 'Chỗ làm việc', icon: 'work', desc: 'Có Wi-Fi miễn phí, bàn làm việc và lễ tân 24/7' },
+  { id: 'family', title: 'Khu vui chơi trẻ em', icon: 'group', desc: 'Có khu vui chơi trẻ em' },
 ];
 
 export const AMENITIES = [

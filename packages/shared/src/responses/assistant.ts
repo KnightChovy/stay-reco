@@ -249,6 +249,13 @@ export const recommendationsResponseSchema = z
       .describe(
         "What a personal list is built from; null on the signed-out list.",
       ),
+    updating: z
+      .boolean()
+      .optional()
+      .describe(
+        "true: the customer's answers changed moments ago and the model is rescoring them, usually within seconds. " +
+          "The page should wait and ask again rather than show this interim list (`source: PREFERENCES`).",
+      ),
   })
   .register(responseSchemas, { id: "Recommendations" });
 export type Recommendations = z.infer<typeof recommendationsResponseSchema>;

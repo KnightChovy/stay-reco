@@ -38,7 +38,7 @@ export default function RecommendationsPage() {
 
   // Just after onboarding (finished or skipped): wait for the model's own list instead of showing the interim one,
   // then say it is ready. Given up after PENDING_LIST_MS (45 s), when whatever there is shows.
-  const waiting = useWaitingForOwnList(all.data?.source, isCustomer);
+  const waiting = useWaitingForOwnList(all.data?.source, isCustomer, all.data?.updating);
   const ready = usePendingList((state) => state.ready);
   const { dismiss } = usePendingList.getState();
   useEffect(() => {

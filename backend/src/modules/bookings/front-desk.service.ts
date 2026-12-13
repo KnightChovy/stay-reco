@@ -56,6 +56,7 @@ import {
 } from './booking-access';
 import {
   closePendingChange,
+  type LateCheckoutRecord,
   loadBookingHistory,
   recordBookingEvent,
 } from './booking-history';
@@ -501,55 +502,115 @@ export class FrontDeskService {
 
     await this.prisma.$transaction(async (tx) => {
       await lockRoomTypes(tx, typesOf(booking));
-      const { count } = await tx.booking.updateMany({
-        where: { bookingId, status: 'CHECKED_IN' },
-        data: { status: 'COMPLETED' },
-      });
-      if (!count)
-        throw bookingStatusConflict('The booking is no longer CHECKED_IN');
-      const released = remainingNights(booking);
-      await tx.roomCalendars.deleteMany({
-        where: { bookingId, date: { in: released.map(fromCalendarDate) } },
-      });
-      const { checkedInRooms } = await loadBookingHistory(tx, bookingId);
-      await tx.room.updateMany({
-        where: {
-          roomId: { in: (checkedInRooms ?? []).map((r) => r.id) },
-          status: 'OCCUPIED',
-        },
-        data: { status: 'CLEANING' },
-      });
-      const commission = await chargeCommission(tx, this.ledger, bookingId);
-      // Loyalty points on what the stay was actually paid (BR-11): a discount lowers them too, because a customer
-      // earns on money spent, and so does money given back during the stay (a dispute decided mid-stay). The
-      // conditional status change above makes a second check-out credit them once.
-      const { _sum: refunded } = await tx.walletTransaction.aggregate({
-        where: { bookingId, type: 'REFUND', wallet: { ownerType: 'CUSTOMER' } },
-        _sum: { amount: true },
-      });
-      const points = await this.loyalty.earn(tx, {
-        customerId: booking.customerId,
-        bookingId,
-        hotelId: booking.hotelId,
-        amountPaid: Prisma.Decimal.max(
-          booking.invoice!.totalAmount.minus(refunded.amount ?? 0),
-          0,
-        ),
-      });
-      await recordBookingEvent(tx, {
-        action: AuditAction.BOOKING_CHECKED_OUT,
-        bookingId,
+      const done = await this.completeStay(tx, booking, {
         actor: hotelActor(user),
-        at: now,
-        value: {
-          commission: commission.toNumber(),
-          releasedNights: released,
-          ...(points && { loyaltyPoints: points }),
-          ...(lateFee && { lateFee }),
-        },
+        now,
+        lateFee,
       });
+      if (!done)
+        throw bookingStatusConflict('The booking is no longer CHECKED_IN');
     });
     return this.bookings.findOne(user, bookingId);
+  }
+
+  /**
+   * Stays still CHECKED_IN at 00:00 (Vietnam time) of the second day after their check-out date are checked out by the
+   * system (decision 2026-12-11): a check-out dated 10/12 closes at 00:00 on 12/12, so the front desk has the whole
+   * day after to check the guest out with the real time and late fee. Exactly as a check-out at the desk, except that
+   * no late check-out fee is recorded: when the guest left is not known. Resolves to the bookings checked out.
+   */
+  async checkOutOverdue(now = new Date()): Promise<string[]> {
+    const due = await this.prisma.booking.findMany({
+      where: {
+        status: 'CHECKED_IN',
+        checkOutDate: {
+          lte: fromCalendarDate(addDays(todayInVietnam(now), -2)),
+        },
+      },
+      orderBy: { checkOutDate: 'asc' },
+      select: stayRowSelect,
+    });
+    const done: string[] = [];
+    for (const booking of due) {
+      const closed = await this.prisma.$transaction(async (tx) => {
+        await lockRoomTypes(tx, typesOf(booking));
+        return this.completeStay(tx, booking, {
+          actor: null,
+          now,
+          lateFee: null,
+          automatic: true,
+        });
+      });
+      if (closed) done.push(booking.bookingId);
+    }
+    return done;
+  }
+
+  /**
+   * CHECKED_IN → COMPLETED, conditionally, so two check-outs at once (the desk and the job) charge the commission once:
+   * the nights from today on are released, the rooms become CLEANING, the commission is charged and the points are
+   * credited. Call under the room type lock. False when the booking is no longer CHECKED_IN.
+   */
+  private async completeStay(
+    tx: Prisma.TransactionClient,
+    booking: StayRow,
+    event: {
+      actor: Parameters<typeof recordBookingEvent>[1]['actor'];
+      now: Date;
+      lateFee: LateCheckoutRecord | null;
+      automatic?: boolean;
+    },
+  ): Promise<boolean> {
+    const { bookingId } = booking;
+    const { now, lateFee } = event;
+    const { count } = await tx.booking.updateMany({
+      where: { bookingId, status: 'CHECKED_IN' },
+      data: { status: 'COMPLETED' },
+    });
+    if (!count) return false;
+    const released = remainingNights(booking, todayInVietnam(now));
+    await tx.roomCalendars.deleteMany({
+      where: { bookingId, date: { in: released.map(fromCalendarDate) } },
+    });
+    const { checkedInRooms } = await loadBookingHistory(tx, bookingId);
+    await tx.room.updateMany({
+      where: {
+        roomId: { in: (checkedInRooms ?? []).map((r) => r.id) },
+        status: 'OCCUPIED',
+      },
+      data: { status: 'CLEANING' },
+    });
+    const commission = await chargeCommission(tx, this.ledger, bookingId);
+    // Loyalty points on what the stay was actually paid (BR-11): a discount lowers them too, because a customer
+    // earns on money spent, and so does money given back during the stay (a dispute decided mid-stay). The
+    // conditional status change above makes a second check-out credit them once.
+    const { _sum: refunded } = await tx.walletTransaction.aggregate({
+      where: { bookingId, type: 'REFUND', wallet: { ownerType: 'CUSTOMER' } },
+      _sum: { amount: true },
+    });
+    const points = await this.loyalty.earn(tx, {
+      customerId: booking.customerId,
+      bookingId,
+      hotelId: booking.hotelId,
+      amountPaid: Prisma.Decimal.max(
+        booking.invoice!.totalAmount.minus(refunded.amount ?? 0),
+        0,
+      ),
+    });
+    await recordBookingEvent(tx, {
+      action: AuditAction.BOOKING_CHECKED_OUT,
+      bookingId,
+      actor: event.actor,
+      at: now,
+      value: {
+        commission: commission.toNumber(),
+        releasedNights: released,
+        ...(points && { loyaltyPoints: points }),
+        ...(lateFee && { lateFee }),
+        ...(event.automatic && { automatic: true }),
+      },
+    });
+    return true;
   }
 
   /** A room the guest has left: CLEANING → AVAILABLE. */

@@ -186,7 +186,7 @@ export class FilterSuggestions {
           value: style,
           label,
           reason: chosen.includes(style)
-            ? `Bạn thích phong cách ${label.toLocaleLowerCase('vi')}`
+            ? 'Đúng tiện ích bạn từng chọn'
             : 'Giống những nơi bạn từng ở và thích',
           affinity,
           stated: chosen.includes(style),

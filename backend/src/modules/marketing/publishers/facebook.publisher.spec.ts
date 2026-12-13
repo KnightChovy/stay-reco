@@ -38,13 +38,18 @@ describe('FacebookPublisher metrics', () => {
       ok?: boolean;
     }[],
   ) => {
-    globalThis.fetch = (input: RequestInfo | URL) => {
+    globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(
         typeof input === 'string' || input instanceof URL ? input : input.url,
       );
+      // A POST carries its params in the body, a GET on the URL.
+      const params =
+        init?.method === 'POST'
+          ? new URLSearchParams(init.body as URLSearchParams)
+          : url.searchParams;
       const path = url.pathname.replace(/^\/v[\d.]+\//, '');
-      calls.push({ path, params: url.searchParams });
-      const route = routes.find((r) => r.when(path, url.searchParams));
+      calls.push({ path, params });
+      const route = routes.find((r) => r.when(path, params));
       const ok = route?.ok ?? true;
       return Promise.resolve(
         new Response(JSON.stringify(route?.body ?? {}), {
@@ -82,6 +87,8 @@ describe('FacebookPublisher metrics', () => {
       title: 'Phố cổ',
       body: 'Một sớm thong dong',
       mediaUrl: 'https://res.cloudinary.com/demo/image/upload/hotel.jpg',
+      hashtags: [],
+      linkUrl: null,
     });
     // A photo has no shares; the figures live on the post.
     expect(id).toBe('61596710414421_122105811531557013');
@@ -96,8 +103,54 @@ describe('FacebookPublisher metrics', () => {
         title: null,
         body: 'Chào',
         mediaUrl: null,
+        hashtags: [],
+        linkUrl: null,
       }),
     ).toBe('61596710414421_1');
+  });
+
+  const LINK =
+    'https://stayreco.vn/hotels/h1?utm_source=facebook&utm_medium=social&utm_campaign=c1';
+
+  it('sends the link of a text post as `link`, for the preview card, and the hashtags after the text', async () => {
+    stub([
+      { when: (p) => p.endsWith('/feed'), body: { id: '61596710414421_2' } },
+    ]);
+    await publisher().publish(target, {
+      title: 'Phố cổ',
+      body: 'Một sớm thong dong #HoiAn',
+      mediaUrl: null,
+      hashtags: ['#hoian', '#StayReco'],
+      linkUrl: LINK,
+    });
+    const { params } = calls[0];
+    expect(params.get('link')).toBe(LINK);
+    // Not in the text as well, and a hashtag the body already has is not repeated.
+    expect(params.get('message')).toBe(
+      'Phố cổ\n\nMột sớm thong dong #HoiAn\n\n#StayReco',
+    );
+  });
+
+  it('puts the link of a photo post on a line of the caption, before the hashtags', async () => {
+    stub([
+      {
+        when: (p) => p.endsWith('/photos'),
+        body: { id: 'PHOTO', post_id: 'POST' },
+      },
+    ]);
+    await publisher().publish(target, {
+      title: null,
+      body: 'Một sớm thong dong',
+      mediaUrl: 'https://res.cloudinary.com/demo/image/upload/hotel.jpg',
+      hashtags: ['#HoiAn', '#StayReco'],
+      linkUrl: LINK,
+    });
+    const { params } = calls[0];
+    // A photo post takes no `link`.
+    expect(params.has('link')).toBe(false);
+    expect(params.get('caption')).toBe(
+      `Một sớm thong dong\n\n${LINK}\n#HoiAn #StayReco`,
+    );
   });
 
   it('reads all four figures in two calls when nothing is refused', async () => {

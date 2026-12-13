@@ -181,6 +181,40 @@ export function useCheckOut() {
   });
 }
 
+/** The room board, the dashboard counts, bookings and alerts all change when a room is locked or unlocked. */
+function invalidateAfterRoomChange(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of ["booking", "rooms", "stats-today", "action-items"]) {
+    void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, key] });
+  }
+}
+
+export function useLockRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ roomId, reason, force }: { roomId: string; reason?: string; force?: boolean }) =>
+      staffService.lockRoom(roomId, { ...(reason ? { reason } : {}), ...(force ? { force: true } : {}) }),
+    onSuccess: () => invalidateAfterRoomChange(queryClient),
+    onError: (error) => {
+      if (getApiErrorCode(error) === "ROOM_NOT_LOCKABLE") {
+        void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
+      }
+    },
+  });
+}
+
+export function useUnlockRoom() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (roomId: string) => staffService.unlockRoom(roomId),
+    onSuccess: () => invalidateAfterRoomChange(queryClient),
+    onError: (error) => {
+      if (getApiErrorCode(error) === "ROOM_NOT_LOCKABLE") {
+        void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
+      }
+    },
+  });
+}
+
 export function useCleanRoom() {
   const queryClient = useQueryClient();
   return useMutation({

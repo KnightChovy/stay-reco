@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -10,6 +11,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   customerWalletResponseSchema,
+  walletTopUpResponseSchema,
   walletTransactionResponseSchema,
 } from '@stayreco/shared';
 import {
@@ -25,10 +27,16 @@ import {
 } from '../../common/swagger/api-docs.decorators';
 import { UserRole } from '../../generated/prisma/client';
 import { CustomerWalletService } from './customer-wallet.service';
-import { WalletTransactionListQueryDto } from './dto/wallet.dto';
+import {
+  WalletTopUpDto,
+  WalletTransactionListQueryDto,
+} from './dto/wallet.dto';
 import { WalletPaymentService } from './wallet-payment.service';
 
-/** The customer's own wallet: filled by refunds and by top-ups for a booking (W4), spent on a whole booking (money-rules §5). */
+/**
+ * The customer's own wallet: filled by refunds, by top-ups for a booking (W4) and by free top-ups (2026-12-09), spent on
+ * a whole booking, never withdrawn (money-rules §5).
+ */
 @ApiTags('wallet')
 @Controller()
 export class CustomerWalletController {
@@ -62,6 +70,20 @@ export class CustomerWalletController {
     @Query() query: WalletTransactionListQueryDto,
   ) {
     return this.wallet.transactions(user.accountId, query);
+  }
+
+  @ApiOperation({
+    summary: 'Top up my wallet',
+    description:
+      'Decision 2026-12-09. `amount` is a whole number of dong from 10,000 to 50,000,000. Answers the platform account and a VietQR image with the amount and the content filled in; the content is `NAP` and 12 characters of the account, the same every time. Nothing is stored: when SePay reports a transfer with that content, the wallet is credited what actually arrived (`TOPUP`), and the customer gets a notification and an email. The money pays bookings (`pay-with-wallet`) but is **never withdrawn** to a bank account: tell the customer before they transfer.',
+  })
+  @ApiData(walletTopUpResponseSchema)
+  @ApiErrors(ErrorCode.VALIDATION_ERROR)
+  @Roles(UserRole.CUSTOMER)
+  @Post('me/wallet/top-up')
+  @HttpCode(HttpStatus.OK)
+  topUp(@CurrentUser() user: AuthUser, @Body() dto: WalletTopUpDto) {
+    return this.wallet.topUp(user.accountId, dto);
   }
 
   @ApiOperation({

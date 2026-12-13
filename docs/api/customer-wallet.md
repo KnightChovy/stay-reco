@@ -6,9 +6,14 @@ Status: `BE Done` — merged into `develop`, FE can integrate.
 
 ## Where the money comes from
 
-A customer wallet is filled by **refunds** and by **top-ups for a booking** (W4). When a hotel approves a cancellation refund, the money moves from the hotel wallet's pending balance to the customer wallet's available balance ([money-rules.md §7.2](../money-rules.md)) — it is not transferred back to a bank account.
+A customer wallet is filled by **refunds**, by **top-ups for a booking** (W4) and by **free top-ups** (2026-12-09). When a hotel approves a cancellation refund, the money moves from the hotel wallet's pending balance to the customer wallet's available balance ([money-rules.md §7.2](../money-rules.md)) — it is not transferred back to a bank account.
 
-A customer tops up only **to pay a booking** (W4, 2026-11-30): when the balance is short of a booking waiting for payment, the customer transfers the **shortfall** with the booking code, and the wallet then pays the whole booking. There is no "top up any amount" screen and no separate code. See [Topping up a short wallet](#topping-up-a-short-wallet).
+A customer can top up in two ways:
+
+- **to pay a booking** (W4, 2026-11-30): when the balance is short of a booking waiting for payment, the customer transfers the **shortfall** with the booking code, and the wallet then pays the whole booking. See [Topping up a short wallet](#topping-up-a-short-wallet);
+- **any amount, any time** (2026-12-09), from the wallet screen, with the customer's own content `NAP…`. See [Topping up any amount](#topping-up-any-amount).
+
+**The wallet is never withdrawn** to a bank account (decision 2026-12-09): the money pays bookings only.
 
 The wallet is created on its first movement, so a customer who has never been refunded reads a balance of 0, not a 404.
 
@@ -48,6 +53,30 @@ A transfer of exactly the total pays the booking as before; one **above** the to
 
 **What the payment screen should say** (web and mobile): when `walletTopUp` is set, offer the two choices plainly — "Chuyển toàn bộ X" or "Dùng ví (Y) + nạp thêm Z" — and for the second, number the steps: 1. chuyển Z với nội dung `SR-…`; 2. hệ thống cộng Z vào ví; 3. ví đủ thì tự thanh toán trọn đơn. Poll the booking as for a transfer: it turns `CONFIRMED` by itself.
 
+## Topping up any amount
+
+**Decision 2026-12-09.** The wallet screen asks for an amount and shows where to transfer:
+
+```jsonc
+// POST /me/wallet/top-up   { "amount": 500000 }   whole dong, 10,000 – 50,000,000
+// → WalletTopUp
+{ "method": "SEPAY",
+  "bankName": "…", "accountNumber": "…", "accountName": "…",
+  "amount": 500000,                       // only fills the QR
+  "transferContent": "NAP1A2B3C4D5E6F",   // NAP + 12 characters of the account: the same every time
+  "qrImageUrl": "https://qr.sepay.vn/img?…amount=500000&des=NAP1A2B3C4D5E6F" }
+```
+
+- Nothing is stored and nothing expires: the content belongs to the customer, so the screen can show it again at any time.
+- When SePay reports a transfer with that content (and no booking code), the wallet is credited **what actually arrived**, even if the customer changed the amount in the banking app (`TOPUP`, no booking, key `sepay:<transaction>`, so a resent notification credits it once).
+- The customer gets a notification (type `PAYMENT`, link `/account/wallet`) and an email "Đã nạp X ₫ vào ví StayReco".
+- A content that names no live customer (a typo, a deleted account) is kept for the team to refund by hand.
+- `400 VALIDATION_ERROR`: `amount` missing, not a whole number, or outside 10,000–50,000,000. Only customers may call it.
+
+**What the screen should say** (web and mobile), **before** the QR: "Tiền nạp vào ví chỉ dùng để thanh toán đơn đặt phòng trên StayReco và **không rút được** về tài khoản ngân hàng." Then the QR, the account and the content with a copy button ("Nhập đúng nội dung `NAP…` để tiền vào đúng ví"). There is no "I have paid" button: poll `GET /me/wallet` (or wait for the notification) until the balance grows.
+
+For testing, `POST /dev/wallet/simulate-top-up` `{ "amount": 500000 }` credits the wallet as such a transfer would (only with `PAYMENT_SIMULATOR=true` outside production) and answers the wallet.
+
 ## What does *not* change
 
 The hotel is credited **exactly as a transfer would credit it**: the full booking amount into its **pending** balance (BR-22). Commission at check-out, settlement after the holding period and refunds all work on a wallet-paid booking unchanged.
@@ -60,6 +89,7 @@ Only where the money came from differs, and the invoice records that as `payment
 |---|---|---|---|---|
 | GET | `/me/wallet` | customer | | `CustomerWallet` |
 | GET | `/me/wallet/transactions` | customer | `?type=&from=&to=&page=&pageSize=` | `WalletTransaction[]` + `meta` |
+| POST | `/me/wallet/top-up` | customer | `{ amount }` | `WalletTopUp` |
 | POST | `/bookings/:id/pay-with-wallet` | the customer who booked | | 204 |
 | GET | `/me/preferences` | customer | | `Preferences` |
 | PUT | `/me/preferences` | customer | `updatePreferencesSchema` | `Preferences` |
@@ -117,8 +147,6 @@ A `PUT` writes the keys it is given, **removes** the ones set to `null`, and **l
 | `BOOKING_STATUS_CONFLICT` | 409 | The booking is no longer waiting for payment |
 | `BOOKING_NOT_FOUND` | 404 | The booking doesn't exist or belongs to someone else |
 
-## Not built
+## No withdrawal
 
-**Withdrawing the wallet to a bank account.** It needs somewhere to keep the customer's bank details, a request with a status, and a platform manager to mark it paid — the same machinery partner withdrawals need, which [money-rules.md §9](../money-rules.md) puts in [phase 6](../phases/phase-6-reporting-admin.md). Building a second, parallel flow now would be thrown away when phase 6 unifies them, so customer withdrawals should be built there alongside partner payouts.
-
-Until then the balance can be spent on a stay but not taken out, which is worth saying on the wallet screen.
+**Decision 2026-12-09.** The customer wallet is never paid out to a bank account: the balance can be spent on a stay but not taken out. Say so on the wallet screen and before every top-up.

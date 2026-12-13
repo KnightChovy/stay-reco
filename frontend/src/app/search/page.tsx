@@ -8,6 +8,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
 import HotelCard from '@/components/common/card/HotelCard';
+import PersonalNote from '@/features/stays/components/PersonalNote';
 import Pagination from '@/components/common/pagination/Pagination';
 import { Checkbox } from '@/components/ui/checkbox';
 import { StaySearchBar } from '@/features/stays/components/StaySearchBar';
@@ -513,6 +514,7 @@ function SearchContent() {
                 priceNote={`${t('units.nights', { count: hotel.nights })} · ${t('units.rooms', { count: query.rooms })}`}
                 detailsHref={`/hotels/${hotel.id}?checkIn=${query.checkIn}&checkOut=${query.checkOut}&guests=${query.guests}&rooms=${query.rooms}`}
                 layout="horizontal"
+                badges={<PersonalNote personal={hotel.personal} />}
               />
             ))}
             </div>

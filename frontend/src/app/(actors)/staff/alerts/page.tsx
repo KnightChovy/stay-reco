@@ -34,6 +34,15 @@ const severityStyles: Record<ActionItemSeverity, { icon: LucideIcon; className: 
 
 /** Staff-facing action items only; owner-only types are skipped. */
 function present(item: ActionItem): { title: string; detail?: string; href: string } | null {
+  // Added by the room-shortage API; not in the shared `ActionItem` union yet.
+  if ((item.type as string) === 'BOOKINGS_SHORT_OF_ROOMS') {
+    const { dates = [] } = (item as { params?: { dates?: string[] } }).params ?? {};
+    return {
+      title: i18n.t('staff:alerts.items.shortOfRooms', { count: item.count }),
+      detail: dates.length ? i18n.t('staff:alerts.items.shortOfRoomsDetail', { date: formatCalendarDate([...dates].sort()[0]) }) : undefined,
+      href: '/staff/rooms',
+    };
+  }
   switch (item.type) {
     case 'OVERDUE_CHECKOUTS':
       return { title: i18n.t('staff:alerts.items.overdue', { count: item.count }), detail: i18n.t('staff:alerts.items.overdueDetail'), href: '/staff/check-out' };

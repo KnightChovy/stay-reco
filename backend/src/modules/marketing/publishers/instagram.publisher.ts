@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SocialPlatform } from '@stayreco/shared';
 import type { Env } from '../../../config/env';
+import { composeText } from '../post-extras';
 import { graphCall } from './graph-api';
 import {
   type PostMetrics,
@@ -27,6 +28,7 @@ const CONTAINER_CHECK_MS = 2_000;
 export class InstagramPublisher implements SocialPublisher {
   readonly platform = SocialPlatform.INSTAGRAM;
   private readonly version: string;
+  private readonly logger = new Logger(InstagramPublisher.name);
 
   constructor(config: ConfigService<Env, true>) {
     this.version = config.get('META_GRAPH_VERSION', { infer: true });
@@ -39,7 +41,13 @@ export class InstagramPublisher implements SocialPublisher {
         'it has no text-only post, so this content needs a photo first',
       );
     }
-    const caption = post.title ? `${post.title}\n\n${post.body}` : post.body;
+    // A link in an Instagram caption cannot be tapped, so it is not put there: a dead URL reads as spam.
+    if (post.linkUrl) {
+      this.logger.debug(
+        `Instagram cannot link from a caption; ${post.linkUrl} left out`,
+      );
+    }
+    const caption = composeText(post);
 
     const { id: creationId } = await graphCall<{ id: string }>(
       'Instagram',

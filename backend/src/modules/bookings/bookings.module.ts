@@ -7,6 +7,7 @@ import { AvailabilityModule } from '../availability/availability.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { WalletsModule } from '../wallets/wallets.module';
+import { AutoCheckOutService } from './auto-check-out.service';
 import { BookingsController } from './bookings.controller';
 import { BookingCancellationService } from './booking-cancellation.service';
 import { BookingMailer } from './booking-mailer';
@@ -44,6 +45,7 @@ import { SettlementService } from './settlement.service';
     DisputesController,
   ],
   providers: [
+    AutoCheckOutService,
     BookingsService,
     BookingCancellationService,
     BookingMailer,

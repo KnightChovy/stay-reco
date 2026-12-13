@@ -154,7 +154,7 @@ export const platformCashflowResponseSchema = z
       sepay: z.number().describe('Bookings paid by SePay transfer in the period.'),
       transfers: z.number().int(),
       wallet: z.number().describe('Bookings paid from customer wallets: money already in the bank.'),
-      topUps: z.number().describe('Transfers below a booking total credited to customer wallets in the period (W4).'),
+      topUps: z.number().describe('Transfers credited to customer wallets in the period: below a booking total (W4) or free top-ups with `NAP…`.'),
       topUpCount: z.number().int(),
     }),
     split: z

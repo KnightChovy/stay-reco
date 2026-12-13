@@ -14,7 +14,9 @@ import {
   type RejectContentInput,
   type UpdateContentInput,
 } from '@stayreco/shared';
+import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
+import type { Env } from '../../config/env';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
 import { lockMarketingContent } from '../../common/db/locks';
@@ -36,6 +38,12 @@ import { AuditAction, AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { BrandVoiceService } from './brand-voice.service';
 import { AiService } from './ai.service';
+import {
+  AI_HASHTAGS,
+  assertStayRecoLink,
+  cleanHashtags,
+  cleanWrittenBody,
+} from './post-extras';
 
 /** What the model writes. The body is the post; the title is optional because a caption has none. */
 const writtenContentSchema = z.object({
@@ -47,7 +55,12 @@ const writtenContentSchema = z.object({
   body: z
     .string()
     .describe(
-      'The post itself, ready to publish, in the hotel’s own language.',
+      'The post itself, ready to publish, in the hotel’s own language. No hashtags and no links: those go elsewhere.',
+    ),
+  hashtags: z
+    .array(z.string())
+    .describe(
+      `${AI_HASHTAGS.min} to ${AI_HASHTAGS.max} hashtags, each "#" then letters, digits or "_" with no spaces: the hotel's name, its city, and #StayReco.`,
     ),
 });
 
@@ -64,9 +77,9 @@ const variantsSchema = z.object({
 /** Per-platform shaping, so a TikTok caption is not written like a blog post. */
 const PLATFORM_BRIEFS: Record<string, string> = {
   FACEBOOK:
-    'Facebook: 2 to 4 short paragraphs, a clear call to action at the end.',
+    'Facebook: 2 to 4 short paragraphs, a clear call to action at the end. 3 to 5 relevant hashtags, in `hashtags` only.',
   INSTAGRAM:
-    'Instagram: under 120 words, warm, 3 to 5 relevant hashtags at the end.',
+    'Instagram: under 120 words, warm. 3 to 5 relevant hashtags, in `hashtags` only.',
   TIKTOK: 'TikTok: under 60 words, spoken rhythm, hook in the first sentence.',
 };
 
@@ -85,7 +98,9 @@ Rules you must not break:
 - Never invent a fact: no prices, dates, discounts, awards or amenities that the brief does not give you.
 - Never promise anything about availability or refunds.
 - No superlatives you cannot back up ("best in the city", "world class").
-- Write as the hotel, not as an assistant describing it.`;
+- Write as the hotel, not as an assistant describing it.
+- Never write a URL or a web address anywhere: the link is added by staff.
+- Hashtags go in \`hashtags\` only, never in the body. Make them from the hotel's name, its city and #StayReco; never name a place the brief or the hotel details do not give you.`;
 
 const notFound = () =>
   new NotFoundException({
@@ -150,6 +165,8 @@ const toContent = (
   title: c.title,
   body: c.body,
   mediaUrl: c.mediaUrl,
+  hashtags: c.hashtags,
+  linkUrl: c.linkUrl,
   authorName: c.hotelStaff?.userAccount.fullName ?? null,
   rejectedReason,
   blogPublishedAt: c.blogPublishedAt?.toISOString() ?? null,
@@ -194,7 +211,17 @@ export class ContentService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  /** The StayReco site, without a closing "/". */
+  private get site() {
+    return this.config.get('WEB_APP_URL', { infer: true }).replace(/\/$/, '');
+  }
+
+  private assertLink(link: string | null | undefined) {
+    assertStayRecoLink(link, this.site);
+  }
 
   /** Writes a draft in the hotel's voice. The draft is saved whatever the staff member does next. */
   async generate(
@@ -214,10 +241,13 @@ export class ContentService {
       system,
       prompt,
     );
+    // Saved at once, so it leads to the hotel's own page until staff choose another.
     return this.save(user, hotelId, {
       contentType: input.contentType,
       title: written.title,
-      body: written.body,
+      body: cleanWrittenBody(written.body),
+      hashtags: cleanHashtags(written.hashtags ?? []),
+      linkUrl: `${this.site}/hotels/${hotelId}`,
       meta,
       generated: true,
     });
@@ -247,7 +277,8 @@ export class ContentService {
     );
     return written.variants.slice(0, CONTENT_VARIANTS).map((v) => ({
       title: v.title.trim() || null,
-      body: v.body,
+      body: cleanWrittenBody(v.body),
+      hashtags: cleanHashtags(v.hashtags ?? []),
     }));
   }
 
@@ -258,10 +289,13 @@ export class ContentService {
     input: CreateContentInput,
     meta: RequestMeta = {},
   ): Promise<MarketingContent> {
+    this.assertLink(input.linkUrl);
     return this.save(user, hotelId, {
       contentType: input.contentType,
       title: input.title ?? '',
       body: input.body,
+      hashtags: input.hashtags ?? [],
+      linkUrl: input.linkUrl ?? null,
       meta,
       generated: false,
     });
@@ -288,6 +322,8 @@ export class ContentService {
       contentType: CreateContentInput['contentType'];
       title: string;
       body: string;
+      hashtags: string[];
+      linkUrl: string | null;
       meta: RequestMeta;
       generated: boolean;
     },
@@ -299,6 +335,8 @@ export class ContentService {
         contentType: draft.contentType,
         title: draft.title.trim() || null,
         body: draft.body,
+        hashtags: draft.hashtags,
+        linkUrl: draft.linkUrl,
         status: 'DRAFT',
       },
       include: contentInclude,
@@ -416,6 +454,7 @@ export class ContentService {
     input: UpdateContentInput,
     meta: RequestMeta = {},
   ): Promise<MarketingContent> {
+    this.assertLink(input.linkUrl);
     const content = await this.editable(user, contentId);
     const updated = await this.saveEdit(
       user,
@@ -424,6 +463,8 @@ export class ContentService {
         ...(input.title !== undefined && { title: input.title }),
         ...(input.body !== undefined && { body: input.body }),
         ...(input.mediaUrl !== undefined && { mediaUrl: input.mediaUrl }),
+        ...(input.hashtags !== undefined && { hashtags: input.hashtags }),
+        ...(input.linkUrl !== undefined && { linkUrl: input.linkUrl }),
       },
       meta,
     );

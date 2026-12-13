@@ -457,7 +457,7 @@ describe('Search and listings (e2e)', () => {
           expect.objectContaining({
             kind: 'style',
             value: 'resort',
-            label: 'Nghỉ dưỡng',
+            label: 'Hồ bơi & spa',
             count: 3,
           }),
           expect.objectContaining({ kind: 'amenity', value: pool, count: 3 }),

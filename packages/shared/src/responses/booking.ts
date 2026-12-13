@@ -93,6 +93,9 @@ export type AvailabilityDay = z.infer<typeof availabilityDayResponseSchema>;
 
 // ── Search and listings (public) ────────────────────────────
 
+/** How many of a customer's recommended hotels the recommendations page shows, and the search marks as picked for them. */
+export const PERSONAL_TOP_PICKS = 10;
+
 export const hotelSearchResultResponseSchema = z
   .object({
     id: z.uuid(),
@@ -138,6 +141,19 @@ export const hotelSearchResultResponseSchema = z
       .array(z.string())
       .describe(
         "Travel style ids the hotel is (resort, nature, foodie, business, family, chill), read from its own text by the rule the recommender ranks by; empty when it says too little.",
+      ),
+    personal: z
+      .object({
+        rank: z.number().int().describe("The hotel's place in the customer's own recommendation list."),
+        topPick: z
+          .boolean()
+          .describe("Whether it is among the first `PERSONAL_TOP_PICKS` of that list, the ones the recommendations page shows."),
+        reason: z.string().nullable().describe("Why it was recommended, the same sentence the recommendations page shows."),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        "Why this hotel sits where it does, for a signed-in customer sorting by `recommended`; null when their list does not rank it, absent otherwise.",
       ),
   })
   .register(responseSchemas, { id: "HotelSearchResult" });
@@ -540,6 +556,22 @@ export const bookingResponseSchema = bookingSummaryResponseSchema
       .describe(
         "Why it was cancelled: the customer's reason, or the hotel's when `noRoomCancellation` is set.",
       ),
+    guestHistory: z
+      .object({
+        completed: z.number().int().describe("Stays checked out."),
+        noShows: z.number().int().describe("Bookings marked no-show, and not reversed by a dispute."),
+        cancelled: z
+          .number()
+          .int()
+          .describe(
+            "Bookings the customer cancelled (with or without a fee); not the ones the hotel cancelled for no room or a dispute ended.",
+          ),
+        expired: z.number().int().describe("Holds left to expire unpaid."),
+      })
+      .nullable()
+      .describe(
+        "For the hotel only (null for the customer), decision A4: what this customer's **other** bookings at this hotel came to. Grounds for a refund rejected as `FRAUD_SUSPECTED`; other hotels are never shown.",
+      ),
     noRoomCancellation: z
       .object({ reason: z.string(), refund: z.number(), at: isoDateTime() })
       .nullable()
@@ -757,7 +789,7 @@ export const sepayWebhookResultResponseSchema = z
         "LATE",
       ])
       .describe(
-        "TOPPED_UP: less than the booking, credited to the customer's wallet (W4); CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
+        "TOPPED_UP: credited to the customer's wallet, either less than the booking with its code (W4) or a free top-up with the content `NAP…`; CONFIRMED also covers a top-up that let the wallet pay the whole booking. UNMATCHED and LATE transfers are kept in the audit log for manual handling.",
       ),
   })
   .register(responseSchemas, {

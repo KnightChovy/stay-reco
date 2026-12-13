@@ -209,16 +209,13 @@ describe('Recommendations and assistant (e2e)', () => {
         reason: string;
         recommendationId: unknown;
       }[];
-      // The resort in the city picked, then the resort elsewhere, then the hotel of another style.
-      expect(items.map((h) => h.id)).toEqual([
-        resort.hotelId,
-        away.hotelId,
-        kids.hotelId,
-      ]);
+      // Only the city picked: a customer with no rated stay is not offered other cities. The resort first, then the
+      // hotel of another style; the resort in Hội An is left out.
+      expect(items.map((h) => h.id)).toEqual([resort.hotelId, kids.hotelId]);
+      expect(items.map((h) => h.id)).not.toContain(away.hotelId);
       expect(items[0].reason).toBe(
         'Hợp sở thích bạn vừa chọn: có hồ bơi, spa & massage · ở Đà Nẵng.',
       );
-      expect(items[1].reason).toMatch(/^Ngoài điểm đến bạn chọn\./);
       expect(items[0].recommendationId).toBeNull();
       // Explained as the model would: everything from the preferences, no history yet.
       expect(res.body.data.items[0].explanation).toMatchObject({
@@ -235,7 +232,7 @@ describe('Recommendations and assistant (e2e)', () => {
       // Each card says what style the hotel is, read from its own amenities.
       expect(
         (res.body.data.items as { styles: string[] }[]).map((h) => h.styles),
-      ).toEqual([['resort'], ['resort'], ['family']]);
+      ).toEqual([['resort'], ['family']]);
 
       // The search's "Phù hợp nhất" follows the same order for this customer.
       const search = await t
@@ -252,6 +249,43 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(
         (search.body.data as { styles: string[] }[]).map((h) => h.styles),
       ).toEqual([['resort'], ['family']]);
+      // Each card says why it is there, with the reason the recommendations page gives.
+      const personal = (
+        search.body.data as {
+          personal: { rank: number; topPick: boolean; reason: string | null };
+        }[]
+      ).map((h) => h.personal);
+      expect(personal.map((p) => [p.rank, p.topPick])).toEqual([
+        [1, true],
+        [2, true],
+      ]);
+      expect(personal[0].reason).toEqual(
+        items.find((h) => h.id === resort.hotelId)?.reason,
+      );
+      // Another order, or a visitor, is not theirs: nothing to explain.
+      const byPrice = await t
+        .api()
+        .get(
+          `/api/v1/hotels?destination=Đà Nẵng&checkIn=${day(10)}&checkOut=${day(12)}&guests=2&sort=price-asc`,
+        )
+        .set(auth(me.token))
+        .expect(200);
+      expect(
+        (byPrice.body.data as { personal?: unknown }[]).every(
+          (h) => !('personal' in h),
+        ),
+      ).toBe(true);
+      const visitor = await t
+        .api()
+        .get(
+          `/api/v1/hotels?destination=Đà Nẵng&checkIn=${day(10)}&checkOut=${day(12)}&guests=2`,
+        )
+        .expect(200);
+      expect(
+        (visitor.body.data as { personal?: unknown }[]).every(
+          (h) => !('personal' in h),
+        ),
+      ).toBe(true);
 
       // A customer the run knows keeps the model's list.
       const theirs = await t
@@ -372,6 +406,55 @@ describe('Recommendations and assistant (e2e)', () => {
       // The signed-out list has nothing to explain about a person.
       const pub = await t.api().get('/api/v1/recommendations').expect(200);
       expect(pub.body.data.profile).toBeNull();
+    });
+
+    it('keeps counting the trips of a regular who just changed their answers, while the list follows the answers', async () => {
+      const stayed = await hotel('Sơn Trà Resort & Spa', 'a@hotel.test');
+      const me = await t.signIn('CUSTOMER', 'me@guest.test');
+      const booking = await t
+        .api()
+        .post('/api/v1/bookings')
+        .set(auth(me.token))
+        .send({
+          roomTypeId: stayed.roomTypeId,
+          checkIn: day(10),
+          checkOut: day(12),
+          rooms: 1,
+          guests: 1,
+          guestName: 'Nguyễn Văn A',
+          contactPhone: '0905123456',
+          expectedTotal: 2000000,
+        })
+        .expect(201);
+      await t.prisma.review.create({
+        data: {
+          customerId: me.id,
+          hotelId: stayed.hotelId,
+          bookingId: idOf(booking),
+          overallRating: 4.8,
+          content: 'Phòng sạch, nhân viên chu đáo',
+        },
+      });
+      await run(me.id, [stayed.hotelId]);
+      // Answers changed after the run: its list is no longer theirs until the model rescores them.
+      await t.prisma.customerPreference.create({
+        data: {
+          customerId: me.id,
+          preferenceKey: 'preferredCities',
+          preferenceValue: 'Đà Nẵng',
+        },
+      });
+
+      const res = await t
+        .api()
+        .get('/api/v1/me/recommendations')
+        .set(auth(me.token))
+        .expect(200);
+      expect(res.body.data.source).toBe('PREFERENCES');
+      expect(res.body.data.profile).toMatchObject({
+        stays: 1,
+        weights: { history: 0, content: 1, group: 0 },
+      });
     });
 
     it('says when no hotel of the chosen style is within budget, and lists hotels of one style on request', async () => {

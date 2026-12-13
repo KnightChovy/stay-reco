@@ -2,133 +2,24 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, Info, Loader2, ReceiptText, Wallet } from 'lucide-react';
+import { Info, Plus, Wallet } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import type { WalletTxnType } from '@stayreco/shared';
 import AppBreadcrumb from '@/components/common/breadcrumb/AppBreadcrumb';
-import Pagination from '@/components/common/pagination/Pagination';
-import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
-import { buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { ErrorState, LoadingState } from '@/components/common/StateViews';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatDateTime, formatMoney } from '@/features/stays/lib/format';
 import { AccountPageHeader, accountContainer } from '@/features/account/AccountShell';
-import { SegmentedFilter } from '@/features/account/SegmentedFilter';
 import { PayWithWalletHint, PendingRefundsCard } from '@/features/account/wallet/WalletBookingsPanel';
-import { useMyWallet, useMyWalletTransactions } from '@/features/account/api/rewards-queries';
-import { WALLET_TXN_LABELS } from '@/features/account/lib/rewards-labels';
+import { useMyWallet } from '@/features/account/api/rewards-queries';
+import { TopUpDialog } from '@/features/account/wallet/TopUpDialog';
+import { TransactionHistoryCard } from '@/features/account/wallet/TransactionHistory';
 import { useMyBookings } from '@/features/booking/api/booking-queries';
-
-const PAGE_SIZE = 10;
-
-type FilterId = 'all' | 'refund' | 'topup' | 'payment';
-
-const FILTERS: Array<{ id: FilterId; labelKey: string; types?: WalletTxnType[] }> = [
-  { id: 'all', labelKey: 'all' },
-  { id: 'refund', labelKey: 'refund', types: ['REFUND'] },
-  { id: 'topup', labelKey: 'topup', types: ['TOPUP'] },
-  { id: 'payment', labelKey: 'payment', types: ['BOOKING_PAYMENT'] },
-];
-
-function TransactionsCard() {
-  const { t } = useTranslation('account');
-  const [filter, setFilter] = useState<FilterId>('all');
-  const [page, setPage] = useState(1);
-  const types = FILTERS.find((item) => item.id === filter)?.types;
-  const query = useMyWalletTransactions({ page, pageSize: PAGE_SIZE, type: types });
-  const transactions = query.data?.transactions ?? [];
-  const meta = query.data?.meta;
-
-  return (
-    <Card className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-6">
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-          <ReceiptText className="size-5 text-primary" aria-hidden /> {t('wallet.historyTitle')}
-          {query.isFetching && !query.isLoading && (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label={t('wallet.updating')} role="status" />
-          )}
-        </h2>
-        <SegmentedFilter
-          label={t('wallet.filterLabel')}
-          options={FILTERS.map((item) => ({ value: item.id, label: t(`wallet.filters.${item.labelKey}`) }))}
-          value={filter}
-          onChange={(value) => {
-            setFilter(value);
-            setPage(1);
-          }}
-        />
-      </div>
-
-      {query.isLoading ? (
-        <LoadingState rows={3} label={t('wallet.loadingTxns')} />
-      ) : query.error ? (
-        <ErrorState title={t('wallet.loadTxnsError')} error={query.error} onRetry={() => void query.refetch()} />
-      ) : transactions.length === 0 ? (
-        <EmptyState
-          icon={ReceiptText}
-          title={filter === 'all' ? t('wallet.emptyTxns') : t('wallet.emptyTxnsFiltered')}
-          description={t('wallet.emptyTxnsHint')}
-        />
-      ) : (
-        <ul className="space-y-3">
-          {transactions.map((tx) => {
-            const credit = tx.amount >= 0;
-            return (
-              <li
-                key={tx.id}
-                className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 p-4"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className={cn(
-                      'flex size-10 shrink-0 items-center justify-center rounded-full',
-                      credit ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-foreground',
-                    )}
-                    aria-hidden
-                  >
-                    {credit ? <ArrowDownLeft className="size-5" /> : <ArrowUpRight className="size-5" />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground">
-                      {WALLET_TXN_LABELS[tx.type]}
-                      {tx.booking && (
-                        <>
-                          {' · '}
-                          <Link href={`/account/bookings/${tx.booking.id}`} className="text-primary hover:underline">
-                            #{tx.booking.code}
-                          </Link>
-                        </>
-                      )}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {formatDateTime(tx.createdAt)}
-                      {tx.description && ` · ${tx.description}`}
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <span className={cn('block text-sm font-bold sm:text-base', credit ? 'text-emerald-700' : 'text-foreground')}>
-                    {credit ? '+' : '−'}
-                    {formatMoney(Math.abs(tx.amount))}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{t('wallet.balanceAfter', { amount: formatMoney(tx.balanceAfter) })}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {meta && meta.totalPages > 1 && (
-        <Pagination currentPage={meta.page} totalPages={meta.totalPages} onPageChange={setPage} />
-      )}
-    </Card>
-  );
-}
 
 export default function WalletPage() {
   const { t } = useTranslation('account');
   const wallet = useMyWallet();
+  const [topUpOpen, setTopUpOpen] = useState(false);
   // Refunds waiting and bookings waiting for payment are both upcoming (PENDING or CONFIRMED); the first 100 are enough.
   const upcoming = useMyBookings({ tab: 'upcoming', pageSize: 100 });
   const upcomingBookings = upcoming.data?.bookings ?? [];
@@ -172,17 +63,16 @@ export default function WalletPage() {
               {wallet.data.updatedAt && t('wallet.updatedAt', { date: formatDateTime(wallet.data.updatedAt) })}.
             </p>
           </div>
-          {balance > 0 && !payable && (
-            <Link
-              href="/search"
-              className={cn(
-                buttonVariants({ variant: 'secondary' }),
-                'h-10 w-full shrink-0 px-5 md:w-auto',
-              )}
-            >
-              {t('wallet.bookAndPay')}
-            </Link>
-          )}
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button variant="secondary" className="h-10 px-5" onClick={() => setTopUpOpen(true)}>
+              <Plus className="size-4" aria-hidden /> {t('wallet.topUp.button')}
+            </Button>
+            {balance > 0 && !payable && (
+              <Link href="/search" className={cn(buttonVariants({ variant: 'outline' }), 'h-10 border-white/40 bg-transparent px-5 text-primary-foreground hover:bg-white/10 hover:text-primary-foreground')}>
+                {t('wallet.bookAndPay')}
+              </Link>
+            )}
+          </div>
         </section>
       )}
 
@@ -199,7 +89,8 @@ export default function WalletPage() {
         </div>
       </div>
 
-      <TransactionsCard />
+      <TopUpDialog open={topUpOpen} onOpenChange={setTopUpOpen} />
+      <TransactionHistoryCard />
     </div>
   );
 }

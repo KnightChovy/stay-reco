@@ -15,6 +15,7 @@ import type {
   ReportReviewInput,
   UpdateReviewInput,
   Voucher,
+  WalletTopUp,
   WalletTransaction,
   WalletTxnType,
 } from "@stayreco/shared";
@@ -70,6 +71,12 @@ export async function getMyWalletTransactions(params: WalletTransactionParams = 
     paramsSerializer: { indexes: null },
   });
   return { transactions: data.data, meta: data.meta as PageMeta };
+}
+
+/** Where to transfer to fill the wallet: nothing is stored; the content `NAP…` is the same for every top-up of the customer. */
+export async function createWalletTopUp(amount: number) {
+  const { data } = await api.post<APIResponse<WalletTopUp>>("/me/wallet/top-up", { amount });
+  return data.data;
 }
 
 /** All or nothing (decision W1): 204, then the booking reads CONFIRMED. */

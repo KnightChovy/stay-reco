@@ -27,6 +27,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction, AuditService } from '../audit/audit.service';
 import { settleContent } from './content-status';
+import { withUtm } from './post-extras';
 import { GRAPH_TIMEOUT_MS } from './publishers/graph-api';
 import { PublisherRegistry } from './publishers/publisher.registry';
 import { SocialAccountsService } from './social-accounts.service';
@@ -353,6 +354,14 @@ export class ScheduleService {
           title: row.marketingContent.title,
           body: row.marketingContent.body,
           mediaUrl: row.marketingContent.mediaUrl,
+          hashtags: row.marketingContent.hashtags,
+          linkUrl:
+            row.marketingContent.linkUrl &&
+            withUtm(
+              row.marketingContent.linkUrl,
+              target.platform,
+              row.marketingContentId,
+            ),
         });
     } catch (err) {
       await this.fail(row, reasonOf(err));

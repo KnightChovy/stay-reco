@@ -33,6 +33,7 @@ import {
   SuspendedBanner,
   usePartnerHotel,
 } from "../components";
+import { getApiErrorCode, getApiErrorDetails, getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney, roomStatusLabels } from "../lib/labels";
 import { RoomConfigForm } from "../hotel/RoomConfigForm";
 import { RoomDialog } from "./RoomDialog";
@@ -341,13 +342,27 @@ function RoomsSection({
 
   const invalidate = () => [partnerKeys.roomsOf(hotelId)];
   const lock = usePartnerMutation(
-    ({ id, reason }: { id: string; reason?: string }) => partnerService.lockRoom(id, { reason }),
+    ({ id, reason, force }: { id: string; reason?: string; force?: boolean }) =>
+      partnerService.lockRoom(id, { reason, ...(force ? { force: true } : {}) }),
     {
-      invalidate,
+      // Guests are moved to a free room by the backend; the lock also changes bookings and the dashboard alerts.
+      invalidate: () => [...invalidate(), partnerKeys.bookingsOf(hotelId), partnerKeys.actionItems(hotelId)],
       successMessage: (room) => `Đã khoá phòng ${room.roomNumber}.`,
       onSuccess: () => setLocking(undefined),
+      // The dialog shows the error itself: ROOM_LOCK_SHORTAGE needs the list of nights and a "Vẫn khoá" choice.
+      errorNotice: false,
     },
   );
+  // The confirm button closes the dialog by itself; keep it open until the lock succeeds so errors and the shortage list show.
+  const keepLockOpen = useRef(false);
+  const lockShortage = getApiErrorCode(lock.error) === "ROOM_LOCK_SHORTAGE";
+  const shortageLines = lockShortage
+    ? getApiErrorDetails(lock.error).map((detail) => {
+        // "<date>: <booking code> has no other room", one line per night.
+        const match = detail.message.match(/^(.+?): (.+) has no other room$/);
+        return match ? { date: match[1], code: match[2] } : { text: detail.message };
+      })
+    : [];
   const unlock = usePartnerMutation((id: string) => partnerService.unlockRoom(id), {
     invalidate,
     successMessage: (room) => `Đã mở khoá phòng ${room.roomNumber}.`,
@@ -405,6 +420,7 @@ function RoomsSection({
                 title={room.status === "OCCUPIED" ? "Phòng đang có khách" : undefined}
                 onClick={() => {
                   setLockReason("");
+                  lock.reset();
                   setLocking(room);
                 }}
               >
@@ -533,13 +549,21 @@ function RoomsSection({
       />
       <ConfirmDialog
         open={!!locking}
-        onOpenChange={(open) => !open && setLocking(undefined)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (keepLockOpen.current) keepLockOpen.current = false;
+          else setLocking(undefined);
+        }}
         title={`Khoá phòng ${locking?.roomNumber ?? ""}?`}
         description="Phòng chuyển sang bảo trì và không nhận đặt cho đến khi mở khoá. Thao tác được ghi vào nhật ký."
-        confirmLabel="Khoá phòng"
+        confirmLabel={lockShortage ? "Vẫn khoá" : "Khoá phòng"}
         destructive
         pending={lock.isPending}
-        onConfirm={() => locking && lock.mutate({ id: locking.id, reason: lockReason.trim() || undefined })}
+        onConfirm={() => {
+          if (!locking) return;
+          keepLockOpen.current = true;
+          lock.mutate({ id: locking.id, reason: lockReason.trim() || undefined, force: lockShortage });
+        }}
       >
         <FormField label="Lý do (không bắt buộc)">
           <Textarea
@@ -550,6 +574,34 @@ function RoomsSection({
             placeholder="Ví dụ: sửa điều hoà"
           />
         </FormField>
+        {lockShortage ? (
+          <div className="mt-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+            <p className="font-semibold">Không còn phòng trống cùng loại để dời khách.</p>
+            <p>Các khách này sẽ chưa có phòng nếu bạn vẫn khoá:</p>
+            {shortageLines.length > 0 && (
+              <ul className="max-h-40 space-y-1 overflow-y-auto">
+                {shortageLines.map((line, index) => (
+                  <li key={index} className="flex justify-between gap-3 rounded bg-white/70 px-2 py-1">
+                    {"text" in line ? (
+                      line.text
+                    ) : (
+                      <>
+                        <span>{line.date}</span>
+                        <span className="font-mono font-semibold">{line.code}</span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          lock.error && (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+              {getApiErrorMessage(lock.error)}
+            </p>
+          )
+        )}
       </ConfirmDialog>
       <ConfirmDialog
         open={!!unlocking}

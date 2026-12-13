@@ -184,6 +184,8 @@ export class AssistantController {
     ErrorCode.BOOKING_PROPOSAL_INVALID,
     ErrorCode.ROOM_TYPE_NOT_FOUND,
     ErrorCode.ROOM_SOLD_OUT,
+    ErrorCode.UNPAID_BOOKINGS_LIMIT,
+    ErrorCode.TOO_MANY_EXPIRED_HOLDS,
     ErrorCode.BOOKING_PRICE_CHANGED,
   )
   @Post('conversations/:id/confirm-booking')

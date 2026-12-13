@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import type { Tone } from '@/features/staff/data';
-import { Card, CleanRoomButton, FilterChips, StaffScreen, s, useStaffHotel } from '@/features/staff/ui';
+import { Card, CleanRoomButton, FilterChips, LockRoomButton, StaffScreen, UnlockRoomButton, s, useStaffHotel } from '@/features/staff/ui';
 import { apiErrorMessage } from '@/services/ApiService';
 import { getRoomTypes, getRooms } from '@/services/staff.service';
 
@@ -19,7 +19,7 @@ const statusLabel: Record<RoomStatus, { label: string; tone: Tone }> = {
 };
 const ORDER: RoomStatus[] = ['CLEANING', 'AVAILABLE', 'OCCUPIED', 'MAINTENANCE'];
 
-/** Bảng buồng phòng như trang /staff/rooms bên web: khoá bảo trì vẫn là việc của chủ khách sạn. */
+/** Bảng buồng phòng như trang /staff/rooms bên web: lễ tân cũng khoá/mở khoá phòng bảo trì như chủ khách sạn. */
 export default function StaffRoomsScreen() {
   const { hotelId } = useStaffHotel();
   const [status, setStatus] = useState<RoomStatus | 'all'>('all');
@@ -37,7 +37,7 @@ export default function StaffRoomsScreen() {
   return (
     <StaffScreen title="Tình trạng phòng" right={<Button label="Làm mới" variant="ghost" size="sm" disabled={rooms.isFetching} onPress={() => void rooms.refetch()} />}>
       <Text variant="small" color={colors.onSurfaceVariant}>
-        Phòng khách vừa trả chuyển sang “Đang dọn”; bấm “Đã dọn xong” khi phòng sẵn sàng đón khách mới.
+        Phòng khách vừa trả chuyển sang “Đang dọn”; bấm “Đã dọn xong” khi phòng sẵn sàng đón khách mới. Phòng sẵn sàng có thể khoá để bảo trì.
       </Text>
 
       <View className="flex-row flex-wrap gap-2.5">
@@ -94,7 +94,16 @@ export default function StaffRoomsScreen() {
                         {typeName(r.roomTypeId)}
                       </Text>
                     </View>
-                    {r.status === 'CLEANING' ? <CleanRoomButton roomId={r.id} roomNumber={r.roomNumber} /> : <Chip label={statusLabel[r.status].label} tone={statusLabel[r.status].tone} />}
+                    {r.status === 'CLEANING' ? (
+                      <CleanRoomButton roomId={r.id} roomNumber={r.roomNumber} />
+                    ) : r.status === 'MAINTENANCE' ? (
+                      <UnlockRoomButton roomId={r.id} roomNumber={r.roomNumber} />
+                    ) : (
+                      <View className="items-end gap-1.5">
+                        <Chip label={statusLabel[r.status].label} tone={statusLabel[r.status].tone} />
+                        {r.status === 'AVAILABLE' && <LockRoomButton roomId={r.id} roomNumber={r.roomNumber} />}
+                      </View>
+                    )}
                   </View>
                   {!!r.notes && (
                     <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={2}>

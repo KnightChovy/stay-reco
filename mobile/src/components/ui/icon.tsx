@@ -60,6 +60,7 @@ const IOS: Partial<Record<IconName, SFSymbol>> = {
   close: 'xmark',
   mail: 'envelope',
   lock: 'lock',
+  lock_open: 'lock.open',
   visibility: 'eye',
   visibility_off: 'eye.slash',
   call: 'phone',

@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { basePriceWhere } from '../rooms/room.mapper';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
 import { HotelStyles } from './hotel-styles';
+import { ModelRefreshService } from './model-refresh.service';
 import { PreferenceRanking } from './preference-ranking';
 import { RecommendationProfiles } from './recommendation-profile';
 
@@ -47,6 +48,12 @@ export interface PersonalScore {
  *
  * Hotels are re-checked against BR-01 when served, so a hotel suspended since the run is never shown.
  */
+/**
+ * How long after a change of answers the page waits for the model's own list: a rescoring takes about 2 seconds with
+ * Python beside the API, and up to a minute when the recommender service on Render has to wake first.
+ */
+const RESCORING_WINDOW_MS = 60_000;
+
 @Injectable()
 export class RecommendationsService {
   constructor(
@@ -54,6 +61,7 @@ export class RecommendationsService {
     private readonly preferences: PreferenceRanking,
     private readonly profiles: RecommendationProfiles,
     private readonly styles: HotelStyles,
+    private readonly model: ModelRefreshService,
   ) {}
 
   async list(
@@ -68,10 +76,13 @@ export class RecommendationsService {
           .filter((h) => h.styles.includes(query.style!))
           .map((h) => h.hotelId)
       : null;
-    const scope =
-      inCity && ofStyle
-        ? inCity.filter((id) => ofStyle.includes(id))
-        : (inCity ?? ofStyle);
+    // A customer with no rated stay who picked cities is shown those cities only: nothing else is known of them.
+    const picked = customerId ? await this.pickedCities(customerId) : null;
+    const scope = [inCity, ofStyle, picked].reduce<string[] | null>(
+      (acc, ids) =>
+        !ids ? acc : acc ? acc.filter((id) => ids.includes(id)) : ids,
+      null,
+    );
     const modelRun = run && {
       id: run.modelRunId,
       algorithm: run.algorithm,
@@ -88,8 +99,11 @@ export class RecommendationsService {
         customerId,
         scope ?? undefined,
       );
-      if (ranked) {
-        const top = ranked.slice(0, query.limit);
+      // The model is rescoring them: the page waits for that list, even with no answers left to rank from (they
+      // cleared them), rather than show the list the model wrote for their old answers.
+      const updating = !!run && (await this.rescoring(customerId));
+      if (ranked || updating) {
+        const top = (ranked ?? []).slice(0, query.limit);
         const cards = await this.cards(top.map((r) => r.hotelId));
         const items: RecommendedHotel[] = top.flatMap((r) => {
           const card = cards.get(r.hotelId);
@@ -112,7 +126,8 @@ export class RecommendationsService {
           source: 'PREFERENCES',
           modelRun,
           items,
-          profile: await this.profiles.of(customerId, items),
+          profile: await this.profiles.of(customerId, items, true),
+          updating,
         };
       }
     }
@@ -316,6 +331,21 @@ export class RecommendationsService {
     );
   }
 
+  /**
+   * Whether the model is most likely rescoring this customer now: their answers changed moments ago and a rescoring
+   * was asked for then (`ModelRefreshService`). The page waits for it rather than showing the interim list, which may
+   * differ from the model's. Past the window the rescoring is taken to have failed and the interim list is shown.
+   */
+  private async rescoring(customerId: string) {
+    if (!this.model.enabled) return false;
+    const changed = await this.prisma.customerPreference.aggregate({
+      where: { customerId },
+      _max: { updatedAt: true },
+    });
+    const at = changed._max.updatedAt?.getTime();
+    return at !== undefined && Date.now() - at < RESCORING_WINDOW_MS;
+  }
+
   /** Whether the run wrote a list for this customer. */
   /**
    * Whether the run has a list for this customer that is still theirs: written after they last changed their
@@ -358,6 +388,35 @@ export class RecommendationsService {
   }
 
   /** Hotels whose city matches, ignoring case and Vietnamese accents, as the search does. */
+  /**
+   * The hotels of the cities a customer picked, while they have rated no stay: their list keeps to those cities rather
+   * than fill up with others. Null for a regular, whose trips say more than the cities they once named, or for a
+   * customer who picked none.
+   */
+  private async pickedCities(customerId: string): Promise<string[] | null> {
+    const [rated, prefs] = await Promise.all([
+      this.prisma.review.count({ where: { customerId, isVisible: true } }),
+      this.prisma.customerPreference.findMany({
+        where: {
+          customerId,
+          preferenceKey: { in: ['preferredCities', 'favouriteCity'] },
+        },
+        select: { preferenceKey: true, preferenceValue: true },
+      }),
+    ]);
+    if (rated > 0) return null;
+    const value = (key: string) =>
+      (prefs.find((p) => p.preferenceKey === key)?.preferenceValue ?? '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+    const cities = value('preferredCities').length
+      ? value('preferredCities')
+      : value('favouriteCity');
+    if (!cities.length) return null;
+    return (await Promise.all(cities.map((c) => this.hotelsInCity(c)))).flat();
+  }
+
   private async hotelsInCity(city: string): Promise<string[]> {
     const pattern = `%${escapeLike(city)}%`;
     const rows = await this.prisma.$queryRaw<{ hotel_id: string }[]>`

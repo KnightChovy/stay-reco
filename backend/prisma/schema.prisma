@@ -974,6 +974,10 @@ model MarketingContent {
    * was set by hand rather than uploaded - we only delete what we uploaded (M18).
    */
   mediaStorageKey    String?           @map("media_storage_key") @db.VarChar(255)
+  /// Each with its "#"; posted after the text. At most 10 (checked by the API).
+  hashtags           String[]          @default([])
+  /// The StayReco page the post leads to, saved without tracking parameters; those are added when it is posted.
+  linkUrl            String?           @map("link_url") @db.VarChar(500)
   contentType        ContentType       @map("content_type")
   status             ContentStatus     @default(DRAFT)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)

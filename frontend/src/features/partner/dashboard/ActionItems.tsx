@@ -76,6 +76,15 @@ function present(item: ActionItem): {
             ? `/partner/bookings?status=CHECKED_IN&open=${item.params.bookingIds[0]}`
             : "/partner/bookings?status=CHECKED_IN",
       };
+    case "DEPARTURES_NEEDED_FOR_ARRIVALS":
+      return {
+        title: `${item.count} khách cần trả phòng để đón khách mới`,
+        detail: "Hôm nay khách đến cần nhiều phòng hơn số phòng đang trống: nhắc khách trả phòng đúng giờ.",
+        href:
+          item.params.bookingIds.length === 1
+            ? `/partner/bookings?status=CHECKED_IN&open=${item.params.bookingIds[0]}`
+            : "/partner/bookings?status=CHECKED_IN",
+      };
     case "BOOKINGS_SHORT_OF_ROOMS":
       return {
         title: `${item.count} booking chưa có phòng do phòng bị khoá`,

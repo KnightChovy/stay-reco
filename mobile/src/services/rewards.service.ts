@@ -8,6 +8,7 @@ import type {
   PageMeta,
   PublicPromotion,
   Voucher,
+  WalletTopUp,
   WalletTransaction,
   WalletTransactionListQuery,
 } from "@stayreco/shared";
@@ -49,6 +50,12 @@ export const getWalletTransactions = async (query: Partial<WalletTransactionList
     paramsSerializer: { indexes: null },
   });
   return { transactions: data.data, meta: data.meta as PageMeta };
+};
+
+/** Nạp ví số tiền bất kỳ: trả thông tin chuyển khoản (không lưu gì). Nội dung `NAP…` cố định cho mỗi khách. */
+export const createWalletTopUp = async (amount: number) => {
+  const { data } = await apiService.post<APIResponse<WalletTopUp>>("/me/wallet/top-up", { amount });
+  return data.data;
 };
 
 /** Trả cả đơn bằng số dư ví (W1: không trả một phần); 204, đọc lại đơn để thấy CONFIRMED. */

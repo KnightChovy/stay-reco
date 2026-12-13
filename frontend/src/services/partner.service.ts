@@ -309,7 +309,11 @@ export async function updateRoom(roomId: string, input: UpdateRoomInput) {
   return data.data;
 }
 
-export async function lockRoom(roomId: string, input: LockRoomInput) {
+/** `force: true` locks even when booked guests have no other room (after ROOM_LOCK_SHORTAGE); not in `LockRoomInput` yet. */
+export async function lockRoom(
+  roomId: string,
+  input: LockRoomInput & { force?: boolean },
+) {
   const { data } = await api.post<APIResponse<Room>>(
     `/rooms/${roomId}/lock`,
     input,

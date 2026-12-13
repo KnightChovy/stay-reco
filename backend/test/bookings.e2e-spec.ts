@@ -359,6 +359,106 @@ describe('Bookings with a hold (e2e)', () => {
       ]);
     });
 
+    it('lets one customer hold at most 2 unpaid bookings', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const first = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      const second = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+
+      const refused = await book(customer.token, booking(h.roomTypeId)).expect(
+        409,
+      );
+      expect(refused.body).toMatchObject({
+        code: 'UNPAID_BOOKINGS_LIMIT',
+        details: [
+          { field: 'bookings', message: first.body.data.code },
+          { field: 'bookings', message: second.body.data.code },
+        ],
+      });
+      expect(await t.prisma.booking.count()).toBe(2);
+
+      // Another customer is not limited by them.
+      const other = await t.signIn('CUSTOMER', 'other@mail.test');
+      await book(other.token, booking(h.roomTypeId)).expect(201);
+
+      // A hold that is over no longer counts, even before the expiry job runs.
+      await t.prisma.roomCalendars.updateMany({
+        where: { bookingId: first.body.data.id },
+        data: { holdExpiresAt: new Date(Date.now() - 1000) },
+      });
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+
+      // Paying one frees a place too.
+      await t
+        .api()
+        .post(`/api/v1/dev/bookings/${second.body.data.id}/simulate-payment`)
+        .set(auth(customer.token))
+        .expect(200);
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+      await book(customer.token, booking(h.roomTypeId)).expect(409);
+    });
+
+    it('refuses the third of three unpaid bookings sent at once', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const results = await Promise.all(
+        [1, 2, 3].map(() => book(customer.token, booking(h.roomTypeId))),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 201, 409]);
+    });
+
+    it('stops a customer who let 5 holds expire within 24 hours for 24 hours', async () => {
+      const h = await hotel(5);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      // Holds ended now: their nights are moved into the past, then the expiry job runs.
+      const expire = async () => {
+        await t.prisma.roomCalendars.updateMany({
+          where: { status: 'HELD' },
+          data: { holdExpiresAt: new Date(Date.now() - 1000) },
+        });
+        await t.app.get(HoldExpiryService).expireDue();
+      };
+      for (const count of [2, 2]) {
+        for (let i = 0; i < count; i++) {
+          await book(customer.token, booking(h.roomTypeId)).expect(201);
+        }
+        await expire();
+      }
+      // Four expired holds: still allowed.
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+      await expire();
+
+      const refused = await book(customer.token, booking(h.roomTypeId)).expect(
+        409,
+      );
+      expect(refused.body).toMatchObject({
+        code: 'TOO_MANY_EXPIRED_HOLDS',
+        details: [{ field: 'retryAt', message: expect.any(String) }],
+      });
+      // 24 hours after the end of the last hold (it started a moment ago and ended 15 minutes later).
+      const retryAt = new Date(refused.body.details[0].message as string);
+      const expected = Date.now() + (24 * 60 + 15) * 60_000;
+      expect(Math.abs(retryAt.getTime() - expected)).toBeLessThan(60_000);
+      expect(
+        await t.prisma.booking.count({ where: { status: 'PENDING' } }),
+      ).toBe(0);
+
+      // Another customer can still book.
+      const other = await t.signIn('CUSTOMER', 'other@mail.test');
+      await book(other.token, booking(h.roomTypeId)).expect(201);
+
+      // A day and a half later the block is over.
+      await t.prisma.booking.updateMany({
+        where: { customerId: customer.id },
+        data: { createdAt: new Date(Date.now() - 36 * 3_600_000) },
+      });
+      await book(customer.token, booking(h.roomTypeId)).expect(201);
+    });
+
     it('holds nothing when one room type runs out', async () => {
       const h = await hotel(2);
       const suiteId = await suite(h, 1);
@@ -487,6 +587,71 @@ describe('Bookings with a hold (e2e)', () => {
   });
 
   describe('GET /bookings/:id', () => {
+    it("shows the hotel what the customer's other bookings at this hotel came to", async () => {
+      const h = await hotel(8);
+      const elsewhere = await hotel(2);
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const paid = async (roomTypeId: string) => {
+        const res = await book(customer.token, booking(roomTypeId)).expect(201);
+        await t
+          .api()
+          .post(`/api/v1/dev/bookings/${res.body.data.id}/simulate-payment`)
+          .set(auth(customer.token))
+          .expect(200);
+        return res.body.data.id as string;
+      };
+      const ended = async (
+        status: 'COMPLETED' | 'NO_SHOW' | 'CANCELLED',
+        roomTypeId = h.roomTypeId,
+      ) => {
+        const bookingId = await paid(roomTypeId);
+        await t.prisma.booking.update({
+          where: { bookingId },
+          data: { status },
+        });
+        return bookingId;
+      };
+      await ended('COMPLETED');
+      await ended('NO_SHOW');
+      await ended('CANCELLED');
+      // Not the customer's doing: the hotel had no room.
+      const noRoom = await ended('CANCELLED');
+      await t.prisma.auditLog.create({
+        data: {
+          action: 'BOOKING_CANCELLED_FOR_NO_ROOM',
+          entityType: 'booking',
+          entityId: noRoom,
+        },
+      });
+      // Another hotel's bookings are never shown.
+      await ended('NO_SHOW', elsewhere.roomTypeId);
+      const expired = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      await t.prisma.booking.update({
+        where: { bookingId: expired.body.data.id },
+        data: { status: 'EXPIRED' },
+      });
+
+      const current = await book(customer.token, booking(h.roomTypeId)).expect(
+        201,
+      );
+      const url = `/api/v1/bookings/${current.body.data.id as string}`;
+      const forHotel = await t.api().get(url).set(auth(h.token)).expect(200);
+      expect(forHotel.body.data.guestHistory).toEqual({
+        completed: 1,
+        noShows: 1,
+        cancelled: 1,
+        expired: 1,
+      });
+      const forCustomer = await t
+        .api()
+        .get(url)
+        .set(auth(customer.token))
+        .expect(200);
+      expect(forCustomer.body.data.guestHistory).toBeNull();
+    });
+
     it('is visible to the customer, the owner and staff with BOOKING, REFUND or FRONT_DESK only', async () => {
       const h = await hotel();
       const other = await hotel();
