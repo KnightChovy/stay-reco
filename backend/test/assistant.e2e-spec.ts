@@ -209,16 +209,13 @@ describe('Recommendations and assistant (e2e)', () => {
         reason: string;
         recommendationId: unknown;
       }[];
-      // The resort in the city picked, then the resort elsewhere, then the hotel of another style.
-      expect(items.map((h) => h.id)).toEqual([
-        resort.hotelId,
-        away.hotelId,
-        kids.hotelId,
-      ]);
+      // Only the city picked: a customer with no rated stay is not offered other cities. The resort first, then the
+      // hotel of another style; the resort in Hội An is left out.
+      expect(items.map((h) => h.id)).toEqual([resort.hotelId, kids.hotelId]);
+      expect(items.map((h) => h.id)).not.toContain(away.hotelId);
       expect(items[0].reason).toBe(
         'Hợp sở thích bạn vừa chọn: có hồ bơi, spa & massage · ở Đà Nẵng.',
       );
-      expect(items[1].reason).toMatch(/^Ngoài điểm đến bạn chọn\./);
       expect(items[0].recommendationId).toBeNull();
       // Explained as the model would: everything from the preferences, no history yet.
       expect(res.body.data.items[0].explanation).toMatchObject({
@@ -235,7 +232,7 @@ describe('Recommendations and assistant (e2e)', () => {
       // Each card says what style the hotel is, read from its own amenities.
       expect(
         (res.body.data.items as { styles: string[] }[]).map((h) => h.styles),
-      ).toEqual([['resort'], ['resort'], ['family']]);
+      ).toEqual([['resort'], ['family']]);
 
       // The search's "Phù hợp nhất" follows the same order for this customer.
       const search = await t
