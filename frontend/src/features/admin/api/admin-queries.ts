@@ -17,6 +17,7 @@ export const adminKeys = {
   transaction: (invoiceId: string) => [...adminKeys.all, "transaction", invoiceId] as const,
   unmatched: (params: adminService.UnmatchedTransferParams) => [...adminKeys.all, "unmatched", params] as const,
   paymentSettings: () => [...adminKeys.all, "payment-settings"] as const,
+  bookingLimits: () => [...adminKeys.all, "booking-limits"] as const,
 };
 
 export const useRecommenderEvaluation = () =>
@@ -76,6 +77,9 @@ export const useUnmatchedTransfers = (params: adminService.UnmatchedTransferPara
 
 export const usePaymentSettings = () =>
   useQuery({ queryKey: adminKeys.paymentSettings(), queryFn: adminService.getPaymentSettings });
+
+export const useAdminBookingLimits = () =>
+  useQuery({ queryKey: adminKeys.bookingLimits(), queryFn: adminService.getBookingLimits });
 
 /**
  * One wrapper for every admin write. Refreshes all admin queries once the call settles, also on error: a conflict
