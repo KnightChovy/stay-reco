@@ -39,16 +39,16 @@ import {
   DateInput,
   ErrorPanel,
   FormAlert,
-  FormField,
+  HourMinuteSelect,
   LoadingPanel,
   PartnerPanel,
   SubmitButton,
-  TimeSelect,
   usePartnerHotel,
 } from '../components';
 import {
   addDays,
   fromVietnamTime,
+  timeInVietnam,
   todayInVietnam,
   toVietnamTime,
 } from '../lib/dates';
@@ -388,10 +388,6 @@ function ScheduleForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!date || !time) {
-      setError('Chọn ngày và giờ mở bán.');
-      return;
-    }
     const at = fromVietnamTime(date, time);
     const ahead = Date.parse(at) - Date.now();
     if (ahead <= 0) {
@@ -420,23 +416,32 @@ function ScheduleForm({
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Ngày mở bán" required>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid content-start gap-1.5">
+          <span className="text-xs font-semibold">Ngày mở bán</span>
           <DateInput
             value={date}
-            onChange={setDate}
+            onChange={(next) => {
+              setDate(next);
+              setError(undefined);
+            }}
             min={today}
             max={addDays(today, HOTEL_PUBLISH_RULES.maxDaysAhead)}
             aria-label="Ngày mở bán"
           />
-        </FormField>
-        <FormField label="Giờ mở bán" required>
-          <TimeSelect
+        </div>
+        <div className="grid content-start gap-1.5">
+          <span className="text-xs font-semibold">Giờ : phút</span>
+          <HourMinuteSelect
+            label="Giờ mở bán"
             value={time}
-            onChange={(event) => setTime(event.target.value)}
-            aria-label="Giờ mở bán"
+            onChange={(next) => {
+              setTime(next);
+              setError(undefined);
+            }}
+            after={date === today ? timeInVietnam() : undefined}
           />
-        </FormField>
+        </div>
       </div>
       <FormAlert message={error} />
       <div className="flex justify-end gap-2">

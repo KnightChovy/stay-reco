@@ -11,6 +11,11 @@ export function todayInVietnam() {
   return vietnamDate.format(new Date());
 }
 
+/** The current "HH:mm" in Vietnam. */
+export function timeInVietnam() {
+  return vietnamTime.format(new Date());
+}
+
 /** Works on the date itself (UTC arithmetic), so daylight saving or the viewer's time zone cannot shift it. */
 export function addDays(date: string, days: number) {
   const value = new Date(`${date}T00:00:00Z`);
