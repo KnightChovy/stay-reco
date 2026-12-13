@@ -344,7 +344,7 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
                       ))}
                     </div>
                   )}
-                  {held.some((room) => room.status !== 'AVAILABLE') && (
+                  {upgrades.length === 0 && held.some((room) => room.status !== 'AVAILABLE') && (
                     <p className="text-xs text-muted-foreground">
                       {t('checkIn.heldNotReady')}
                     </p>
