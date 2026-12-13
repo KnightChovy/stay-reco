@@ -19,6 +19,7 @@ import type {
   RoomTypeListing,
   Room,
   RoomListQuery,
+  CancelForNoRoomInput,
   ForwardRefundInput,
   RejectChangeInput,
   RoomOptions,
@@ -152,6 +153,12 @@ export async function getHotelBookings(hotelId: string, params: HotelBookingsPar
 /** Decisions O4/O5: the guest never arrived; the hotel keeps the payment and the nights are released. */
 export async function markNoShow(bookingId: string) {
   const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/no-show`);
+  return data.data;
+}
+
+/** Decision 2026-12-06: the hotel has no room and could not upgrade the guest; the whole payment goes back to the customer wallet. */
+export async function cancelForNoRoom(bookingId: string, input: CancelForNoRoomInput) {
+  const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/cancel-for-no-room`, input);
   return data.data;
 }
 
