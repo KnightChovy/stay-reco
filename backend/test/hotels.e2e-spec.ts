@@ -112,6 +112,7 @@ describe('Hotels (e2e)', () => {
           status: 'DRAFT',
           // Nothing is on sale before the approval (2026-12-13).
           isPublished: false,
+          publishAt: null,
           coverImageUrl: null,
           myRole: 'OWNER',
         },

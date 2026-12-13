@@ -199,7 +199,7 @@ Added 2026-12-13. Approving the first verification request no longer puts the ho
 - **Now**: `{ "publishNow": true }` ("Mở bán ngay") puts it on sale during the request.
 - **Scheduled**: `{ "scheduledAt": "…" }` ("Lên lịch mở bán"): in the future (else `400 VALIDATION_ERROR` "must be in the future") and at most **90 days** ahead. A job checks every minute; when the time comes it checks again that the hotel is ready, puts it on sale and notifies the owner ("Khách sạn … đã mở bán"). A hotel no longer ready then (photos removed) loses the scheduled time and the owner is notified what is missing ("… chưa mở bán được"). Scheduling again replaces the time; `DELETE` cancels it (`409 HOTEL_STATUS_CONFLICT` when nothing is scheduled). Neither field: at the job's next run.
 - **Off sale** (`unpublish`, "Tạm ngừng mở bán"): customers no longer find or book it; **bookings already made stay** and are served as usual (check-in, check-out, refunds). It also clears a scheduled time. Not on sale → `409 HOTEL_STATUS_CONFLICT`.
-- `Hotel` and `HotelSummary` carry `isPublished` (and `Hotel` also `publishAt`, `publishedAt`), for the badges of the hotel list. Audit: `HOTEL_PUBLISHED` (`scheduled: true` when the job did it), `HOTEL_PUBLISH_SCHEDULED`, `HOTEL_PUBLISH_CANCELLED`, `HOTEL_PUBLISH_FAILED`, `HOTEL_UNPUBLISHED`.
+- `Hotel` and `HotelSummary` carry `isPublished` and `publishAt` (the scheduled time, `null` when nothing is scheduled), for the badges of the hotel list ("Đã lên lịch mở bán" without loading each hotel); `Hotel` also has `publishedAt`. Audit: `HOTEL_PUBLISHED` (`scheduled: true` when the job did it), `HOTEL_PUBLISH_SCHEDULED`, `HOTEL_PUBLISH_CANCELLED`, `HOTEL_PUBLISH_FAILED`, `HOTEL_UNPUBLISHED`.
 
 ## Pricing rules (phase 2)
 
@@ -401,7 +401,8 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
 ```jsonc
 // HotelSummary
 { "id": "uuid", "name": "Sơn Trà Bay Resort & Spa", "city": "Đà Nẵng", "starRating": 5,
-  "status": "ACTIVE", "coverImageUrl": "https://…", "myRole": "OWNER" }        // OWNER | STAFF
+  "status": "ACTIVE", "isPublished": false, "publishAt": "2026-12-20T02:00:00.000Z", // null when not scheduled
+  "coverImageUrl": "https://…", "myRole": "OWNER" }        // OWNER | STAFF
 
 // Hotel
 { "id": "uuid", "name": "…", "description": "…", "address": "…", "city": "…", "country": "Vietnam",

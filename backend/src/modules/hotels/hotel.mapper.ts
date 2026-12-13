@@ -148,6 +148,7 @@ export const hotelSummarySelect = {
   starRating: true,
   status: true,
   isPublished: true,
+  publishAt: true,
   hotelImages: {
     where: { isCover: true },
     take: 1,
@@ -243,6 +244,7 @@ export const toHotelSummary = (
   starRating: h.starRating,
   status: h.status,
   isPublished: publishedOf(h),
+  publishAt: h.publishAt?.toISOString() ?? null,
   coverImageUrl: h.hotelImages[0]?.imageUrl ?? null,
   myRole,
 });
