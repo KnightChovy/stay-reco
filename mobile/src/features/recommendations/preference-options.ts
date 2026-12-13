@@ -1,3 +1,4 @@
+import type { TravelParty } from '@stayreco/shared';
 import type { IconName } from '@/components/ui/icon';
 
 /**
@@ -6,10 +7,18 @@ import type { IconName } from '@/components/ui/icon';
  * bằng dấu phẩy) và recommender đọc: không bao giờ đổi tên.
  */
 export const STYLES: { id: string; title: string; icon: IconName; desc: string }[] = [
-  // Nhãn khách sạn đọc từ tiện nghi (shared TRAVEL_STYLES); bản web đã thay câu hỏi này bằng "Bạn hay đi với ai?".
+  // Nhãn khách sạn đọc từ tiện nghi (shared TRAVEL_STYLES), chỉ còn dùng cho bộ lọc tìm kiếm; sở thích hỏi PARTIES.
   { id: 'resort', title: 'Hồ bơi & spa', icon: 'beach_access', desc: 'Có hồ bơi và spa' },
   { id: 'business', title: 'Chỗ làm việc', icon: 'work', desc: 'Có Wi-Fi miễn phí, bàn làm việc và lễ tân 24/7' },
   { id: 'family', title: 'Khu vui chơi trẻ em', icon: 'group', desc: 'Có khu vui chơi trẻ em' },
+];
+
+/** Bạn hay đi với ai (shared `TRAVEL_PARTIES`), chọn một, lưu ở `travelParty`; như PARTIES của web. */
+export const PARTIES: { id: TravelParty; title: string; icon: IconName; desc: string }[] = [
+  { id: 'solo', title: 'Một mình', icon: 'person', desc: 'Phòng đơn, ở gọn' },
+  { id: 'couple', title: 'Cặp đôi', icon: 'favorite', desc: 'Hai người' },
+  { id: 'family', title: 'Gia đình', icon: 'family_restroom', desc: 'Có trẻ nhỏ, ưu tiên nơi có khu vui chơi' },
+  { id: 'group', title: 'Nhóm bạn', icon: 'groups', desc: 'Từ 3 người trở lên' },
 ];
 
 export const AMENITIES = [
@@ -25,7 +34,9 @@ export const AMENITIES = [
 
 /** Key màn /account/preferences sở hữu trong `customer_preference`; danh sách lưu ngăn bằng dấu phẩy. */
 export const PREF_KEYS = {
-  styles: 'travelStyles',
+  party: 'travelParty',
+  /** Phong cách bản cũ đã lưu; lưu lại thì xoá, vì màn này không còn hỏi (như web). */
+  legacyStyles: 'travelStyles',
   amenities: 'roomAmenities',
   views: 'preferredViews',
   /** Khách sạn yêu thích, id ngăn bằng dấu phẩy. */

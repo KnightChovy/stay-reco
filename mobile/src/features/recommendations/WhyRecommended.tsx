@@ -8,7 +8,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { formatVnd } from '@/lib/stay';
-import { STYLES } from './preference-options';
+import { PARTIES, STYLES } from './preference-options';
 
 type Reason = { icon: IconName; text: string };
 
@@ -92,6 +92,7 @@ export function RecommendationProfileCard({ profile, source }: { profile: Recomm
         {source === 'PREFERENCES' ? ' Danh sách vừa được xếp lại theo sở thích mới của bạn.' : ''}
       </Text>
       {p.cities.length > 0 && <Line label="Nơi muốn đến" value={p.cities.join(', ')} />}
+      {p.travelParty && <Line label="Đi với ai" value={PARTIES.find((pt) => pt.id === p.travelParty)?.title ?? p.travelParty} />}
       {styles.length > 0 && <Line label="Phong cách" value={styles.join(', ')} />}
       {p.budgetPerNight != null && <Line label="Ngân sách" value={`Dưới ${formatVnd(p.budgetPerNight)} / đêm`} />}
       {conflict && (
