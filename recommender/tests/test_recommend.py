@@ -52,6 +52,43 @@ class RecommenderTest(unittest.TestCase):
         self.assertEqual(scorer.reason(None, "hotel-0", 0, 0, 1), "Được chấm cao thứ 2 ở Huế.")
         self.assertEqual(scorer.reason(None, "hotel-2", 0, 0, 1), "Được chấm cao nhất ở Đà Lạt.")
 
+    def test_a_guest_nothing_is_known_of_is_not_told_a_new_hotel_matches_what_they_look_for(self):
+        # No stay, no answer: a hotel nobody reviewed is carried by the content part's default, not by any match.
+        hotels = hotels_frame(["khach san mot", "khach san moi"])
+        ratings = pd.DataFrame({"user_id": [f"u{i}" for i in range(5)], "item_id": ["hotel-0"] * 5,
+                                "rating": [4.0] * 5, "timestamp": range(5)})
+        scorer = Scorer(ratings, hotels, customer({}), {})
+        self.assertEqual(scorer.reason("guest", "hotel-1", 0.0, 1.0, 0.0), "Khách sạn mới trên StayReco.")
+        # Once they answered, the same hotel is said to fit what they look for.
+        scorer.prefs["guest"] = {"roomAmenities": "pool"}
+        self.assertNotEqual(scorer.reason("guest", "hotel-1", 0.0, 1.0, 0.0), "Khách sạn mới trên StayReco.")
+
+    def test_a_hotel_is_called_a_fit_only_when_it_meets_something_the_guest_chose(self):
+        # Đà Lạt picked, alone, up to 500,000 đ. hotel-0 is in Đà Lạt; hotel-1 in Đà Nẵng and over budget by 20% at most;
+        # hotel-2 in Đà Nẵng and within budget; hotel-3 in Đà Lạt and well over budget.
+        hotels = hotels_frame(["mot", "hai", "ba", "bon"], cities=["Đà Lạt", "Đà Nẵng", "Đà Nẵng", "Đà Lạt"],
+                              rooms=["1:400000", "1:600000", "1:400000", "1:700000"])
+        scorer = Scorer(NO_RATINGS, hotels, customer({"preferredCities": "Đà Lạt", "travelParty": "solo",
+                                                      "budgetPerNight": "500000"}), {})
+        self.assertEqual(scorer.reason("guest", "hotel-0", 0, 1, 0, within=True),
+                         "Hợp sở thích của bạn: ở Đà Lạt · có phòng cho 1 người từ 400.000 đ · trong ngân sách.")
+        # Only a room for one, which nearly every hotel has: the facts, not a fit.
+        self.assertEqual(scorer.reason("guest", "hotel-1", 0, 1, 0),
+                         "Có phòng cho 1 người từ 600.000 đ.")
+        self.assertEqual(scorer.reason("guest", "hotel-2", 0, 1, 0, within=True),
+                         "Hợp sở thích của bạn: có phòng cho 1 người từ 400.000 đ · trong ngân sách.")
+        # Well over budget: said first, never called a fit, even in the city picked.
+        self.assertEqual(scorer.reason("guest", "hotel-3", 0, 1, 0, over=True),
+                         "Trên ngân sách bạn đặt: ở Đà Lạt · có phòng cho 1 người từ 700.000 đ.")
+
+    def test_a_new_guest_sees_hotels_within_budget_before_those_just_over_it(self):
+        # hotel-0 reads best but is 20% over the range (still offered); hotel-1 is within it.
+        hotels = hotels_frame(["khach san khach san khach san", "khach san"], prices=[600_000, 400_000],
+                              rooms=["1:600000", "1:400000"])
+        prefs = {"travelParty": "solo", "budgetPerNight": "500000"}
+        personal = [row for row in run(NO_RATINGS, hotels, customer(prefs)) if row[0] == "guest"]
+        self.assertEqual([row[1] for row in personal], ["hotel-1", "hotel-0"])
+
     def test_a_group_led_reason_quotes_the_groups_own_reviews(self):
         # Four women under 25 from Việt Nam rated hotel-0; the new guest is one of them, gave no preference beyond the
         # party, so the group part carries the list.
@@ -230,8 +267,8 @@ class RecommenderTest(unittest.TestCase):
         # 550.000 đ is within the 20% slack, so it ranks with those in the range, but is not called within it.
         slack = hotels_frame(["khach san"], prices=[550_000], rooms=["2:550000"])
         row = [r for r in run(NO_RATINGS, slack, customer(prefs)) if r[0] == "guest"][0]
-        self.assertIn("có phòng cho 2 người từ 550.000 đ", row[4])
-        self.assertNotIn("trong ngân sách", row[4])
+        self.assertEqual(row[4], "Có phòng cho 2 người từ 550.000 đ.")
+        self.assertNotIn("Hợp sở thích", row[4])
         self.assertEqual(personal[0][5]["partyRoom"], {"party": "couple", "from": 260_000.0})
         self.assertIsNone(personal[2][5]["partyRoom"])
         # One guest may take any room: a hotel of rooms for four still has one for them.

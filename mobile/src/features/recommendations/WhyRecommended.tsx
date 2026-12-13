@@ -29,7 +29,11 @@ function reasonsFor(hotel: RecommendedHotel, slightlyOverBudget = false): Reason
   if (e.styles.length) r.push({ icon: 'check_circle', text: `Đúng phong cách ${e.styles.map((s) => s.toLowerCase()).join(', ')} bạn thích.` });
   if (e.inCity) r.push({ icon: 'location_on', text: `Ở ${hotel.city}, nơi bạn muốn đến.` });
   if (e.hotelRatings === 0) r.push({ icon: 'auto_awesome', text: 'Khách sạn mới trên StayReco, chưa có đánh giá.' });
-  if (e.inCity === false) r.push({ icon: 'location_on', text: 'Ngoài những nơi bạn chọn, nhưng hợp với bạn.' });
+  if (e.inCity === false && e.own === null)
+    r.push({
+      icon: 'location_on',
+      text: `Ở ${hotel.city}, ngoài những nơi bạn chọn${e.stays > 0 ? '; gợi ý từ những chuyến bạn đã đi' : ''}.`,
+    });
   if (e.overBudget) r.push({ icon: 'account_balance_wallet', text: 'Giá cao hơn ngân sách bạn đặt.' });
   else if (slightlyOverBudget) r.push({ icon: 'account_balance_wallet', text: 'Giá cao hơn ngân sách bạn đặt một chút.' });
   return r;

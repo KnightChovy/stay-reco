@@ -316,6 +316,13 @@ class Scorer:
             parts.append("trong ngân sách")
         return parts
 
+    def chosen_fit(self, user, item, within):
+        """Whether the hotel meets something the guest chose: a style, a city they picked, or a price within their range.
+        A room for their party alone is not: nearly every hotel has one."""
+        city = self.cities.get(item, "")
+        return bool(self.matched_styles(user, item) or within
+                    or (city and fold(city) in cities_of(self.prefs.get(user, {}))))
+
     def matched_styles(self, user, item):
         """Ids of the hotel styles the guest's answers ask for that this hotel is (`wanted_styles`)."""
         wanted = wanted_styles(self.prefs.get(user, {}))
@@ -359,18 +366,20 @@ class Scorer:
         price = party_price(self.offers.get(item, ()), party)
         return None if price is None else {"party": party, "from": price}
 
-    def reason(self, user, item, a, b, g, *, away=False, within=False):
+    def reason(self, user, item, a, b, g, *, away=False, within=False, over=False):
         """One line the guest can read: which part of the score carried this hotel.
 
         `away`: the hotel is outside the cities the guest picked, so it is listed after them and the line says why it
         is there at all. `within`: its price (of the room for their party) is inside the range they gave, with no slack,
         so the line may say so; a price up to 20% over still ranks with those inside, but is not called within it.
+        `over`: more than 20% over their range, which the line says instead of calling the hotel a fit.
         """
         # A new hotel is told by the "Mới" badge on its picture; the line says it only on the signed-out list, where
         # nothing else can be said of it.
         fresh = self.item_n.get(item, 0) == 0
         new = ""
         if away:
+            # Same words as AWAY_SENTENCE in backend/…/preference-ranking.ts: the search drops them from its cards.
             new = "Ngoài điểm đến bạn chọn. " + new
         if user is None:
             # Every signed-out card would read the same: name the hotel's place in its city instead.
@@ -399,7 +408,11 @@ class Scorer:
                 best, rating = similar
                 head = f"Giống {self.names.get(best, 'nơi')}, nơi bạn chấm {rating:.1f}★"
             elif parts:
-                return new + "Hợp sở thích của bạn: " + " · ".join(parts) + "."
+                return new + fit_line(parts, chosen=self.chosen_fit(user, item, within), over=over)
+            elif self.user_n.get(user, 0) == 0 and not self.prefs.get(user):
+                # No stay and no answer: the content part only gave its default, so nothing of theirs was matched. It
+                # carried the hotel because the group had no review of it, which is what a new hotel looks like.
+                head = "Khách sạn mới trên StayReco" if fresh else "Được nhiều khách StayReco đánh giá cao"
             else:
                 head = "Mô tả khớp với những gì bạn tìm"
         else:
@@ -413,6 +426,17 @@ class Scorer:
                 head = "Nhóm khách giống bạn đánh giá cao nơi này"
         # One reason, kept short: what of their answers the hotel meets is in the "Vì sao?" view.
         return new + head + "."
+
+
+def fit_line(parts, *, chosen, over):
+    """The line for a hotel carried by the guest's answers. It is called a fit ("Hợp sở thích") only when it meets
+    something they chose and is not well over their budget; otherwise the facts alone, the budget said first."""
+    if over:
+        return "Trên ngân sách bạn đặt: " + " · ".join(parts) + "."
+    if chosen:
+        return "Hợp sở thích của bạn: " + " · ".join(parts) + "."
+    text = " · ".join(parts)
+    return text[:1].upper() + text[1:] + "."
 
 
 def cap_revisits(stayed, k=K, cap=MAX_REVISITS):
@@ -502,9 +526,12 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             # the nearest first.
             key = c["served"]
             # A room for their party before anything else: a hotel with none cannot take them as they travel.
-            order = np.lexsort((items, -key, gap, outside, away, off_style, no_room))
-            group = (no_room.astype(int) * 8 + off_style.astype(int) * 4 + away.astype(int) * 2
-                     + outside.astype(int))[order]
+            # Price in three tiers: within the range, then up to 20% over it (still offered), then well outside it. A
+            # hotel just over must not sit above one within: only the second is called "trong ngân sách".
+            price_tier = np.where(outside, 2, np.where(within | (not budget), 0, 1))
+            order = np.lexsort((items, -key, gap, price_tier, away, off_style, no_room))
+            group = (no_room.astype(int) * 12 + off_style.astype(int) * 6 + away.astype(int) * 3
+                     + price_tier)[order]
             tiers = group * (len(order) + 1) + np.where(outside[order], np.arange(len(order)), 0)
         else:
             # Stays: the score leads, what they chose nudges it, less as the history grows (n / (n + K_USER)).
@@ -527,7 +554,7 @@ def recommend(scorer, customers, booked, top_k=TOP_K, include_public=True, befor
             # customer with no stay needs: their list is ordered by those cities. A regular's is ordered by their trips.
             yield (user, items[i], float(c["served"][i]), rank,
                    scorer.reason(user, items[i], c["a"][i], c["b"][i], c["g"][i], away=bool(away[i]) and n == 0,
-                                 within=bool(within[i])),
+                                 within=bool(within[i]), over=bool(over[i])),
                    scorer.explain(user, items[i], c, i, away=bool(away[i]), over=bool(over[i])))
 
 
