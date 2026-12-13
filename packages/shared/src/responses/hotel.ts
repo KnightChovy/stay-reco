@@ -56,6 +56,9 @@ export const hotelSummaryResponseSchema = z
     isPublished: z
       .boolean()
       .describe('Put on sale by the owner; customers see it only when also ACTIVE. Always false before the approval.'),
+    publishAt: isoDateTime()
+      .nullable()
+      .describe('When the hotel is scheduled to go on sale, for the "scheduled" badge; null when not scheduled.'),
     coverImageUrl: z.url().nullable(),
     myRole: z
       .enum(['OWNER', 'STAFF'])

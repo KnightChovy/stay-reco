@@ -81,6 +81,18 @@ describe('Putting a verified hotel on sale (e2e)', () => {
       .post(`/api/v1/hotels/${hotelId}/publish`)
       .set(auth(token))
       .send(body);
+  /** The owner's hotel list item (`GET /me/hotels`), which carries the badges. */
+  const listed = async (token: string) => {
+    const res = await t
+      .api()
+      .get('/api/v1/me/hotels')
+      .set(auth(token))
+      .expect(200);
+    return res.body.data[0] as {
+      isPublished: boolean;
+      publishAt: string | null;
+    };
+  };
   /** The hotel ids a customer search for Đà Nẵng shows. */
   const searched = async () => {
     const res = await t
@@ -249,12 +261,18 @@ describe('Putting a verified hotel on sale (e2e)', () => {
     await publish(h.token, h.hotelId, { scheduledAt: at.toISOString() }).expect(
       200,
     );
+    // The hotel list shows the scheduled time, so the badge needs no detail call.
+    expect(await listed(h.token)).toMatchObject({
+      isPublished: false,
+      publishAt: at.toISOString(),
+    });
     const cancelled = await t
       .api()
       .delete(`/api/v1/hotels/${h.hotelId}/publish`)
       .set(auth(h.token))
       .expect(200);
     expect(cancelled.body.data).toMatchObject({ publishAt: null });
+    expect(await listed(h.token)).toMatchObject({ publishAt: null });
 
     await publish(h.token, h.hotelId, { scheduledAt: at.toISOString() }).expect(
       200,
