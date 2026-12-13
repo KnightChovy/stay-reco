@@ -410,6 +410,22 @@
     "noShowConfirm": "Đơn {{code}} của {{name}} sẽ chuyển sang \"Khách không đến\". Khách sạn giữ tiền và các đêm còn lại được giải phóng. Không hoàn tác được.",
     "noShowFailed": "Không thể đánh dấu khách không đến.",
     "keepAsIs": "Giữ nguyên",
-    "confirmNoShow": "Xác nhận không đến"
+    "confirmNoShow": "Xác nhận không đến",
+    "cancelNoRoom": "Huỷ vì hết phòng",
+    "cancelNoRoomDescription": "Khách sạn không còn phòng cho khách, hoàn 100% vào ví",
+    "noRoomTitle": "Huỷ đơn vì hết phòng?",
+    "noRoomConfirm": "Đơn {{code}} của {{name}} sẽ bị huỷ và các đêm được giải phóng. Không hoàn tác được.",
+    "noRoomRefundNote": "Khách được hoàn 100% số đã trả vào ví StayReco.",
+    "noRoomCommissionNote": "Khách sạn vẫn chịu hoa hồng của đơn này.",
+    "noRoomOwnerNote": "Chủ khách sạn sẽ nhận email khi nhân viên huỷ.",
+    "noRoomReason": "Lý do (khách sẽ đọc)",
+    "noRoomReasonPlaceholder": "Ví dụ: Phòng gặp sự cố, khách sạn xin lỗi vì sự bất tiện.",
+    "noRoomReasonHint": "Từ 1 đến 500 ký tự.",
+    "noRoomRefundPending": "Đơn đang có yêu cầu hoàn tiền chờ chủ khách sạn duyệt. Hãy để chủ khách sạn quyết định trước.",
+    "noRoomStatusConflict": "Chỉ huỷ được đơn đã xác nhận và đã thanh toán. Hãy tải lại đơn.",
+    "noRoomFailed": "Không thể huỷ đơn.",
+    "confirmNoRoom": "Huỷ và hoàn tiền",
+    "noRoomCancelled": "Đã huỷ vì khách sạn hết phòng",
+    "noRoomRefunded": "Hoàn {{amount}} vào ví khách lúc {{time}}."
   }
 }
