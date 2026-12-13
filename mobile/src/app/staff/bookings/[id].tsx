@@ -14,9 +14,9 @@ import { BookingInvoice, addOnTimingLabel, bookingEventLabel } from '@/features/
 import { Card, FilterChips, KV, StaffScreen, accent, s } from '@/features/staff/ui';
 import { alert } from '@/lib/alert';
 import { itemsLabel, bookingStatusLabel, dateInput, formatDate, formatVnd } from '@/lib/stay';
-import { apiErrorMessage } from '@/services/ApiService';
+import { apiErrorInfo, apiErrorMessage } from '@/services/ApiService';
 import { getBooking } from '@/services/bookings.service';
-import { acceptBookingChange, addBookingAddOn, forwardRefund, getHotelAddOns, markNoShow, rejectBookingChange, removeBookingAddOn } from '@/services/staff.service';
+import { acceptBookingChange, addBookingAddOn, cancelForNoRoom, forwardRefund, getHotelAddOns, markNoShow, rejectBookingChange, removeBookingAddOn } from '@/services/staff.service';
 
 // Cùng nhãn/tone với frontend/src/features/staff/lib/labels.ts.
 const statusTone: Record<BookingStatus, Tone> = {
@@ -38,6 +38,11 @@ const payment: Record<PaymentStatus, { label: string; tone: Tone }> = {
 };
 
 const paymentLabel: Record<AddOnPayment, string> = { PREPAID: 'Đã trả cùng tiền phòng', FRONT_DESK: 'Thu tại quầy khi trả phòng' };
+
+const noRoomErrors: Record<string, string> = {
+  BOOKING_STATUS_CONFLICT: 'Chỉ huỷ được đơn đã xác nhận và đã thanh toán.',
+  REFUND_DECISION_PENDING: 'Đơn đang chờ chủ khách sạn duyệt hoàn tiền; hãy duyệt yêu cầu đó thay vì huỷ.',
+};
 
 const dateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN') : '—');
 
@@ -65,6 +70,7 @@ export default function StaffBookingDetailScreen() {
   const [refundNote, setRefundNote] = useState('');
   const [addOnId, setAddOnId] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [noRoomReason, setNoRoomReason] = useState<string | null>(null);
   // Giống canAddFrontDeskAddOn bên web: đơn đã trả tiền và chưa trả phòng.
   const addOnEditable = !!b && ((b.status === 'CONFIRMED' && b.paymentStatus === 'PAID') || b.status === 'CHECKED_IN');
   const catalogue = useQuery({ queryKey: ['staff', 'add-ons', b?.hotel.id], queryFn: () => getHotelAddOns(b!.hotel.id), enabled: addOnEditable });
@@ -121,6 +127,13 @@ export default function StaffBookingDetailScreen() {
           value={b.bookedBy.name === b.guestName ? 'Chính khách lưu trú' : `${b.bookedBy.name}${b.bookedBy.phone ? ` · ${b.bookedBy.phone}` : ''}`}
         />
         <KV label="Giờ đến dự kiến" value={b.arrivalTime ?? 'Chưa cung cấp'} />
+        {b.guestHistory && (
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {Object.values(b.guestHistory).every((n) => n === 0)
+              ? 'Khách mới tại khách sạn'
+              : `Khách này tại khách sạn: ${b.guestHistory.completed} lần ở · ${b.guestHistory.noShows} lần không đến · ${b.guestHistory.cancelled} lần huỷ · ${b.guestHistory.expired} lần bỏ giữ phòng`}
+          </Text>
+        )}
         <View className={s.box}>
           <Text variant="small">{b.specialRequests || 'Khách không ghi yêu cầu đặc biệt.'}</Text>
         </View>
@@ -232,11 +245,25 @@ export default function StaffBookingDetailScreen() {
             Chưa có yêu cầu hoàn tiền.
           </Text>
         )}
-        {b.cancelledAt && <KV label="Đã huỷ lúc" value={dateTime(b.cancelledAt)} />}
-        {!!b.cancelReason && <Text variant="small">Lý do: {b.cancelReason}</Text>}
+        {b.noRoomCancellation ? (
+          <>
+            <KV label="Khách sạn huỷ vì hết phòng" value={dateTime(b.noRoomCancellation.at)} strong />
+            <KV label="Đã hoàn vào ví khách" value={formatVnd(b.noRoomCancellation.refund)} strong />
+            <Text variant="small">Lý do: {b.noRoomCancellation.reason}</Text>
+          </>
+        ) : (
+          <>
+            {b.cancelledAt && <KV label="Đã huỷ lúc" value={dateTime(b.cancelledAt)} />}
+            {!!b.cancelReason && <Text variant="small">Lý do: {b.cancelReason}</Text>}
+          </>
+        )}
       </Card>
 
-      {action.isError && <Text variant="small" color={colors.error}>{apiErrorMessage(action.error, 'Không thực hiện được thao tác.')}</Text>}
+      {action.isError && (
+        <Text variant="small" color={colors.error}>
+          {noRoomErrors[apiErrorInfo(action.error).code ?? ''] ?? apiErrorMessage(action.error, 'Không thực hiện được thao tác.')}
+        </Text>
+      )}
 
       {b.changeRequest?.status === 'PENDING' && (
         <Card>
@@ -288,6 +315,47 @@ export default function StaffBookingDetailScreen() {
           }
         />
       )}
+
+      {/* Hết phòng cho khách (phòng hỏng, bán trùng) và không nâng hạng được: hoàn 100%, khách sạn vẫn chịu hoa hồng. */}
+      {b.status === 'CONFIRMED' && b.paymentStatus === 'PAID' &&
+        (noRoomReason === null ? (
+          <Button label="Huỷ vì hết phòng" leadingIcon="event_busy" variant="secondary" disabled={action.isPending} onPress={() => setNoRoomReason('')} />
+        ) : (
+          <Card>
+            <Text variant="h3">Huỷ vì hết phòng</Text>
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              Khách được hoàn 100% vào ví StayReco, khách sạn vẫn chịu hoa hồng như một lượt ở. Chỉ dùng khi không còn phòng và không nâng hạng được.
+            </Text>
+            <Input
+              label="Lý do (gửi cho khách)"
+              placeholder="Ví dụ: phòng hỏng điều hoà, không còn phòng cùng hạng"
+              value={noRoomReason}
+              onChangeText={setNoRoomReason}
+              multiline
+              maxLength={BOOKING_LIMITS.cancelReasonMax}
+            />
+            <View className={s.row}>
+              <Button label="Thôi" variant="secondary" className={s.flex} onPress={() => setNoRoomReason(null)} />
+              <Button
+                label="Huỷ đơn"
+                leadingIcon="event_busy"
+                className={s.flex}
+                style={{ backgroundColor: colors.error }}
+                disabled={!noRoomReason.trim() || action.isPending}
+                onPress={() =>
+                  alert('Huỷ vì hết phòng?', `Huỷ đơn ${b.code}: khách được hoàn ${formatVnd(b.totalAmount)} (100%) vào ví, khách sạn vẫn chịu hoa hồng. Không hoàn tác được.`, [
+                    { text: 'Không', style: 'cancel' },
+                    {
+                      text: 'Huỷ đơn',
+                      style: 'destructive',
+                      onPress: () => action.mutate(() => cancelForNoRoom(b.id, { reason: noRoomReason.trim() }).then((r) => (setNoRoomReason(null), r))),
+                    },
+                  ])
+                }
+              />
+            </View>
+          </Card>
+        ))}
 
       <Card>
         <Text variant="h3">Lịch sử đơn</Text>

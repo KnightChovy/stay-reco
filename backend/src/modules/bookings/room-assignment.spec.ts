@@ -1,5 +1,5 @@
 import { Prisma } from '../../generated/prisma/client';
-import { assignRooms, upgradesOf } from './room-assignment';
+import { assignRooms, upgradesOf, upgradesWhenShort } from './room-assignment';
 
 const type = (roomTypeId: string, price: number | null, occupancy = 2) => ({
   roomTypeId,
@@ -94,5 +94,34 @@ describe('assignRooms', () => {
         ups,
       ),
     ).toBeNull();
+  });
+});
+
+describe('upgradesWhenShort', () => {
+  const ups = new Map([
+    ['std', new Set(['dlx', 'family'])],
+    ['dlx', new Set(['family'])],
+  ]);
+  const items = [
+    { roomTypeId: 'std', numRooms: 2 },
+    { roomTypeId: 'dlx', numRooms: 1 },
+  ];
+
+  it('keeps the upgrades of a booked type short of rooms only', () => {
+    const kept = upgradesWhenShort(ups, items, [
+      { roomTypeId: 'std' },
+      { roomTypeId: 'dlx' },
+    ]);
+    expect([...kept.get('std')!].sort()).toEqual(['dlx', 'family']);
+    expect([...kept.get('dlx')!]).toEqual([]);
+  });
+
+  it('offers no upgrade while every booked type has its rooms', () => {
+    const kept = upgradesWhenShort(ups, items, [
+      { roomTypeId: 'std' },
+      { roomTypeId: 'std' },
+      { roomTypeId: 'dlx' },
+    ]);
+    expect([...kept.values()].every((s) => s.size === 0)).toBe(true);
   });
 });

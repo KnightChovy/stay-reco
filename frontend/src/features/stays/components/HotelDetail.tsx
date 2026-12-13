@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BOOKING_LIMITS, type RoomTypeListing, type StayQuery } from "@stayreco/shared";
+import type { RoomTypeListing, StayQuery } from "@stayreco/shared";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AppBreadcrumb from "@/components/common/breadcrumb/AppBreadcrumb";
@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { useHotelRatingSummary } from "@/features/account/api/rewards-queries";
 import { HotelReviews, ratingWord } from "@/features/reviews/components/HotelReviews";
 import { StarDisplay } from "@/features/reviews/components/StarRating";
-import { useHotelListing } from "../api/stays-queries";
+import { useBookingLimits, useHotelListing } from "../api/stays-queries";
 import { autoDiscount, formatMoney, type AutoCampaign } from "../lib/format";
 import { DiscountedPrice } from "./DiscountedPrice";
 import { PickedTotal } from "./PickedTotal";
@@ -183,6 +183,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   const { t } = useTranslation("stays");
   const router = useRouter();
   const { data, isLoading, isFetching, isPlaceholderData, error, refetch } = useHotelListing(hotelId, query);
+  const limits = useBookingLimits();
   const rating = useHotelRatingSummary(hotelId).data;
   // Same query as the "offers" box above the rooms, so it is fetched once.
   const campaigns = usePublicPromotions({ hotelId, pageSize: 6 }).data?.promotions;
@@ -260,11 +261,11 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
   // One booking for every room picked, of one or several room types.
   // The guest's own picks, unless they no longer hold a room (e.g. after a change of dates): then the default again.
   const ownHasRoom = ownPicks !== null && summarizePicks(ownPicks, data.roomTypes, query.guests).rooms > 0;
-  const picks = ownHasRoom ? ownPicks : defaultPicks(data.roomTypes, query.rooms, BOOKING_LIMITS.maxRooms);
+  const picks = ownHasRoom ? ownPicks : defaultPicks(data.roomTypes, query.rooms, limits.maxRooms);
   const picked = summarizePicks(picks, data.roomTypes, query.guests);
   const pickedTypes = picked.lines.length;
   const canAddType = (roomTypeId: string) =>
-    picked.rooms < BOOKING_LIMITS.maxRooms && ((picks[roomTypeId] ?? 0) > 0 || pickedTypes < BOOKING_LIMITS.maxItems);
+    picked.rooms < limits.maxRooms && ((picks[roomTypeId] ?? 0) > 0 || pickedTypes < limits.maxItems);
   const bookingHref =
     `/booking?hotelId=${hotelId}&items=${bookingItemsParam(picked.items)}` +
     `&checkIn=${query.checkIn ?? ""}&checkOut=${query.checkOut ?? ""}&guests=${query.guests}&rooms=${picked.rooms}` +
@@ -381,7 +382,7 @@ export function HotelDetail({ hotelId, query, recommendationId }: { hotelId: str
                 ))}
                 {roomTypes.length > 1 && (
                   <p className="text-xs text-muted-foreground">
-                    {t("hotel.multiTypes", { maxItems: BOOKING_LIMITS.maxItems, maxRooms: BOOKING_LIMITS.maxRooms })}
+                    {t("hotel.multiTypes", { maxItems: limits.maxItems, maxRooms: limits.maxRooms })}
                   </p>
                 )}
               </div>

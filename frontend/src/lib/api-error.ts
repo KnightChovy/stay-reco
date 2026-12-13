@@ -136,10 +136,21 @@ const schemaMessages: Record<string, string> = {
   'name at least one room': 's34',
   'send either customerIds or audience': 's35',
   'stayedSince goes with audience': 's36',
+  'maxItems must not be above maxRooms': 's37',
+  'maxRooms must not be above maxGuests': 's38',
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
 const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
+  // zod's own range messages, as the backend sends them in `details`.
+  [
+    /^Too big: expected number to be <=(-?[\d.]+)$/,
+    (match) => i18n.t('common:errors.issues.maxValue', { max: Number(match[1]) }),
+  ],
+  [
+    /^Too small: expected number to be >=(-?[\d.]+)$/,
+    (match) => i18n.t('common:errors.issues.minValue', { min: Number(match[1]) }),
+  ],
   [
     /^the price would be 0 or less \(base price ([\d.]+)\)$/,
     (match) =>

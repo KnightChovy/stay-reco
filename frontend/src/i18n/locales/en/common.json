@@ -317,7 +317,9 @@
       "s33": "There are no preferences to save.",
       "s34": "Enter at least one room number.",
       "s35": "Choose exactly one group of guests to receive codes.",
-      "s36": "The date filter only applies when issuing to past guests."
+      "s36": "The date filter only applies when issuing to past guests.",
+      "s37": "Room types cannot be more than the rooms of one booking.",
+      "s38": "Rooms of one booking cannot be more than the guests."
     },
     "issues": {
       "voucherBelowMinimum": "The booking after the hotel's promotion is below this code's minimum.",

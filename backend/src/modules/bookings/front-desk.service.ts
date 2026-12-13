@@ -65,7 +65,7 @@ import { BookingsService } from './bookings.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { chargeCommission } from './commission';
 import { lateCheckout } from './late-checkout';
-import { assignRooms, upgradesOf } from './room-assignment';
+import { assignRooms, upgradesOf, upgradesWhenShort } from './room-assignment';
 import { NoShowService } from './no-show.service';
 import { verifyVoucher } from './voucher-token';
 
@@ -179,7 +179,8 @@ export class FrontDeskService {
 
   /**
    * A booking check-in accepts now: the rooms it holds on the remaining nights, the other rooms of its types it could
-   * move to, and the rooms of the types it may be upgraded to for free (decision 06/12).
+   * move to, and the rooms of the types it may be upgraded to for free (decision 06/12), only for a booked type short
+   * of rooms (decision 13/12).
    */
   async roomOptions(user: AuthUser, bookingId: string): Promise<RoomOptions> {
     const booking = await this.findForFrontDesk(user, bookingId);
@@ -187,22 +188,26 @@ export class FrontDeskService {
     assertCheckInOpen(booking);
     const nights = remainingNights(booking);
     const booked = new Set(typesOf(booking));
+    const ups = await this.upgradeTypes(this.prisma, booking);
     const [held, free] = await Promise.all([
       this.heldRooms(this.prisma, booking, nights),
-      this.upgradeTypes(this.prisma, booking).then((ups) =>
-        this.freeRooms(this.prisma, booking, nights, [
-          ...booked,
-          ...upgradeIds(ups),
-        ]),
-      ),
+      this.freeRooms(this.prisma, booking, nights, [
+        ...booked,
+        ...upgradeIds(ups),
+      ]),
     ]);
     const heldIds = new Set(held.map((r) => r.id));
+    const allowed = new Set(
+      upgradeIds(
+        upgradesWhenShort(ups, booking.items, usableRooms(held, free, booked)),
+      ),
+    );
     return {
       held,
       available: free.filter(
         (r) => booked.has(r.roomTypeId) && !heldIds.has(r.id),
       ),
-      upgrades: free.filter((r) => !booked.has(r.roomTypeId)),
+      upgrades: free.filter((r) => allowed.has(r.roomTypeId)),
     };
   }
 
@@ -242,11 +247,32 @@ export class FrontDeskService {
       });
       assertCheckInOpen(current);
       const nights = remainingNights(current);
-      const upgrades = await this.upgradeTypes(tx, current);
-      const free = await this.freeRooms(tx, current, nights, [
-        ...typesOf(current),
-        ...upgradeIds(upgrades),
+      const booked = new Set(typesOf(current));
+      const ups = await this.upgradeTypes(tx, current);
+      const candidates = await this.freeRooms(tx, current, nights, [
+        ...booked,
+        ...upgradeIds(ups),
       ]);
+      // A free upgrade only for a booked type short of rooms (decision 13/12).
+      const held = await this.heldRooms(tx, current, nights);
+      const upgrades = upgradesWhenShort(
+        ups,
+        current.items,
+        usableRooms(held, candidates, booked),
+      );
+      const allowed = new Set([...booked, ...upgradeIds(upgrades)]);
+      const free = candidates.filter((r) => allowed.has(r.roomTypeId));
+      if (
+        input.roomIds?.some(
+          (id) =>
+            !free.some((r) => r.id === id) &&
+            candidates.some((r) => r.id === id),
+        )
+      ) {
+        throw notAssignable(
+          'An upgrade is only given when the booked room type has too few rooms',
+        );
+      }
       const chosen = input.roomIds
         ? input.roomIds.map((id) => free.find((r) => r.id === id))
         : await this.defaultRooms(tx, current, nights, free);
@@ -880,6 +906,24 @@ const toOption = (r: {
 });
 
 const typesOf = (booking: StayRow) => booking.items.map((i) => i.roomTypeId);
+
+/** The rooms of the booked types a stay could get: held or free, AVAILABLE or CLEANING (cleaned, it is given). */
+const usableRooms = (
+  held: RoomOption[],
+  free: RoomOption[],
+  booked: Set<string>,
+) => {
+  const byId = new Map(
+    [...held, ...free]
+      .filter(
+        (r) =>
+          booked.has(r.roomTypeId) &&
+          (r.status === 'AVAILABLE' || r.status === 'CLEANING'),
+      )
+      .map((r) => [r.id, r]),
+  );
+  return [...byId.values()];
+};
 
 /** Every type some booked type may be upgraded to, booked ones excluded. */
 const upgradeIds = (upgrades: Map<string, Set<string>>) => {

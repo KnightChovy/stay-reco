@@ -317,7 +317,9 @@
       "s33": "Chưa có sở thích nào để lưu.",
       "s34": "Nhập ít nhất một số phòng.",
       "s35": "Chọn đúng một nhóm khách nhận mã.",
-      "s36": "Ngày lọc chỉ dùng khi phát cho khách cũ."
+      "s36": "Ngày lọc chỉ dùng khi phát cho khách cũ.",
+      "s37": "Số loại phòng không được lớn hơn số phòng một đơn.",
+      "s38": "Số phòng một đơn không được lớn hơn số khách."
     },
     "issues": {
       "voucherBelowMinimum": "Đơn sau ưu đãi chưa đạt mức tối thiểu của mã.",

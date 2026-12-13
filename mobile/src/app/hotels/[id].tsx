@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BOOKING_LIMITS, type RoomTypeListing } from '@stayreco/shared';
+import type { RoomTypeListing } from '@stayreco/shared';
 import { HotelMap } from '@/components/common/HotelMap';
 import { ScreenHeader } from '@/components/layout/AppHeader';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { colors, radius } from '@/constants/theme';
 import { HotelReviews } from '@/features/reviews/HotelReviews';
-import { StayFields } from '@/features/stays/HomeSearch';
+import { StayFields, useBookingLimits } from '@/features/stays/HomeSearch';
 import { DiscountedPrice, HotelPromotions, HotelVouchers, PickedTotal, useHotelCampaigns } from '@/features/stays/HotelOffers';
 import { autoDiscount, type AutoCampaign } from '@/lib/discount';
 import { getRatingSummary } from '@/services/reviews.service';
@@ -89,7 +89,7 @@ const bookable = ({ offer }: RoomTypeListing) => !!offer && offer.available > 0 
 
 /**
  * Các phòng đã chọn cho một đơn (nhiều hạng, docs/design/booking-items.md) và lý do chưa đặt được: backend cần ít nhất
- * 1 khách mỗi phòng và không quá sức chứa các phòng. Nút + đã giữ trong giới hạn 8 phòng / 5 hạng và số phòng còn trống.
+ * 1 khách mỗi phòng và không quá sức chứa các phòng. Nút + đã giữ trong giới hạn số phòng / số hạng đang áp dụng và số phòng còn trống.
  */
 function summarizePicks(picks: Record<string, number>, roomTypes: RoomTypeListing[], guests: number) {
   const lines = roomTypes.filter((r) => r.offer && (picks[r.roomType.id] ?? 0) > 0).map((r) => ({ room: r, rooms: picks[r.roomType.id] }));
@@ -235,6 +235,7 @@ export default function HotelDetailScreen() {
   });
   const [picks, setPicks] = useState<Record<string, number>>({});
   const campaigns = useHotelCampaigns(params.id).data;
+  const limits = useBookingLimits();
 
   // Một hạng (nút "Đặt ngay") hoặc mọi hạng đã chọn: cùng một đơn, thanh toán một lần.
   // Giá đang hiện là của kỳ ở cũ khi đang tải lại: chờ giá mới rồi mới cho đặt.
@@ -272,7 +273,7 @@ export default function HotelDetailScreen() {
   const cheapest = roomTypes.filter(bookable).sort((a, b) => a.offer!.total - b.offer!.total)[0];
   const picked = summarizePicks(picks, roomTypes, stay.guests);
   const canAddType = (id: string) =>
-    picked.rooms < BOOKING_LIMITS.maxRooms && ((picks[id] ?? 0) > 0 || picked.lines.length < BOOKING_LIMITS.maxItems);
+    picked.rooms < limits.maxRooms && ((picks[id] ?? 0) > 0 || picked.lines.length < limits.maxItems);
 
   return (
     <View className="flex-1 bg-surface">

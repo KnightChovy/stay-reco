@@ -662,7 +662,7 @@ export const roomOptionsResponseSchema = z
     upgrades: z
       .array(roomOptionResponseSchema)
       .describe(
-        "Rooms of the hotel's other room types the guest can be moved up to for free: a base price and a maximum occupancy not below the booked type's. AVAILABLE and free on every remaining night; the booking keeps its price.",
+        "Rooms of the hotel's other room types the guest can be moved up to for free: a base price and a maximum occupancy not below the booked type's. AVAILABLE and free on every remaining night; the booking keeps its price. Only for a booked type short of rooms (decision 13/12), otherwise empty.",
       ),
   })
   .register(responseSchemas, {

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { HotelSearchQuery, StayQuery } from "@stayreco/shared";
+import { BOOKING_LIMITS, type HotelSearchQuery, type StayQuery } from "@stayreco/shared";
 import { useAuthStore } from "@/lib/auth-store";
 import * as staysService from "@/services/stays.service";
 import { toApiSearch } from "../lib/params";
@@ -12,6 +12,7 @@ export const staysKeys = {
   hotel: (hotelId: string, query: StayQuery) => [...staysKeys.all, "hotel", hotelId, query] as const,
   roomType: (roomTypeId: string, query: StayQuery) => [...staysKeys.all, "room-type", roomTypeId, query] as const,
   amenities: ["stays", "amenities"] as const,
+  bookingLimits: ["stays", "booking-limits"] as const,
 };
 
 export function useHotelSearch(query: HotelSearchQuery) {
@@ -69,6 +70,15 @@ export function useRoomTypeListing(roomTypeId: string | undefined, query: StayQu
     placeholderData: keepPreviousData,
     enabled: !!roomTypeId,
   });
+}
+
+/**
+ * The stay limits in force (`GET /booking-limits`), over `BOOKING_LIMITS`: the defaults while loading or when the call
+ * fails, and the limits the endpoint does not send (`maxUnpaid`, `maxDaysAhead`…). The backend checks them anyway.
+ */
+export function useBookingLimits() {
+  const { data } = useQuery({ queryKey: staysKeys.bookingLimits, queryFn: staysService.getBookingLimits, staleTime: 5 * 60_000 });
+  return { ...BOOKING_LIMITS, ...data };
 }
 
 export function useAmenities() {
