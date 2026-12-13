@@ -1,4 +1,4 @@
-import type { Amenity, APIResponse, Destination, FilterSuggestion, HotelListing, HotelSearchQuery, HotelSearchResult, PageMeta, StayQuery } from "@stayreco/shared";
+import type { Amenity, APIResponse, BookingLimits, Destination, FilterSuggestion, HotelListing, HotelSearchQuery, HotelSearchResult, PageMeta, StayQuery } from "@stayreco/shared";
 import { apiService } from "./ApiService";
 
 /** Chỉ khách hàng: tối đa 4 bộ lọc gợi ý cho lượt tìm này, tốt nhất trước (`GET /me/filter-suggestions`). */
@@ -31,6 +31,12 @@ export const hotelListingQuery = (hotelId: string, { checkIn, checkOut, guests, 
   queryKey: ["stays", "hotel", hotelId, { checkIn, checkOut, guests, rooms }],
   queryFn: () => getHotelListing(hotelId, { checkIn, checkOut, guests, rooms }),
 });
+
+/** Số đêm, số phòng, số hạng phòng và số khách tối đa của một đơn, admin đặt (`GET /booking-limits`, công khai). */
+export const getBookingLimits = async () => {
+  const { data } = await apiService.get<APIResponse<BookingLimits>>("/booking-limits");
+  return data.data;
+};
 
 /** Tiện nghi cho bộ lọc tìm kiếm (danh mục công khai). */
 export const getAmenities = async () => {
