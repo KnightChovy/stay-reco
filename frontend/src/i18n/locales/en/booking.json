@@ -207,7 +207,9 @@
     "quantity": "Quantity",
     "add": "Add",
     "chosenNote": "{{price}} × {{quantity}}, collected at the front desk on check-out; not part of what the guest has already paid.",
-    "updateFailed": "Couldn't update the services."
+    "updateFailed": "Couldn't update the services.",
+    "added": "Service added to the booking.",
+    "removed": "Service removed from the booking."
   },
   "addOns": {
     "perTime": "/ time",

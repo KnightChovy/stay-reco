@@ -7,6 +7,7 @@ import { ADD_ON_LIMITS, type Booking } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/features/stays/lib/format";
 import { useAddBookingAddOn, useHotelAddOns, useRemoveBookingAddOn } from "../api/add-on-queries";
@@ -32,7 +33,8 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
 
   const active = (catalogue.data ?? []).filter((addOn) => addOn.isActive);
   const chosen = active.find((addOn) => addOn.id === addOnId);
-  const error = add.error ?? remove.error;
+  const { showNotice } = useNotice();
+  const onError = (error: unknown) => showNotice(getApiErrorMessage(error, t("frontDesk.updateFailed")), "error");
 
   const submit = () => {
     if (!chosen) return;
@@ -42,7 +44,9 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
         onSuccess: () => {
           setAddOnId("");
           setQuantity(1);
+          showNotice(t("frontDesk.added"));
         },
+        onError,
       },
     );
   };
@@ -75,7 +79,10 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
                     disabled={remove.isPending}
                     onClick={() => {
                       if (window.confirm(t("frontDesk.removeConfirm", { name: line.name, code: booking.code }))) {
-                        remove.mutate({ bookingId: booking.id, lineId: line.id });
+                        remove.mutate(
+                          { bookingId: booking.id, lineId: line.id },
+                          { onSuccess: () => showNotice(t("frontDesk.removed")), onError },
+                        );
                       }
                     }}
                   >
@@ -146,8 +153,6 @@ export function FrontDeskAddOns({ booking }: { booking: Booking }) {
           )}
         </div>
       )}
-
-      {error && <p className="text-red-600">{getApiErrorMessage(error, t("frontDesk.updateFailed"))}</p>}
     </div>
   );
 }

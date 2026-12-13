@@ -2,6 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AlertListQuery } from "@stayreco/shared";
+import i18n from "@/i18n";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { useNotice } from "@/components/common/NoticeProvider";
 import * as careService from "@/services/care.service";
 
 /** The alerts (3.8.4) of the staff portal. */
@@ -33,9 +36,13 @@ export function useAlertSettings(hotelId: string | undefined) {
 
 export function useAlertAction() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: (action: { kind: "take"; id: string } | { kind: "resolve"; id: string; note: string }) =>
       action.kind === "take" ? careService.takeAlert(action.id) : careService.resolveAlert(action.id, action.note),
+    onSuccess: (_alert, action) =>
+      showNotice(i18n.t(action.kind === "take" ? "staffOps:toast.alertTaken" : "staffOps:toast.alertClosed")),
+    onError: (error) => showNotice(getApiErrorMessage(error, i18n.t("staffOps:common.actionFailed")), "error"),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: [...careKeys.all, "alerts"] });
       void queryClient.invalidateQueries({ queryKey: [...careKeys.all, "alert-settings"] });

@@ -49,7 +49,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { StatusPill } from "@/features/booking/components/StatusPill";
 import { todayInVietnam } from "@/features/booking/lib/stay-calendar";
 import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
@@ -450,14 +449,6 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 </p>
               </div>
 
-              {(acceptChange.error || rejectChange.error) && (
-                <Alert variant="destructive" className="bg-red-50 p-3">
-                  <AlertDescription className="text-xs">
-                    {getApiErrorMessage(acceptChange.error ?? rejectChange.error, t("bookingDetail.changeFailed"))}
-                  </AlertDescription>
-                </Alert>
-              )}
-
               <div className="flex gap-2">
                 <Button
                   onClick={() => acceptChange.mutate(booking.id)}
@@ -497,11 +488,6 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                 {t("bookingDetail.refundAsks")} <strong>{formatMoney(booking.refund?.amount ?? 0)}</strong>.{" "}
                 {t("bookingDetail.refundForward")}
               </p>
-              {forwardRefund.error && (
-                <p className="text-xs text-destructive">
-                  {getApiErrorMessage(forwardRefund.error, t("bookingDetail.forwardFailed"))}
-                </p>
-              )}
               {forwardRefund.isSuccess ? (
                 <p className="rounded-lg bg-card p-3 text-xs font-semibold text-emerald-700">
                   {t("bookingDetail.forwarded")}

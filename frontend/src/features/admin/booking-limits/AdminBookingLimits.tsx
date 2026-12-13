@@ -11,9 +11,9 @@ import {
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ErrorPanel, FormAlert, FormField, LoadingPanel } from "@/features/partner/components";
+import { ErrorPanel, FormField, LoadingPanel } from "@/features/partner/components";
 import { staysKeys } from "@/features/stays/api/stays-queries";
-import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
+import { getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import { updateBookingLimits } from "@/services/admin.service";
 import { PageTitle, Panel } from "../admin-primitives";
 import { useAdminBookingLimits, useAdminMutation } from "../api/admin-queries";
@@ -33,8 +33,6 @@ const draftOf = (limits: Limits): Draft =>
 /** `GET`/`PUT /admin/booking-limits`: the most nights, rooms, room types and guests one booking may have. */
 export default function AdminBookingLimits() {
   const limits = useAdminBookingLimits();
-  // Kept here: the form starts again once saved, and the notice must outlive it.
-  const [notice, setNotice] = useState<string | null>(null);
   return (
     <div className="space-y-6">
       <PageTitle
@@ -48,31 +46,24 @@ export default function AdminBookingLimits() {
         <LoadingPanel />
       ) : (
         // A new `updatedAt` (saved here or by another admin) starts the form again from the stored limits.
-        <LimitsForm key={limits.data.updatedAt ?? "defaults"} limits={limits.data} notice={notice} onNotice={setNotice} />
+        <LimitsForm key={limits.data.updatedAt ?? "defaults"} limits={limits.data} />
       )}
     </div>
   );
 }
 
-function LimitsForm({
-  limits,
-  notice,
-  onNotice: setNotice,
-}: {
-  limits: Limits;
-  notice: string | null;
-  onNotice: (notice: string | null) => void;
-}) {
+function LimitsForm({ limits }: { limits: Limits }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(() => draftOf(limits));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const save = useAdminMutation(updateBookingLimits);
+  const save = useAdminMutation(updateBookingLimits, {
+    successMessage: "Đã lưu giới hạn đặt phòng. Các máy chủ áp dụng trong vòng 15 giây.",
+  });
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(limits));
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!dirty || save.isPending) return;
-    setNotice(null);
     const values = Object.fromEntries(STAY_LIMIT_KEYS.map((key) => [key, Number(draft[key])]));
     const parsed = validateWith(updateBookingLimitsSchema, values);
     if (parsed.errors) {
@@ -82,7 +73,6 @@ function LimitsForm({
     save.mutate(parsed.data, {
       onSuccess: () => {
         setFieldErrors({});
-        setNotice("Đã lưu giới hạn đặt phòng. Các máy chủ áp dụng trong vòng 15 giây.");
         // This browser's pickers read the public limits: let them follow at once.
         void queryClient.invalidateQueries({ queryKey: staysKeys.bookingLimits });
       },
@@ -136,8 +126,6 @@ function LimitsForm({
           Mỗi loại phòng cần ít nhất một phòng và mỗi phòng ít nhất một khách, nên số loại phòng không vượt số phòng và
           số phòng không vượt số khách.
         </p>
-        <FormAlert message={save.error ? getApiErrorMessage(save.error) : undefined} />
-        {notice && <output className="text-sm text-success">{notice}</output>}
         <div>
           <Button type="submit" disabled={!dirty || save.isPending}>
             {save.isPending ? "Đang lưu…" : "Lưu giới hạn"}

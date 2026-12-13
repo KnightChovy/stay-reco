@@ -11,6 +11,9 @@ import type {
 } from "@stayreco/shared";
 import * as marketingService from "@/services/marketing.service";
 import type { ContentListParams, ScheduleListParams } from "@/services/marketing.service";
+import i18n from "@/i18n";
+import { useNotice } from "@/components/common/NoticeProvider";
+import { getMarketingErrorMessage } from "../lib/marketing-errors";
 
 /** Query keys of the staff marketing screens (phase 5, docs/api/marketing.md). */
 export const marketingKeys = {
@@ -104,6 +107,12 @@ export function useScheduleMetrics(scheduleId: string | undefined) {
   });
 }
 
+/** Marketing outcomes as toasts; a hook whose dialog shows its own error takes only `showNotice`. */
+function useMarketingNotice() {
+  const { showNotice } = useNotice();
+  return { showNotice, showError: (error: unknown) => showNotice(getMarketingErrorMessage(error), "error") };
+}
+
 /** A piece changed: its detail takes the answer, every list and the budget are read again. */
 function useContentChanged() {
   const queryClient = useQueryClient();
@@ -136,72 +145,108 @@ export function useGenerateVariants() {
 /** Saves the picked version as a draft. */
 export function useCreateContent() {
   const changed = useContentChanged();
+  const { showNotice } = useMarketingNotice();
   return useMutation({
     mutationFn: ({ hotelId, input }: { hotelId: string; input: CreateContentInput }) =>
       marketingService.createContent(hotelId, input),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.contentCreated"));
+    },
   });
 }
 
 export function useGenerateContentImage() {
   const changed = useContentChanged();
+  const { showNotice } = useMarketingNotice();
   return useMutation({
     mutationFn: ({ contentId, input }: { contentId: string; input: GenerateImageInput }) =>
       marketingService.generateContentImage(contentId, input),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.imageDrawn"));
+    },
   });
 }
 
 export function useUpdateContent() {
   const changed = useContentChanged();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: ({ contentId, input }: { contentId: string; input: UpdateContentInput }) =>
       marketingService.updateContent(contentId, input),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.contentSaved"));
+    },
+    onError: showError,
   });
 }
 
 export function useUploadContentImage() {
   const changed = useContentChanged();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: ({ contentId, file }: { contentId: string; file: File }) =>
       marketingService.uploadContentImage(contentId, file),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.imageUploaded"));
+    },
+    onError: showError,
   });
 }
 
 export function useRemoveContentImage() {
   const changed = useContentChanged();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (contentId: string) => marketingService.removeContentImage(contentId),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.imageRemoved"));
+    },
+    onError: showError,
   });
 }
 
 export function useSubmitContent() {
   const changed = useContentChanged();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (contentId: string) => marketingService.submitContent(contentId),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.contentSubmitted"));
+    },
+    onError: showError,
   });
 }
 
 export function usePublishToBlog() {
   const changed = useContentChanged();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (contentId: string) => marketingService.publishToBlog(contentId),
-    onSuccess: changed,
+    onSuccess: (content) => {
+      changed(content);
+      showNotice(i18n.t("staffOps:toast.blogPublished"));
+    },
+    onError: showError,
   });
 }
 
 export function useDeleteContent() {
   const queryClient = useQueryClient();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (contentId: string) => marketingService.deleteContent(contentId),
     onSuccess: (_, contentId) => {
       queryClient.removeQueries({ queryKey: marketingKeys.content(contentId) });
       void queryClient.invalidateQueries({ queryKey: [...marketingKeys.all, "contents"] });
+      showNotice(i18n.t("staffOps:toast.contentDeleted"));
     },
+    onError: showError,
   });
 }
 
@@ -220,6 +265,7 @@ export function useScheduleContent() {
 
 export function useCancelSchedule() {
   const queryClient = useQueryClient();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (scheduleId: string) => marketingService.cancelSchedule(scheduleId),
     onSuccess: () => {
@@ -227,15 +273,21 @@ export function useCancelSchedule() {
       void queryClient.invalidateQueries({ queryKey: [...marketingKeys.all, "contents"] });
       // Cancelling the last waiting post puts the piece back to APPROVED: its detail must follow.
       void queryClient.invalidateQueries({ queryKey: [...marketingKeys.all, "content"] });
+      showNotice(i18n.t("staffOps:toast.scheduleCancelled"));
     },
+    onError: showError,
   });
 }
 
 export function useRefreshMetrics() {
   const queryClient = useQueryClient();
+  const { showNotice, showError } = useMarketingNotice();
   return useMutation({
     mutationFn: (scheduleId: string) => marketingService.refreshScheduleMetrics(scheduleId),
-    onSuccess: (_, scheduleId) =>
-      void queryClient.invalidateQueries({ queryKey: marketingKeys.metrics(scheduleId) }),
+    onSuccess: (_, scheduleId) => {
+      void queryClient.invalidateQueries({ queryKey: marketingKeys.metrics(scheduleId) });
+      showNotice(i18n.t("staffOps:toast.metricsRefreshed"));
+    },
+    onError: showError,
   });
 }

@@ -360,14 +360,6 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
             </p>
           )}
 
-          {checkIn.error && (
-            <ErrorState
-              title={t('checkIn.failed')}
-              error={checkIn.error}
-              fallback={t('checkIn.failedFallback')}
-              className="py-5"
-            />
-          )}
           {errorCode === 'CHECK_IN_NOT_OPEN' && (
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
               {t('checkIn.notOpen', { date: formatCalendarDate(booking.checkIn) })}

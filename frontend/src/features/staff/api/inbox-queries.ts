@@ -1,6 +1,9 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import i18n from "@/i18n";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { useNotice } from "@/components/common/NoticeProvider";
 import * as inboxService from "@/services/inbox.service";
 import type { InboxListParams } from "@/services/inbox.service";
 
@@ -54,12 +57,21 @@ const ACTIONS: Record<Action, typeof inboxService.takeOverConversation> = {
   close: inboxService.closeConversation,
 };
 
+const ACTION_DONE = {
+  "take-over": "staffOps:toast.chatTaken",
+  release: "staffOps:toast.chatReleased",
+  close: "staffOps:toast.chatClosed",
+} as const satisfies Record<Action, string>;
+
 /** Take, give back to the assistant, or close; the list and the conversation are read again after. */
 export function useInboxAction(hotelId: string | undefined) {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: ({ action, conversationId }: { action: Action; conversationId: string }) =>
       ACTIONS[action](hotelId!, conversationId),
+    onSuccess: (_conversation, { action }) => showNotice(i18n.t(ACTION_DONE[action])),
+    onError: (error) => showNotice(getApiErrorMessage(error), "error"),
     onSettled: () => queryClient.invalidateQueries({ queryKey: inboxKeys.all }),
   });
 }
