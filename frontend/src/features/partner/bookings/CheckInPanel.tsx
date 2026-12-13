@@ -62,7 +62,8 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
   const all = [...held, ...(options.data?.available ?? [])];
 
   function startChoosing() {
-    setSelected(held.map((room) => room.id));
+    // A held room still cleaning, occupied or locked cannot be given (check-in takes AVAILABLE rooms only).
+    setSelected(held.filter((room) => room.status === "AVAILABLE").map((room) => room.id));
     setSelectionError(undefined);
     setChoosing(true);
   }
@@ -119,9 +120,14 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
                         key={room.id}
                         className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs"
                       >
-                        <Checkbox checked={selected.includes(room.id)} onCheckedChange={() => toggle(room)} />
+                        <Checkbox
+                          checked={selected.includes(room.id)}
+                          disabled={room.status !== "AVAILABLE"}
+                          onCheckedChange={() => toggle(room)}
+                        />
                         {room.roomNumber}
                         {held.some((h) => h.id === room.id) && <span className="text-muted-foreground">(đang giữ)</span>}
+                        {room.status !== "AVAILABLE" && <span className="text-muted-foreground">(chưa sẵn sàng)</span>}
                       </label>
                     ))}
                 </div>
