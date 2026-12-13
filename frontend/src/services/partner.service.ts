@@ -8,6 +8,7 @@ import type {
   BedType,
   Booking,
   BookingSummary,
+  CancelForNoRoomInput,
   CancellationPolicyInput,
   CheckInInput,
   CheckOutInput,
@@ -771,6 +772,12 @@ export async function rejectRefund(bookingId: string, input: RejectRefundInput) 
     `/bookings/${bookingId}/reject-refund`,
     input,
   );
+  return data.data;
+}
+
+/** The hotel has no room for the guest: everything paid goes back to the customer's wallet. Allowed while suspended. */
+export async function cancelForNoRoom(bookingId: string, input: CancelForNoRoomInput) {
+  const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/cancel-for-no-room`, input);
   return data.data;
 }
 

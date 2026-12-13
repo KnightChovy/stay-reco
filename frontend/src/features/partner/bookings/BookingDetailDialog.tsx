@@ -23,6 +23,7 @@ import { validateWith } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
 import { partnerKeys, useBooking, useCheckOutQuote, usePartnerMutation } from "../api/partner-queries";
 import { ConfirmDialog, ErrorPanel, FormField, StatusBadge, usePartnerHotel } from "../components";
+import { CancelForNoRoomPanel, NoRoomCancellationNote } from "./CancelForNoRoomPanel";
 import { CheckInPanel, frontDeskQueries } from "./CheckInPanel";
 import {
   bookingStatusLabels,
@@ -227,6 +228,13 @@ function BookingDetail({ booking, hotelId, onDecided }: { booking: Booking; hote
       {booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && isOwner && canEdit && (
         <CheckInPanel booking={booking} hotelId={hotelId} onDone={onDecided} />
       )}
+
+      {/* Not behind `canEdit`: a suspended owner may still give the guest their money back. */}
+      {booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && isOwner && (
+        <CancelForNoRoomPanel booking={booking} hotelId={hotelId} />
+      )}
+
+      {booking.noRoomCancellation && <NoRoomCancellationNote cancellation={booking.noRoomCancellation} />}
 
       {booking.status === "CHECKED_IN" && isOwner && (
         <CheckOutPanel booking={booking} hotelId={hotelId} canEdit={canEdit} onDone={onDecided} />

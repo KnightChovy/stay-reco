@@ -9,6 +9,7 @@
       "REFUND_APPROVED": "Refund approved",
       "REFUND_REJECTED": "Refund rejected",
       "CANCELLED": "Cancelled",
+      "CANCELLED_FOR_NO_ROOM": "Hotel cancelled: no room available",
       "CHECKED_IN": "Checked in",
       "COMPLETED": "Checked out",
       "AUTO_CHECKED_OUT": "Checked out automatically",

@@ -13,7 +13,7 @@ export function translatedLabels<K extends string>(keys: readonly K[], prefix: s
 /** Events of `Booking.timeline` (docs/api/customer.md, docs/api/add-ons.md). Unknown events fall back to their code. */
 const BOOKING_EVENTS = [
   "CREATED", "PAID", "EXPIRED", "CANCEL_REQUESTED", "REFUND_FORWARDED", "REFUND_APPROVED", "REFUND_REJECTED",
-  "CANCELLED", "CHECKED_IN", "COMPLETED", "AUTO_CHECKED_OUT", "NO_SHOW", "STAY_RESTORED", "TURNED_AWAY", "CHANGE_REQUESTED",
+  "CANCELLED", "CANCELLED_FOR_NO_ROOM", "CHECKED_IN", "COMPLETED", "AUTO_CHECKED_OUT", "NO_SHOW", "STAY_RESTORED", "TURNED_AWAY", "CHANGE_REQUESTED",
   "CHANGE_ACCEPTED", "CHANGE_REJECTED", "ADD_ON_ADDED", "ADD_ON_REMOVED",
 ] as const;
 
