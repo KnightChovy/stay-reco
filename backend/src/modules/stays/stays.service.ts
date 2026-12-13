@@ -29,6 +29,7 @@ import {
   toHotel,
 } from '../hotels/hotel.mapper';
 import { HotelStyles } from '../recommendations/hotel-styles';
+import { AWAY_SENTENCE } from '../recommendations/preference-ranking';
 import {
   type PersonalScore,
   RecommendationsService,
@@ -543,6 +544,7 @@ function personalOf(
   return {
     rank: score.rank,
     topPick: score.rank <= PERSONAL_TOP_PICKS,
-    reason: score.reason,
+    // "Ngoài điểm đến bạn chọn" is about the cities on the recommendations page; here the destination is the one typed.
+    reason: score.reason?.replace(AWAY_SENTENCE, '').trim() || null,
   };
 }
