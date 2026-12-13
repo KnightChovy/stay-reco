@@ -11,6 +11,7 @@ import {
   Printer as PrintIcon,
   Ban,
   BedDouble,
+  DoorClosed,
   CalendarClock,
   Clock,
   ConciergeBell,
@@ -47,9 +48,10 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { StatusPill } from "@/features/booking/components/StatusPill";
 import { todayInVietnam } from "@/features/booking/lib/stay-calendar";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
 import { GuestHistoryLine } from "@/features/booking/components/GuestHistory";
 import { BookingTimeline } from "@/features/booking/components/BookingTimeline";
@@ -58,6 +60,7 @@ import { DisputeSummary, HotelDisputeAnswer, useBookingDispute } from "@/feature
 import {
   useAcceptChange,
   useBooking,
+  useCancelForNoRoom,
   useForwardRefund,
   useNoShow,
   useRejectChange,
@@ -96,6 +99,9 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const [refundNote, setRefundNote] = useState("");
   const [noShowOpen, setNoShowOpen] = useState(false);
   const noShow = useNoShow();
+  const [noRoomOpen, setNoRoomOpen] = useState(false);
+  const [noRoomReason, setNoRoomReason] = useState("");
+  const cancelForNoRoom = useCancelForNoRoom();
   const acceptChange = useAcceptChange();
   const rejectChange = useRejectChange();
   const forwardRefund = useForwardRefund();
@@ -142,6 +148,8 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
   const today = todayInVietnam();
   const canNoShow =
     booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && booking.checkIn < today;
+  // A waiting refund request is the owner's to decide first (REFUND_DECISION_PENDING).
+  const canCancelNoRoom = booking.status === "CONFIRMED" && booking.paymentStatus === "PAID";
   const canCheckIn =
     booking.status === "CONFIRMED" && booking.paymentStatus === "PAID" && booking.checkIn <= today && booking.checkOut > today;
   const code = encodeURIComponent(booking.code);
@@ -170,6 +178,15 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
           icon: Ban,
           destructive: true,
           onSelect: () => setNoShowOpen(true),
+        }]
+      : []),
+    ...(canCancelNoRoom
+      ? [{
+          label: t("bookingDetail.cancelNoRoom"),
+          description: t("bookingDetail.cancelNoRoomDescription"),
+          icon: DoorClosed,
+          destructive: true,
+          onSelect: () => setNoRoomOpen(true),
         }]
       : []),
   ];
@@ -545,10 +562,23 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
                   <span className="font-semibold text-foreground">{formatDateTime(booking.cancelledAt)}</span>
                 </div>
               )}
-              {booking.cancelReason && (
-                <p className="rounded-lg bg-muted/50 p-2.5 text-xs text-muted-foreground">
-                  {t("inbox.reason", { reason: booking.cancelReason })}
-                </p>
+              {booking.noRoomCancellation ? (
+                <div className="space-y-1 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <p className="font-semibold">{t("bookingDetail.noRoomCancelled")}</p>
+                  <p>{t("inbox.reason", { reason: booking.noRoomCancellation.reason })}</p>
+                  <p>
+                    {t("bookingDetail.noRoomRefunded", {
+                      amount: formatMoney(booking.noRoomCancellation.refund),
+                      time: formatDateTime(booking.noRoomCancellation.at),
+                    })}
+                  </p>
+                </div>
+              ) : (
+                booking.cancelReason && (
+                  <p className="rounded-lg bg-muted/50 p-2.5 text-xs text-muted-foreground">
+                    {t("inbox.reason", { reason: booking.cancelReason })}
+                  </p>
+                )
               )}
             </div>
           </Card>
@@ -598,6 +628,72 @@ export function StaffBookingDetail({ bookingId }: { bookingId: string }) {
               onClick={() => noShow.mutate(booking.id, { onSuccess: () => setNoShowOpen(false) })}
             >
               {noShow.isPending && <Loader2 className="size-4 animate-spin" />} {t("bookingDetail.confirmNoShow")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={noRoomOpen}
+        onOpenChange={(open) => {
+          setNoRoomOpen(open);
+          if (!open) cancelForNoRoom.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("bookingDetail.noRoomTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("bookingDetail.noRoomConfirm", { code: booking.code, name: booking.guestName })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+            <li>{t("bookingDetail.noRoomRefundNote")}</li>
+            <li>{t("bookingDetail.noRoomCommissionNote")}</li>
+            <li>{t("bookingDetail.noRoomOwnerNote")}</li>
+          </ul>
+          <div className="space-y-1.5">
+            <label htmlFor="no-room-reason" className="text-sm font-semibold text-foreground">
+              {t("bookingDetail.noRoomReason")}
+            </label>
+            <Textarea
+              id="no-room-reason"
+              value={noRoomReason}
+              maxLength={500}
+              rows={3}
+              onChange={(event) => setNoRoomReason(event.target.value)}
+              placeholder={t("bookingDetail.noRoomReasonPlaceholder")}
+            />
+            <p className="text-xs text-muted-foreground">{t("bookingDetail.noRoomReasonHint")}</p>
+          </div>
+          {cancelForNoRoom.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {getApiErrorCode(cancelForNoRoom.error) === "REFUND_DECISION_PENDING"
+                ? t("bookingDetail.noRoomRefundPending")
+                : getApiErrorCode(cancelForNoRoom.error) === "BOOKING_STATUS_CONFLICT"
+                  ? t("bookingDetail.noRoomStatusConflict")
+                  : getApiErrorMessage(cancelForNoRoom.error, t("bookingDetail.noRoomFailed"))}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-10">{t("bookingDetail.keepAsIs")}</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              className="h-10 gap-2"
+              disabled={!noRoomReason.trim() || cancelForNoRoom.isPending}
+              onClick={() =>
+                cancelForNoRoom.mutate(
+                  { bookingId: booking.id, reason: noRoomReason.trim() },
+                  {
+                    onSuccess: () => {
+                      setNoRoomOpen(false);
+                      setNoRoomReason("");
+                    },
+                  },
+                )
+              }
+            >
+              {cancelForNoRoom.isPending && <Loader2 className="size-4 animate-spin" />} {t("bookingDetail.confirmNoRoom")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

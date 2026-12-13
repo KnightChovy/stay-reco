@@ -273,6 +273,15 @@ export function useNoShow() {
   );
 }
 
+/** Cancel a paid, confirmed booking the hotel has no room for; the reason is shown to the guest. */
+export function useCancelForNoRoom() {
+  return useBookingAction(
+    ({ bookingId, reason }: { bookingId: string; reason: string }) =>
+      staffService.cancelForNoRoom(bookingId, { reason }),
+    ({ bookingId }) => bookingId,
+  );
+}
+
 /** UC43: accept the waiting guest-detail change request. */
 export function useAcceptChange() {
   return useBookingAction(
