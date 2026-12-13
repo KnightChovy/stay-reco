@@ -11,6 +11,7 @@
       "CANCELLED": "Cancelled",
       "CHECKED_IN": "Checked in",
       "COMPLETED": "Checked out",
+      "AUTO_CHECKED_OUT": "Checked out automatically",
       "NO_SHOW": "Guest did not show up",
       "STAY_RESTORED": "StayReco confirmed the guest stayed",
       "TURNED_AWAY": "StayReco confirmed the guest was turned away at check-in",

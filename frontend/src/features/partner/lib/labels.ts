@@ -185,6 +185,7 @@ export const bookingEventLabels: Record<string, string> = {
   CANCELLED: 'Đã huỷ',
   CHECKED_IN: 'Nhận phòng',
   COMPLETED: 'Trả phòng',
+  AUTO_CHECKED_OUT: 'Hệ thống tự trả phòng',
   NO_SHOW: 'Khách không đến',
   STAY_RESTORED: 'StayReco xác nhận khách đã ở',
   TURNED_AWAY: 'StayReco xác nhận khách bị từ chối nhận phòng',

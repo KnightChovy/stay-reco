@@ -25,6 +25,7 @@ const eventLabel: Record<string, string> = {
   CANCELLED: 'Đã huỷ',
   CHECKED_IN: 'Nhận phòng',
   COMPLETED: 'Trả phòng',
+  AUTO_CHECKED_OUT: 'Hệ thống tự trả phòng',
   NO_SHOW: 'Khách không đến',
   CHANGE_REQUESTED: 'Khách yêu cầu đổi thông tin',
   CHANGE_ACCEPTED: 'Chấp nhận đổi thông tin',
