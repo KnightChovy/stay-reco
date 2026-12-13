@@ -31,6 +31,8 @@ const eventLabel: Record<string, string> = {
   CHANGE_REJECTED: 'Từ chối đổi thông tin',
   ADD_ON_ADDED: 'Thêm dịch vụ',
   ADD_ON_REMOVED: 'Bỏ dịch vụ',
+  CANCELLED_FOR_NO_ROOM: 'Khách sạn huỷ vì hết phòng',
+  AUTO_CHECKED_OUT: 'Hệ thống tự động trả phòng',
 };
 export const bookingEventLabel = (event: string) => eventLabel[event] ?? event;
 

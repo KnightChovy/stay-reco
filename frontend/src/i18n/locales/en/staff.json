@@ -292,7 +292,10 @@
     "viewBooking": "View booking details",
     "anotherDescription": "Leave this booking without checking in.",
     "room": "Room {{number}}",
-    "heldPrefix": "Held for this booking · "
+    "heldPrefix": "Held for this booking · ",
+    "upgradePrefix": "Upgrade · ",
+    "upgradesTitle": "Free upgrade",
+    "upgradesHint": "The booked room type is short of rooms, so the guest can be given a room of a type neither cheaper nor smaller. The guest pays nothing more."
   },
   "checkOut": {
     "title": "Check-out",

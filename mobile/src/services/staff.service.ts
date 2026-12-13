@@ -17,6 +17,7 @@ import type {
   RoomTypeListing,
   Booking,
   BookingSummary,
+  CancelForNoRoomInput,
   CheckInInput,
   CheckOutInput,
   CheckOutQuote,
@@ -81,6 +82,12 @@ export const getCheckOutQuote = async (bookingId: string) => {
 
 export const checkOutBooking = async (bookingId: string, input: CheckOutInput = {}) => {
   const { data } = await apiService.post<APIResponse<Booking>>(`/bookings/${bookingId}/check-out`, input);
+  return data.data;
+};
+
+/** Khách sạn không có phòng cho khách: hoàn 100% vào ví khách, khách sạn vẫn chịu hoa hồng. Chỉ đơn CONFIRMED đã PAID. */
+export const cancelForNoRoom = async (bookingId: string, input: CancelForNoRoomInput) => {
+  const { data } = await apiService.post<APIResponse<Booking>>(`/bookings/${bookingId}/cancel-for-no-room`, input);
   return data.data;
 };
 

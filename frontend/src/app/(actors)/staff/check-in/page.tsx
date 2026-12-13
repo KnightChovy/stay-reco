@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { getApiErrorCode } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
-import { useBookingLookup, useCheckIn, useHotelBookings, useRoomOptions } from '@/features/staff/api/staff-queries';
+import { useBookingLookup, useCheckIn, useHotelBookings, useRoomOptions, useRoomTypes } from '@/features/staff/api/staff-queries';
 import {
   bookingStatusLabels,
   formatCalendarDate,
@@ -63,6 +63,10 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
   const typeName = (id: string) => booking?.items.find((item) => item.roomType.id === id)?.roomType.name ?? '';
   const held = roomOptions.data?.held ?? [];
   const available = roomOptions.data?.available ?? [];
+  // Backend offers free upgrades only for a booked type short of rooms (decision 13/12); they fill the rooms it lacks.
+  const upgrades = roomOptions.data?.upgrades ?? [];
+  const roomTypes = useRoomTypes(upgrades.length > 0 ? hotelId : undefined);
+  const upgradeTypeIds = [...new Set(upgrades.map((room) => room.roomTypeId))];
 
   // Prefer held rooms that are physically AVAILABLE (a held room may still be CLEANING), then other free rooms.
   const defaultRooms = [...quotas.entries()].flatMap(([typeId, quota]) =>
@@ -74,7 +78,10 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
   const selectedRooms = chosenRooms ?? defaultRooms;
   const countOf = (typeId: string) =>
     [...held, ...available].filter((room) => room.roomTypeId === typeId && selectedRooms.includes(room.id)).length;
-  const roomsReady = !!booking && [...quotas.entries()].every(([typeId, quota]) => countOf(typeId) === quota);
+  const roomsReady =
+    !!booking &&
+    selectedRooms.length === booking.rooms &&
+    [...quotas.entries()].every(([typeId, quota]) => countOf(typeId) <= quota);
 
   const submitLookup = (raw: string = input) => {
     const value = raw.trim();
@@ -103,8 +110,14 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
       setChosenRooms(selectedRooms.filter((id) => id !== room.id));
       return;
     }
-    const quota = quotas.get(room.roomTypeId) ?? 0;
-    if (quota === 1) {
+    const full = selectedRooms.length >= (booking?.rooms ?? 0);
+    const quota = quotas.get(room.roomTypeId);
+    if (quota === undefined) {
+      // An upgrade room: only while a booked room is still missing.
+      if (!full) setChosenRooms([...selectedRooms, room.id]);
+      return;
+    }
+    if (quota === 1 && countOf(room.roomTypeId) === 1) {
       // One room of this type: tapping another replaces it, one tap instead of two.
       const others = selectedRooms.filter(
         (id) => ![...held, ...available].some((o) => o.id === id && o.roomTypeId === room.roomTypeId),
@@ -112,7 +125,7 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
       setChosenRooms([...others, room.id]);
       return;
     }
-    if (countOf(room.roomTypeId) >= quota) return;
+    if (countOf(room.roomTypeId) >= quota || full) return;
     setChosenRooms([...selectedRooms, room.id]);
   };
 
@@ -303,6 +316,34 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
                       </div>
                     );
                   })}
+                  {upgrades.length > 0 && (
+                    <div>
+                      <p className="text-sm font-bold text-foreground">{t('checkIn.upgradesTitle')}</p>
+                      <p className="mb-2 text-xs text-muted-foreground">{t('checkIn.upgradesHint')}</p>
+                      {upgradeTypeIds.map((typeId) => (
+                        <div key={typeId} className="mb-2">
+                          <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                            {roomTypes.data?.find((type) => type.id === typeId)?.name ?? ''}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                            {upgrades
+                              .filter((room) => room.roomTypeId === typeId)
+                              .map((room) => (
+                                <RoomChoice
+                                  key={room.id}
+                                  room={room}
+                                  held={false}
+                                  upgrade
+                                  selected={selectedRooms.includes(room.id)}
+                                  disabled={room.status !== 'AVAILABLE'}
+                                  onClick={() => toggleRoom(room)}
+                                />
+                              ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {held.some((room) => room.status !== 'AVAILABLE') && (
                     <p className="text-xs text-muted-foreground">
                       {t('checkIn.heldNotReady')}
@@ -383,12 +424,14 @@ function StaffCheckInPageContent({ initialCode }: { initialCode: string }) {
 function RoomChoice({
   room,
   held,
+  upgrade,
   selected,
   disabled,
   onClick,
 }: {
   room: RoomOption;
   held: boolean;
+  upgrade?: boolean;
   selected: boolean;
   disabled?: boolean;
   onClick: () => void;
@@ -414,6 +457,7 @@ function RoomChoice({
         <span className="block text-sm font-bold text-foreground">{t('checkIn.room', { number: room.roomNumber })}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {held ? t('checkIn.heldPrefix') : ''}
+          {upgrade ? t('checkIn.upgradePrefix') : ''}
           {label}
         </span>
       </span>

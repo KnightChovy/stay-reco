@@ -292,7 +292,10 @@
     "viewBooking": "Xem chi tiết đơn",
     "anotherDescription": "Bỏ đơn này, chưa nhận phòng.",
     "room": "Phòng {{number}}",
-    "heldPrefix": "Đang giữ cho đơn · "
+    "heldPrefix": "Đang giữ cho đơn · ",
+    "upgradePrefix": "Nâng hạng · ",
+    "upgradesTitle": "Nâng hạng miễn phí",
+    "upgradesHint": "Hạng khách đặt không còn đủ phòng, nên được xếp phòng hạng khác có giá và sức chứa không thấp hơn. Khách không trả thêm."
   },
   "checkOut": {
     "title": "Trả phòng",

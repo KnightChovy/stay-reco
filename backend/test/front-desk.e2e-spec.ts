@@ -445,7 +445,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       ]);
     });
 
-    it('upgrades for free to a type neither cheaper nor smaller, keeping the booked price', async () => {
+    it('upgrades for free only when the booked type is short of rooms, keeping the booked price', async () => {
       const h = await hotel();
       const suiteId = await roomType(h.token, h.hotelId, 'Suite', 1500000);
       const budgetId = await roomType(h.token, h.hotelId, 'Budget', 800000);
@@ -454,6 +454,27 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       const me = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await paidBooking(me.token, h.roomTypeId);
 
+      // Deluxe still has rooms: no upgrade is offered nor taken (decision 13/12).
+      const roomy = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}/room-options`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(roomy.body.data.upgrades).toEqual([]);
+      const favour = await checkIn(h.token, booking.id, {
+        roomIds: [suite],
+      }).expect(409);
+      expect(favour.body).toMatchObject({
+        code: 'ROOM_NOT_ASSIGNABLE',
+        message:
+          'An upgrade is only given when the booked room type has too few rooms',
+      });
+
+      // Every Deluxe room broken down: the guest is moved up instead.
+      await t.prisma.room.updateMany({
+        where: { roomTypeId: h.roomTypeId },
+        data: { status: 'MAINTENANCE' },
+      });
       const options = await t
         .api()
         .get(`/api/v1/bookings/${booking.id}/room-options`)
@@ -488,7 +509,6 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
         { date: day(1), room: '201', status: 'BOOKED', price: 1000000 },
       ]);
       expect(res.body.data.totalAmount).toBe(2000000);
-      expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
       expect(await roomStatus(suite)).toBe('OCCUPIED');
       const audit = await t.prisma.auditLog.findFirstOrThrow({
         where: { entityId: booking.id, action: 'BOOKING_CHECKED_IN' },
