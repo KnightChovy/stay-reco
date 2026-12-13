@@ -93,6 +93,9 @@ export type AvailabilityDay = z.infer<typeof availabilityDayResponseSchema>;
 
 // ── Search and listings (public) ────────────────────────────
 
+/** How many of a customer's recommended hotels the recommendations page shows, and the search marks as picked for them. */
+export const PERSONAL_TOP_PICKS = 10;
+
 export const hotelSearchResultResponseSchema = z
   .object({
     id: z.uuid(),
@@ -138,6 +141,19 @@ export const hotelSearchResultResponseSchema = z
       .array(z.string())
       .describe(
         "Travel style ids the hotel is (resort, nature, foodie, business, family, chill), read from its own text by the rule the recommender ranks by; empty when it says too little.",
+      ),
+    personal: z
+      .object({
+        rank: z.number().int().describe("The hotel's place in the customer's own recommendation list."),
+        topPick: z
+          .boolean()
+          .describe("Whether it is among the first `PERSONAL_TOP_PICKS` of that list, the ones the recommendations page shows."),
+        reason: z.string().nullable().describe("Why it was recommended, the same sentence the recommendations page shows."),
+      })
+      .nullable()
+      .optional()
+      .describe(
+        "Why this hotel sits where it does, for a signed-in customer sorting by `recommended`; null when their list does not rank it, absent otherwise.",
       ),
   })
   .register(responseSchemas, { id: "HotelSearchResult" });

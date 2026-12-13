@@ -11,7 +11,7 @@ import type {
   RoomTypeOffer,
   StayQuery,
 } from '@stayreco/shared';
-import { daysBetween } from '@stayreco/shared';
+import { daysBetween, PERSONAL_TOP_PICKS } from '@stayreco/shared';
 import { escapeLike } from '../../common/db/like';
 import { ErrorCode } from '../../common/errors/error-code';
 import { Paginated } from '../../common/http/api-response';
@@ -78,13 +78,18 @@ export class StaysService {
     query: HotelSearchQuery,
     customerId?: string,
   ): Promise<Paginated<HotelSearchResult>> {
-    const { matching } = await this.ranked(query, customerId);
+    const { matching, scores } = await this.ranked(query, customerId);
     const start = (query.page - 1) * query.pageSize;
     const page = matching.slice(start, start + query.pageSize);
     // Read for the page shown only: it parses each hotel's text.
     const styles = await this.styles.of(page.map((hotel) => hotel.id));
     return Paginated.of(
-      page.map((hotel) => ({ ...hotel, styles: styles.get(hotel.id) ?? [] })),
+      page.map((hotel) => ({
+        ...hotel,
+        styles: styles.get(hotel.id) ?? [],
+        // Only when the order is theirs: a customer nobody ranked yet sees the visitors' search, unchanged.
+        ...(scores?.size && { personal: personalOf(scores.get(hotel.id)) }),
+      })),
       { ...query, total: matching.length },
     );
   }
@@ -527,5 +532,17 @@ function compareBy(sort: HotelSearchQuery['sort']) {
       default:
         return stars(b) - stars(a) || byPrice(a, b);
     }
+  };
+}
+
+/** What the search card says about a hotel the customer's own list ranks: the same reason as the recommendations page. */
+function personalOf(
+  score: PersonalScore | undefined,
+): HotelSearchResult['personal'] {
+  if (!score) return null;
+  return {
+    rank: score.rank,
+    topPick: score.rank <= PERSONAL_TOP_PICKS,
+    reason: score.reason,
   };
 }

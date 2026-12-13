@@ -252,6 +252,43 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(
         (search.body.data as { styles: string[] }[]).map((h) => h.styles),
       ).toEqual([['resort'], ['family']]);
+      // Each card says why it is there, with the reason the recommendations page gives.
+      const personal = (
+        search.body.data as {
+          personal: { rank: number; topPick: boolean; reason: string | null };
+        }[]
+      ).map((h) => h.personal);
+      expect(personal.map((p) => [p.rank, p.topPick])).toEqual([
+        [1, true],
+        [2, true],
+      ]);
+      expect(personal[0].reason).toEqual(
+        items.find((h) => h.id === resort.hotelId)?.reason,
+      );
+      // Another order, or a visitor, is not theirs: nothing to explain.
+      const byPrice = await t
+        .api()
+        .get(
+          `/api/v1/hotels?destination=Đà Nẵng&checkIn=${day(10)}&checkOut=${day(12)}&guests=2&sort=price-asc`,
+        )
+        .set(auth(me.token))
+        .expect(200);
+      expect(
+        (byPrice.body.data as { personal?: unknown }[]).every(
+          (h) => !('personal' in h),
+        ),
+      ).toBe(true);
+      const visitor = await t
+        .api()
+        .get(
+          `/api/v1/hotels?destination=Đà Nẵng&checkIn=${day(10)}&checkOut=${day(12)}&guests=2`,
+        )
+        .expect(200);
+      expect(
+        (visitor.body.data as { personal?: unknown }[]).every(
+          (h) => !('personal' in h),
+        ),
+      ).toBe(true);
 
       // A customer the run knows keeps the model's list.
       const theirs = await t
