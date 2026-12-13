@@ -427,5 +427,33 @@
     "confirmNoRoom": "Huỷ và hoàn tiền",
     "noRoomCancelled": "Đã huỷ vì khách sạn hết phòng",
     "noRoomRefunded": "Hoàn {{amount}} vào ví khách lúc {{time}}."
+  },
+  "toast": {
+    "checkedIn": "Đã nhận phòng cho đơn {{code}}.",
+    "checkedOut": "Đã trả phòng cho đơn {{code}}.",
+    "roomCleaned": "Phòng {{room}} đã dọn xong, sẵn sàng đón khách.",
+    "roomLocked": "Đã khoá phòng {{room}}.",
+    "roomUnlocked": "Đã mở khoá phòng {{room}}.",
+    "noShow": "Đã đánh dấu khách không đến.",
+    "noRoomCancelled": "Đã huỷ đơn và hoàn 100% vào ví khách.",
+    "changeAccepted": "Đã chấp nhận yêu cầu thay đổi.",
+    "changeRejected": "Đã từ chối yêu cầu thay đổi.",
+    "refundForwarded": "Đã chuyển yêu cầu hoàn tiền cho chủ khách sạn.",
+    "alertTaken": "Bạn đã nhận xử lý cảnh báo.",
+    "alertClosed": "Đã đóng cảnh báo.",
+    "chatTaken": "Bạn đã nhận cuộc trò chuyện.",
+    "chatReleased": "Đã trả cuộc trò chuyện cho trợ lý AI.",
+    "chatClosed": "Đã kết thúc cuộc trò chuyện.",
+    "contentCreated": "Đã lưu bản nháp.",
+    "contentSaved": "Đã lưu thay đổi.",
+    "imageUploaded": "Đã tải ảnh lên.",
+    "imageDrawn": "AI đã vẽ xong ảnh.",
+    "imageRemoved": "Đã gỡ ảnh.",
+    "contentSubmitted": "Đã gửi bài cho chủ khách sạn duyệt.",
+    "contentDeleted": "Đã xoá nội dung.",
+    "blogPublished": "Đã đăng bài lên blog StayReco.",
+    "scheduleCancelled": "Đã huỷ lịch đăng.",
+    "metricsRefreshed": "Đã cập nhật số liệu.",
+    "allRead": "Đã đánh dấu đọc tất cả thông báo."
   }
 }

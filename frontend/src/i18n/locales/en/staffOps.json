@@ -427,5 +427,33 @@
     "confirmNoRoom": "Cancel and refund",
     "noRoomCancelled": "Cancelled: the hotel had no room",
     "noRoomRefunded": "{{amount}} refunded to the guest wallet on {{time}}."
+  },
+  "toast": {
+    "checkedIn": "Checked in booking {{code}}.",
+    "checkedOut": "Checked out booking {{code}}.",
+    "roomCleaned": "Room {{room}} is clean and ready for guests.",
+    "roomLocked": "Room {{room}} locked.",
+    "roomUnlocked": "Room {{room}} unlocked.",
+    "noShow": "Marked the guest as a no-show.",
+    "noRoomCancelled": "Booking cancelled and 100% refunded to the guest wallet.",
+    "changeAccepted": "Change request accepted.",
+    "changeRejected": "Change request rejected.",
+    "refundForwarded": "Refund request forwarded to the hotel owner.",
+    "alertTaken": "You are now handling this alert.",
+    "alertClosed": "Alert closed.",
+    "chatTaken": "You took over the conversation.",
+    "chatReleased": "Conversation given back to the AI assistant.",
+    "chatClosed": "Conversation closed.",
+    "contentCreated": "Draft saved.",
+    "contentSaved": "Changes saved.",
+    "imageUploaded": "Image uploaded.",
+    "imageDrawn": "The AI has drawn the picture.",
+    "imageRemoved": "Image removed.",
+    "contentSubmitted": "Sent to the hotel owner for approval.",
+    "contentDeleted": "Content deleted.",
+    "blogPublished": "Posted to the StayReco blog.",
+    "scheduleCancelled": "Scheduled post cancelled.",
+    "metricsRefreshed": "Figures updated.",
+    "allRead": "All notifications marked as read."
   }
 }

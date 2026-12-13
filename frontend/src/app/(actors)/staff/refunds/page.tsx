@@ -383,11 +383,6 @@ function RefundDetail({ bookingId, onClose }: { bookingId: string; onClose: () =
                 {note.length}/{BOOKING_LIMITS.refundNoteMax}
               </span>
             </div>
-            {forward.error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive" role="alert">
-                {getApiErrorMessage(forward.error, t("refunds.detail.forwardError"))}
-              </p>
-            )}
           </div>
         )
       ) : (

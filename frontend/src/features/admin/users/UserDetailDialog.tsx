@@ -30,22 +30,25 @@ import {
 
 type Action = "suspend" | "activate" | "reinstate";
 
-const actions: Record<Action, { title: string; description: string; confirmLabel: string; destructive?: boolean }> = {
+const actions: Record<Action, { title: string; description: string; confirmLabel: string; destructive?: boolean; /** The toast once it went through. */ done: string }> = {
   suspend: {
     title: "Khóa tài khoản?",
     description: "Tài khoản bị đăng xuất khỏi mọi thiết bị ngay và không đăng nhập lại được. Người dùng nhận email kèm lý do.",
     confirmLabel: "Khóa tài khoản",
+    done: "Đã khóa tài khoản.",
     destructive: true,
   },
   activate: {
     title: "Mở khóa tài khoản?",
     description: "Tài khoản đăng nhập lại được. Người dùng nhận email kèm lý do.",
     confirmLabel: "Mở khóa",
+    done: "Đã mở khóa tài khoản.",
   },
   reinstate: {
     title: "Khôi phục đối tác?",
     description: "Đối tác trở lại trạng thái đã duyệt; các khách sạn đang hoạt động được hiển thị và nhận đặt phòng lại.",
     confirmLabel: "Khôi phục đối tác",
+    done: "Đã khôi phục đối tác.",
   },
 };
 
@@ -61,21 +64,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function CommissionForm({ user }: { user: AdminUser & { partner: NonNullable<AdminUser["partner"]> } }) {
   const [rate, setRate] = useState(String(user.partner.commissionRate));
   const [error, setError] = useState<string>();
-  const [saved, setSaved] = useState(false);
-  const save = useAdminMutation((value: number) => setCommissionRate(user.id, value));
+  const save = useAdminMutation((value: number) => setCommissionRate(user.id, value), {
+    successMessage: "Đã lưu tỉ lệ hoa hồng.",
+    errorNotice: false,
+  });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setSaved(false);
     const result = validateWith(commissionRateSchema, { rate: Number(rate.replace(",", ".")) });
     if (result.errors) {
       return setError(`Tỉ lệ từ ${COMMISSION_RATE_LIMITS.min} đến ${COMMISSION_RATE_LIMITS.max}%, tối đa 2 chữ số thập phân.`);
     }
     setError(undefined);
-    save.mutate(result.data.rate, {
-      onSuccess: () => setSaved(true),
-      onError: (err) => setError(getApiErrorMessage(err)),
-    });
+    save.mutate(result.data.rate, { onError: (err) => setError(getApiErrorMessage(err)) });
   }
 
   return (
@@ -91,7 +92,6 @@ function CommissionForm({ user }: { user: AdminUser & { partner: NonNullable<Adm
       <SubmitButton pending={save.isPending} variant="outline">
         Lưu tỉ lệ
       </SubmitButton>
-      {saved && <output className="text-sm text-success">Đã lưu.</output>}
     </form>
   );
 }
@@ -103,6 +103,8 @@ export function UserDetailDialog({ userId, onOpenChange }: { userId: string | un
   const [action, setAction] = useState<Action>();
   const run = useAdminMutation(({ kind, reason }: { kind: Action; reason: string }) =>
     ({ suspend: suspendUser, activate: activateUser, reinstate: reinstatePartner })[kind](userId!, reason),
+    // `ReasonDialog` shows the error and stays open.
+    { successMessage: (_data, { kind }) => actions[kind].done, errorNotice: false },
   );
 
   return (
@@ -227,7 +229,10 @@ export function UserDetailDialog({ userId, onOpenChange }: { userId: string | un
           <ReasonDialog
             open
             onOpenChange={(open) => !open && setAction(undefined)}
-            {...actions[action]}
+            title={actions[action].title}
+            description={actions[action].description}
+            confirmLabel={actions[action].confirmLabel}
+            destructive={actions[action].destructive}
             onSubmit={(reason) => run.mutateAsync({ kind: action, reason })}
           />
         )}

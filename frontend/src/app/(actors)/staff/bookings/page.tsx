@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateV
 import { StatusPill } from "@/features/booking/components/StatusPill";
 import { BookingRowActions } from "@/features/staff/bookings/BookingRowActions";
 import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { useHotelBookings } from "@/features/staff/api/staff-queries";
 import {
   bookingStatusLabels,
@@ -112,7 +113,7 @@ function StaffBookingsContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedText]);
 
-  const [copied, setCopied] = useState<string | null>(null);
+  const { showNotice } = useNotice();
   const today = todayInVietnam();
 
   const params = useMemo(
@@ -135,9 +136,10 @@ function StaffBookingsContent() {
   const loading = hotelLoading || isLoading;
 
   const copyCode = (code: string) => {
-    void navigator.clipboard.writeText(code);
-    setCopied(code);
-    window.setTimeout(() => setCopied(null), 1800);
+    navigator.clipboard.writeText(code).then(
+      () => showNotice(t("bookings.copied", { code })),
+      () => showNotice(t("bookings.copyFailed"), "error"),
+    );
   };
 
   const exportCsv = () => {
@@ -397,11 +399,6 @@ function StaffBookingsContent() {
             ))}
           </ul>
 
-          {copied && (
-            <p role="status" className="border-t border-border py-2 text-center text-xs text-muted-foreground">
-              {t("bookings.copied", { code: copied })}
-            </p>
-          )}
           {isFetching && (
             <div className="flex items-center justify-center gap-2 border-t border-border py-2 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" /> {t("bookings.updating")}

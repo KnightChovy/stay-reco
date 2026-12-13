@@ -2,8 +2,10 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AvailabilityQuery } from "@stayreco/shared";
+import i18n from "@/i18n";
 import * as staffService from "@/services/staff.service";
-import { getApiErrorCode } from "@/lib/api-error";
+import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
+import { useNotice } from "@/components/common/NoticeProvider";
 
 export const staffKeys = {
   all: ["staff"] as const,
@@ -139,6 +141,7 @@ export function useRoomOptions(bookingId: string | undefined, enabled = true) {
 
 export function useCheckIn() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: ({ bookingId, roomIds }: { bookingId: string; roomIds?: string[] }) =>
       staffService.checkInBooking(bookingId, roomIds ? { roomIds } : {}),
@@ -147,7 +150,9 @@ export function useCheckIn() {
       void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "lookup"] });
       // The booking is CHECKED_IN now: drop the old room-options entry instead of refetching it (409).
       queryClient.removeQueries({ queryKey: staffKeys.roomOptions(booking.id) });
+      showNotice(i18n.t("staffOps:toast.checkedIn", { code: booking.code }));
     },
+    onError: (error) => showNotice(getApiErrorMessage(error, i18n.t("staff:checkIn.failedFallback")), "error"),
   });
 }
 
@@ -163,6 +168,7 @@ export function useCheckOutQuote(bookingId: string | undefined, enabled = true) 
 
 export function useCheckOut() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: ({
       bookingId,
@@ -177,7 +183,9 @@ export function useCheckOut() {
       // The booking is COMPLETED now: the quote endpoint only accepts CHECKED_IN, so remove it rather than refetch.
       queryClient.removeQueries({ queryKey: staffKeys.checkOutQuote(booking.id) });
       void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
+      showNotice(i18n.t("staffOps:toast.checkedOut", { code: booking.code }));
     },
+    onError: (error) => showNotice(getApiErrorMessage(error, i18n.t("staff:checkOut.failedFallback")), "error"),
   });
 }
 
@@ -188,12 +196,17 @@ function invalidateAfterRoomChange(queryClient: ReturnType<typeof useQueryClient
   }
 }
 
+/** Its errors are shown in the lock dialog, which may offer to force the lock. */
 export function useLockRoom() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: ({ roomId, reason, force }: { roomId: string; reason?: string; force?: boolean }) =>
       staffService.lockRoom(roomId, { ...(reason ? { reason } : {}), ...(force ? { force: true } : {}) }),
-    onSuccess: () => invalidateAfterRoomChange(queryClient),
+    onSuccess: (room) => {
+      invalidateAfterRoomChange(queryClient);
+      showNotice(i18n.t("staffOps:toast.roomLocked", { room: room.roomNumber }));
+    },
     onError: (error) => {
       if (getApiErrorCode(error) === "ROOM_NOT_LOCKABLE") {
         void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
@@ -204,10 +217,15 @@ export function useLockRoom() {
 
 export function useUnlockRoom() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: (roomId: string) => staffService.unlockRoom(roomId),
-    onSuccess: () => invalidateAfterRoomChange(queryClient),
+    onSuccess: (room) => {
+      invalidateAfterRoomChange(queryClient);
+      showNotice(i18n.t("staffOps:toast.roomUnlocked", { room: room.roomNumber }));
+    },
     onError: (error) => {
+      showNotice(getApiErrorMessage(error, i18n.t("staff:rooms.updateError")), "error");
       if (getApiErrorCode(error) === "ROOM_NOT_LOCKABLE") {
         void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
       }
@@ -217,15 +235,18 @@ export function useUnlockRoom() {
 
 export function useCleanRoom() {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: (roomId: string) => staffService.cleanRoom(roomId),
-    onSuccess: () => {
+    onSuccess: (room) => {
       void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "booking"] });
       // The room board and the dashboard room counts change with it.
       void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
       void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "stats-today"] });
+      showNotice(i18n.t("staffOps:toast.roomCleaned", { room: room.roomNumber }));
     },
     onError: (error) => {
+      showNotice(getApiErrorMessage(error, i18n.t("staff:rooms.updateError")), "error");
       // Someone else changed the room meanwhile: show the board as it is now.
       if (getApiErrorCode(error) === "ROOM_STATUS_CONFLICT") {
         void queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "rooms"] });
@@ -250,17 +271,27 @@ export function useHotelBookings(
   });
 }
 
+/**
+ * A toast says the action went through. `errorFallback` is for actions without a dialog: their errors are toasts too;
+ * the others show the error in the dialog that stays open.
+ */
 function useBookingAction<TVariables, TResult>(
   fn: (variables: TVariables) => Promise<TResult>,
   bookingIdOf: (variables: TVariables) => string,
+  { success, errorFallback }: { success: () => string; errorFallback?: () => string },
 ) {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn: fn,
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: staffKeys.booking(bookingIdOf(variables)) });
       queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "lookup"] });
       queryClient.invalidateQueries({ queryKey: [...staffKeys.all, "hotel-bookings"] });
+      showNotice(success());
+    },
+    onError: (error) => {
+      if (errorFallback) showNotice(getApiErrorMessage(error, errorFallback()), "error");
     },
   });
 }
@@ -270,6 +301,7 @@ export function useNoShow() {
   return useBookingAction(
     (bookingId: string) => staffService.markNoShow(bookingId),
     (bookingId) => bookingId,
+    { success: () => i18n.t("staffOps:toast.noShow") },
   );
 }
 
@@ -279,6 +311,7 @@ export function useCancelForNoRoom() {
     ({ bookingId, reason }: { bookingId: string; reason: string }) =>
       staffService.cancelForNoRoom(bookingId, { reason }),
     ({ bookingId }) => bookingId,
+    { success: () => i18n.t("staffOps:toast.noRoomCancelled") },
   );
 }
 
@@ -287,6 +320,10 @@ export function useAcceptChange() {
   return useBookingAction(
     (bookingId: string) => staffService.acceptBookingChange(bookingId),
     (bookingId) => bookingId,
+    {
+      success: () => i18n.t("staffOps:toast.changeAccepted"),
+      errorFallback: () => i18n.t("staffOps:bookingDetail.changeFailed"),
+    },
   );
 }
 
@@ -296,6 +333,10 @@ export function useRejectChange() {
     ({ bookingId, reason }: { bookingId: string; reason: string }) =>
       staffService.rejectBookingChange(bookingId, { reason }),
     ({ bookingId }) => bookingId,
+    {
+      success: () => i18n.t("staffOps:toast.changeRejected"),
+      errorFallback: () => i18n.t("staffOps:bookingDetail.changeFailed"),
+    },
   );
 }
 
@@ -305,6 +346,10 @@ export function useForwardRefund() {
     ({ bookingId, note }: { bookingId: string; note: string }) =>
       staffService.forwardRefund(bookingId, { note }),
     ({ bookingId }) => bookingId,
+    {
+      success: () => i18n.t("staffOps:toast.refundForwarded"),
+      errorFallback: () => i18n.t("staffOps:bookingDetail.forwardFailed"),
+    },
   );
 }
 

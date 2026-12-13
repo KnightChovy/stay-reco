@@ -9,9 +9,10 @@
       "REFUND_APPROVED": "Duyệt hoàn tiền",
       "REFUND_REJECTED": "Từ chối hoàn tiền",
       "CANCELLED": "Đã huỷ",
+      "CANCELLED_FOR_NO_ROOM": "Khách sạn huỷ vì hết phòng",
       "CHECKED_IN": "Nhận phòng",
       "COMPLETED": "Trả phòng",
-      "AUTO_CHECKED_OUT": "Hệ thống tự trả phòng",
+      "AUTO_CHECKED_OUT": "Hệ thống tự động trả phòng",
       "NO_SHOW": "Khách không đến",
       "STAY_RESTORED": "StayReco xác nhận khách đã ở",
       "TURNED_AWAY": "StayReco xác nhận khách bị từ chối nhận phòng",
@@ -200,7 +201,9 @@
     "quantity": "Số lượng",
     "add": "Thêm",
     "chosenNote": "{{price}} × {{quantity}}, thu tại quầy khi khách trả phòng; không tính vào tiền khách đã thanh toán.",
-    "updateFailed": "Không cập nhật được dịch vụ."
+    "updateFailed": "Không cập nhật được dịch vụ.",
+    "added": "Đã thêm dịch vụ vào đơn.",
+    "removed": "Đã bỏ dịch vụ khỏi đơn."
   },
   "addOns": {
     "perTime": "/ lần",

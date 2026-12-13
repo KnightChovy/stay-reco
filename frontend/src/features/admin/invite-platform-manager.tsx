@@ -4,8 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { Send } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { inviteAccountSchema } from '@stayreco/shared';
+import { useNotice } from '@/components/common/NoticeProvider';
 import { Input } from '@/components/ui/input';
-import { FormAlert, FormField, SubmitButton } from '@/features/partner/components';
+import { FormField, SubmitButton } from '@/features/partner/components';
 import {
   getApiErrorCode,
   getApiErrorMessage,
@@ -20,14 +21,11 @@ export function InvitePlatformManager() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState<string>();
-  const [sentTo, setSentTo] = useState<string>();
+  const { showNotice } = useNotice();
   const mutation = useMutation({ mutationFn: invitePlatformManager });
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setFormError(undefined);
-    setSentTo(undefined);
     const result = validateWith(inviteAccountSchema, { fullName, email });
     if (result.errors) {
       setErrors(result.errors);
@@ -36,7 +34,7 @@ export function InvitePlatformManager() {
     setErrors({});
     mutation.mutate(result.data, {
       onSuccess: (invitation) => {
-        setSentTo(invitation.email);
+        showNotice(`Đã gửi lời mời tới ${invitation.email}.`);
         setFullName('');
         setEmail('');
       },
@@ -46,7 +44,7 @@ export function InvitePlatformManager() {
           return;
         }
         setErrors(getApiFieldErrors(error));
-        setFormError(getApiErrorMessage(error));
+        showNotice(getApiErrorMessage(error), 'error');
       },
     });
   }
@@ -65,10 +63,6 @@ export function InvitePlatformManager() {
           <Input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" />
         </FormField>
         <div className="space-y-3 md:col-span-2">
-          <FormAlert message={formError} />
-          {sentTo && (
-            <output className="block text-sm text-success">Đã gửi lời mời tới {sentTo}.</output>
-          )}
           <div className="flex justify-end">
             <SubmitButton pending={mutation.isPending}>
               <Send />

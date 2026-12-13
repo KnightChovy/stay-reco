@@ -1,6 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNotice } from "@/components/common/NoticeProvider";
+import { getApiErrorMessage } from "@/lib/api-error";
 import * as adminService from "@/services/admin.service";
 
 /** Every admin query starts with `admin`, so one invalidation after a write refreshes the lists, counts and details. */
@@ -84,11 +86,30 @@ export const useAdminBookingLimits = () =>
 /**
  * One wrapper for every admin write. Refreshes all admin queries once the call settles, also on error: a conflict
  * code (…_STATUS_CONFLICT) means another admin changed the row. Use `isPending` to block a double submit.
+ * The outcome is a toast; pass `errorNotice: false` where the form or dialog shows the error itself.
  */
-export function useAdminMutation<TData, TVars = void>(mutationFn: (vars: TVars) => Promise<TData>) {
+export function useAdminMutation<TData, TVars = void>(
+  mutationFn: (vars: TVars) => Promise<TData>,
+  {
+    successMessage,
+    errorFallback,
+    errorNotice = true,
+  }: {
+    successMessage?: string | ((data: TData, vars: TVars) => string);
+    errorFallback?: string;
+    errorNotice?: boolean;
+  } = {},
+) {
   const queryClient = useQueryClient();
+  const { showNotice } = useNotice();
   return useMutation({
     mutationFn,
+    onSuccess: (data, vars) => {
+      if (successMessage) showNotice(typeof successMessage === "function" ? successMessage(data, vars) : successMessage);
+    },
+    onError: (error) => {
+      if (errorNotice) showNotice(getApiErrorMessage(error, errorFallback), "error");
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.all }),
   });
 }

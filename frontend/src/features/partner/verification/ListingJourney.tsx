@@ -4,8 +4,10 @@ import Link from "next/link";
 import { Check, TriangleAlert } from "lucide-react";
 import type { Hotel, VerificationRequest } from "@stayreco/shared";
 import { cn } from "@/lib/utils";
-import { PartnerPanel } from "../components";
+import { PartnerPanel, usePartnerHotel } from "../components";
 import { useOnboardingSteps, type OnboardingStep } from "../hotel/OnboardingProgress";
+import { formatDateTime } from "../lib/labels";
+import { PUBLICATION_ANCHOR } from "./PublicationPanel";
 
 type StageState = "done" | "current" | "attention" | "todo";
 
@@ -16,11 +18,30 @@ type Stage = {
   href?: string;
 };
 
+/** Approved is not on sale: the owner opens the hotel (`PublicationPanel`), and a suspension hides it again. */
+function saleStage(hotel: Hotel, { isSuspended, canEdit }: { isSuspended: boolean; canEdit: boolean }): Stage {
+  const title = "Mở bán";
+  if (isSuspended || hotel.status === "SUSPENDED") return { title, detail: "Đang tạm ngưng", state: "attention" };
+  if (hotel.status !== "ACTIVE") return { title, detail: "Sau khi được duyệt", state: "todo" };
+  if (hotel.isPublished) return { title, detail: "Đang hiển thị với khách", state: "done" };
+  return {
+    title,
+    detail: hotel.publishAt
+      ? `Lúc ${formatDateTime(hotel.publishAt)}`
+      : hotel.publishedAt
+        ? "Đang tạm ngừng mở bán"
+        : "Chưa mở bán",
+    state: "current",
+    href: canEdit ? `#${PUBLICATION_ANCHOR}` : undefined,
+  };
+}
+
 /** Where the hotel stands on the way from draft to selling, derived from its status and the latest request. */
 function buildStages(
   hotel: Hotel,
   latest: VerificationRequest | undefined,
   setupMissing: OnboardingStep[],
+  sale: Stage,
 ): Stage[] {
   const isActive = hotel.status === "ACTIVE";
   const setupComplete = setupMissing.length === 0 || isActive;
@@ -61,19 +82,7 @@ function buildStages(
               : "1–3 ngày làm việc",
       state: reviewState,
     },
-    {
-      title: "Mở bán",
-      detail: isActive
-        ? "Đang hiển thị với khách"
-        : hotel.status === "SUSPENDED"
-          ? "Đang tạm ngưng"
-          : "Sau khi được duyệt",
-      state: isActive
-        ? "done"
-        : hotel.status === "SUSPENDED"
-          ? "attention"
-          : "todo",
-    },
+    sale,
   ];
 
   // The first unfinished stage is the one the partner works on now.
@@ -93,11 +102,13 @@ export function ListingJourney({
 }) {
   // The same 7 items as the progress strip of the other screens, so every screen gives one count.
   const steps = useOnboardingSteps(hotel);
+  const { isSuspended, canEdit } = usePartnerHotel();
   const doneCount = steps.filter((step) => step.done).length;
   const stages = buildStages(
     hotel,
     latest,
     steps.filter((step) => !step.done && step.href !== "/partner/verification"),
+    saleStage(hotel, { isSuspended, canEdit }),
   );
 
   return (

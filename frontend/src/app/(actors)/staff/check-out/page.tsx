@@ -9,7 +9,7 @@ import { ErrorState, LoadingState } from '@/components/common/StateViews';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { getApiErrorMessage, getApiFieldErrors } from '@/lib/api-error';
+import { getApiFieldErrors } from '@/lib/api-error';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
 import {
   useBookingLookup,
@@ -287,11 +287,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
                       })}
                     </ul>
                   )}
-                  {cleanRoom.error && (
-                    <p className="mt-2 text-sm text-destructive" role="alert">
-                      {getApiErrorMessage(cleanRoom.error, t('checkOut.cleanError'))}
-                    </p>
-                  )}
                 </div>
               </div>
             </section>
@@ -400,15 +395,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
             </p>
           )}
 
-          {checkOut.error && !confirmOpen && (
-            <ErrorState
-              title={t('checkOut.failed')}
-              error={checkOut.error}
-              fallback={t('checkOut.failedFallback')}
-              className="py-5"
-            />
-          )}
-
           <StickyActionBar info={canCheckOut && quote.data && owes ? t('checkOut.rememberCollect') : undefined}>
             <ActionBar
               primary={
@@ -481,11 +467,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
                     </p>
                   )}
                 </div>
-              )}
-              {checkOut.error && (
-                <p className="text-sm text-destructive" role="alert">
-                  {getApiErrorMessage(checkOut.error, t('checkOut.failedFallback'))}
-                </p>
               )}
               <DialogFooter>
                 <Button variant="outline" className="h-10" disabled={checkOut.isPending} onClick={() => setConfirmOpen(false)}>

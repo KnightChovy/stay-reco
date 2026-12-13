@@ -184,7 +184,6 @@ function ConversationPanel({
   const me = useAuthStore((state) => state.user?.id);
   const query = useInboxConversation(hotelId, conversationId);
   const action = useInboxAction(hotelId);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
 
   if (query.error) {
@@ -209,7 +208,6 @@ function ConversationPanel({
   const mine = c.status === "ESCALATED" && c.handledBy?.id === me;
   const waiting = c.status === "ESCALATED" && !c.handledBy;
   const run = (kind: "take-over" | "release" | "close", after?: Tab) => {
-    setActionError(null);
     action.mutate(
       { action: kind, conversationId },
       {
@@ -217,7 +215,6 @@ function ConversationPanel({
           setConfirmClose(false);
           if (after) onLeft(after);
         },
-        onError: (error) => setActionError(getApiErrorMessage(error)),
       },
     );
   };
@@ -264,11 +261,6 @@ function ConversationPanel({
           )}
         </div>
       </div>
-      {actionError && (
-        <p role="alert" className="mx-4 mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          {actionError}
-        </p>
-      )}
 
       <MessageList messages={c.messages} />
 

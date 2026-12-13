@@ -7,6 +7,8 @@ import { AlertTriangle, Bell, Check, CheckCheck, ChevronRight, CircleAlert, Circ
 import type { ActionItem, ActionItemSeverity } from '@stayreco/shared';
 import { ActionBar, ActionMenu } from '@/components/common/ActionBar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
+import { useNotice } from '@/components/common/NoticeProvider';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
@@ -123,6 +125,12 @@ function NotificationsSection() {
   const unread = useUnreadNotificationCount();
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
+  const { showNotice } = useNotice();
+  const readAll = () =>
+    markAll.mutate(undefined, {
+      onSuccess: () => showNotice(t('staffOps:toast.allRead')),
+      onError: (error) => showNotice(getApiErrorMessage(error), 'error'),
+    });
   const notifications = query.data?.notifications ?? [];
 
   return (
@@ -132,7 +140,7 @@ function NotificationsSection() {
         {(unread.data ?? 0) > 0 && (
           <ActionBar
             primary={
-              <Button variant="outline" className="h-10 gap-1.5 text-xs" disabled={markAll.isPending} onClick={() => markAll.mutate()}>
+              <Button variant="outline" className="h-10 gap-1.5 text-xs" disabled={markAll.isPending} onClick={readAll}>
                 <CheckCheck className="size-4" aria-hidden /> {t('alerts.notifications.readAll')}
               </Button>
             }

@@ -7,15 +7,19 @@ import {
   useQueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
-import type { ActionItem, LateCheckoutPolicyInput } from '@stayreco/shared';
+import type { ActionItem, LateCheckoutPolicyInput, PublishHotelInput } from '@stayreco/shared';
 import { getApiErrorMessage } from '@/lib/api-error';
 import * as partnerService from '@/services/partner.service';
 import { usePartnerActions } from '../components/PartnerActionProvider';
+import { formatDateTime } from '../lib/labels';
 
 export const partnerKeys = {
   all: ['partner'] as const,
   hotels: () => [...partnerKeys.all, 'hotels'] as const,
   hotel: (hotelId: string) => [...partnerKeys.all, 'hotel', hotelId] as const,
+  /** Under the hotel's key: a change of its photos or status refetches what it still needs to go on sale. */
+  publication: (hotelId: string) =>
+    [...partnerKeys.hotel(hotelId), 'publication'] as const,
   roomTypes: (hotelId: string) =>
     [...partnerKeys.all, 'room-types', hotelId] as const,
   roomsOf: (hotelId: string) => [...partnerKeys.all, 'rooms', hotelId] as const,
@@ -107,6 +111,16 @@ export function useHotel(hotelId: string | undefined) {
     queryKey: partnerKeys.hotel(hotelId ?? ''),
     queryFn: () => partnerService.getHotel(hotelId!),
     enabled: !!hotelId,
+  });
+}
+
+/** Polled while a time is scheduled: the backend's job puts the hotel on sale within a minute of it. */
+export function useHotelPublication(hotelId: string | undefined) {
+  return useQuery({
+    queryKey: partnerKeys.publication(hotelId ?? ''),
+    queryFn: () => partnerService.getHotelPublication(hotelId!),
+    enabled: !!hotelId,
+    refetchInterval: (query) => (query.state.data?.publishAt ? 30_000 : false),
   });
 }
 
@@ -480,6 +494,43 @@ export function usePartnerMutation<TData, TVars = void>(
           queryClient.invalidateQueries({ queryKey }),
         ),
       ),
+  });
+}
+
+/** The hotel (its publication is under the same key) and the hotel list, whose badges say whether it is on sale. */
+const onSaleQueries = (hotelId: string) => [
+  partnerKeys.hotel(hotelId),
+  partnerKeys.hotels(),
+];
+
+export function usePublishHotel(
+  hotelId: string,
+  { errorNotice = true }: { errorNotice?: boolean } = {},
+) {
+  return usePartnerMutation(
+    (input: PublishHotelInput) => partnerService.publishHotel(hotelId, input),
+    {
+      invalidate: () => onSaleQueries(hotelId),
+      successMessage: (result) =>
+        result.isPublished
+          ? 'Khách sạn đã mở bán. Khách có thể tìm thấy và đặt phòng từ bây giờ.'
+          : `Đã lên lịch mở bán lúc ${formatDateTime(result.publishAt)}.`,
+      errorNotice,
+    },
+  );
+}
+
+export function useCancelHotelSchedule(hotelId: string) {
+  return usePartnerMutation(() => partnerService.cancelHotelSchedule(hotelId), {
+    invalidate: () => onSaleQueries(hotelId),
+    successMessage: 'Đã huỷ lịch mở bán.',
+  });
+}
+
+export function useUnpublishHotel(hotelId: string) {
+  return usePartnerMutation(() => partnerService.unpublishHotel(hotelId), {
+    invalidate: () => onSaleQueries(hotelId),
+    successMessage: 'Đã tạm ngừng mở bán. Các đơn đã đặt vẫn giữ nguyên.',
   });
 }
 

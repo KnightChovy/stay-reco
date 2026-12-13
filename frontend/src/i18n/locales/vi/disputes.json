@@ -124,7 +124,8 @@
       "placeholder": "Giải thích ngắn gọn các tệp bạn gửi thêm.",
       "noteLabel": "Nội dung bổ sung",
       "tooShort": "Viết ít nhất 10 ký tự.",
-      "submit": "Gửi bổ sung"
+      "submit": "Gửi bổ sung",
+      "sent": "Đã gửi bằng chứng bổ sung."
     },
     "noPermission": "Tài khoản của bạn chưa có quyền Hoàn tiền nên chưa gửi được. Hãy nhờ chủ khách sạn cấp quyền, hoặc báo chủ khách sạn tự gửi."
   },
@@ -138,7 +139,8 @@
     "tooShort": "Viết ít nhất 10 ký tự.",
     "sendFailed": "Không gửi được. Vui lòng thử lại.",
     "submit": "Gửi giải trình",
-    "needsPermission": "Cần quyền Hoàn tiền để gửi giải trình."
+    "needsPermission": "Cần quyền Hoàn tiền để gửi giải trình.",
+    "sent": "Đã gửi giải trình cho StayReco."
   },
   "disputePage": {
     "sendFailed": "Không gửi được. Vui lòng thử lại.",

@@ -9,6 +9,7 @@
       "REFUND_APPROVED": "Refund approved",
       "REFUND_REJECTED": "Refund rejected",
       "CANCELLED": "Cancelled",
+      "CANCELLED_FOR_NO_ROOM": "Hotel cancelled: no room available",
       "CHECKED_IN": "Checked in",
       "COMPLETED": "Checked out",
       "AUTO_CHECKED_OUT": "Checked out automatically",
@@ -206,7 +207,9 @@
     "quantity": "Quantity",
     "add": "Add",
     "chosenNote": "{{price}} × {{quantity}}, collected at the front desk on check-out; not part of what the guest has already paid.",
-    "updateFailed": "Couldn't update the services."
+    "updateFailed": "Couldn't update the services.",
+    "added": "Service added to the booking.",
+    "removed": "Service removed from the booking."
   },
   "addOns": {
     "perTime": "/ time",

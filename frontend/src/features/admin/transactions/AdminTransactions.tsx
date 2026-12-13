@@ -9,12 +9,11 @@ import type { CommonTableColumn } from "@/components/common/table";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ErrorPanel, FormAlert, LoadingPanel, StatusBadge } from "@/features/partner/components";
+import { ErrorPanel, LoadingPanel, StatusBadge } from "@/features/partner/components";
 import { saveFile } from "@/features/partner/dashboard/ExportExcelButton";
 import { bookingStatusLabels } from "@/features/partner/lib/labels";
 import { todayInVietnam } from "@/features/partner/lib/dates";
 import { useDebounce } from "@/hooks/use-debounce";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { exportAdminTransactions, type AdminTransactionParams } from "@/services/admin.service";
 import { Initials, PageTitle, StatCard, Tile } from "../admin-primitives";
 import {
@@ -160,7 +159,7 @@ function TransactionList() {
     mismatch: mismatch === "true" ? "true" : undefined,
   };
   const transactions = useAdminTransactions({ ...filters, page, pageSize: PAGE_SIZE });
-  const exportFile = useAdminMutation(exportAdminTransactions);
+  const exportFile = useAdminMutation(exportAdminTransactions, { successMessage: "Đã xuất file Excel." });
 
   const update = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
@@ -273,11 +272,6 @@ function TransactionList() {
               <FileSpreadsheet aria-hidden />
               {exportFile.isPending ? "Đang xuất…" : "Xuất Excel"}
             </Button>
-            {exportFile.error && (
-              <div className="basis-full">
-                <FormAlert message={getApiErrorMessage(exportFile.error)} />
-              </div>
-            )}
           </>
         }
         query={transactions}
