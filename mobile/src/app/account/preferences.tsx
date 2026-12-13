@@ -9,14 +9,15 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { BudgetRange, usePriceBounds } from '@/features/recommendations/BudgetRange';
-import { DestinationPicker, LikedHotelsPicker, MatchSummary, PreferenceSection, StylePicker } from '@/features/recommendations/PreferenceParts';
-import { AMENITIES, toggle } from '@/features/recommendations/preference-options';
+import { DestinationPicker, LikedHotelsPicker, MatchSummary, PartyPicker, PreferenceSection } from '@/features/recommendations/PreferenceParts';
+import { AMENITIES, PARTIES, toggle } from '@/features/recommendations/preference-options';
 import {
   ANSWER_LABELS,
   MAX_CITIES,
   clearPayload,
   isEmptyForm,
   missingAnswers,
+  partyStyles,
   sameForm,
   toForm,
   toPayload,
@@ -103,20 +104,20 @@ function PreferencesForm({ initial, justSaved, onSaved }: { initial: PreferenceF
             places={places}
             max={Math.max(MAX_CITIES, initial.cities.length)}
             missingStyle={missingStyle}
-            styles={form.styles}
+            styles={partyStyles(form.party)}
           />
         </PreferenceSection>
 
         <View onLayout={(e) => (stylesY.current = e.nativeEvent.layout.y)}>
           <PreferenceSection
             step={2}
-            icon="explore"
-            title="Phong cách du lịch yêu thích"
-            hint="Chọn những kiểu chuyến đi bạn hay có, chọn được nhiều."
+            icon="group"
+            title="Bạn hay đi với ai?"
+            hint="Chọn kiểu đi bạn hay có nhất. Mục đích từng chuyến bạn chọn lúc tìm kiếm."
             required
-            status={count(form.styles.length)}
+            status={PARTIES.find((pt) => pt.id === form.party)?.title ?? null}
           >
-            <StylePicker value={form.styles} onChange={(styles) => edit((p) => ({ ...p, styles }))} />
+            <PartyPicker value={form.party} onChange={(party) => edit((p) => ({ ...p, party }))} />
           </PreferenceSection>
         </View>
 
@@ -138,7 +139,7 @@ function PreferencesForm({ initial, justSaved, onSaved }: { initial: PreferenceF
             }}
             onChangeStyle={toStyles}
             missingStyle={missingStyle}
-            styles={form.styles}
+            styles={partyStyles(form.party)}
             onRemoveCity={(city) => edit((p) => ({ ...p, cities: p.cities.filter((c) => c !== city) }))}
           />
         </PreferenceSection>
@@ -266,7 +267,7 @@ function ClearAllButton() {
   const confirm = () =>
     Alert.alert(
       'Xoá toàn bộ sở thích du lịch?',
-      'Điểm đến, phong cách, khoảng giá, tiện nghi, tầm nhìn và khách sạn yêu thích sẽ bị xoá. Gợi ý sẽ dựa trên những khách giống bạn, như khi bỏ qua.',
+      'Điểm đến, người đi cùng, khoảng giá, tiện nghi, tầm nhìn và khách sạn yêu thích sẽ bị xoá. Gợi ý sẽ dựa trên những khách giống bạn, như khi bỏ qua.',
       [
         { text: 'Giữ lại', style: 'cancel' },
         {

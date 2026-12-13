@@ -6,9 +6,9 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { formatVnd } from '@/lib/stay';
-import type { Destination } from '@stayreco/shared';
+import type { Destination, TravelParty } from '@stayreco/shared';
 import { getHotelListing } from '@/services/stays.service';
-import { STYLES, toggle } from './preference-options';
+import { PARTIES, STYLES } from './preference-options';
 import { useOnboardingHotels, type BudgetMatches, type PreferenceForm } from './preference-model';
 
 /** Các phần của Sở thích du lịch dùng chung cho /account/preferences và onboarding, như các picker của web. */
@@ -74,30 +74,30 @@ export function PreferenceSection({
   );
 }
 
-/** Phong cách du lịch, chọn nhiều. */
-export function StylePicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+/** Bạn hay đi với ai, chọn một (như PartyPicker của web). */
+export function PartyPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   return (
-    <View className="gap-2">
-      {STYLES.map((st) => {
-        const on = value.includes(st.id);
+    <View className="gap-2" accessibilityRole="radiogroup">
+      {PARTIES.map((pt) => {
+        const on = value === pt.id;
         return (
           <Pressable
-            key={st.id}
-            accessibilityRole="checkbox"
+            key={pt.id}
+            accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            onPress={() => onChange(toggle(value, st.id))}
+            onPress={() => onChange(pt.id)}
             className={`flex-row items-center gap-3 rounded-md border p-3 ${on ? 'border-primary bg-primary-fixed' : 'border-outline-variant'}`}
           >
-            <Icon name={st.icon} size={20} color={on ? colors.primary : colors.onSurfaceVariant} />
+            <Icon name={pt.icon} size={20} color={on ? colors.primary : colors.onSurfaceVariant} />
             <View className="flex-1">
               <Text variant="small" weight="semibold">
-                {st.title}
+                {pt.title}
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                {st.desc}
+                {pt.desc}
               </Text>
             </View>
-            <Icon name={on ? 'check_circle' : 'radio_button_unchecked'} size={20} color={on ? colors.primary : colors.outline} />
+            <Icon name={on ? 'radio_button_checked' : 'radio_button_unchecked'} size={20} color={on ? colors.primary : colors.outline} />
           </Pressable>
         );
       })}
@@ -236,7 +236,7 @@ export function MatchSummary({
     summary = (
       <Box tone="info" icon="info">
         <Text variant="small" color={colors.onSurfaceVariant}>
-          Chọn điểm đến, tiện ích và khoảng giá để xem có bao nhiêu khách sạn phù hợp.
+          Chọn điểm đến, bạn hay đi với ai và khoảng giá để xem có bao nhiêu khách sạn phù hợp.
         </Text>
       </Box>
     );
@@ -331,11 +331,11 @@ export function LikedHotelsPicker({ value, onChange, answers }: { value: string[
       retry: false,
     })),
   });
-  const hasAnswers = answers.cities.length > 0 || answers.styles.length > 0;
+  const hasAnswers = answers.cities.length > 0 || answers.party !== '';
   const suggestions = useOnboardingHotels(
     {
       cities: answers.cities.length ? answers.cities : undefined,
-      travelStyles: answers.styles.length ? answers.styles : undefined,
+      travelParty: (answers.party || undefined) as TravelParty | undefined,
       roomAmenities: answers.amenities.length ? answers.amenities : undefined,
       viewIds: answers.views.length ? answers.views : undefined,
       budgetPerNight: Number(answers.budgetMax) || undefined,
@@ -389,7 +389,7 @@ export function LikedHotelsPicker({ value, onChange, answers }: { value: string[
         </Text>
         {!hasAnswers ? (
           <Text variant="small" color={colors.onSurfaceVariant}>
-            Chọn điểm đến hoặc phong cách để xem khách sạn hợp gu.
+            Chọn điểm đến hoặc bạn hay đi với ai để xem khách sạn hợp gu.
           </Text>
         ) : suggestions.isPending ? (
           <Text variant="small" color={colors.onSurfaceVariant}>

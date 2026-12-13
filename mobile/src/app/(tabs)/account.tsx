@@ -13,7 +13,7 @@ import { colors } from '@/constants/theme';
 import { tierLabel, tierThreshold } from '@/features/rewards/tier';
 import { images } from '@/lib/mock-data';
 import { formatDate, formatVnd } from '@/lib/stay';
-import { AMENITIES, PREF_KEYS, STYLES, splitList } from '@/features/recommendations/preference-options';
+import { AMENITIES, PARTIES, PREF_KEYS, splitList } from '@/features/recommendations/preference-options';
 import { getMyPreferences } from '@/services/recommendations.service';
 import { getMyLoyalty, getMyVouchers, getMyWallet } from '@/services/rewards.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -77,7 +77,7 @@ export default function AccountScreen() {
   // Sở thích đã lưu, hiện bằng nhãn của cùng danh sách màn /account/preferences dùng.
   const tastes: { label: string; icon: IconName }[] = preferences
     ? [
-        ...STYLES.filter((st) => splitList(preferences[PREF_KEYS.styles]).includes(st.id)).map((st) => ({ label: st.title, icon: st.icon })),
+        ...PARTIES.filter((pt) => pt.id === preferences[PREF_KEYS.party]).map((pt) => ({ label: pt.title, icon: pt.icon })),
         ...AMENITIES.filter((a) => splitList(preferences[PREF_KEYS.amenities]).includes(a.id)).map((a) => ({ label: a.label, icon: 'check' as IconName })),
         ...(splitList(preferences[PREF_KEYS.cities]).length
           ? splitList(preferences[PREF_KEYS.cities])
