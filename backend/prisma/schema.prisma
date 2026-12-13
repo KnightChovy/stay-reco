@@ -713,6 +713,13 @@ model Hotel {
   checkInTime          DateTime?                  @map("check_in_time") @db.Time(6)
   checkOutTime         DateTime?                  @map("check_out_time") @db.Time(6)
   status               HotelStatus                @default(DRAFT)
+  /// On sale to customers (2026-12-13): false from the first approval until the owner puts the hotel on sale, and while
+  /// the owner takes it off sale. Bookable = ACTIVE and published, partner not suspended.
+  isPublished          Boolean                    @default(true) @map("is_published")
+  /// When the owner scheduled the hotel to go on sale; null when nothing is scheduled.
+  publishAt            DateTime?                  @map("publish_at") @db.Timestamptz(6)
+  /// When the hotel last went on sale; null for hotels on sale before 2026-12-13.
+  publishedAt          DateTime?                  @map("published_at") @db.Timestamptz(6)
   /// A review rated below this raises a LOW_RATING alert (3.8.5); the owner sets it.
   alertRatingThreshold Decimal                    @default(3.0) @map("alert_rating_threshold") @db.Decimal(2, 1)
   createdAt            DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)

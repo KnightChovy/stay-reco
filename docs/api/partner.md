@@ -14,6 +14,7 @@
 6. `POST /hotels/:id/room-types`, room type images with `POST /room-types/:id/images`, then the rooms: `POST /hotels/:id/rooms/bulk` for a range of one room type ("101-120"), or `POST /hotels/:id/rooms` one by one.
 7. Verification wizard: for **each** document call `POST /uploads/verification-documents` → get a `fileId`; step 4 sends `POST /hotels/:id/verification-requests` with those `fileId`s → the hotel is `PENDING_VERIFICATION`.
 8. Follow the result: `GET /hotels/:id/verification-requests` (history, reasons). When rejected or asked for changes the hotel goes back to `DRAFT`: edit it and submit again (a new request). Every result is also emailed.
+9. Approved: the hotel is `ACTIVE` (verified) but **not on sale yet** (since 2026-12-13). The owner puts it on sale now or schedules it ([Going on sale](#going-on-sale)).
 
 **Shortcut: steps 2–6 from one Excel file** (see [Import from Excel](#import-from-excel)): the partner fills the onboarding workbook and uploads it; the hotel is created `DRAFT` with its rooms, and the verification information is kept as a draft that prefills steps 1–3 of the wizard. Documents are then added to the draft, several files at a time, and the draft is submitted for review; images are added in the UI.
 
@@ -173,6 +174,32 @@ Invite staff with `POST /auth/invitations/staff` ([auth.md](./auth.md)). The inv
   "commitment": true                   // step 4
 }
 ```
+
+## Going on sale
+
+Added 2026-12-13. Approving the first verification request no longer puts the hotel on sale: the owner does, at once or at a scheduled time (the same way a marketing post is scheduled), and may take it off sale again. Customers find and book a hotel only when it is `ACTIVE`, on sale (`isPublished`), and its partner is not suspended: search, hotel pages, recommendations, the assistant and the knowledge search all follow this. Hotels on sale before this change stay on sale. Owner only.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/hotels/:hotelId/publication` | - | `HotelPublication` |
+| POST | `/hotels/:hotelId/publish` | `{ publishNow?: true }` or `{ scheduledAt?: ISO date-time }` (`publishHotelSchema`) | `HotelPublication` |
+| DELETE | `/hotels/:hotelId/publish` | - | `HotelPublication` (the schedule cancelled) |
+| POST | `/hotels/:hotelId/unpublish` | - | `HotelPublication` |
+
+```jsonc
+// HotelPublication
+{ "status": "ACTIVE", "onSale": false, "isPublished": false,
+  "publishAt": "2026-12-20T01:00:00.000Z",   // scheduled; null when not
+  "publishedAt": null,                          // when it last went on sale
+  "photos": 2, "sellableRoomTypes": 1,
+  "missing": [{ "field": "photos", "message": "at least 3 hotel photos; it has 2" }] }   // empty: it can go on sale
+```
+
+- **Ready to go on sale** (`HOTEL_PUBLISH_RULES`): the hotel is `ACTIVE`, has at least **3 hotel photos**, and at least one room type with a base price and a room. Otherwise `409 HOTEL_NOT_READY_TO_PUBLISH` with `details` as in `missing`; a hotel not `ACTIVE` (`DRAFT`, waiting for review, suspended) or already on sale → `409 HOTEL_STATUS_CONFLICT`.
+- **Now**: `{ "publishNow": true }` ("Mở bán ngay") puts it on sale during the request.
+- **Scheduled**: `{ "scheduledAt": "…" }` ("Lên lịch mở bán"): in the future (else `400 VALIDATION_ERROR` "must be in the future") and at most **90 days** ahead. A job checks every minute; when the time comes it checks again that the hotel is ready, puts it on sale and notifies the owner ("Khách sạn … đã mở bán"). A hotel no longer ready then (photos removed) loses the scheduled time and the owner is notified what is missing ("… chưa mở bán được"). Scheduling again replaces the time; `DELETE` cancels it (`409 HOTEL_STATUS_CONFLICT` when nothing is scheduled). Neither field: at the job's next run.
+- **Off sale** (`unpublish`, "Tạm ngừng mở bán"): customers no longer find or book it; **bookings already made stay** and are served as usual (check-in, check-out, refunds). It also clears a scheduled time. Not on sale → `409 HOTEL_STATUS_CONFLICT`.
+- `Hotel` and `HotelSummary` carry `isPublished` (and `Hotel` also `publishAt`, `publishedAt`), for the badges of the hotel list. Audit: `HOTEL_PUBLISHED` (`scheduled: true` when the job did it), `HOTEL_PUBLISH_SCHEDULED`, `HOTEL_PUBLISH_CANCELLED`, `HOTEL_PUBLISH_FAILED`, `HOTEL_UNPUBLISHED`.
 
 ## Pricing rules (phase 2)
 
@@ -464,6 +491,7 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
 | Rooms | `ROOM_TYPE_NOT_FOUND`, `ROOM_NOT_FOUND`, `ROOM_NUMBER_TAKEN`, `ROOM_LIMIT_REACHED`, `ROOM_TYPE_IN_USE`, `ROOM_NOT_LOCKABLE` |
 | Staff | `STAFF_NOT_FOUND`, `STAFF_STATUS_CONFLICT` |
 | Verification | `VERIFICATION_PENDING`, `VERIFICATION_DOCUMENTS_MISSING`, `VERIFICATION_NOT_FOUND`, `HOTEL_STATUS_CONFLICT` |
+| Going on sale | `HOTEL_NOT_READY_TO_PUBLISH`, `HOTEL_STATUS_CONFLICT`, `VALIDATION_ERROR` on `scheduledAt` |
 | Files | `UPLOAD_INVALID_FILE`, `UPLOAD_UNAVAILABLE`, `IMAGE_NOT_FOUND`, `IMAGE_LIMIT_REACHED` |
 | Pricing, availability | `PRICING_RULE_NOT_FOUND`, `AVAILABILITY_BELOW_BOOKED` |
 | Bookings, refunds | `BOOKING_NOT_FOUND`, `REFUND_STATUS_CONFLICT` |

@@ -15,7 +15,7 @@ const SUBJECT: Record<VerificationOutcome, (hotel: string) => string> = {
 const BODY: Record<VerificationOutcome, (hotel: string) => string[]> = {
   APPROVED: (hotel) => [
     `Hồ sơ xác minh của khách sạn ${hotel} đã được duyệt.`,
-    'Khách sạn đã hoạt động trên StayReco và khách có thể tìm thấy, đặt phòng ngay.',
+    'Khách sạn chưa hiển thị với khách: khi đã sẵn sàng (ít nhất 3 ảnh, có loại phòng có giá và phòng), hãy bấm "Mở bán" hoặc lên lịch mở bán trong trang quản lý khách sạn.',
   ],
   REJECTED: (hotel) => [
     `Hồ sơ xác minh của khách sạn ${hotel} không được duyệt.`,

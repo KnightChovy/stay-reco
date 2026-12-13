@@ -147,6 +147,7 @@ export const hotelSummarySelect = {
   city: true,
   starRating: true,
   status: true,
+  isPublished: true,
   hotelImages: {
     where: { isCover: true },
     take: 1,
@@ -157,6 +158,13 @@ export const hotelSummarySelect = {
 type HotelSummaryRow = Prisma.HotelGetPayload<{
   select: typeof hotelSummarySelect;
 }>;
+
+/**
+ * Put on sale by the owner (2026-12-13). The column defaults to true and the first approval sets it false, so before
+ * the approval (DRAFT, PENDING_VERIFICATION) it means nothing and reads false.
+ */
+export const publishedOf = (h: { status: string; isPublished: boolean }) =>
+  h.status !== 'DRAFT' && h.status !== 'PENDING_VERIFICATION' && h.isPublished;
 
 /** `TIME` columns come back as a Date on 1970-01-01 UTC. */
 export const fromTime = (value: Date | null) =>
@@ -205,6 +213,9 @@ export function toHotel(h: HotelWithDetails): Hotel {
     checkInTime: fromTime(h.checkInTime),
     checkOutTime: fromTime(h.checkOutTime),
     status: h.status,
+    isPublished: publishedOf(h),
+    publishAt: h.publishAt?.toISOString() ?? null,
+    publishedAt: h.publishedAt?.toISOString() ?? null,
     amenities: h.hotelAmenities.map((ha) => toAmenity(ha.amenity)),
     images: h.hotelImages.map(toHotelImage),
     policies: Object.fromEntries(
@@ -231,6 +242,7 @@ export const toHotelSummary = (
   city: h.city,
   starRating: h.starRating,
   status: h.status,
+  isPublished: publishedOf(h),
   coverImageUrl: h.hotelImages[0]?.imageUrl ?? null,
   myRole,
 });

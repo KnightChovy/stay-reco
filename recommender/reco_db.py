@@ -72,7 +72,7 @@ def load_ratings(conn):
 
 
 def load_hotels(conn):
-    """Every bookable hotel (BR-01: ACTIVE, partner not suspended) with the text the content model reads.
+    """Every bookable hotel (BR-01: ACTIVE, on sale, partner not suspended) with the text the content model reads.
 
     The text is what a guest would read about the hotel: name, city, description, hotel amenities and room types.
     Hotels nobody has rated are included; that is the point of the content model.
@@ -100,7 +100,7 @@ def load_hotels(conn):
                                             AND p.rule_type = 'BASE' AND p.is_active) x ON x.price IS NOT NULL
                           WHERE rt.hotel_id = h.hotel_id), '') AS room_offers
         FROM hotel h JOIN hotel_partner hp ON hp.hotel_partner_id = h.hotel_partner_id
-        WHERE h.status = 'ACTIVE' AND hp.status <> 'SUSPENDED'
+        WHERE h.status = 'ACTIVE' AND h.is_published AND hp.status <> 'SUSPENDED'
         ORDER BY h.hotel_id
     """)
     stars = df["star_rating"].map(lambda value: "" if pd.isna(value) else f"sao{int(value)}")
@@ -233,7 +233,7 @@ def data_version(conn):
         cur.execute("""
             SELECT (SELECT count(*) FROM review WHERE is_visible),
                    (SELECT max(updated_at) FROM review),
-                   (SELECT count(*) FROM hotel WHERE status = 'ACTIVE'),
+                   (SELECT count(*) FROM hotel WHERE status = 'ACTIVE' AND is_published),
                    (SELECT max(updated_at) FROM hotel),
                    (SELECT max(updated_at) FROM hotel_partner),
                    (SELECT max(updated_at) FROM room_type)

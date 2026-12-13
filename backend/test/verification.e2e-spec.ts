@@ -290,7 +290,7 @@ describe('Hotel verification (e2e)', () => {
         .expect(403);
     });
 
-    it('approval activates the hotel, approves the partner and emails the partner', async () => {
+    it('approval activates the hotel, not yet on sale, approves the partner and emails the partner', async () => {
       const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
       const { id: partnerId, token, hotelId } = await partnerWithHotel();
       const request = requestOf(await submitNew(token, hotelId));
@@ -303,6 +303,11 @@ describe('Hotel verification (e2e)', () => {
         reviewedAt: expect.any(String),
       });
       expect(await hotelStatus(hotelId)).toBe('ACTIVE');
+      // Verified is not on sale: the owner publishes it (2026-12-13).
+      const hotel = await t.prisma.hotel.findUniqueOrThrow({
+        where: { hotelId },
+      });
+      expect(hotel).toMatchObject({ isPublished: false, publishAt: null });
       const partner = await t.prisma.hotelPartner.findUniqueOrThrow({
         where: { hotelPartnerId: partnerId },
       });

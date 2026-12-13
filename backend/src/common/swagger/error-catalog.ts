@@ -115,6 +115,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     status: 409,
     description: "The hotel's status does not allow the action",
   },
+  HOTEL_NOT_READY_TO_PUBLISH: {
+    status: 409,
+    description:
+      'The hotel cannot go on sale yet: fewer than 3 photos or no room type with a price and a room (`details`)',
+  },
   ROOM_TYPE_NOT_FOUND: {
     status: 404,
     description: "Room type doesn't exist or belongs to another hotel",

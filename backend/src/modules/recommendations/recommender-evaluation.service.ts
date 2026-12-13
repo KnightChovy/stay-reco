@@ -144,7 +144,7 @@ export class RecommenderEvaluationService {
       WITH pop AS (
         SELECT h.hotel_id, count(r.review_id) AS n
         FROM hotel h LEFT JOIN review r ON r.hotel_id = h.hotel_id AND r.is_visible
-        WHERE h.status = 'ACTIVE'
+        WHERE h.status = 'ACTIVE' AND h.is_published
         GROUP BY h.hotel_id
       ), banded AS (
         SELECT hotel_id, n, ntile(5) OVER (ORDER BY n DESC, hotel_id) AS band FROM pop
