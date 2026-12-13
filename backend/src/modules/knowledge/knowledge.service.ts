@@ -161,13 +161,14 @@ export class KnowledgeService {
         text: lines.join('\n\n'),
         updatedAt: h.updatedAt,
         hotelId: h.hotelId,
-        live: h.status === 'ACTIVE',
+        // Found by customers only while on sale (2026-12-13), as the search shows it.
+        live: h.status === 'ACTIVE' && h.isPublished,
       };
     }
     const r = await this.prisma.roomType.findUnique({
       where: { roomTypeId: id },
       include: {
-        hotel: { select: { name: true, status: true } },
+        hotel: { select: { name: true, status: true, isPublished: true } },
         roomTypeAmenities: { select: { amenity: { select: { name: true } } } },
         roomTypeBeds: {
           select: { quantity: true, bedType: { select: { name: true } } },
@@ -190,7 +191,7 @@ export class KnowledgeService {
       text: lines.join('\n\n'),
       updatedAt: r.updatedAt,
       hotelId: r.hotelId,
-      live: r.hotel.status === 'ACTIVE',
+      live: r.hotel.status === 'ACTIVE' && r.hotel.isPublished,
     };
   }
 
@@ -286,7 +287,8 @@ export class KnowledgeService {
       WHERE e.knowledge_article_id = a.knowledge_article_id AND NOT a.is_published`;
     await this.prisma.$executeRaw`
       DELETE FROM content_embedding e USING hotel h
-      WHERE e.source_type IN ('HOTEL', 'ROOM_TYPE') AND e.hotel_id = h.hotel_id AND h.status <> 'ACTIVE'`;
+      WHERE e.source_type IN ('HOTEL', 'ROOM_TYPE') AND e.hotel_id = h.hotel_id
+        AND (h.status <> 'ACTIVE' OR NOT h.is_published)`;
 
     const embedding = await this.ai.canEmbed();
     const stale = await this.prisma.$queryRaw<
@@ -299,13 +301,13 @@ export class KnowledgeService {
           AND (${!embedding}::boolean OR e.embedding IS NOT NULL))
       UNION ALL
       SELECT 'HOTEL', h.hotel_id FROM hotel h
-      WHERE h.status = 'ACTIVE' AND NOT EXISTS (
+      WHERE h.status = 'ACTIVE' AND h.is_published AND NOT EXISTS (
         SELECT 1 FROM content_embedding e WHERE e.source_type = 'HOTEL' AND e.hotel_id = h.hotel_id
           AND e.source_updated_at >= h.updated_at
           AND (${!embedding}::boolean OR e.embedding IS NOT NULL))
       UNION ALL
       SELECT 'ROOM_TYPE', r.room_type_id FROM room_type r JOIN hotel h ON h.hotel_id = r.hotel_id
-      WHERE h.status = 'ACTIVE' AND NOT EXISTS (
+      WHERE h.status = 'ACTIVE' AND h.is_published AND NOT EXISTS (
         SELECT 1 FROM content_embedding e WHERE e.room_type_id = r.room_type_id
           AND e.source_updated_at >= r.updated_at
           AND (${!embedding}::boolean OR e.embedding IS NOT NULL))

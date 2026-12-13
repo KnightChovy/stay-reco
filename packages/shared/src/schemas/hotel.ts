@@ -354,3 +354,28 @@ export const verificationListQuerySchema = listQuerySchema.extend({
   status: z.enum(VerificationStatus).optional(),
 });
 export type VerificationListQuery = z.infer<typeof verificationListQuerySchema>;
+
+// ── Going on sale (2026-12-13) ──────────────────────────────
+
+/** What a verified hotel needs before it goes on sale, and how far ahead the owner may schedule it. */
+export const HOTEL_PUBLISH_RULES = {
+  minPhotos: 3,
+  maxDaysAhead: 90,
+} as const;
+
+/**
+ * `POST /hotels/:hotelId/publish` (the owner), shaped like scheduling a marketing post: `publishNow: true` ("Mở bán
+ * ngay") puts the hotel on sale during the request; `scheduledAt` ("Lên lịch mở bán") a time in the future, at most
+ * 90 days ahead, when the job puts it on sale (within a minute). Left out, the hotel goes on sale at the next run.
+ * Scheduling again replaces the time.
+ */
+export const publishHotelSchema = z
+  .strictObject({
+    scheduledAt: z.iso.datetime().nullable().optional(),
+    publishNow: z.boolean().optional(),
+  })
+  .refine((v) => !(v.publishNow && v.scheduledAt), {
+    path: ['scheduledAt'],
+    message: 'publishNow takes no scheduledAt',
+  });
+export type PublishHotelInput = z.infer<typeof publishHotelSchema>;

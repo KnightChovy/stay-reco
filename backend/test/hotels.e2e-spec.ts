@@ -110,6 +110,8 @@ describe('Hotels (e2e)', () => {
           city: 'Đà Nẵng',
           starRating: null,
           status: 'DRAFT',
+          // Nothing is on sale before the approval (2026-12-13).
+          isPublished: false,
           coverImageUrl: null,
           myRole: 'OWNER',
         },
