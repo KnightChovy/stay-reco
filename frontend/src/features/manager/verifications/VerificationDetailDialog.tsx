@@ -457,7 +457,7 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
             <AlertDialogTitle>Duyệt hồ sơ {request.hotelName}?</AlertDialogTitle>
             <AlertDialogDescription>
               {request.requestType === "INITIAL"
-                ? "Khách sạn chuyển sang Đang hoạt động và hiển thị với khách. Đối tác nhận kết quả qua email."
+                ? "Khách sạn được duyệt nhưng chưa hiển thị với khách: đối tác tự mở bán. Đối tác nhận kết quả qua email."
                 : "Hồ sơ được ghi nhận là đã duyệt; trạng thái khách sạn không đổi. Đối tác nhận kết quả qua email."}
             </AlertDialogDescription>
             {/* Repeated here so an open point is not approved by a quick click. */}

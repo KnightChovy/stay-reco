@@ -31,7 +31,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { useRefundQueueCount } from '../api/partner-queries';
 import { useConfirmDiscard, usePartnerHotel } from '../components';
 import { usePendingContentCount } from '../content-approvals/approval-queries';
-import { hotelStatusLabels } from '../lib/labels';
+import { hotelBadge } from '../lib/labels';
 
 /** Sidebar dropdowns, in display order; "Tổng quan" has no section, so it stays on top as a plain link. */
 const sections = {
@@ -172,12 +172,12 @@ export function PartnerShell({ children }: { children: ReactNode }) {
               ? {
                   name: hotel.name,
                   meta: hotelMeta,
-                  status: hotelStatusLabels[hotel.status].label,
+                  status: hotelBadge(hotel).label,
                   // The one hotel picker of the portal: every hotel-scoped screen follows the selection.
                   options: hotels.map((item) => ({
                     id: item.id,
                     name: item.name,
-                    meta: `${item.city} · ${hotelStatusLabels[item.status].label}`,
+                    meta: `${item.city} · ${hotelBadge(item).label}`,
                   })),
                   selectedId: hotel.id,
                   // Every screen follows the selected hotel, so unsaved edits of the current one would be lost.

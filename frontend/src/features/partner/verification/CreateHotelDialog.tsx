@@ -25,7 +25,7 @@ export function CreateHotelDialog({
           <DialogDescription>
             Chỉ cần vài thông tin cơ bản, mất khoảng 2 phút. Khách sạn được lưu
             ở dạng bản nháp, chưa hiển thị với khách cho tới khi hồ sơ xác minh
-            được duyệt.
+            được duyệt và bạn mở bán.
           </DialogDescription>
         </DialogHeader>
         {open && (

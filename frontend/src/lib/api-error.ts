@@ -24,6 +24,7 @@ const errorCodes: Record<string, string> = {
   HOTEL_NOT_FOUND: 'HOTEL_NOT_FOUND',
   PARTNER_SUSPENDED: 'PARTNER_SUSPENDED',
   HOTEL_STATUS_CONFLICT: 'HOTEL_STATUS_CONFLICT',
+  HOTEL_NOT_READY_TO_PUBLISH: 'HOTEL_NOT_READY_TO_PUBLISH',
   ROOM_TYPE_NOT_FOUND: 'ROOM_TYPE_NOT_FOUND',
   ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
   ROOM_NUMBER_TAKEN: 'ROOM_NUMBER_TAKEN',
@@ -138,6 +139,7 @@ const schemaMessages: Record<string, string> = {
   'stayedSince goes with audience': 's36',
   'maxItems must not be above maxRooms': 's37',
   'maxRooms must not be above maxGuests': 's38',
+  'must be in the future': 's39',
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
@@ -157,6 +159,10 @@ const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
       i18n.t('common:errors.issues.priceNotPositive', {
         base: new Intl.NumberFormat('vi-VN').format(Number(match[1])),
       }),
+  ],
+  [
+    /^at most (\d+) days ahead$/,
+    (match) => i18n.t('common:errors.issues.maxDaysAhead', { max: Number(match[1]) }),
   ],
   // Room number lists of `POST /hotels/:hotelId/rooms/bulk` (`expandRoomNumbers` in @stayreco/shared).
   [

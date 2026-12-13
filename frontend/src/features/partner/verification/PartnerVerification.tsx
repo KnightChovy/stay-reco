@@ -44,7 +44,7 @@ import {
 import {
   documentTypeLabels,
   formatDateTime,
-  hotelStatusLabels,
+  hotelBadge,
   verificationFieldLabel,
   verificationStatusLabels,
   verificationTypeLabels,
@@ -54,6 +54,7 @@ import { DocumentLink } from './DocumentLink';
 import { DraftSubmission } from './DraftSubmission';
 import { ImportHotelDialog } from './ImportHotelDialog';
 import { ListingJourney } from './ListingJourney';
+import { PublicationPanel } from './PublicationPanel';
 import { VerificationWizard } from './VerificationWizard';
 
 export default function PartnerVerification() {
@@ -129,7 +130,7 @@ function OnboardingPanel({
         <h2 className="mt-4 text-xl font-bold text-primary">Đưa khách sạn của bạn lên StayReco</h2>
         <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
           Chỉ với 3 bước. Bạn có thể lưu và quay lại bất cứ lúc nào, khách sạn chỉ hiển thị với khách sau khi hồ sơ
-          được duyệt.
+          được duyệt và bạn mở bán.
         </p>
         {canCreate && (
           <>
@@ -208,6 +209,7 @@ function VerificationWorkspace({ hotelId }: { hotelId: string }) {
   return (
     <div className="space-y-5">
       <ListingJourney hotel={hotel} latest={latest} />
+      <PublicationPanel hotel={hotel} />
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
           <StatusPanel hotel={hotel} latest={latest} canEdit={canEdit} />
@@ -320,7 +322,7 @@ function UpdateNotice({ approvedAt, onClose }: { approvedAt: string | null; onCl
         <h2 className="font-bold text-primary">Cập nhật hồ sơ xác minh</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Thông tin và giấy tờ của hồ sơ đã duyệt{approvedAt ? ` (${formatDateTime(approvedAt)})` : ''} đã được điền
-          sẵn. Chỉ sửa những mục thay đổi rồi gửi. Khách sạn vẫn mở bán trong lúc StayReco thẩm định.
+          sẵn. Chỉ sửa những mục thay đổi rồi gửi. Việc mở bán không bị ảnh hưởng trong lúc StayReco thẩm định.
         </p>
       </div>
       <Button variant="outline" onClick={onClose}>
@@ -349,7 +351,7 @@ function ReimportPanel({ onOpen }: { onOpen: () => void }) {
 }
 
 function StatusPanel({ hotel, latest, canEdit }: { hotel: Hotel; latest?: VerificationRequest; canEdit: boolean }) {
-  const hotelStatus = hotelStatusLabels[hotel.status];
+  const hotelStatus = hotelBadge(hotel);
 
   return (
     <PartnerPanel className="space-y-4 p-5">
@@ -373,8 +375,8 @@ function StatusPanel({ hotel, latest, canEdit }: { hotel: Hotel; latest?: Verifi
       </div>
       {!latest ? (
         <StatusMessage tone="info" icon={FileCheck2} title="Bước tiếp theo: gửi hồ sơ xác minh">
-          Điền 4 bước bên dưới, khoảng 10 phút. Sau khi được duyệt, khách sạn chuyển sang trạng thái hoạt động và hiển
-          thị với khách.
+          Điền 4 bước bên dưới, khoảng 10 phút. Sau khi được duyệt, bạn mở bán ngay hoặc lên lịch để
+          khách tìm thấy và đặt phòng.
         </StatusMessage>
       ) : latest.status === 'PENDING' ? (
         <StatusMessage tone="warning" icon={Clock3} title="Hồ sơ đang được thẩm định">
@@ -384,6 +386,14 @@ function StatusPanel({ hotel, latest, canEdit }: { hotel: Hotel; latest?: Verifi
       ) : latest.status === 'APPROVED' ? (
         <StatusMessage tone="success" icon={ShieldCheck} title="Hồ sơ đã được duyệt">
           Duyệt lúc {formatDateTime(latest.reviewedAt)}.
+          {hotel.status === 'ACTIVE' && !hotel.isPublished && (
+            <>
+              {' '}
+              {hotel.publishAt
+                ? `Khách sạn sẽ mở bán lúc ${formatDateTime(hotel.publishAt)}.`
+                : 'Bước tiếp theo: mở bán khách sạn để khách tìm thấy và đặt phòng.'}
+            </>
+          )}
         </StatusMessage>
       ) : (
         <StatusMessage

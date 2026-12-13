@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PortalProfile } from "@/features/account/PortalProfile";
 import { PartnerTitle, StatusBadge, useConfirmDiscard, usePartnerActions, usePartnerHotel } from "../components";
-import { hotelStatusLabels } from "../lib/labels";
+import { hotelBadge } from "../lib/labels";
 
 /** `/partner/profile`: the signed-in partner's own account, with the hotels they own or work at beside it. */
 export default function PartnerProfile() {
@@ -64,7 +64,7 @@ function MyHotelsCard() {
       ) : (
         <ul className="divide-y divide-border">
           {hotels.map((item) => {
-            const status = hotelStatusLabels[item.status];
+            const status = hotelBadge(item);
             const isSelected = item.id === selected?.id;
             return (
               <li key={item.id}>
