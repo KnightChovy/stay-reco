@@ -84,6 +84,9 @@
     "items": {
       "overdue": "{{count}} bookings past check-out time",
       "overdueDetail": "Guests are still staying after check-out time.",
+      "departuresNeeded_one": "{{count}} guest needs to check out for incoming arrivals",
+      "departuresNeeded_other": "{{count}} guests need to check out for incoming arrivals",
+      "departuresNeededDetail": "Arriving guests need more rooms than are free: remind guests to check out.",
       "refunds": "{{count}} refund requests waiting",
       "changes": "{{count}} booking change requests waiting",
       "oldest": "Oldest request at {{time}}",
@@ -306,6 +309,7 @@
     "listEmptyDescription": "Overdue guests and guests leaving today will appear here.",
     "groupOverdue": "Past check-out",
     "groupToday": "Checking out today",
+    "autoCheckoutAt": "Checked out automatically at 00:00 on {{date}}",
     "overdueDays_one": "{{count}} day over",
     "overdueDays_other": "{{count}} days over",
     "today": "Today",

@@ -84,6 +84,8 @@
     "items": {
       "overdue": "{{count}} booking quá giờ trả phòng",
       "overdueDetail": "Khách vẫn đang lưu trú sau giờ trả phòng.",
+      "departuresNeeded": "{{count}} khách cần trả phòng để đón khách mới",
+      "departuresNeededDetail": "Khách đến cần nhiều phòng hơn số phòng đang trống: nhắc khách trả phòng.",
       "refunds": "{{count}} yêu cầu hoàn tiền chờ xử lý",
       "changes": "{{count}} yêu cầu đổi booking chờ xử lý",
       "oldest": "Yêu cầu cũ nhất lúc {{time}}",
@@ -306,6 +308,7 @@
     "listEmptyDescription": "Khách quá hạn và khách trả phòng hôm nay sẽ hiện ở đây.",
     "groupOverdue": "Quá hạn trả phòng",
     "groupToday": "Trả phòng hôm nay",
+    "autoCheckoutAt": "Hệ thống sẽ tự trả phòng lúc 00:00 ngày {{date}}",
     "overdueDays_one": "Quá {{count}} ngày",
     "overdueDays_other": "Quá {{count}} ngày",
     "today": "Hôm nay",

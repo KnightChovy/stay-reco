@@ -36,6 +36,7 @@ import {
   TonePillText,
   daysBetween,
   todayDate,
+  addDaysToDate,
 } from '@/features/staff/front-desk/DeskParts';
 
 function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
@@ -181,9 +182,16 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
             { title: t('checkOut.groupToday'), rows: leavingToday, tone: 'info' },
           ]}
           renderPill={(row, group) => (
-            <TonePillText tone={group.tone}>
-              {row.checkOut < today ? t('checkOut.overdueDays', { count: daysBetween(row.checkOut, today) }) : t('checkOut.today')}
-            </TonePillText>
+            <span className="flex flex-col items-end gap-1">
+              <TonePillText tone={group.tone}>
+                {row.checkOut < today ? t('checkOut.overdueDays', { count: daysBetween(row.checkOut, today) }) : t('checkOut.today')}
+              </TonePillText>
+              {row.checkOut < today && (
+                <span className="text-[11px] text-muted-foreground">
+                  {t('checkOut.autoCheckoutAt', { date: formatCalendarDate(addDaysToDate(row.checkOut, 2)) })}
+                </span>
+              )}
+            </span>
           )}
           onPick={(row) => {
             setInput(row.code);

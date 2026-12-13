@@ -330,6 +330,12 @@ function present(item: ActionItem): { title: string; detail?: string; href: stri
         detail: i18n.t('staff:alerts.items.overdueDetail'),
         href: '/staff/check-out',
       };
+    case 'DEPARTURES_NEEDED_FOR_ARRIVALS':
+      return {
+        title: i18n.t('staff:alerts.items.departuresNeeded', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.departuresNeededDetail'),
+        href: '/staff/check-out',
+      };
     case 'REFUND_REQUESTS_PENDING':
       return {
         title: i18n.t('staff:alerts.items.refunds', { count: item.count }),
