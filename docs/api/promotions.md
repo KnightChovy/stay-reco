@@ -40,7 +40,7 @@ Loyalty points are a third, separate subtraction and come with their own branch.
 
 ## Booking with a discount
 
-1. The customer picks a stay. The FE calls `POST /bookings/discount-quote` with the stay **exactly as it will send it to `POST /bookings`**: `items` (1–5 room types of one hotel, at most 8 rooms), or the older `roomTypeId` with `rooms`, never both. Add the `code` if one was typed. The quote prices every room of every room type, so its `expectedTotal` is the one the booking accepts.
+1. The customer picks a stay. The FE calls `POST /bookings/discount-quote` with the stay **exactly as it will send it to `POST /bookings`**: `items` (room types of one hotel, within `GET /booking-limits`: by default 1–5 types, 8 rooms), or the older `roomTypeId` with `rooms`, never both. Add the `code` if one was typed. The quote prices every room of every room type, so its `expectedTotal` is the one the booking accepts.
 2. The quote answers `subtotal`, the `promotion` and the `voucher` that apply (each null when there is none), the `points`, and `expectedTotal`. `discount` is kept for app builds made before stacking: one part as it is, or both as one line (both names, the voucher code, the sum). New screens read `promotion` and `voucher`.
 3. The FE sends `POST /bookings` with that **`expectedTotal`** and the same `code`. The backend prices the stay again and refuses with `409 BOOKING_PRICE_CHANGED` if the result differs — the same check phase 2 already did, now over the discounted total.
 

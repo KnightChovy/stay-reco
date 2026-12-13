@@ -16,6 +16,7 @@ import {
 } from '../src/modules/notifications/push.service';
 import { AccountMailer } from '../src/modules/admin/account-mailer';
 import { AiSettingsService } from '../src/modules/ai-settings/ai-settings.service';
+import { BookingLimitsService } from '../src/modules/booking-limits/booking-limits.service';
 import { AiService } from '../src/modules/marketing/ai.service';
 import { PublisherRegistry } from '../src/modules/marketing/publishers/publisher.registry';
 import {
@@ -370,6 +371,7 @@ export async function createTestApp() {
     outbox.length = 0;
     // The settings cache would carry one test's AI settings into the next.
     app.get(AiSettingsService).invalidate();
+    app.get(BookingLimitsService).invalidate();
     storage.clear();
     ai.clear();
     publisher.clear();

@@ -15,6 +15,10 @@ import {
 /**
  * Limits agreed for stays and bookings (booking phase file, "Limits"). "Check-in from today, at most 365 days ahead"
  * depends on today's date in Asia/Ho_Chi_Minh, so the backend checks it.
+ *
+ * `maxNights`, `maxRooms`, `maxItems` and `maxGuests` are the defaults of the stay limits the admin sets
+ * (`PUT /admin/booking-limits`, 2026-12-13): the request schemas only stop at `BOOKING_LIMIT_CEILINGS`, the backend
+ * checks the limits in force, and the apps read them from `GET /booking-limits`.
  */
 export const BOOKING_LIMITS = {
   maxNights: 30,
@@ -41,6 +45,40 @@ export const BOOKING_LIMITS = {
   refundNoteMax: 500,
 } as const;
 
+/** The stay limits the admin can change. */
+export const STAY_LIMIT_KEYS = ['maxNights', 'maxRooms', 'maxItems', 'maxGuests'] as const;
+export type StayLimitKey = (typeof STAY_LIMIT_KEYS)[number];
+export type StayLimits = Record<StayLimitKey, number>;
+
+/** The most the admin may set each stay limit to; the request schemas stop here whatever the limits in force. */
+export const BOOKING_LIMIT_CEILINGS: StayLimits = {
+  maxNights: 90,
+  maxRooms: 50,
+  maxItems: 10,
+  maxGuests: 200,
+};
+
+/**
+ * `PUT /admin/booking-limits` (ADMIN): all four limits. A booking needs a room per room type and a guest per room, so
+ * `maxItems` cannot pass `maxRooms` nor `maxRooms` pass `maxGuests`.
+ */
+export const updateBookingLimitsSchema = z
+  .strictObject({
+    maxNights: z.number().int().min(1).max(BOOKING_LIMIT_CEILINGS.maxNights),
+    maxRooms: z.number().int().min(1).max(BOOKING_LIMIT_CEILINGS.maxRooms),
+    maxItems: z.number().int().min(1).max(BOOKING_LIMIT_CEILINGS.maxItems),
+    maxGuests: z.number().int().min(1).max(BOOKING_LIMIT_CEILINGS.maxGuests),
+  })
+  .superRefine((v, ctx) => {
+    if (v.maxItems > v.maxRooms) {
+      ctx.addIssue({ code: 'custom', path: ['maxItems'], message: 'maxItems must not be above maxRooms' });
+    }
+    if (v.maxRooms > v.maxGuests) {
+      ctx.addIssue({ code: 'custom', path: ['maxRooms'], message: 'maxRooms must not be above maxGuests' });
+    }
+  });
+export type UpdateBookingLimitsInput = z.infer<typeof updateBookingLimitsSchema>;
+
 export const HOTEL_SORTS = ['recommended', 'price-asc', 'price-desc', 'star-desc'] as const;
 /**
  * The hotel style ids of the badges, the search filter and the recommender. Each is read from the amenities a hotel
@@ -63,8 +101,8 @@ const checkStay = (v: Stay, ctx: z.RefinementCtx) => {
   if (isCalendarDate(v.checkIn) && isCalendarDate(v.checkOut)) {
     const nights = daysBetween(v.checkIn, v.checkOut);
     if (nights < 1) ctx.addIssue({ code: 'custom', path: ['checkOut'], message: 'checkOut must be after checkIn' });
-    else if (nights > BOOKING_LIMITS.maxNights) {
-      ctx.addIssue({ code: 'custom', path: ['checkOut'], message: `at most ${BOOKING_LIMITS.maxNights} nights` });
+    else if (nights > BOOKING_LIMIT_CEILINGS.maxNights) {
+      ctx.addIssue({ code: 'custom', path: ['checkOut'], message: `at most ${BOOKING_LIMIT_CEILINGS.maxNights} nights` });
     }
   }
   if (v.guests < v.rooms) {
@@ -73,8 +111,8 @@ const checkStay = (v: Stay, ctx: z.RefinementCtx) => {
 };
 
 const guests = (coerce: boolean) =>
-  (coerce ? z.coerce.number() : z.number()).int().min(1).max(BOOKING_LIMITS.maxGuests);
-const rooms = (coerce: boolean) => (coerce ? z.coerce.number() : z.number()).int().min(1).max(BOOKING_LIMITS.maxRooms);
+  (coerce ? z.coerce.number() : z.number()).int().min(1).max(BOOKING_LIMIT_CEILINGS.maxGuests);
+const rooms = (coerce: boolean) => (coerce ? z.coerce.number() : z.number()).int().min(1).max(BOOKING_LIMIT_CEILINGS.maxRooms);
 
 // ── Search and listings (public) ────────────────────────────
 
@@ -146,7 +184,7 @@ export const bookingItemInputSchema = z.strictObject({
 export type BookingItemInput = z.infer<typeof bookingItemInputSchema>;
 
 /**
- * `POST /bookings`. `items`: 1–5 room types of one hotel, at most 8 rooms in total. `roomTypeId` with `rooms`
+ * `POST /bookings`. `items`: room types of one hotel (5 at most, 8 rooms in total, by default: `GET /booking-limits`). `roomTypeId` with `rooms`
  * (default 1) is the older one-room-type form, still accepted while the apps switch; send one form, not both.
  * `expectedTotal` is the total the customer saw; if the backend prices the stay differently it answers
  * BOOKING_PRICE_CHANGED with the new total (MSG13) and the client sends it again.
@@ -156,7 +194,7 @@ export const createBookingSchema = z
     items: z
       .array(bookingItemInputSchema)
       .min(1)
-      .max(BOOKING_LIMITS.maxItems)
+      .max(BOOKING_LIMIT_CEILINGS.maxItems)
       .refine((items) => new Set(items.map((i) => i.roomTypeId)).size === items.length, 'room types must be different')
       .optional(),
     /** @deprecated send `items`. */
@@ -191,8 +229,8 @@ export const createBookingSchema = z
     }
     const items = bookingItemsOf(v);
     const total = items.reduce((n, i) => n + i.rooms, 0);
-    if (total > BOOKING_LIMITS.maxRooms) {
-      ctx.addIssue({ code: 'custom', path: ['items'], message: `at most ${BOOKING_LIMITS.maxRooms} rooms in total` });
+    if (total > BOOKING_LIMIT_CEILINGS.maxRooms) {
+      ctx.addIssue({ code: 'custom', path: ['items'], message: `at most ${BOOKING_LIMIT_CEILINGS.maxRooms} rooms in total` });
       return;
     }
     checkStay({ checkIn: v.checkIn, checkOut: v.checkOut, guests: v.guests, rooms: total }, ctx);
@@ -408,7 +446,7 @@ export const checkInSchema = z.strictObject({
   roomIds: z
     .array(z.uuid())
     .min(1)
-    .max(BOOKING_LIMITS.maxRooms)
+    .max(BOOKING_LIMIT_CEILINGS.maxRooms)
     .refine((ids) => new Set(ids).size === ids.length, 'rooms must be different')
     .optional(),
 });

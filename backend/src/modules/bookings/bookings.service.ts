@@ -77,6 +77,7 @@ import { assertCanSeeBookings } from './booking-access';
 import { loadBookingHistory, type StayRoom } from './booking-history';
 import { loadInvoiceParts } from './booking-invoice';
 import { AddOnsService } from '../add-ons/add-ons.service';
+import { BookingLimitsService } from '../booking-limits/booking-limits.service';
 import { HoldExpiryService } from './hold-expiry.service';
 import { SepayPayment } from './sepay-payment';
 import { signVoucher } from './voucher-token';
@@ -178,12 +179,23 @@ export class BookingsService {
     private readonly addOns: AddOnsService,
     private readonly config: ConfigService<Env, true>,
     private readonly alerts: AlertDetectionService,
+    private readonly limits: BookingLimitsService,
   ) {}
 
   async create(user: AuthUser, input: CreateBookingInput): Promise<Booking> {
     const { checkIn, checkOut, guests } = input;
     const requested = bookingItemsOf(input);
     assertBookableDates(checkIn);
+    await this.limits.assertStay(
+      {
+        checkIn,
+        checkOut,
+        guests,
+        rooms: requested.reduce((n, i) => n + i.rooms, 0),
+        items: requested.length,
+      },
+      input.items ? 'items' : 'rooms',
+    );
     const ids = requested.map((i) => i.roomTypeId);
     const roomTypes = await this.prisma.roomType.findMany({
       where: {

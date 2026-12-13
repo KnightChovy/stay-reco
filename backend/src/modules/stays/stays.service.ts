@@ -21,6 +21,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DiscountService } from '../promotions/discount.service';
 import { AvailabilityService } from '../availability/availability.service';
+import { BookingLimitsService } from '../booking-limits/booking-limits.service';
 import {
   cancellationPolicyOf,
   cancellationRowsSelect,
@@ -68,6 +69,7 @@ export class StaysService {
     private readonly recommendations: RecommendationsService,
     private readonly styles: HotelStyles,
     private readonly discounts: DiscountService,
+    private readonly limits: BookingLimitsService,
   ) {}
 
   /**
@@ -106,6 +108,7 @@ export class StaysService {
     scores: Map<string, PersonalScore> | null;
   }> {
     assertBookableDates(query.checkIn);
+    await this.limits.assertStay(query);
     const personalized = query.sort === 'recommended' && customerId;
     const hotels = await this.prisma.hotel.findMany({
       where: {
@@ -231,6 +234,7 @@ export class StaysService {
 
   /** Every sellable room type is listed; one that is full or too small shows its offer instead of disappearing. */
   async hotelListing(hotelId: string, query: StayQuery): Promise<HotelListing> {
+    await this.limits.assertStay(query);
     const hotel = isUuid(hotelId)
       ? await this.prisma.hotel.findFirst({
           where: { hotelId, ...bookableHotel },
@@ -292,6 +296,7 @@ export class StaysService {
     roomTypeId: string,
     query: StayQuery,
   ): Promise<RoomTypeListing> {
+    await this.limits.assertStay(query);
     const roomType = isUuid(roomTypeId)
       ? await this.prisma.roomType.findFirst({
           where: { roomTypeId, ...sellableRoomType, hotel: bookableHotel },

@@ -19,13 +19,13 @@
 5. Payment page shows the VietQR code from `payment`; the customer transfers with a banking app. Poll `GET /bookings/:id` every 3–5 s until `status` leaves `PENDING`.
 6. `CONFIRMED` → voucher page `GET /bookings/:id/voucher`. `EXPIRED` → show "hold expired" and offer to search again.
 
-Stay parameters used by several endpoints (`stayQuerySchema`):
+Stay parameters used by several endpoints (`stayQuerySchema`). The limits below are the defaults: the admin sets them (2026-12-13, [admin.md](admin.md#stay-limits-of-every-booking)), so pickers read them from `GET /booking-limits`. Past them → `400 VALIDATION_ERROR` on the field.
 
 | Param | Rule |
 |---|---|
-| `checkIn`, `checkOut` | `YYYY-MM-DD`. `checkIn` from today (Asia/Ho_Chi_Minh) up to 365 days ahead; `checkOut` after `checkIn`; 1 to 30 nights |
-| `guests` | 1 to 30, at least one per room, and at most `rooms` × the room type's `maxOccupancy` |
-| `rooms` | 1 to 8, default 1, for one room type. A booking can hold 1–5 room types of one hotel, 8 rooms in total (see "Create a booking") |
+| `checkIn`, `checkOut` | `YYYY-MM-DD`. `checkIn` from today (Asia/Ho_Chi_Minh) up to 365 days ahead; `checkOut` after `checkIn`; 1 to 30 nights (`maxNights`) |
+| `guests` | 1 to 30 (`maxGuests`), at least one per room, and at most `rooms` × the room type's `maxOccupancy` |
+| `rooms` | 1 to 8 (`maxRooms`), default 1, for one room type. A booking can hold 1–5 room types of one hotel (`maxItems`), 8 rooms in total (see "Create a booking") |
 
 ## Search and hotel pages (public, no token)
 
@@ -68,7 +68,7 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 
 ```jsonc
 {
-  "items": [                              // 1–5 room types of one hotel, each once; 8 rooms in total at most
+  "items": [                              // room types of one hotel, each once; by default 1–5 types, 8 rooms in total at most
     { "roomTypeId": "uuid", "rooms": 2 },
     { "roomTypeId": "uuid", "rooms": 1 }
   ],
@@ -84,7 +84,7 @@ Stay parameters used by several endpoints (`stayQuerySchema`):
 The older form `"roomTypeId": "uuid", "rooms": 1` (one room type) is still accepted instead of `items` while the apps switch; sending both answers `400 VALIDATION_ERROR` on `items`. Every item has the same dates; cancelling, check-in and check-out apply to the whole booking ([design/booking-items.md](../design/booking-items.md)).
 
 - The backend checks availability again and prices the stay again (UC19). Not enough rooms of one item → `409 ROOM_SOLD_OUT` (MSG12) with `details: [{ "field": "items.1.rooms", … }]` naming the item (index in the request); nothing is held then. A total different from `expectedTotal` → `409 BOOKING_PRICE_CHANGED` with the new total in `details` (MSG13): `[{ "field": "expectedTotal", "message": "4000000" }]`, the `message` being the new total as a number string; show it and send the request again with the new `expectedTotal` once the customer agrees.
-- `guests` above the sum of `rooms` × `maxOccupancy` over the items → `400 VALIDATION_ERROR` on `guests`. A room type twice or more than 8 rooms in total → `400 VALIDATION_ERROR` on `items`. A room type that is not on sale (hotel not bookable, no base price), or room types of two hotels → `404 ROOM_TYPE_NOT_FOUND`. Only `CUSTOMER` accounts book (`403 FORBIDDEN` otherwise).
+- `guests` above the sum of `rooms` × `maxOccupancy` over the items → `400 VALIDATION_ERROR` on `guests`. A room type twice, more room types than `maxItems` or more rooms in total than `maxRooms` (`GET /booking-limits`) → `400 VALIDATION_ERROR` on `items`. A room type that is not on sale (hotel not bookable, no base price), or room types of two hotels → `404 ROOM_TYPE_NOT_FOUND`. Only `CUSTOMER` accounts book (`403 FORBIDDEN` otherwise).
 - On success the rooms are held for **15 minutes** (BR-03), the booking is `PENDING`, its invoice is `UNPAID`, and the booking code (`SR-YYMMDD-XXXX`) is the transfer content. The price, the cancellation terms and the commission rate are fixed on the booking from now on (BR-07, BR-09).
 - Two customers booking the last room at the same time: one gets the hold, the other `ROOM_SOLD_OUT`.
 - **At most 2 unpaid bookings** per customer (decision A1, 2026-12-09): a customer who already holds 2 bookings still waiting for payment (`PENDING`, hold not over) gets `409 UNPAID_BOOKINGS_LIMIT`, and nothing is held. `details` lists those bookings, `[{ "field": "bookings", "message": "SR-261209-0842" }, …]`, so the screen can link to them: pay one, cancel it, or wait for its hold to end. Without it, one account could hold a hotel's last rooms again and again for free.
