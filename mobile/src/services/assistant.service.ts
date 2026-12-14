@@ -159,6 +159,8 @@ export function chatErrorMessage(error: unknown): string {
       if (isAxiosError(error) && /hotelId/.test(JSON.stringify(error.response?.data ?? "")))
         return "Hãy hỏi trợ lý về khách sạn bạn quan tâm trước, rồi bấm “Gặp nhân viên”.";
       return "Thông tin gửi đi chưa hợp lệ.";
+    case "UNPAID_BOOKINGS_LIMIT":
+      return "Bạn đang có 2 đơn chưa thanh toán. Thanh toán hoặc hủy một đơn ở mục Chuyến đi rồi đặt tiếp nhé.";
     case "ROOM_SOLD_OUT":
       return "Hạng phòng này vừa hết. Nhắn trợ lý tìm phòng khác nhé.";
     case "TOO_MANY_EXPIRED_HOLDS":

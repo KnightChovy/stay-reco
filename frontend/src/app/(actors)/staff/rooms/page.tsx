@@ -6,7 +6,6 @@ import { BedDouble, CheckCircle2, Loader2, Lock, LockOpen, RefreshCw, Sparkles, 
 import type { Room, RoomStatus } from "@stayreco/shared";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
-import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useCleanRoom, useRoomTypes, useRooms, useUnlockRoom } from "@/features/staff/api/staff-queries";
 import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
@@ -133,12 +132,6 @@ export default function StaffRoomsPage() {
           {t("rooms.count", { visible: visible.length, total })}
         </span>
       </div>
-
-      {(cleanRoom.error || unlockRoom.error) && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-          {getApiErrorMessage(cleanRoom.error ?? unlockRoom.error, t("rooms.updateError"))}
-        </p>
-      )}
 
       {roomsQuery.error ? (
         <ErrorState title={t("rooms.loadError")} error={roomsQuery.error} onRetry={() => void roomsQuery.refetch()} />

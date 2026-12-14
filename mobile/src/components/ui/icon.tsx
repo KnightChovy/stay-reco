@@ -89,6 +89,7 @@ const IOS: Partial<Record<IconName, SFSymbol>> = {
   apartment: 'building.2',
   open_in_new: 'arrow.up.right.square',
   key: 'key',
+  event_busy: 'calendar.badge.exclamationmark',
   photo_camera: 'camera',
   badge: 'person.text.rectangle',
   cake: 'birthday.cake',

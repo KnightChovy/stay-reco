@@ -1,12 +1,12 @@
 "use client";
 
-import type { Metric, PartnerPortfolio, RateMetric } from "@stayreco/shared";
+import type { HotelSummary, Metric, PartnerPortfolio, RateMetric } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { StatsRangeParams } from "@/services/partner.service";
 import { usePortfolioStats } from "../api/partner-queries";
 import { ErrorPanel, PartnerPanel, StatusBadge, usePartnerHotel } from "../components";
-import { formatMoney, hotelStatusLabels } from "../lib/labels";
+import { formatMoney, hotelBadge, hotelStatusLabels } from "../lib/labels";
 import { Delta, formatNumber, formatPercent } from "./format";
 
 export function PortfolioStats({ range }: { range: Required<StatsRangeParams> }) {
@@ -27,7 +27,7 @@ export function PortfolioStats({ range }: { range: Required<StatsRangeParams> })
       ) : !portfolio.data ? (
         <Skeleton className="mt-3 h-48 w-full" />
       ) : (
-        <PortfolioTable data={portfolio.data} currentId={current?.id} onSelect={selectHotel} />
+        <PortfolioTable data={portfolio.data} hotels={hotels} currentId={current?.id} onSelect={selectHotel} />
       )}
     </PartnerPanel>
   );
@@ -35,10 +35,13 @@ export function PortfolioStats({ range }: { range: Required<StatsRangeParams> })
 
 function PortfolioTable({
   data,
+  hotels,
   currentId,
   onSelect,
 }: {
   data: PartnerPortfolio;
+  /** The figures carry the status only; whether a hotel is on sale comes from the hotel list. */
+  hotels: HotelSummary[];
   currentId: string | undefined;
   onSelect: (hotelId: string) => void;
 }) {
@@ -60,7 +63,8 @@ function PortfolioTable({
         </thead>
         <tbody className="tabular-nums">
           {data.hotels.map((row) => {
-            const status = hotelStatusLabels[row.hotel.status];
+            const listed = hotels.find((item) => item.id === row.hotel.id);
+            const status = listed ? hotelBadge(listed) : hotelStatusLabels[row.hotel.status];
             const isCurrent = row.hotel.id === currentId;
             return (
               <tr key={row.hotel.id} className="border-b last:border-0">

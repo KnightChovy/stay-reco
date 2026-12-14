@@ -47,6 +47,12 @@ export interface PreferenceRank {
   explanation: RecommendationExplanation;
 }
 
+/**
+ * Opens the reason of a hotel outside the cities a new customer picked, here and in `recommender/` (same words). It
+ * explains the recommendations list only: a search names its own destination, so the search drops it.
+ */
+export const AWAY_SENTENCE = 'Ngoài điểm đến bạn chọn.';
+
 const split = (value: string | undefined) =>
   (value ?? '')
     .split(',')
@@ -247,6 +253,9 @@ export class PreferenceRanking {
         Number(a.away) - Number(b.away) ||
         Number(a.over || a.under) - Number(b.over || b.under) ||
         a.gap - b.gap ||
+        // Within the range before up to 20% over it, as the recommender orders it: only those are "trong ngân sách".
+        Number(budget !== null && !a.within) -
+          Number(budget !== null && !b.within) ||
         b.fit.score - a.fit.score ||
         Number(picked.has(b.hotel.hotelId)) -
           Number(picked.has(a.hotel.hotelId)) ||
@@ -264,14 +273,23 @@ export class PreferenceRanking {
           `có ${PARTY_ROOM_WORDS[party]} từ ${formatDong(s.roomPrice)}`,
         s.within && 'trong ngân sách',
       ].filter(Boolean);
+      // A fit ("Hợp sở thích") only when it meets something they chose, within the range: a room for their party
+      // alone is not one, nearly every hotel has it. Otherwise the facts, and when nothing is known, its rating.
+      const chosen =
+        s.fit.styles.length > 0 || (!s.away && cities.size > 0) || s.within;
+      const facts = parts.join(' · ');
       const reason = [
         picked.has(s.hotel.hotelId) && 'Bạn đã chọn nơi này.',
-        s.away && 'Ngoài điểm đến bạn chọn.',
+        s.away && AWAY_SENTENCE,
         s.over && 'Trên ngân sách bạn đặt.',
         s.under && 'Dưới khoảng giá bạn chọn.',
-        parts.length
-          ? `Hợp sở thích bạn vừa chọn: ${parts.join(' · ')}.`
-          : 'Gợi ý theo sở thích bạn vừa chọn.',
+        chosen && !s.over && !s.under
+          ? `Hợp sở thích bạn vừa chọn: ${facts}.`
+          : facts
+            ? `${facts[0].toUpperCase()}${facts.slice(1)}.`
+            : s.reviews > 0
+              ? `Khách chấm ${s.rating.toFixed(1)}★ (${s.reviews} đánh giá).`
+              : 'Khách sạn mới trên StayReco.',
       ]
         .filter(Boolean)
         .join(' ');

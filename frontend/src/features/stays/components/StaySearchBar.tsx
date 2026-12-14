@@ -7,7 +7,6 @@ import { enUS, vi } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
 import type { DateRange } from 'react-day-picker';
 import { CalendarDays, MapPin, Minus, Plus, Search, Users } from 'lucide-react';
-import { BOOKING_LIMITS } from '@stayreco/shared';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
@@ -18,6 +17,7 @@ import {
   defaultStay,
   nightsBetween,
 } from '../lib/params';
+import { useBookingLimits } from '../api/stays-queries';
 
 type StaySearchParams = {
   destination: string;
@@ -60,6 +60,7 @@ export function StaySearchBar({
   stacked = false,
 }: StaySearchBarProps) {
   const { t, i18n } = useTranslation('stays');
+  const limits = useBookingLimits();
   const router = useRouter();
   const fallback = defaultStay(1, 2);
   const checkInStart = initialCheckIn ?? fallback.checkIn;
@@ -94,7 +95,7 @@ export function StaySearchBar({
       return;
     }
     // A day picked far before the check-in makes a range longer than the backend takes: start again from that day.
-    if (next?.from && next.to && differenceInCalendarDays(next.to, next.from) > BOOKING_LIMITS.maxNights) {
+    if (next?.from && next.to && differenceInCalendarDays(next.to, next.from) > limits.maxNights) {
       setRange({ from: next.from });
       setCheckIn(format(next.from, 'yyyy-MM-dd'));
       setCheckOut(format(addDays(next.from, 1), 'yyyy-MM-dd'));
@@ -106,13 +107,13 @@ export function StaySearchBar({
     setCheckOut(format(next.to ?? addDays(next.from, 1), 'yyyy-MM-dd'));
   };
 
-  // Same limits as the backend (`BOOKING_LIMITS`, stays/offer.ts) and the mobile app: check-in from today to
+  // Same limits as the backend (`GET /booking-limits`, stays/offer.ts) and the mobile app: check-in from today to
   // `maxDaysAhead` days ahead; once a check-in is picked, check-out at most `maxNights` nights after it.
   const today = parseISO(dateInput(0));
   const disabledDays =
     range?.from && !range.to
-      ? [{ before: today }, { after: addDays(range.from, BOOKING_LIMITS.maxNights) }]
-      : [{ before: today }, { after: addDays(today, BOOKING_LIMITS.maxDaysAhead) }];
+      ? [{ before: today }, { after: addDays(range.from, limits.maxNights) }]
+      : [{ before: today }, { after: addDays(today, limits.maxDaysAhead) }];
 
   const dateLabel = range?.from
     ? range.to
@@ -203,8 +204,8 @@ export function StaySearchBar({
           <PopoverContent align="end" sideOffset={8} className="w-64 rounded-xl p-3">
             <div className="flex flex-col gap-3">
               {/* At least one guest per room, as the backend checks (stayQuerySchema) and the mobile app enforces. */}
-              <Stepper label={t('searchBar.guests')} value={guests} min={rooms} max={BOOKING_LIMITS.maxGuests} onChange={setGuests} />
-              <Stepper label={t('searchBar.rooms')} value={rooms} min={1} max={Math.min(BOOKING_LIMITS.maxRooms, guests)} onChange={setRooms} />
+              <Stepper label={t('searchBar.guests')} value={guests} min={rooms} max={limits.maxGuests} onChange={setGuests} />
+              <Stepper label={t('searchBar.rooms')} value={rooms} min={1} max={Math.min(limits.maxRooms, guests)} onChange={setRooms} />
             </div>
           </PopoverContent>
         </Popover>

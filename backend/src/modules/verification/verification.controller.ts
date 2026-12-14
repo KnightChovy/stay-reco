@@ -136,7 +136,7 @@ export class VerificationController {
   @ApiOperation({
     summary: 'Approve a pending request',
     description:
-      'An `INITIAL` request makes the hotel ACTIVE (and the partner APPROVED on their first hotel); it cannot be approved while the partner is suspended. `UPDATE` / `RENEWAL` requests do not change the hotel status. The partner is emailed.',
+      'An `INITIAL` request makes the hotel ACTIVE (and the partner APPROVED on their first hotel) but not on sale: the owner puts it on sale with `POST /hotels/:hotelId/publish` (2026-12-13). It cannot be approved while the partner is suspended. `UPDATE` / `RENEWAL` requests do not change the hotel status. The partner is emailed.',
   })
   @ApiData(verificationRequestResponseSchema)
   @ApiErrors(

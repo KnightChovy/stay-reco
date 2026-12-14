@@ -8,6 +8,7 @@ import type {
   BedType,
   Booking,
   BookingSummary,
+  CancelForNoRoomInput,
   CancellationPolicyInput,
   CheckInInput,
   CheckOutInput,
@@ -18,6 +19,7 @@ import type {
   HotelBeneficiary,
   HotelLoyaltyProgram,
   HotelLoyaltyProgramInput,
+  HotelPublication,
   Payout,
   PayoutStatus,
   WalletTransaction,
@@ -33,6 +35,7 @@ import type {
   PricePreview,
   PricingRule,
   Promotion,
+  PublishHotelInput,
   RejectChangeInput,
   UpdateAvailabilityInput,
   UpdatePricingRuleInput,
@@ -141,6 +144,31 @@ export async function updateHotel(hotelId: string, input: UpdateHotelInput) {
     `/hotels/${hotelId}`,
     input,
   );
+  return data.data;
+}
+
+// Going on sale: owner only, and not while the partner is suspended (403 PARTNER_SUSPENDED, the read included).
+
+/** Whether customers can find the hotel, the scheduled time, and what is still missing to go on sale. */
+export async function getHotelPublication(hotelId: string) {
+  const { data } = await api.get<APIResponse<HotelPublication>>(`/hotels/${hotelId}/publication`);
+  return data.data;
+}
+
+/** `{ publishNow: true }` or `{ scheduledAt }`; scheduling again replaces the time. */
+export async function publishHotel(hotelId: string, input: PublishHotelInput) {
+  const { data } = await api.post<APIResponse<HotelPublication>>(`/hotels/${hotelId}/publish`, input);
+  return data.data;
+}
+
+export async function cancelHotelSchedule(hotelId: string) {
+  const { data } = await api.delete<APIResponse<HotelPublication>>(`/hotels/${hotelId}/publish`);
+  return data.data;
+}
+
+/** Stops new bookings only; the ones already made stay. */
+export async function unpublishHotel(hotelId: string) {
+  const { data } = await api.post<APIResponse<HotelPublication>>(`/hotels/${hotelId}/unpublish`);
   return data.data;
 }
 
@@ -771,6 +799,12 @@ export async function rejectRefund(bookingId: string, input: RejectRefundInput) 
     `/bookings/${bookingId}/reject-refund`,
     input,
   );
+  return data.data;
+}
+
+/** The hotel has no room for the guest: everything paid goes back to the customer's wallet. Allowed while suspended. */
+export async function cancelForNoRoom(bookingId: string, input: CancelForNoRoomInput) {
+  const { data } = await api.post<APIResponse<Booking>>(`/bookings/${bookingId}/cancel-for-no-room`, input);
   return data.data;
 }
 

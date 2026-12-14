@@ -4,23 +4,39 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
+import { NoticeContext } from '@/components/common/NoticeProvider';
+import { NoticeIcon, noticeTones, type NoticeTone } from '@/components/common/NoticeToast';
 import { Toast, ToastClose, ToastContent, ToastDescription, ToastPortal, ToastProvider, ToastTitle, ToastViewport, toast, useToastManager } from '@/components/ui/toast';
+import { cn } from '@/lib/utils';
 import AccountSubNav, { ACCOUNT_TABS } from './AccountSubNav';
 
 function AccountToasts() {
   const { toasts } = useToastManager();
-  return toasts.map((item) => (
-    <Toast key={item.id} toast={item}>
-      <ToastContent>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        <ToastClose />
-      </ToastContent>
-    </Toast>
-  ));
+  return toasts.map((item) => {
+    // `notify` below only sends these three types.
+    const tone = (item.type ?? 'info') as NoticeTone;
+    const { box, text } = noticeTones[tone];
+    return (
+      <Toast key={item.id} toast={item} className={box}>
+        <ToastContent>
+          <NoticeIcon tone={tone} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <ToastTitle className={cn('font-semibold', text)} />
+            <ToastDescription className="text-foreground" />
+          </div>
+          <ToastClose className={cn('hover:bg-card/70', text)} />
+        </ToastContent>
+      </Toast>
+    );
+  });
 }
+
+/** Components shared with the portals (disputes) call `useNotice`; here it answers with the account toasts. */
+const accountNotice = {
+  showNotice: (message: string, tone: NoticeTone = 'success') => {
+    notify[tone](message);
+  },
+};
 
 /**
  * Everything the /account pages share, once: the site header, the account tab bar on the top-level pages (a booking's
@@ -38,13 +54,15 @@ export function AccountShell({ children }: { children: ReactNode }) {
           <Header />
           {isTopLevel && <AccountSubNav />}
         </div>
-        <main className="w-full flex-1">{children}</main>
+        <main className="w-full flex-1">
+          <NoticeContext.Provider value={accountNotice}>{children}</NoticeContext.Provider>
+        </main>
         <div className="contents print:hidden">
           <Footer />
         </div>
       </div>
       <ToastPortal>
-        <ToastViewport className="bottom-24 sm:bottom-24">
+        <ToastViewport className="bottom-24 z-60 sm:bottom-24">
           <AccountToasts />
         </ToastViewport>
       </ToastPortal>

@@ -148,6 +148,54 @@ describe('Recommendations and assistant (e2e)', () => {
       });
     });
 
+    it('calls a hotel a fit only when it meets something the customer chose, and says when it is over budget', async () => {
+      const hotelInDaNang = await hotel(
+        'Hải Châu Central Plaza',
+        'a@hotel.test',
+      );
+      const me = await t.signIn('CUSTOMER', 'me@guest.test');
+      const answers = (budget: string) =>
+        t.prisma.customerPreference.createMany({
+          data: [
+            ['preferredCities', 'Hội An'],
+            ['travelParty', 'solo'],
+            ['budgetPerNight', budget],
+          ].map(([preferenceKey, preferenceValue]) => ({
+            customerId: me.id,
+            preferenceKey,
+            preferenceValue,
+          })),
+        });
+      const reasonInDaNang = async () => {
+        const res = await t
+          .api()
+          .get(
+            `/api/v1/hotels?destination=Đà Nẵng&checkIn=${day(10)}&checkOut=${day(12)}&guests=1`,
+          )
+          .set(auth(me.token))
+          .expect(200);
+        return (
+          res.body.data as {
+            id: string;
+            personal: { reason: string | null } | null;
+          }[]
+        ).find((h) => h.id === hotelInDaNang.hotelId)?.personal?.reason;
+      };
+      // Not the city picked, 1.000.000 đ against 900.000 đ (inside the 20% slack): only a room for one, the facts.
+      await answers('900000');
+      expect(await reasonInDaNang()).toBe(
+        'Có phòng cho 1 người từ 1.000.000 đ.',
+      );
+      // Well over the budget: said first, never a fit.
+      await t.prisma.customerPreference.updateMany({
+        where: { customerId: me.id, preferenceKey: 'budgetPerNight' },
+        data: { preferenceValue: '500000' },
+      });
+      expect(await reasonInDaNang()).toBe(
+        'Trên ngân sách bạn đặt. Có phòng cho 1 người từ 1.000.000 đ.',
+      );
+    });
+
     it('ranks a customer the run does not know from the preferences they just gave, at once', async () => {
       const resort = await hotel('Sơn Trà Resort & Spa', 'a@hotel.test');
       const kids = await hotel('Mỹ Khê Kids Club Hotel', 'b@hotel.test');
@@ -262,6 +310,22 @@ describe('Recommendations and assistant (e2e)', () => {
       expect(personal[0].reason).toEqual(
         items.find((h) => h.id === resort.hotelId)?.reason,
       );
+      // Searching a city they did not pick, the card does not say "outside the destination you chose": they chose it.
+      const elsewhere = await t
+        .api()
+        .get(
+          `/api/v1/hotels?destination=Hội An&checkIn=${day(10)}&checkOut=${day(12)}&guests=2`,
+        )
+        .set(auth(me.token))
+        .expect(200);
+      const there = (
+        elsewhere.body.data as {
+          id: string;
+          personal: { reason: string | null } | null;
+        }[]
+      ).find((h) => h.id === away.hotelId);
+      expect(there?.personal?.reason).toBeTruthy();
+      expect(there?.personal?.reason).not.toContain('Ngoài điểm đến');
       // Another order, or a visitor, is not theirs: nothing to explain.
       const byPrice = await t
         .api()

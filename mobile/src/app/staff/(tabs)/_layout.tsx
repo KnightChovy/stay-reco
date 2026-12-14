@@ -8,7 +8,7 @@ import { getUnreadCount } from '@/services/notifications.service';
 import { getActionItems, getInbox } from '@/services/staff.service';
 
 // Những việc đặt phòng mà sidebar staff của web đếm: hoàn tiền chờ, trả phòng quá hạn, yêu cầu đổi thông tin.
-const BOOKING_WORK = ['REFUND_REQUESTS_PENDING', 'OVERDUE_CHECKOUTS', 'CHANGE_REQUESTS_PENDING'];
+const BOOKING_WORK = ['REFUND_REQUESTS_PENDING', 'OVERDUE_CHECKOUTS', 'DEPARTURES_NEEDED_FOR_ARRIVALS', 'CHANGE_REQUESTS_PENDING'];
 
 const items: TabItem[] = [
   { name: 'index', label: 'Tổng quan', icon: 'dashboard' },

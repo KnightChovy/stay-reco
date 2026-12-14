@@ -99,7 +99,7 @@ export type RoomPicks = Record<string, number>;
 /**
  * What the room steppers add up to for one booking (docs/design/booking-items.md), and why it cannot be booked yet:
  * the backend's rules are one guest per room at least and no more guests than the rooms hold. The steppers already keep
- * to `BOOKING_LIMITS.maxRooms` / `maxItems` and to each room type's free rooms; a change of dates can still leave too few.
+ * to the booking limits in force (`useBookingLimits`) and to each room type's free rooms; a change of dates can still leave too few.
  */
 export function summarizePicks(picks: RoomPicks, roomTypes: RoomTypeListing[], guests: number) {
   const lines = roomTypes
@@ -127,7 +127,7 @@ export function summarizePicks(picks: RoomPicks, roomTypes: RoomTypeListing[], g
 
 /**
  * The rooms picked when the hotel page opens, so a booking never starts at 0 rooms: the cheapest room type with a free
- * room, as many rooms as the search asked for (within its free rooms and `BOOKING_LIMITS.maxRooms`).
+ * room, as many rooms as the search asked for (within its free rooms and `maxRooms`).
  */
 export function defaultPicks(roomTypes: RoomTypeListing[], rooms: number, maxRooms: number): RoomPicks {
   const cheapest = roomTypes

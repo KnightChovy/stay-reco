@@ -48,6 +48,12 @@ function SuspensionRequests() {
   });
   const decide = useAdminMutation(({ request, action, reason }: Decision & { reason: string }) =>
     decideSuspensionRequest(request.id, action, reason),
+    {
+      successMessage: (_data, { request, action }) =>
+        action === "approve" ? `Đã tạm ngưng đối tác ${request.partner.name}.` : "Đã từ chối yêu cầu tạm ngưng.",
+      // `ReasonDialog` shows the error and stays open.
+      errorNotice: false,
+    },
   );
 
   const columns: CommonTableColumn<SuspensionRequest>[] = [

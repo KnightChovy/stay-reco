@@ -25,6 +25,7 @@ import { campaignUsable } from '../promotions/discount';
 import { PromotionsService } from '../promotions/promotions.service';
 import { StayDiscountService } from '../promotions/stay-discount.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
+import { BookingLimitsService } from '../booking-limits/booking-limits.service';
 import { StaysService } from '../stays/stays.service';
 import { CustomerWalletService } from '../wallets/customer-wallet.service';
 import { HandoffService } from './handoff.service';
@@ -155,7 +156,7 @@ export const TOOL_DECLARATIONS: FunctionDeclaration[] = [
         items: {
           type: 'array',
           description:
-            'Các loại phòng của đơn, tối đa 5 loại khác nhau và tổng tối đa 8 phòng. Tổng sức chứa phải đủ cho số khách.',
+            'Các loại phòng của đơn, mỗi loại khác nhau, trong giới hạn số loại và số phòng đã dặn. Tổng sức chứa phải đủ cho số khách.',
           items: {
             type: 'object',
             properties: {
@@ -332,6 +333,7 @@ export class AssistantTools {
     private readonly cancellations: BookingCancellationService,
     private readonly handoff: HandoffService,
     private readonly knowledge: KnowledgeService,
+    private readonly limits: BookingLimitsService,
   ) {}
 
   /** Runs one call. Errors become a result the model can read and explain, never an exception for the customer. */
@@ -371,7 +373,18 @@ export class AssistantTools {
     } catch (err) {
       if (err instanceof HttpException) {
         const body = err.getResponse();
+        const details =
+          typeof body === 'object' &&
+          body &&
+          'details' in body &&
+          Array.isArray(body.details)
+            ? (body.details as { field: string; message: string }[])
+            : undefined;
         return {
+          // A limit passed (VALIDATION_ERROR) says which and how far, so the model can tell the customer.
+          ...(details && {
+            issues: details.map((d) => `${d.field}: ${d.message}`),
+          }),
           error:
             typeof body === 'object' && body && 'message' in body
               ? String(body.message)
@@ -623,6 +636,11 @@ export class AssistantTools {
           : [];
     if (!lines.length) return { error: 'Cần chọn ít nhất một loại phòng' };
     const rooms = lines.reduce((n, l) => n + l.rooms, 0);
+    // The limits the admin set (the request schema only stops at the ceilings); the rest are checked by the listing.
+    await this.limits.assertStay(
+      { items: lines.length, rooms },
+      args.items ? 'items' : 'rooms',
+    );
     const stay = stayQuerySchema.safeParse({
       checkIn: args.checkIn,
       checkOut: args.checkOut,

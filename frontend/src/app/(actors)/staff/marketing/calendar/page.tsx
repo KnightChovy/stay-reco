@@ -97,7 +97,6 @@ function ScheduleItem({ schedule }: { schedule: ContentSchedule }) {
             {t("marketingCalendar.failureReason", { reason: schedule.failureReason })}
           </p>
         )}
-        {cancel.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(cancel.error)}</p>}
         {schedule.status === "PUBLISHED" && (
           <Link
             href={`/staff/marketing/analytics?schedule=${schedule.id}`}

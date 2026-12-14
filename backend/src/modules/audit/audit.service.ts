@@ -154,6 +154,18 @@ export enum AuditAction {
   DISPUTE_EVIDENCE_ADDED = 'DISPUTE_EVIDENCE_ADDED',
   /** The admin changed the system AI settings (UC81); `new_value` holds before and after. */
   AI_SETTINGS_UPDATED = 'AI_SETTINGS_UPDATED',
+  /**
+   * Going on sale (2026-12-13): the owner put the hotel on sale (`new_value.scheduled` when the job did it at the
+   * scheduled time), scheduled it, cancelled the schedule, or took the hotel off sale; a scheduled time that came while
+   * the hotel was not ready is PUBLISH_FAILED with what was missing.
+   */
+  HOTEL_PUBLISHED = 'HOTEL_PUBLISHED',
+  HOTEL_PUBLISH_SCHEDULED = 'HOTEL_PUBLISH_SCHEDULED',
+  HOTEL_PUBLISH_CANCELLED = 'HOTEL_PUBLISH_CANCELLED',
+  HOTEL_PUBLISH_FAILED = 'HOTEL_PUBLISH_FAILED',
+  HOTEL_UNPUBLISHED = 'HOTEL_UNPUBLISHED',
+  /** The admin changed the stay limits of every booking (nights, rooms, room types, guests); before and after. */
+  BOOKING_LIMITS_UPDATED = 'BOOKING_LIMITS_UPDATED',
   /** The admin set or cleared the Gemini key; only its last 4 characters are kept. */
   AI_API_KEY_CHANGED = 'AI_API_KEY_CHANGED',
   /** A knowledge article was written, changed or removed (3.4.5). */

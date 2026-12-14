@@ -16,7 +16,7 @@ import {
   useConfirmDiscard,
   usePartnerHotel,
 } from "../components";
-import { formatDateTime, hotelStatusLabels } from "../lib/labels";
+import { formatDateTime, hotelBadge } from "../lib/labels";
 import { HotelAddOnsManager } from "./HotelAddOnsManager";
 import { HotelAmenitiesForm } from "./HotelAmenitiesForm";
 import { AlertSettingsForm } from "./AlertSettingsForm";
@@ -107,7 +107,7 @@ function HotelDetail({ hotel }: { hotel: Hotel }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requested = resolveTab(searchParams.get("tab"), searchParams.get("section"));
-  const status = hotelStatusLabels[hotel.status];
+  const status = hotelBadge(hotel);
   const confirmDiscard = useConfirmDiscard();
   const anchorRef = useRef<HTMLDivElement>(null);
 

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import i18n from "@/i18n";
 import { cn } from "@/lib/utils";
-import { getApiErrorCode, getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorCode } from "@/lib/api-error";
 import { useAlertAction, useAlerts, useAlertSettings } from "@/features/staff/api/care-queries";
 import { formatDateTime, formatMoney } from "@/features/staff/lib/labels";
 
@@ -84,12 +84,7 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
   const action = useAlertAction();
   const [note, setNote] = useState("");
   const [closing, setClosing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const severity = SEVERITY[alert.severity];
-  const run = (a: Parameters<typeof action.mutate>[0]) => {
-    setError(null);
-    action.mutate(a, { onError: (e) => setError(getApiErrorMessage(e, t("common.actionFailed"))) });
-  };
 
   return (
     <li className="space-y-2 rounded-xl border border-border bg-card p-4">
@@ -127,7 +122,7 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
             <Button
               className="h-10 gap-1.5"
               disabled={!note.trim() || action.isPending}
-              onClick={() => run({ kind: "resolve", id: alert.id, note: note.trim() })}
+              onClick={() => action.mutate({ kind: "resolve", id: alert.id, note: note.trim() })}
             >
               {action.isPending && <Loader2 className="size-4 animate-spin" />} {t("alerts.close")}
             </Button>
@@ -136,7 +131,7 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
       ) : (
         <div className="flex justify-end gap-2">
           {alert.status === "OPEN" && (
-            <Button variant="outline" className="h-10 gap-1.5" disabled={action.isPending} onClick={() => run({ kind: "take", id: alert.id })}>
+            <Button variant="outline" className="h-10 gap-1.5" disabled={action.isPending} onClick={() => action.mutate({ kind: "take", id: alert.id })}>
               <Hand className="size-4" /> {t("alerts.take")}
             </Button>
           )}
@@ -144,11 +139,6 @@ function AlertCard({ alert }: { alert: HotelAlert }) {
             {t("alerts.closeWithNote")}
           </Button>
         </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
       )}
     </li>
   );

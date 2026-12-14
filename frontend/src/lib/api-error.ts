@@ -24,6 +24,7 @@ const errorCodes: Record<string, string> = {
   HOTEL_NOT_FOUND: 'HOTEL_NOT_FOUND',
   PARTNER_SUSPENDED: 'PARTNER_SUSPENDED',
   HOTEL_STATUS_CONFLICT: 'HOTEL_STATUS_CONFLICT',
+  HOTEL_NOT_READY_TO_PUBLISH: 'HOTEL_NOT_READY_TO_PUBLISH',
   ROOM_TYPE_NOT_FOUND: 'ROOM_TYPE_NOT_FOUND',
   ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
   ROOM_NUMBER_TAKEN: 'ROOM_NUMBER_TAKEN',
@@ -136,16 +137,32 @@ const schemaMessages: Record<string, string> = {
   'name at least one room': 's34',
   'send either customerIds or audience': 's35',
   'stayedSince goes with audience': 's36',
+  'maxItems must not be above maxRooms': 's37',
+  'maxRooms must not be above maxGuests': 's38',
+  'must be in the future': 's39',
 };
 
 /** Backend messages that carry a value, so they cannot be keys of `schemaMessages`. */
 const patternMessages: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
+  // zod's own range messages, as the backend sends them in `details`.
+  [
+    /^Too big: expected number to be <=(-?[\d.]+)$/,
+    (match) => i18n.t('common:errors.issues.maxValue', { max: Number(match[1]) }),
+  ],
+  [
+    /^Too small: expected number to be >=(-?[\d.]+)$/,
+    (match) => i18n.t('common:errors.issues.minValue', { min: Number(match[1]) }),
+  ],
   [
     /^the price would be 0 or less \(base price ([\d.]+)\)$/,
     (match) =>
       i18n.t('common:errors.issues.priceNotPositive', {
         base: new Intl.NumberFormat('vi-VN').format(Number(match[1])),
       }),
+  ],
+  [
+    /^at most (\d+) days ahead$/,
+    (match) => i18n.t('common:errors.issues.maxDaysAhead', { max: Number(match[1]) }),
   ],
   // Room number lists of `POST /hotels/:hotelId/rooms/bulk` (`expandRoomNumbers` in @stayreco/shared).
   [

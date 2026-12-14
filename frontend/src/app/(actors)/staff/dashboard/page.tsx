@@ -314,21 +314,26 @@ const severityStyles: Record<ActionItemSeverity, { icon: LucideIcon; className: 
 
 /** Items a front-desk staff member can act on; owner-only items (setup, verification, pricing…) are skipped. */
 function present(item: ActionItem): { title: string; detail?: string; href: string } | null {
-  // Added by the room-shortage API; not in the shared `ActionItem` union yet.
-  if ((item.type as string) === 'BOOKINGS_SHORT_OF_ROOMS') {
-    const { dates = [] } = (item as { params?: { dates?: string[] } }).params ?? {};
-    return {
-      title: i18n.t('staff:alerts.items.shortOfRooms', { count: item.count }),
-      detail: dates.length ? i18n.t('staff:alerts.items.shortOfRoomsDetail', { date: formatCalendarDate([...dates].sort()[0]) }) : undefined,
-      href: '/staff/rooms',
-    };
-  }
   switch (item.type) {
     case 'OVERDUE_CHECKOUTS':
       return {
         title: i18n.t('staff:alerts.items.overdue', { count: item.count }),
         detail: i18n.t('staff:alerts.items.overdueDetail'),
         href: '/staff/check-out',
+      };
+    case 'DEPARTURES_NEEDED_FOR_ARRIVALS':
+      return {
+        title: i18n.t('staff:alerts.items.departuresNeeded', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.departuresNeededDetail'),
+        href: '/staff/check-out',
+      };
+    case 'BOOKINGS_SHORT_OF_ROOMS':
+      return {
+        title: i18n.t('staff:alerts.items.shortOfRooms', { count: item.count }),
+        detail: item.params.dates.length
+          ? i18n.t('staff:alerts.items.shortOfRoomsDetail', { date: formatCalendarDate([...item.params.dates].sort()[0]) })
+          : undefined,
+        href: '/staff/rooms',
       };
     case 'REFUND_REQUESTS_PENDING':
       return {

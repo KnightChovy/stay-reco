@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type {
+  AdminBookingLimits,
   RecommenderEvaluation,
   AdminOverview,
   AdminTransaction,
@@ -18,6 +19,7 @@ import type {
   SuspensionRequestListQuery,
   UnmatchedTransfer,
   UnmatchedTransferListQuery,
+  UpdateBookingLimitsInput,
 } from "@stayreco/shared";
 import type { APIResponse, PageMeta } from "@/types/response.type";
 
@@ -139,6 +141,19 @@ export async function getPaymentSettings() {
 
 export async function testPaymentSettings() {
   const { data } = await api.post<APIResponse<PaymentSettingsCheck>>("/admin/payment-settings/test");
+  return data.data;
+}
+
+// ── Stay limits of every booking ────────────────────────────
+
+export async function getBookingLimits() {
+  const { data } = await api.get<APIResponse<AdminBookingLimits>>("/admin/booking-limits");
+  return data.data;
+}
+
+/** All four limits; in force on every server within 15 seconds, for new searches and bookings only. */
+export async function updateBookingLimits(input: UpdateBookingLimitsInput) {
+  const { data } = await api.put<APIResponse<AdminBookingLimits>>("/admin/booking-limits", input);
   return data.data;
 }
 

@@ -35,6 +35,7 @@ import { PromotionsModule } from './modules/promotions/promotions.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { AiSettingsModule } from './modules/ai-settings/ai-settings.module';
+import { BookingLimitsModule } from './modules/booking-limits/booking-limits.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { StorageModule } from './modules/storage/storage.module';
@@ -90,6 +91,7 @@ import { PrismaModule } from './prisma/prisma.module';
     RecommendationsModule,
     AssistantModule,
     AiSettingsModule,
+    BookingLimitsModule,
     KnowledgeModule,
     AlertsModule,
     OnboardingModule,

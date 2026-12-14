@@ -209,6 +209,7 @@
       "HOTEL_NOT_FOUND": "Hotel not found.",
       "PARTNER_SUSPENDED": "The partner account is suspended: you can view data but cannot create or edit.",
       "HOTEL_STATUS_CONFLICT": "The hotel's current status does not allow this action.",
+      "HOTEL_NOT_READY_TO_PUBLISH": "The hotel is not ready to go on sale. Complete the missing items and try again.",
       "ROOM_TYPE_NOT_FOUND": "Room type not found. The list has been reloaded.",
       "ROOM_NOT_FOUND": "Room not found. The list has been reloaded.",
       "ROOM_NUMBER_TAKEN": "This room number already exists in the hotel.",
@@ -317,9 +318,13 @@
       "s33": "There are no preferences to save.",
       "s34": "Enter at least one room number.",
       "s35": "Choose exactly one group of guests to receive codes.",
-      "s36": "The date filter only applies when issuing to past guests."
+      "s36": "The date filter only applies when issuing to past guests.",
+      "s37": "Room types cannot be more than the rooms of one booking.",
+      "s38": "Rooms of one booking cannot be more than the guests.",
+      "s39": "The time must be in the future."
     },
     "issues": {
+      "maxDaysAhead": "At most {{max}} days ahead.",
       "voucherBelowMinimum": "The booking after the hotel's promotion is below this code's minimum.",
       "priceNotPositive": "The nightly price would be 0 or less (base price {{base}} ₫).",
       "roomRangePrefix": "\"{{range}}\": both ends of the range need the same prefix.",

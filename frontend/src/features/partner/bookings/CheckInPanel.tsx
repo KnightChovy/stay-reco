@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import * as partnerService from "@/services/partner.service";
-import { partnerKeys, usePartnerMutation, useRoomOptions } from "../api/partner-queries";
+import { partnerKeys, usePartnerMutation, useRoomOptions, useRoomTypes } from "../api/partner-queries";
 import { ConfirmDialog, ErrorPanel } from "../components";
 import { todayInVietnam } from "../lib/dates";
 import { formatDate } from "../lib/labels";
@@ -31,6 +31,9 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
   const [selected, setSelected] = useState<string[]>([]);
   const [selectionError, setSelectionError] = useState<string>();
   const options = useRoomOptions(booking.id, checkInOpen);
+  // Free upgrades come only for a booked type short of rooms (decision 13/12): they fill the rooms it lacks.
+  const upgrades = options.data?.upgrades ?? [];
+  const roomTypes = useRoomTypes(upgrades.length > 0 ? hotelId : undefined);
 
   const checkIn = usePartnerMutation(
     (roomIds: string[] | undefined) => partnerService.checkInBooking(booking.id, roomIds ? { roomIds } : {}),
@@ -59,7 +62,8 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
   const all = [...held, ...(options.data?.available ?? [])];
 
   function startChoosing() {
-    setSelected(held.map((room) => room.id));
+    // A held room still cleaning, occupied or locked cannot be given (check-in takes AVAILABLE rooms only).
+    setSelected(held.filter((room) => room.status === "AVAILABLE").map((room) => room.id));
     setSelectionError(undefined);
     setChoosing(true);
   }
@@ -72,11 +76,15 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
 
   function requestCheckIn() {
     if (choosing) {
-      const wrong = booking.items.find(
-        (item) => all.filter((room) => room.roomTypeId === item.roomType.id && selected.includes(room.id)).length !== item.rooms,
+      const over = booking.items.find(
+        (item) => all.filter((room) => room.roomTypeId === item.roomType.id && selected.includes(room.id)).length > item.rooms,
       );
-      if (wrong) {
-        setSelectionError(`Chọn đúng ${wrong.rooms} phòng ${wrong.roomType.name}.`);
+      if (over) {
+        setSelectionError(`Chỉ chọn tối đa ${over.rooms} phòng ${over.roomType.name}.`);
+        return;
+      }
+      if (selected.length !== booking.rooms) {
+        setSelectionError(`Chọn đúng ${booking.rooms} phòng cho booking này.`);
         return;
       }
     }
@@ -112,14 +120,38 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
                         key={room.id}
                         className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs"
                       >
-                        <Checkbox checked={selected.includes(room.id)} onCheckedChange={() => toggle(room)} />
+                        <Checkbox
+                          checked={selected.includes(room.id)}
+                          disabled={room.status !== "AVAILABLE"}
+                          onCheckedChange={() => toggle(room)}
+                        />
                         {room.roomNumber}
                         {held.some((h) => h.id === room.id) && <span className="text-muted-foreground">(đang giữ)</span>}
+                        {room.status !== "AVAILABLE" && <span className="text-muted-foreground">(chưa sẵn sàng)</span>}
                       </label>
                     ))}
                 </div>
               </fieldset>
             ))}
+            {upgrades.length > 0 && (
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs font-semibold text-foreground">Nâng hạng miễn phí</legend>
+                <p className="text-xs text-muted-foreground">
+                  Hạng khách đặt không còn đủ phòng: chọn phòng hạng khác có giá và sức chứa không thấp hơn. Khách không trả thêm.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {upgrades.map((room) => (
+                    <label key={room.id} className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-xs">
+                      <Checkbox checked={selected.includes(room.id)} onCheckedChange={() => toggle(room)} />
+                      {room.roomNumber}
+                      <span className="text-muted-foreground">
+                        ({roomTypes.data?.find((type) => type.id === room.roomTypeId)?.name ?? "hạng khác"})
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {selectionError && (
               <p role="alert" className="text-xs text-danger">
                 {selectionError}
@@ -129,7 +161,7 @@ export function CheckInPanel({ booking, hotelId, onDone }: { booking: Booking; h
         ) : (
           <p className="text-foreground">
             Phòng đang giữ: <strong>{held.map((room) => room.roomNumber).join(", ") || "—"}</strong>
-            {options.data && options.data.available.length > 0 && (
+            {options.data && (options.data.available.length > 0 || upgrades.length > 0) && (
               <button type="button" onClick={startChoosing} className="ml-2 text-xs font-semibold text-primary underline">
                 Đổi phòng khác
               </button>

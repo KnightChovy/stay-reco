@@ -11,6 +11,7 @@ import {
 import { toNumber } from '../../common/http/decimal';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { BookingLimitsService } from '../booking-limits/booking-limits.service';
 import { PriceEngine } from '../pricing/price-engine';
 import { roomTypeNotFound } from '../rooms/room-types.service';
 import { bookableHotel, sellableRoomType } from '../stays/bookable';
@@ -34,6 +35,7 @@ export class StayDiscountService {
     private readonly discounts: DiscountService,
     private readonly loyalty: LoyaltyService,
     private readonly addOns: AddOnsService,
+    private readonly limits: BookingLimitsService,
   ) {}
 
   /** What the stay costs, what comes off it, and the total to send to `POST /bookings`. */
@@ -42,6 +44,15 @@ export class StayDiscountService {
     input: DiscountQuoteInput,
   ): Promise<DiscountQuote> {
     const items = bookingItemsOf(input);
+    await this.limits.assertStay(
+      {
+        checkIn: input.checkIn,
+        checkOut: input.checkOut,
+        rooms: items.reduce((n, i) => n + i.rooms, 0),
+        items: items.length,
+      },
+      input.items ? 'items' : 'rooms',
+    );
     const hotelId = await this.hotelOf(items.map((i) => i.roomTypeId));
     const subtotal = await this.subtotal(items, input.checkIn, input.checkOut);
     const discounts = await this.discounts.forStay(

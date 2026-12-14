@@ -37,7 +37,6 @@ import {
   useUploadContentImage,
 } from "@/features/staff/api/marketing-queries";
 import { contentTypeLabels, EDITABLE_STATUSES } from "@/features/staff/lib/marketing-labels";
-import { getMarketingErrorMessage } from "@/features/staff/lib/marketing-errors";
 import {
   ConfirmDialog,
   ContentStatusPill,
@@ -72,12 +71,10 @@ function useContentEditor(content: MarketingContent) {
   const [body, setBody] = useState(content.body);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [imageError, setImageError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const dirty = title.trim() !== (content.title ?? "") || body.trim() !== content.body;
 
   const save = (after?: () => void) => {
-    setSaved(false);
     const input = {
       ...(title.trim() !== (content.title ?? "") ? { title: title.trim() || null } : {}),
       ...(body.trim() !== content.body ? { body: body.trim() } : {}),
@@ -90,12 +87,7 @@ function useContentEditor(content: MarketingContent) {
     setErrors({});
     update.mutate(
       { contentId: content.id, input: result.data },
-      {
-        onSuccess: () => {
-          setSaved(true);
-          after?.();
-        },
-      },
+      { onSuccess: () => after?.() },
     );
   };
 
@@ -110,10 +102,10 @@ function useContentEditor(content: MarketingContent) {
       setImageError(t("marketingDetail.imageSize"));
       return;
     }
-    upload.mutate({ contentId: content.id, file }, { onError: (error) => setImageError(getMarketingErrorMessage(error)) });
+    upload.mutate({ contentId: content.id, file });
   };
 
-  return { title, setTitle, body, setBody, errors, dirty, save, saved, update, upload, removeImage, imageError, pickImage };
+  return { title, setTitle, body, setBody, errors, dirty, save, update, upload, removeImage, imageError, pickImage };
 }
 
 function ContentDetail({ contentId }: { contentId: string }) {
@@ -195,7 +187,6 @@ function ContentWorkspace({
     else submit.mutate(content.id);
   };
 
-  const actionError = submit.error ?? editor.update.error ?? remove.error;
   const lockedReason =
     content.status === "PENDING_APPROVAL"
       ? t("marketingDetail.locked.pending")
@@ -380,22 +371,12 @@ function ContentWorkspace({
             {editor.imageError && <p className="text-xs text-destructive">{editor.imageError}</p>}
           </div>
 
-          {actionError && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
-              {getMarketingErrorMessage(actionError)}
-            </p>
-          )}
-
           {/* The backend deletes only what may still be edited (DRAFT, REJECTED). */}
           {editable && (
             <div className="flex items-center gap-2 border-t border-border pt-4">
               <p className="mr-auto min-w-0 text-xs" role="status">
                 {dirty ? (
                   <span className="font-semibold text-amber-700">{t("marketingDetail.unsaved")}</span>
-                ) : editor.saved ? (
-                  <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                    <CheckCircle2 className="size-3.5" aria-hidden /> {t("marketingDetail.saved")}
-                  </span>
                 ) : (
                   <span className="text-muted-foreground">{t("marketingDetail.submitHint")}</span>
                 )}

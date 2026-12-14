@@ -6,7 +6,6 @@ import type { MarketingContent } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/features/stays/lib/format";
 import { usePublishToBlog } from "../api/marketing-queries";
-import { getMarketingErrorMessage } from "../lib/marketing-errors";
 
 /**
  * Puts an approved BLOG article on the StayReco blog (`POST /marketing-content/:id/publish-blog`), without a social
@@ -42,11 +41,6 @@ export function BlogPublishPanel({ content }: { content: MarketingContent }) {
           <p className="text-xs text-muted-foreground">
             Bài đã được chủ khách sạn duyệt. Đăng lên blog của StayReco để khách đọc, không cần trang mạng xã hội.
           </p>
-          {publish.error && (
-            <p role="alert" className="text-xs text-destructive">
-              {getMarketingErrorMessage(publish.error)}
-            </p>
-          )}
           <Button className="h-10 w-full" disabled={publish.isPending} onClick={() => publish.mutate(content.id)}>
             {publish.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Newspaper className="size-4" aria-hidden />}
             Đăng lên blog StayReco

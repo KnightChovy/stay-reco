@@ -11,7 +11,7 @@ This document moves the room lines of a booking into a new table, `booking_item`
 | # | Decision |
 |---|---|
 | BI1 | A booking has 1–5 **items**, each a different room type of the **same hotel**. Bookings at several hotels stay separate bookings. |
-| BI2 | At most 8 rooms per booking in total (the current `BOOKING_LIMITS.maxRooms`), at most 5 items. Same dates for every item. |
+| BI2 | At most 8 rooms per booking in total (the current `BOOKING_LIMITS.maxRooms`), at most 5 items. Same dates for every item. Since 2026-12-13 both are defaults the admin can change, up to 50 rooms and 10 items ([api/admin.md](../api/admin.md#stay-limits-of-every-booking)). |
 | BI3 | The booking is cancelled, refunded, checked in, marked no-show and checked out **as a whole**, like today. Cancelling one item (partial refund) is out of scope; it can be added later without another schema change. |
 | BI4 | One invoice, one booking code, one SePay transfer per booking, as today. No money table, column or enum changes; `booking_item.subtotal` is a figure fixed at booking time like `nightly_prices`, not a ledger. |
 | BI5 | Built after the stats export (PR #104) is merged and once web, mobile and AI owners have agreed to this document. During a transition the API accepts and returns the old single-room-type fields as well (§4), so develop keeps working while the clients switch. |

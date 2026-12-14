@@ -9,7 +9,7 @@ import { ErrorState, LoadingState } from '@/components/common/StateViews';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { getApiErrorMessage, getApiFieldErrors } from '@/lib/api-error';
+import { getApiFieldErrors } from '@/lib/api-error';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
 import {
   useBookingLookup,
@@ -36,6 +36,7 @@ import {
   TonePillText,
   daysBetween,
   todayDate,
+  addDaysToDate,
 } from '@/features/staff/front-desk/DeskParts';
 
 function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
@@ -181,9 +182,16 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
             { title: t('checkOut.groupToday'), rows: leavingToday, tone: 'info' },
           ]}
           renderPill={(row, group) => (
-            <TonePillText tone={group.tone}>
-              {row.checkOut < today ? t('checkOut.overdueDays', { count: daysBetween(row.checkOut, today) }) : t('checkOut.today')}
-            </TonePillText>
+            <span className="flex flex-col items-end gap-1">
+              <TonePillText tone={group.tone}>
+                {row.checkOut < today ? t('checkOut.overdueDays', { count: daysBetween(row.checkOut, today) }) : t('checkOut.today')}
+              </TonePillText>
+              {row.checkOut < today && (
+                <span className="text-[11px] text-muted-foreground">
+                  {t('checkOut.autoCheckoutAt', { date: formatCalendarDate(addDaysToDate(row.checkOut, 2)) })}
+                </span>
+              )}
+            </span>
           )}
           onPick={(row) => {
             setInput(row.code);
@@ -278,11 +286,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
                         );
                       })}
                     </ul>
-                  )}
-                  {cleanRoom.error && (
-                    <p className="mt-2 text-sm text-destructive" role="alert">
-                      {getApiErrorMessage(cleanRoom.error, t('checkOut.cleanError'))}
-                    </p>
                   )}
                 </div>
               </div>
@@ -392,15 +395,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
             </p>
           )}
 
-          {checkOut.error && !confirmOpen && (
-            <ErrorState
-              title={t('checkOut.failed')}
-              error={checkOut.error}
-              fallback={t('checkOut.failedFallback')}
-              className="py-5"
-            />
-          )}
-
           <StickyActionBar info={canCheckOut && quote.data && owes ? t('checkOut.rememberCollect') : undefined}>
             <ActionBar
               primary={
@@ -473,11 +467,6 @@ function StaffCheckOutPageContent({ initialCode }: { initialCode: string }) {
                     </p>
                   )}
                 </div>
-              )}
-              {checkOut.error && (
-                <p className="text-sm text-destructive" role="alert">
-                  {getApiErrorMessage(checkOut.error, t('checkOut.failedFallback'))}
-                </p>
               )}
               <DialogFooter>
                 <Button variant="outline" className="h-10" disabled={checkOut.isPending} onClick={() => setConfirmOpen(false)}>

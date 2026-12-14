@@ -7,6 +7,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { todayInVietnam } from "../lib/dates";
 
@@ -169,5 +170,95 @@ export function TimeSelect({
         </NativeSelectOption>
       ))}
     </NativeSelect>
+  );
+}
+
+const pad = (part: number) => String(part).padStart(2, "0");
+const hours = Array.from({ length: 24 }, (_, hour) => pad(hour));
+const fiveMinutes = Array.from({ length: 12 }, (_, index) => pad(index * 5));
+
+/**
+ * Time of day picked as an hour and a minute (steps of 5) in two short lists, for an exact moment such as a schedule.
+ * The value is "HH:mm"; a stored minute off the 5-minute grid stays selectable.
+ */
+export function HourMinuteSelect({
+  value,
+  onChange,
+  after,
+  disabled,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  /** "HH:mm": this time and the ones before it cannot be picked (the current time, when the date is today). */
+  after?: string;
+  disabled?: boolean;
+  /** Names the pair for screen readers: "<label>: giờ", "<label>: phút". */
+  label: string;
+}) {
+  const [hour, minute] = value.split(":");
+  const minutes = fiveMinutes.includes(minute) ? fiveMinutes : [...fiveMinutes, minute].sort();
+  const allowed = (time: string) => !after || time > after;
+
+  function pickHour(next: string) {
+    // The current hour has only its later minutes left: keep the minute when it is one of them, else take the first.
+    const kept = allowed(`${next}:${minute}`) ? minute : minutes.find((item) => allowed(`${next}:${item}`));
+    onChange(`${next}:${kept ?? minute}`);
+  }
+
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-1.5">
+      <TimePart
+        label={`${label}: giờ`}
+        value={hour}
+        options={hours}
+        isDisabled={(item) => !minutes.some((other) => allowed(`${item}:${other}`))}
+        onChange={pickHour}
+        disabled={disabled}
+      />
+      <span aria-hidden className="font-semibold text-muted-foreground">
+        :
+      </span>
+      <TimePart
+        label={`${label}: phút`}
+        value={minute}
+        options={minutes}
+        isDisabled={(item) => !allowed(`${hour}:${item}`)}
+        onChange={(next) => onChange(`${hour}:${next}`)}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
+
+function TimePart({
+  label,
+  value,
+  options,
+  isDisabled,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  isDisabled: (option: string) => boolean;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => next && onChange(next)} disabled={disabled}>
+      <SelectTrigger aria-label={label} className="w-full min-w-0 flex-1 tabular-nums">
+        <SelectValue />
+      </SelectTrigger>
+      {/* Opens under the field with about six rows, instead of covering the dialog. */}
+      <SelectContent alignItemWithTrigger={false} className="max-h-52 min-w-20 p-1 tabular-nums">
+        {options.map((option) => (
+          <SelectItem key={option} value={option} disabled={isDisabled(option)}>
+            {option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

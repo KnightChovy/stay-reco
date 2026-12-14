@@ -12,6 +12,7 @@ import {
   type DisputeReason,
   type DisputeSide,
 } from "@stayreco/shared";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import i18n from "@/i18n";
@@ -229,6 +230,7 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const { showNotice } = useNotice();
   const send = useMutation({
     mutationFn: () =>
       disputesService.supplementDispute(dispute.bookingId, {
@@ -238,6 +240,7 @@ export function SupplementForm({ dispute, side }: { dispute: BookingDispute; sid
     onSuccess: (updated) => {
       queryClient.setQueryData(disputeKeys.ofBooking(dispute.bookingId), updated);
       void queryClient.invalidateQueries({ queryKey: disputeKeys.all });
+      showNotice(t("evidence.supplement.sent"));
     },
     // A 403 here is a staff account without REFUND (staff permissions are not in `/me/hotels`).
     onError: (err) =>

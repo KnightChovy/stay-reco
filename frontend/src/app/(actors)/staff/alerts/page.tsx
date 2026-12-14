@@ -7,6 +7,8 @@ import { AlertTriangle, Bell, Check, CheckCheck, ChevronRight, CircleAlert, Circ
 import type { ActionItem, ActionItemSeverity } from '@stayreco/shared';
 import { ActionBar, ActionMenu } from '@/components/common/ActionBar';
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews';
+import { useNotice } from '@/components/common/NoticeProvider';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useStaffHotel } from '@/features/staff/components/StaffHotelProvider';
@@ -34,18 +36,23 @@ const severityStyles: Record<ActionItemSeverity, { icon: LucideIcon; className: 
 
 /** Staff-facing action items only; owner-only types are skipped. */
 function present(item: ActionItem): { title: string; detail?: string; href: string } | null {
-  // Added by the room-shortage API; not in the shared `ActionItem` union yet.
-  if ((item.type as string) === 'BOOKINGS_SHORT_OF_ROOMS') {
-    const { dates = [] } = (item as { params?: { dates?: string[] } }).params ?? {};
-    return {
-      title: i18n.t('staff:alerts.items.shortOfRooms', { count: item.count }),
-      detail: dates.length ? i18n.t('staff:alerts.items.shortOfRoomsDetail', { date: formatCalendarDate([...dates].sort()[0]) }) : undefined,
-      href: '/staff/rooms',
-    };
-  }
   switch (item.type) {
     case 'OVERDUE_CHECKOUTS':
       return { title: i18n.t('staff:alerts.items.overdue', { count: item.count }), detail: i18n.t('staff:alerts.items.overdueDetail'), href: '/staff/check-out' };
+    case 'DEPARTURES_NEEDED_FOR_ARRIVALS':
+      return {
+        title: i18n.t('staff:alerts.items.departuresNeeded', { count: item.count }),
+        detail: i18n.t('staff:alerts.items.departuresNeededDetail'),
+        href: '/staff/check-out',
+      };
+    case 'BOOKINGS_SHORT_OF_ROOMS':
+      return {
+        title: i18n.t('staff:alerts.items.shortOfRooms', { count: item.count }),
+        detail: item.params.dates.length
+          ? i18n.t('staff:alerts.items.shortOfRoomsDetail', { date: formatCalendarDate([...item.params.dates].sort()[0]) })
+          : undefined,
+        href: '/staff/rooms',
+      };
     case 'REFUND_REQUESTS_PENDING':
       return {
         title: i18n.t('staff:alerts.items.refunds', { count: item.count }),
@@ -118,6 +125,12 @@ function NotificationsSection() {
   const unread = useUnreadNotificationCount();
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
+  const { showNotice } = useNotice();
+  const readAll = () =>
+    markAll.mutate(undefined, {
+      onSuccess: () => showNotice(t('staffOps:toast.allRead')),
+      onError: (error) => showNotice(getApiErrorMessage(error), 'error'),
+    });
   const notifications = query.data?.notifications ?? [];
 
   return (
@@ -127,7 +140,7 @@ function NotificationsSection() {
         {(unread.data ?? 0) > 0 && (
           <ActionBar
             primary={
-              <Button variant="outline" className="h-10 gap-1.5 text-xs" disabled={markAll.isPending} onClick={() => markAll.mutate()}>
+              <Button variant="outline" className="h-10 gap-1.5 text-xs" disabled={markAll.isPending} onClick={readAll}>
                 <CheckCheck className="size-4" aria-hidden /> {t('alerts.notifications.readAll')}
               </Button>
             }

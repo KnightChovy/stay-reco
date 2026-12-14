@@ -7,6 +7,8 @@ const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 export default {
   content: ['./src/**/*.{ts,tsx}'],
   presets: [require('nativewind/preset')],
+  // 'media' (the default) makes react-native-css-interop throw on web ("Cannot manually set color scheme"); no dark styles here.
+  darkMode: 'class',
   theme: {
     extend: {
       colors: Object.fromEntries(Object.entries(colors).map(([k, v]) => [kebab(k), v])),

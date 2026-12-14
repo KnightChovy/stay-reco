@@ -2,6 +2,7 @@ import { vietnamDateTime } from '../src/common/http/calendar-date';
 import { CHANGE_CLOSED_REASON } from '../src/modules/bookings/booking-history';
 import { AutoCheckOutService } from '../src/modules/bookings/auto-check-out.service';
 import { BookingMailer } from '../src/modules/bookings/booking-mailer';
+import { CheckOutReminderService } from '../src/modules/bookings/check-out-reminder.service';
 import {
   type MailMessage,
   MailService,
@@ -444,7 +445,7 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       ]);
     });
 
-    it('upgrades for free to a type neither cheaper nor smaller, keeping the booked price', async () => {
+    it('upgrades for free only when the booked type is short of rooms, keeping the booked price', async () => {
       const h = await hotel();
       const suiteId = await roomType(h.token, h.hotelId, 'Suite', 1500000);
       const budgetId = await roomType(h.token, h.hotelId, 'Budget', 800000);
@@ -453,6 +454,27 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
       const me = await t.signIn('CUSTOMER', 'guest@mail.test');
       const booking = await paidBooking(me.token, h.roomTypeId);
 
+      // Deluxe still has rooms: no upgrade is offered nor taken (decision 13/12).
+      const roomy = await t
+        .api()
+        .get(`/api/v1/bookings/${booking.id}/room-options`)
+        .set(auth(h.token))
+        .expect(200);
+      expect(roomy.body.data.upgrades).toEqual([]);
+      const favour = await checkIn(h.token, booking.id, {
+        roomIds: [suite],
+      }).expect(409);
+      expect(favour.body).toMatchObject({
+        code: 'ROOM_NOT_ASSIGNABLE',
+        message:
+          'An upgrade is only given when the booked room type has too few rooms',
+      });
+
+      // Every Deluxe room broken down: the guest is moved up instead.
+      await t.prisma.room.updateMany({
+        where: { roomTypeId: h.roomTypeId },
+        data: { status: 'MAINTENANCE' },
+      });
       const options = await t
         .api()
         .get(`/api/v1/bookings/${booking.id}/room-options`)
@@ -487,7 +509,6 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
         { date: day(1), room: '201', status: 'BOOKED', price: 1000000 },
       ]);
       expect(res.body.data.totalAmount).toBe(2000000);
-      expect(await roomStatus(h.rooms['101'])).toBe('AVAILABLE');
       expect(await roomStatus(suite)).toBe('OCCUPIED');
       const audit = await t.prisma.auditLog.findFirstOrThrow({
         where: { entityId: booking.id, action: 'BOOKING_CHECKED_IN' },
@@ -1543,6 +1564,94 @@ describe('Hotel operations: front desk, settlement, change requests (e2e)', () =
         // Only guests in house: a booking never checked in is the no-show job's.
         [notArrived.id]: 'CONFIRMED',
       });
+    });
+  });
+
+  describe('check-out reminder', () => {
+    const reminders = () =>
+      t.prisma.notification.findMany({
+        where: { title: { startsWith: 'Hôm nay trả phòng' } },
+        select: { userAccountId: true, title: true, message: true, link: true },
+      });
+
+    it('reminds a guest leaving today once, from 08:00, with the late check-out fee', async () => {
+      const h = await hotel();
+      await t
+        .api()
+        .patch(`/api/v1/hotels/${h.hotelId}/late-checkout-policy`)
+        .set(auth(h.token))
+        .send({
+          graceMinutes: 30,
+          cutoffTime: '18:00',
+          beforeCutoffPercent: 50,
+          afterCutoffPercent: 100,
+        })
+        .expect(200);
+      await t.prisma.hotel.update({
+        where: { hotelId: h.hotelId },
+        data: { checkOutTime: new Date('1970-01-01T12:00:00.000Z') },
+      });
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const leaving = await paidBooking(me.token, h.roomTypeId);
+      const tomorrow = await paidBooking(me.token, h.roomTypeId);
+      const notArrived = await paidBooking(me.token, h.roomTypeId);
+      await checkIn(h.token, leaving.id).expect(200);
+      await checkIn(h.token, tomorrow.id).expect(200);
+      await shift(leaving.id, 2); // the check-out date is today
+      await shift(tomorrow.id, 1);
+      await shift(notArrived.id, 2);
+
+      const job = t.app.get(CheckOutReminderService);
+      expect(await job.remindDue(vietnamDateTime(day(0), '07:59'))).toBe(0);
+      expect(await job.remindDue(vietnamDateTime(day(0), '08:00'))).toBe(1);
+      // Once only, however often the job runs before the guest leaves.
+      expect(await job.remindDue(vietnamDateTime(day(0), '08:05'))).toBe(0);
+      expect(await job.remindDue(vietnamDateTime(day(0), '11:55'))).toBe(0);
+
+      expect(await reminders()).toEqual([
+        {
+          userAccountId: me.id,
+          title: `Hôm nay trả phòng trước 12:00 – đơn ${leaving.code}`,
+          message:
+            `Đơn ${leaving.code} tại Riverside trả phòng hôm nay (${day(0).split('-').reverse().join('/')}) trước 12:00. ` +
+            'Trả phòng sau 12:00: miễn phí 30 phút, sau đó 50% giá đêm cuối trước 18:00 và 100% từ 18:00; ' +
+            'thanh toán tại khách sạn. Cần ở thêm, hãy báo lễ tân trước giờ trả phòng.',
+          link: `/account/bookings/${leaving.id}`,
+        },
+      ]);
+      // In the app and on the phone only, never by email.
+      expect(
+        t.outbox.filter((m) => m.subject.includes('Hôm nay trả phòng')),
+      ).toEqual([]);
+    });
+
+    it('reminds two hours before an early check-out time and never once it has passed', async () => {
+      const early = await hotel();
+      await t.prisma.hotel.update({
+        where: { hotelId: early.hotelId },
+        data: { checkOutTime: new Date('1970-01-01T07:00:00.000Z') },
+      });
+      const late = await hotel('late@hotel.test');
+      await t.prisma.hotel.update({
+        where: { hotelId: late.hotelId },
+        data: { checkOutTime: new Date('1970-01-01T12:00:00.000Z') },
+      });
+      const me = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const atEarly = await paidBooking(me.token, early.roomTypeId);
+      const atLate = await paidBooking(me.token, late.roomTypeId);
+      await checkIn(early.token, atEarly.id).expect(200);
+      await checkIn(late.token, atLate.id).expect(200);
+      await shift(atEarly.id, 2);
+      await shift(atLate.id, 2);
+
+      const job = t.app.get(CheckOutReminderService);
+      expect(await job.remindDue(vietnamDateTime(day(0), '04:59'))).toBe(0);
+      expect(await job.remindDue(vietnamDateTime(day(0), '05:00'))).toBe(1);
+      // The server was down all morning: past the check-out time the front desk's overdue alert takes over.
+      expect(await job.remindDue(vietnamDateTime(day(0), '12:00'))).toBe(0);
+      expect((await reminders()).map((n) => n.link)).toEqual([
+        `/account/bookings/${atEarly.id}`,
+      ]);
     });
   });
 

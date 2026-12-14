@@ -26,6 +26,7 @@ import {
   type UpdateAiSettingsInput,
 } from "@stayreco/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { ErrorState, LoadingState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -194,8 +195,10 @@ function LimitInput({
 function SettingsForm({ settings }: { settings: AiSettings }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(settings));
   const [term, setTerm] = useState("");
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const save = useAdminMutation((input: UpdateAiSettingsInput) => aiAdmin.updateAiSettings(input));
+  const save = useAdminMutation((input: UpdateAiSettingsInput) => aiAdmin.updateAiSettings(input), {
+    successMessage: "Đã lưu cấu hình AI. Áp dụng trong vòng 15 giây.",
+    errorFallback: "Không lưu được cấu hình.",
+  });
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftOf(settings));
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const modelSelect = (key: keyof Draft["models"], options: string[]) => (
@@ -359,11 +362,6 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
       </div>
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-card/95 p-3 shadow-md ring-1 ring-border backdrop-blur">
-        {notice && (
-          <p role="status" className={cn("mr-auto text-sm", notice.ok ? "text-emerald-700" : "text-danger")}>
-            {notice.text}
-          </p>
-        )}
         <p className="text-xs text-muted-foreground">
           {settings.updatedAt ? `Lưu lần cuối ${dateTime(settings.updatedAt)}` : "Đang dùng cấu hình mặc định của máy chủ"}
         </p>
@@ -373,12 +371,7 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
         <Button
           className="h-10 gap-1.5"
           disabled={!dirty || save.isPending}
-          onClick={() =>
-            save.mutate(draft, {
-              onSuccess: () => setNotice({ ok: true, text: "Đã lưu. Áp dụng trong vòng 15 giây." }),
-              onError: (e) => setNotice({ ok: false, text: getApiErrorMessage(e, "Không lưu được cấu hình.") }),
-            })
-          }
+          onClick={() => save.mutate(draft)}
         >
           {save.isPending && <Loader2 className="size-4 animate-spin" />} Lưu cấu hình
         </Button>
@@ -389,9 +382,11 @@ function SettingsForm({ settings }: { settings: AiSettings }) {
 
 function ApiKeyPanel({ settings }: { settings: AiSettings }) {
   const [key, setKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const setApiKey = useAdminMutation((value: string) => aiAdmin.setAiApiKey(value));
-  const clear = useAdminMutation(() => aiAdmin.clearAiApiKey());
+  const setApiKey = useAdminMutation((value: string) => aiAdmin.setAiApiKey(value), {
+    successMessage: "Đã lưu khóa API.",
+    errorFallback: "Không lưu được khóa.",
+  });
+  const clear = useAdminMutation(() => aiAdmin.clearAiApiKey(), { successMessage: "Đã dùng lại khóa của máy chủ." });
   const k = settings.apiKey;
   return (
     <Panel className="gap-4 p-6">
@@ -425,13 +420,7 @@ function ApiKeyPanel({ settings }: { settings: AiSettings }) {
         <Button
           className="h-10"
           disabled={key.trim().length < 20 || setApiKey.isPending}
-          onClick={() => {
-            setError(null);
-            setApiKey.mutate(key.trim(), {
-              onSuccess: () => setKey(""),
-              onError: (e) => setError(getApiErrorMessage(e, "Không lưu được khóa.")),
-            });
-          }}
+          onClick={() => setApiKey.mutate(key.trim(), { onSuccess: () => setKey("") })}
         >
           Lưu khóa
         </Button>
@@ -441,7 +430,6 @@ function ApiKeyPanel({ settings }: { settings: AiSettings }) {
           </Button>
         )}
       </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs text-muted-foreground">
         Khóa được mã hoá (AES-256-GCM) khi lưu và không bao giờ hiển thị lại; nhật ký chỉ ghi 4 ký tự cuối.
       </p>
@@ -452,8 +440,10 @@ function ApiKeyPanel({ settings }: { settings: AiSettings }) {
 function KnowledgePanel({ settings }: { settings: AiSettings }) {
   const articles = useQuery({ queryKey: aiKeys.articles(), queryFn: aiAdmin.getKnowledgeArticles });
   const categories = useQuery({ queryKey: aiKeys.categories(), queryFn: aiAdmin.getKnowledgeCategories });
-  const reindex = useAdminMutation(() => aiAdmin.reindexKnowledge());
-  const remove = useAdminMutation((id: string) => aiAdmin.deleteKnowledgeArticle(id));
+  const reindex = useAdminMutation(() => aiAdmin.reindexKnowledge(), {
+    successMessage: (r) => `Đã lập chỉ mục ${r.sources} nguồn: ${r.chunks} đoạn, ${r.embedded} có vector.`,
+  });
+  const remove = useAdminMutation((id: string) => aiAdmin.deleteKnowledgeArticle(id), { successMessage: "Đã xoá bài viết." });
   const [editing, setEditing] = useState<KnowledgeArticle | "new" | null>(null);
   const k = settings.knowledge;
 
@@ -497,11 +487,6 @@ function KnowledgePanel({ settings }: { settings: AiSettings }) {
           <p className="text-lg font-bold">{dateTime(k.lastIndexedAt)}</p>
         </div>
       </div>
-      {reindex.data && (
-        <p role="status" className="text-sm text-emerald-700">
-          Đã lập chỉ mục {reindex.data.sources} nguồn: {reindex.data.chunks} đoạn, {reindex.data.embedded} có vector.
-        </p>
-      )}
       {k.chunks > 0 && k.embedded < k.chunks && (
         <p className="text-sm text-amber-800">
           {k.chunks - k.embedded} đoạn chưa có vector (chưa có khóa API hoặc mô hình lỗi): trợ lý vẫn tìm được theo từ khoá.
@@ -568,11 +553,12 @@ function ArticleEditor({
   const [content, setContent] = useState(article?.content ?? "");
   const [categoryId, setCategoryId] = useState(article?.categoryId ?? categories[0]?.id ?? "");
   const [isPublished, setPublished] = useState(article?.isPublished ?? true);
-  const [error, setError] = useState<string | null>(null);
-  const save = useAdminMutation(() =>
-    article
-      ? aiAdmin.updateKnowledgeArticle(article.id, { title, content, categoryId, isPublished })
-      : aiAdmin.createKnowledgeArticle({ title, content, categoryId, isPublished }),
+  const save = useAdminMutation(
+    () =>
+      article
+        ? aiAdmin.updateKnowledgeArticle(article.id, { title, content, categoryId, isPublished })
+        : aiAdmin.createKnowledgeArticle({ title, content, categoryId, isPublished }),
+    { successMessage: article ? "Đã lưu bài viết." : "Đã thêm bài viết.", errorFallback: "Không lưu được bài." },
   );
   return (
     <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
@@ -598,7 +584,6 @@ function ArticleEditor({
         <Switch checked={isPublished} onCheckedChange={(v) => setPublished(v)} aria-label="Xuất bản" /> Xuất bản (trợ lý dùng
         được)
       </label>
-      {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" className="h-10" onClick={onDone}>
           Huỷ
@@ -606,12 +591,7 @@ function ArticleEditor({
         <Button
           className="h-10 gap-1.5"
           disabled={!title.trim() || !content.trim() || !categoryId || save.isPending}
-          onClick={() =>
-            save.mutate(undefined, {
-              onSuccess: onDone,
-              onError: (e) => setError(getApiErrorMessage(e, "Không lưu được bài.")),
-            })
-          }
+          onClick={() => save.mutate(undefined, { onSuccess: onDone })}
         >
           {save.isPending && <Loader2 className="size-4 animate-spin" />} Lưu và lập chỉ mục
         </Button>
@@ -640,7 +620,11 @@ function HitList({ hits }: { hits: KnowledgeHit[] }) {
 
 function KnowledgeSearch() {
   const [q, setQ] = useState("");
-  const search = useMutation({ mutationFn: (query: string) => aiAdmin.searchKnowledge(query) });
+  const { showNotice } = useNotice();
+  const search = useMutation({
+    mutationFn: (query: string) => aiAdmin.searchKnowledge(query),
+    onError: (e) => showNotice(getApiErrorMessage(e, "Không tìm được trong kho tri thức."), "error"),
+  });
   return (
     <div className="space-y-2 border-t border-border pt-4">
       <p className="text-sm font-semibold">Thử tìm như trợ lý</p>
@@ -665,7 +649,7 @@ function SandboxPanel() {
   const [prompt, setPrompt] = useState("");
   const [useKnowledge, setUseKnowledge] = useState(true);
   const [result, setResult] = useState<SandboxResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { showNotice } = useNotice();
   const run = useMutation({ mutationFn: () => aiAdmin.runAiSandbox({ prompt, useKnowledge }) });
   const blocked = useMemo(() => result?.blockedTerm, [result]);
   return (
@@ -684,18 +668,16 @@ function SandboxPanel() {
         <Button
           className="h-10 gap-1.5"
           disabled={!prompt.trim() || run.isPending}
-          onClick={() => {
-            setError(null);
+          onClick={() =>
             run.mutate(undefined, {
               onSuccess: setResult,
-              onError: (e) => setError(getApiErrorMessage(e, "Không chạy được. Kiểm tra khóa API.")),
-            });
-          }}
+              onError: (e) => showNotice(getApiErrorMessage(e, "Không chạy được. Kiểm tra khóa API."), "error"),
+            })
+          }
         >
           {run.isPending && <Loader2 className="size-4 animate-spin" />} Chạy kiểm tra
         </Button>
       </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
       {result && (
         <div className="space-y-3 rounded-xl bg-muted/60 p-4">
           {blocked ? (

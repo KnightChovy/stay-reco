@@ -157,6 +157,7 @@ const auditActionLabels: Record<string, string> = {
   LOYALTY_POINTS_REFUNDED: "Hoàn điểm thưởng",
   LOYALTY_POINTS_REVOKED: "Thu lại điểm thưởng",
   AI_SETTINGS_UPDATED: "Đổi cấu hình AI",
+  BOOKING_LIMITS_UPDATED: "Đổi giới hạn đặt phòng",
   AI_API_KEY_CHANGED: "Đổi khóa API AI",
   KNOWLEDGE_ARTICLE_CHANGED: "Sửa kho tri thức AI",
   ALERT_RAISED: "Hệ thống phát hiện bất thường",

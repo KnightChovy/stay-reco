@@ -17,7 +17,7 @@ import * as marketingService from "@/services/marketing.service";
 import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
 import { marketingKeys, useRefreshMetrics, useSchedules } from "@/features/staff/api/marketing-queries";
 import { formatCount } from "@/features/staff/lib/marketing-labels";
-import { getMarketingErrorMessage, isMissingMarketingPermission } from "@/features/staff/lib/marketing-errors";
+import { isMissingMarketingPermission } from "@/features/staff/lib/marketing-errors";
 import { MarketingErrorPanel, MarketingHeader, PlatformPill } from "@/features/staff/marketing/MarketingParts";
 
 const PAGE_SIZE = 10;
@@ -126,7 +126,6 @@ function PostRow({
           {t("marketingAnalytics.noData")}
         </p>
       )}
-      {refresh.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(refresh.error)}</p>}
     </li>
   );
 }

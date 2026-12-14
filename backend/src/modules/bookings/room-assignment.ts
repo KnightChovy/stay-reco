@@ -34,6 +34,27 @@ export function upgradesOf(
 }
 
 /**
+ * Keeps the upgrades of the booked types that are short of rooms only (decision 13/12): a free upgrade is for a guest
+ * the hotel cannot give a room of the booked type (a room locked for a breakdown, a room sold twice), not a favour.
+ * `usable` are the rooms of the booked types the stay could get: AVAILABLE, or CLEANING (cleaned, it is given).
+ */
+export function upgradesWhenShort(
+  upgrades: Map<string, Set<string>>,
+  items: { roomTypeId: string; numRooms: number }[],
+  usable: { roomTypeId: string }[],
+): Map<string, Set<string>> {
+  return new Map(
+    [...upgrades].map(([typeId, ups]) => {
+      const need = items
+        .filter((i) => i.roomTypeId === typeId)
+        .reduce((n, i) => n + i.numRooms, 0);
+      const have = usable.filter((r) => r.roomTypeId === typeId).length;
+      return [typeId, have < need ? ups : new Set<string>()];
+    }),
+  );
+}
+
+/**
  * Which booking item each chosen room goes to: every item gets as many rooms as it booked (BR-10), of its own type
  * first, then of a type it may be upgraded to. Giving rooms to their own type first never blocks a solution, since a
  * room good enough for an item's upgrade is good enough for any item that type upgrades (the relation is transitive);

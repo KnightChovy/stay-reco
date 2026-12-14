@@ -6,6 +6,7 @@ import type {
   DayOfWeek,
   DocumentType,
   HotelStatus,
+  HotelSummary,
   PaymentStatus,
   PayoutStatus,
   PriceAdjustmentType,
@@ -36,6 +37,17 @@ export const hotelStatusLabels: Record<HotelStatus, Labelled> = {
   SUSPENDED: { label: 'Tạm ngưng', tone: 'danger' },
   INACTIVE: { label: 'Ngừng hoạt động', tone: 'muted' },
 };
+
+/** The badge of one hotel: an approved hotel the owner has not put on sale is not "Đang hoạt động" for customers yet. */
+export function hotelBadge(
+  hotel: Pick<HotelSummary, 'status' | 'isPublished' | 'publishAt'>,
+): Labelled {
+  if (hotel.status !== 'ACTIVE' || hotel.isPublished)
+    return hotelStatusLabels[hotel.status];
+  return hotel.publishAt
+    ? { label: 'Đã lên lịch mở bán', tone: 'info' }
+    : { label: 'Đã duyệt, chưa mở bán', tone: 'warning' };
+}
 
 export const roomStatusLabels: Record<RoomStatus, Labelled> = {
   AVAILABLE: { label: 'Sẵn sàng', tone: 'success' },
@@ -185,6 +197,7 @@ export const bookingEventLabels: Record<string, string> = {
   CANCELLED: 'Đã huỷ',
   CHECKED_IN: 'Nhận phòng',
   COMPLETED: 'Trả phòng',
+  AUTO_CHECKED_OUT: 'Hệ thống tự trả phòng',
   NO_SHOW: 'Khách không đến',
   STAY_RESTORED: 'StayReco xác nhận khách đã ở',
   TURNED_AWAY: 'StayReco xác nhận khách bị từ chối nhận phòng',

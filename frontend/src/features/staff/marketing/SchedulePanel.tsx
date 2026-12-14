@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CalendarClock, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
+import { AlertTriangle, CalendarClock, Loader2, Send, XCircle } from "lucide-react";
 import type { ContentSchedule, MarketingContent, SocialAccount } from "@stayreco/shared";
 import { ActionMenu } from "@/components/common/ActionBar";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DateInput, TimeSelect } from "@/features/partner/components/DateTimeInputs";
@@ -119,7 +120,6 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
           {t("schedule.viewPerformance")}
         </Link>
       )}
-      {cancel.error && <p className="text-xs text-destructive">{getMarketingErrorMessage(cancel.error)}</p>}
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
@@ -148,8 +148,7 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
   const [date, setDate] = useState(todayInVietnam());
   const [time, setTime] = useState("09:00");
   const [formError, setFormError] = useState<string | null>(null);
-  /** What the last submit led to: put on the calendar, posted now, or refused by the platform (with its words). */
-  const [done, setDone] = useState<{ kind: "scheduled" | "published" | "failed"; text: string } | null>(null);
+  const { showNotice } = useNotice();
 
   const schedules = schedulesQuery.data?.schedules ?? [];
 
@@ -176,7 +175,6 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
 
   const submit = () => {
     setFormError(null);
-    setDone(null);
     if (!accountId) {
       setFormError(t("schedule.pickPage"));
       return;
@@ -198,16 +196,15 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
       {
         onSuccess: (schedule) => {
           const page = `${platformLabels[schedule.platform]} (${schedule.accountName})`;
-          setDone(
-            schedule.status === "PUBLISHED"
-              ? { kind: "published", text: t("schedule.donePublished", { page }) }
-              : schedule.status === "FAILED"
-                ? { kind: "failed", text: t("schedule.doneFailed", { page, reason: schedule.failureReason ?? t("schedule.platformRefused") }) }
-                : { kind: "scheduled", text: t("schedule.doneScheduled") },
-          );
+          // Put on the calendar, posted now, or refused by the platform (with its words, also kept in the list below).
+          if (schedule.status === "FAILED") {
+            showNotice(t("schedule.doneFailed", { page, reason: schedule.failureReason ?? t("schedule.platformRefused") }), "error");
+          } else {
+            showNotice(schedule.status === "PUBLISHED" ? t("schedule.donePublished", { page }) : t("schedule.doneScheduled"));
+          }
           setAccountId(null);
         },
-        onError: (error) => setFormError(getMarketingErrorMessage(error, t("schedule.failed"))),
+        onError: (error) => showNotice(getMarketingErrorMessage(error, t("schedule.failed")), "error"),
       },
     );
   };
@@ -286,16 +283,6 @@ export function SchedulePanel({ hotelId, content }: { hotelId: string; content: 
               {formError}
             </p>
           )}
-          {done &&
-            (done.kind === "failed" ? (
-              <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
-                {done.text}
-              </p>
-            ) : (
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700" role="status">
-                <CheckCircle2 className="size-4" /> {done.text}
-              </p>
-            ))}
 
           <Button
             onClick={submit}

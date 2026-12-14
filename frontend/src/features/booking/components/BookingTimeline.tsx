@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/stays/lib/format";
 import { bookingEventLabel } from "../lib/booking-labels";
 
-const DANGER = new Set(["EXPIRED", "CANCELLED", "NO_SHOW", "REFUND_REJECTED", "CHANGE_REJECTED"]);
-const DONE = new Set(["PAID", "CHECKED_IN", "COMPLETED", "REFUND_APPROVED", "CHANGE_ACCEPTED", "STAY_RESTORED"]);
+const DANGER = new Set(["EXPIRED", "CANCELLED", "CANCELLED_FOR_NO_ROOM", "NO_SHOW", "REFUND_REJECTED", "CHANGE_REJECTED"]);
+const DONE = new Set(["PAID", "CHECKED_IN", "COMPLETED", "AUTO_CHECKED_OUT", "REFUND_APPROVED", "CHANGE_ACCEPTED", "STAY_RESTORED"]);
 
 /** The milestones of a booking, oldest first, with their date and time (`Booking.timeline`). */
 export function BookingTimeline({ timeline, className }: { timeline: Booking["timeline"]; className?: string }) {

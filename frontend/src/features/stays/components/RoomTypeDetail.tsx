@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { BedDouble, Building2, CalendarDays, ChevronDown, Clock, ConciergeBell, Loader2, Minus, Plus, Search, Sparkles, Users } from "lucide-react";
-import { BOOKING_LIMITS, type StayQuery } from "@stayreco/shared";
+import type { StayQuery } from "@stayreco/shared";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AppBreadcrumb from "@/components/common/breadcrumb/AppBreadcrumb";
@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/common/StateV
 import { Button, buttonVariants } from "@/components/ui/button";
 import { getApiErrorCode } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
-import { useHotelListing, useRoomTypeListing } from "../api/stays-queries";
+import { useBookingLimits, useHotelListing, useRoomTypeListing } from "../api/stays-queries";
 import { formatDate, formatMoney } from "../lib/format";
 import { StaySearchBar } from "./StaySearchBar";
 import { StayGallery } from "./StayGallery";
@@ -47,6 +47,7 @@ export function RoomTypeDetail({
   const router = useRouter();
   const roomQuery = useRoomTypeListing(roomTypeId, query);
   const hotelQuery = useHotelListing(hotelId, query);
+  const limits = useBookingLimits();
   const roomHref = (next: StayQuery) => `/hotels/${hotelId}/rooms/${roomTypeId}?${staySearch(next, recommendationId)}`;
   const hotelHref = `/hotels/${hotelId}?${staySearch(query, recommendationId)}`;
 
@@ -103,7 +104,7 @@ export function RoomTypeDetail({
   const updating = roomQuery.isPlaceholderData || roomQuery.isFetching;
   const blocker = offerBlocker(offer, query);
   // At least one guest per room (stayQuerySchema): more rooms than guests would make the listing request fail.
-  const maxRooms = Math.max(1, Math.min(BOOKING_LIMITS.maxRooms, offer?.available ?? BOOKING_LIMITS.maxRooms, query.guests));
+  const maxRooms = Math.max(1, Math.min(limits.maxRooms, offer?.available ?? limits.maxRooms, query.guests));
   const canBook = !!offer && !blocker && !updating;
   const bookingHref = `/booking?roomTypeId=${roomType.id}&hotelId=${hotelId}&${staySearch(query, recommendationId)}`;
   const prebookable = hotel?.addOns.filter((addOn) => addOn.prebookable) ?? [];

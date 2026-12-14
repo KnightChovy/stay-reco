@@ -88,6 +88,7 @@ const DECISION_AUDIT: Record<Decision, AuditAction> = {
 /**
  * Hotel verification (SRS UC50/UC51, contract §2): the partner submits the 4-step wizard, a platform manager decides.
  *   hotel:   DRAFT --submit--> PENDING_VERIFICATION --approve--> ACTIVE; reject / request changes --> DRAFT
+ *   An approved hotel is not yet on sale: the owner publishes it (HotelPublishingService, 2026-12-13).
  *   request: PENDING --> APPROVED | REJECTED | NEEDS_REVISION (resubmitting creates a new request)
  * ACTIVE hotels are never taken offline here: UPDATE and RENEWAL requests leave the hotel ACTIVE whatever the outcome.
  */
@@ -331,7 +332,11 @@ export class VerificationService {
       // Conditional on PENDING_VERIFICATION, so a hotel suspended meanwhile is not reactivated.
       await tx.hotel.updateMany({
         where: { hotelId: request.hotelId, status: 'PENDING_VERIFICATION' },
-        data: { status: decision === 'APPROVED' ? 'ACTIVE' : 'DRAFT' },
+        // Approved is verified, not on sale: the owner puts the hotel on sale when ready (2026-12-13).
+        data:
+          decision === 'APPROVED'
+            ? { status: 'ACTIVE', isPublished: false, publishAt: null }
+            : { status: 'DRAFT' },
       });
       if (decision === 'APPROVED') {
         await tx.hotelPartner.updateMany({

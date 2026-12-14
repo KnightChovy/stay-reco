@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Clock, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DISPUTE_LIMITS, type BookingDispute } from "@stayreco/shared";
+import { useNotice } from "@/components/common/NoticeProvider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import i18n from "@/i18n";
@@ -82,6 +83,7 @@ export function HotelDisputeAnswer({ dispute }: { dispute: BookingDispute }) {
   const [response, setResponse] = useState("");
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const { showNotice } = useNotice();
   const answer = useMutation({
     mutationFn: () =>
       disputesService.respondDispute(dispute.bookingId, {
@@ -91,6 +93,7 @@ export function HotelDisputeAnswer({ dispute }: { dispute: BookingDispute }) {
     onSuccess: (updated) => {
       queryClient.setQueryData(disputeKeys.ofBooking(dispute.bookingId), updated);
       void queryClient.invalidateQueries({ queryKey: disputeKeys.all });
+      showNotice(t("answer.sent"));
     },
     onError: (err) => setError(disputeErrorMessage(err, t("answer.sendFailed"))),
   });

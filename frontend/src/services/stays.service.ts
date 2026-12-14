@@ -1,6 +1,7 @@
 import { api } from "@/lib/axios";
 import type {
   Amenity,
+  BookingLimits,
   Destination,
   FilterSuggestion,
   HotelListing,
@@ -47,6 +48,12 @@ export async function getRoomTypeListing(roomTypeId: string, query: StayQuery = 
 }
 
 /** Amenities of the search filter; the public catalog does not need a hotel. */
+/** The nights, rooms, room types and guests one booking may have, set by the admin. */
+export async function getBookingLimits() {
+  const { data } = await api.get<APIResponse<BookingLimits>>("/booking-limits");
+  return data.data;
+}
+
 export async function getAmenities() {
   const { data } = await api.get<APIResponse<Amenity[]>>("/amenities");
   return data.data;

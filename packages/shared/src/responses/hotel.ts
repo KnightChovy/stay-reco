@@ -53,6 +53,12 @@ export const hotelSummaryResponseSchema = z
     city: z.string(),
     starRating: z.number().int().nullable(),
     status: z.enum(HotelStatus),
+    isPublished: z
+      .boolean()
+      .describe('Put on sale by the owner; customers see it only when also ACTIVE. Always false before the approval.'),
+    publishAt: isoDateTime()
+      .nullable()
+      .describe('When the hotel is scheduled to go on sale, for the "scheduled" badge; null when not scheduled.'),
     coverImageUrl: z.url().nullable(),
     myRole: z
       .enum(['OWNER', 'STAFF'])
@@ -104,6 +110,15 @@ export const hotelResponseSchema = z
     checkInTime: hhmm.nullable(),
     checkOutTime: hhmm.nullable(),
     status: z.enum(HotelStatus),
+    isPublished: z
+      .boolean()
+      .describe(
+        'Put on sale by the owner (`POST /hotels/:hotelId/publish`); customers see it only when also ACTIVE. Always false before the approval.',
+      ),
+    publishAt: isoDateTime().nullable().describe('When the hotel is scheduled to go on sale; null when not scheduled.'),
+    publishedAt: isoDateTime()
+      .nullable()
+      .describe('When it last went on sale; null if it never did, or did before 2026-12-13.'),
     amenities: z.array(amenityResponseSchema),
     images: z.array(hotelImageResponseSchema),
     policies: z
@@ -254,3 +269,25 @@ export const verificationRequestResponseSchema = verificationRequestSummaryRespo
     description: 'Full request, visible to the hotel owner and platform managers only.',
   });
 export type VerificationRequest = z.infer<typeof verificationRequestResponseSchema>;
+
+/** `GET /hotels/:hotelId/publication` and the answer of publishing, scheduling and taking off sale (2026-12-13). */
+export const hotelPublicationResponseSchema = z
+  .object({
+    status: z.enum(HotelStatus),
+    onSale: z
+      .boolean()
+      .describe('Customers can find and book it now: ACTIVE, published, and the partner not suspended.'),
+    isPublished: z.boolean(),
+    publishAt: isoDateTime().nullable().describe('The scheduled time; null when nothing is scheduled.'),
+    publishedAt: isoDateTime().nullable(),
+    photos: z.number().int().describe('Hotel photos now; at least `HOTEL_PUBLISH_RULES.minPhotos` to go on sale.'),
+    sellableRoomTypes: z
+      .number()
+      .int()
+      .describe('Room types with a base price and at least one room; at least one to go on sale.'),
+    missing: z
+      .array(z.object({ field: z.string(), message: z.string() }))
+      .describe('What stops it going on sale (`photos`, `roomTypes`, `status`); empty when it can.'),
+  })
+  .register(responseSchemas, { id: 'HotelPublication' });
+export type HotelPublication = z.infer<typeof hotelPublicationResponseSchema>;

@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { addDays, dateInput, formatDate, nightsBetween, toDate, type Stay } from '@/lib/stay';
-import { getDestinations } from '@/services/stays.service';
+import { getBookingLimits, getDestinations } from '@/services/stays.service';
 
 /** Bỏ dấu và chữ hoa để "da nang" vẫn tìm ra "Đà Nẵng". */
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
@@ -18,6 +18,15 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
 export const destinationsQuery = { queryKey: ['stays', 'destinations'], queryFn: () => getDestinations(20), staleTime: 60 * 60_000 };
 
 /** Điểm đến gõ vào khớp (bỏ dấu, không phân biệt hoa thường) một thành phố có khách sạn; chưa tải được danh sách thì không chặn. */
+/**
+ * Giới hạn đặt phòng đang áp dụng (`GET /booking-limits`) đè lên `BOOKING_LIMITS`: giá trị mặc định khi đang tải hoặc
+ * lỗi, và các giới hạn endpoint không trả (`maxUnpaid`, `maxDaysAhead`…). Backend vẫn tự kiểm tra.
+ */
+export function useBookingLimits() {
+  const { data } = useQuery({ queryKey: ['stays', 'booking-limits'], queryFn: getBookingLimits, staleTime: 5 * 60_000 });
+  return { ...BOOKING_LIMITS, ...data };
+}
+
 export function useKnownDestination(value: string) {
   const { data = [] } = useQuery(destinationsQuery);
   return !data.length || data.some((d) => fold(d.city) === fold(value));
@@ -55,6 +64,7 @@ export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; o
   const [children, setChildren] = useState(0);
   const adults = stay.guests - children;
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
+  const limits = useBookingLimits();
 
   return (
     <>
@@ -79,7 +89,7 @@ export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; o
           hint="Từ 13 tuổi"
           value={adults}
           min={withRooms ? Math.max(1, stay.rooms - children) : 1}
-          max={BOOKING_LIMITS.maxGuests - children}
+          max={limits.maxGuests - children}
           onChange={(n) => onChange({ ...stay, guests: n + children })}
         />
         <Counter
@@ -87,7 +97,7 @@ export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; o
           hint="Dưới 13 tuổi"
           value={children}
           min={0}
-          max={BOOKING_LIMITS.maxGuests - adults}
+          max={limits.maxGuests - adults}
           onChange={(n) => {
             setChildren(n);
             onChange({ ...stay, guests: adults + n });
@@ -99,7 +109,7 @@ export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; o
           hint="Mỗi phòng ít nhất 1 khách"
           value={stay.rooms}
           min={1}
-          max={Math.min(BOOKING_LIMITS.maxRooms, stay.guests)}
+          max={Math.min(limits.maxRooms, stay.guests)}
           onChange={(rooms) => onChange({ ...stay, rooms })}
         />
         )}
@@ -172,6 +182,7 @@ function DestinationField({ value, onChange, onSubmit }: { value: string; onChan
 
 function DatesPicker({ stay, onChange }: { stay: Stay; onChange: (stay: Stay) => void }) {
   const [editing, setEditing] = useState<'checkIn' | 'checkOut'>('checkIn');
+  const limits = useBookingLimits();
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const pick = (date: string) => {
     if (editing === 'checkIn') {
@@ -206,7 +217,7 @@ function DatesPicker({ stay, onChange }: { stay: Stay; onChange: (stay: Stay) =>
         value={asDate(stay[editing])}
         minimumDate={asDate(editing === 'checkIn' ? dateInput(0) : addDays(stay.checkIn, 1))}
         maximumDate={asDate(
-          editing === 'checkIn' ? dateInput(BOOKING_LIMITS.maxDaysAhead) : addDays(stay.checkIn, BOOKING_LIMITS.maxNights),
+          editing === 'checkIn' ? dateInput(limits.maxDaysAhead) : addDays(stay.checkIn, limits.maxNights),
         )}
         display={Platform.OS === 'ios' ? 'inline' : 'default'}
         presentation="inline"
@@ -216,7 +227,7 @@ function DatesPicker({ stay, onChange }: { stay: Stay; onChange: (stay: Stay) =>
         onValueChange={(_, date) => pick(toDate(date))}
       />
       <Text variant="small" color={colors.onSurfaceVariant} className="text-center">
-        {nights} đêm · tối đa {BOOKING_LIMITS.maxNights} đêm
+        {nights} đêm · tối đa {limits.maxNights} đêm
       </Text>
     </View>
   );

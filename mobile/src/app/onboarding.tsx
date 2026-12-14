@@ -4,16 +4,16 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { CompleteOnboardingInput, Onboarding, OnboardingHotelsQuery, Voucher } from '@stayreco/shared';
+import type { CompleteOnboardingInput, Onboarding, OnboardingHotelsQuery, TravelParty, Voucher } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { BudgetRange, usePriceBounds } from '@/features/recommendations/BudgetRange';
-import { DestinationPicker, MatchSummary, StylePicker } from '@/features/recommendations/PreferenceParts';
+import { DestinationPicker, MatchSummary, PartyPicker } from '@/features/recommendations/PreferenceParts';
 import { AMENITIES, PREF_KEYS, toggle } from '@/features/recommendations/preference-options';
-import { EMPTY_FORM, MAX_CITIES, useBudgetMatches, useCitiesWithoutStyle, useOnboardingHotels, type PreferenceForm } from '@/features/recommendations/preference-model';
+import { EMPTY_FORM, MAX_CITIES, partyStyles, useBudgetMatches, useCitiesWithoutStyle, useOnboardingHotels, type PreferenceForm } from '@/features/recommendations/preference-model';
 import { ProfileStep } from '@/features/recommendations/ProfileStep';
 import { destinationsQuery } from '@/features/stays/HomeSearch';
 import { images } from '@/lib/mock-data';
@@ -21,15 +21,15 @@ import { formatVnd } from '@/lib/stay';
 import { apiErrorMessage } from '@/services/ApiService';
 import { completeOnboarding, getOnboarding, skipOnboarding, updateMyPreferences } from '@/services/recommendations.service';
 
-type StepKey = 'profile' | 'destinations' | 'styles' | 'budget' | 'extras' | 'hotels';
-const STEPS: StepKey[] = ['profile', 'destinations', 'styles', 'budget', 'extras', 'hotels'];
+type StepKey = 'profile' | 'destinations' | 'party' | 'budget' | 'extras' | 'hotels';
+const STEPS: StepKey[] = ['profile', 'destinations', 'party', 'budget', 'extras', 'hotels'];
 /** Ba câu bắt buộc khoá "Tiếp tục" tới khi trả lời; bước hồ sơ có trường bắt buộc riêng. */
-const REQUIRED_STEPS: StepKey[] = ['destinations', 'styles', 'budget'];
+const REQUIRED_STEPS: StepKey[] = ['destinations', 'party', 'budget'];
 
 const TITLES: Record<StepKey, string> = {
   profile: 'Hoàn thiện hồ sơ',
   destinations: 'Bạn muốn đi đâu?',
-  styles: 'Bạn muốn khách sạn có gì?',
+  party: 'Bạn hay đi với ai?',
   budget: 'Khoảng giá mỗi đêm',
   extras: 'Tiện nghi và tầm nhìn',
   hotels: 'Khách sạn hợp gu của bạn',
@@ -37,7 +37,7 @@ const TITLES: Record<StepKey, string> = {
 const DESCRIPTIONS: Record<StepKey, string> = {
   profile: 'Khách sạn dùng số điện thoại để liên hệ khi bạn lưu trú. Bạn sửa lại được trong Hồ sơ cá nhân.',
   destinations: 'Chọn ít nhất 1 thành phố bạn muốn đến. Trả lời đủ để nhận voucher chào mừng.',
-  styles: 'Chọn ít nhất 1 mục. StayReco ưu tiên khách sạn có đúng tiện ích đó.',
+  party: 'Chọn 1. StayReco dùng để gợi ý phòng hợp số người, đi gia đình thì ưu tiên nơi có khu vui chơi trẻ em.',
   budget: 'Kéo hai đầu hoặc nhập số để chọn khoảng giá bạn muốn trả mỗi đêm.',
   extras: 'Tuỳ chọn: chọn thêm để gợi ý sát hơn, hoặc bấm Tiếp tục.',
   hotels: 'Tuỳ chọn: chọn những nơi bạn thấy thích, dựa trên các câu trả lời vừa rồi.',
@@ -48,7 +48,7 @@ function toHotelsQuery(p: PreferenceForm): OnboardingHotelsQuery {
   const list = (items: string[]) => (items.length ? items : undefined);
   return {
     cities: list(p.cities),
-    travelStyles: list(p.styles),
+    travelParty: (p.party || undefined) as TravelParty | undefined,
     roomAmenities: list(p.amenities),
     viewIds: list(p.views),
     budgetPerNight: p.budgetMax ? Number(p.budgetMax) : undefined,
@@ -62,7 +62,7 @@ function toInput(p: PreferenceForm): CompleteOnboardingInput {
     cities: list(p.cities),
     hotelIds: list(p.hotels),
     viewIds: list(p.views),
-    travelStyles: list(p.styles),
+    travelParty: (p.party || undefined) as TravelParty | undefined,
     roomAmenities: list(p.amenities),
     budgetPerNight: p.budgetMax ? Number(p.budgetMax) : undefined,
   };
@@ -139,7 +139,7 @@ function WelcomeDone({ voucher }: { voucher: Voucher | null }) {
 /**
  * Hồ sơ và sở thích lần đầu đăng nhập, cùng câu hỏi với /account/preferences như OnboardingDialog của web: hồ sơ
  * (`ProfileStep`, lưu ngay bằng `PATCH /me/profile`), rồi mỗi câu bắt buộc một bước, khoá "Tiếp tục" tới khi trả lời:
- * điểm đến, phong cách, khoảng giá (kèm số khách sạn phù hợp). Sau đó tiện nghi và tầm nhìn, cuối cùng là khách sạn hợp
+ * điểm đến, đi với ai, khoảng giá (kèm số khách sạn phù hợp). Sau đó tiện nghi và tầm nhìn, cuối cùng là khách sạn hợp
  * với các câu trả lời (`GET /me/onboarding/hotels`), cả hai tuỳ chọn. Đổi câu trả lời trước thì bỏ các khách sạn đã chọn.
  * Hoàn tất nhận voucher chào mừng. Khách mới (`NEW`) có "Bỏ qua" (`POST /me/onboarding/skip`); mở lại từ trang Sở thích
  * thì "Để sau" chỉ đóng lại.
@@ -217,8 +217,8 @@ export default function OnboardingScreen() {
   const blocker =
     step === 'destinations' && !picks.cities.length
       ? 'Chọn ít nhất 1 điểm đến để tiếp tục'
-      : step === 'styles' && !picks.styles.length
-        ? 'Chọn ít nhất 1 mục để tiếp tục'
+      : step === 'party' && !picks.party
+        ? 'Chọn bạn hay đi với ai để tiếp tục'
         : step === 'budget' && !picks.budgetMax
           ? 'Chọn khoảng giá để tiếp tục'
           : null;
@@ -278,10 +278,10 @@ export default function OnboardingScreen() {
                 places={places}
                 max={MAX_CITIES}
                 missingStyle={missingStyle}
-                styles={picks.styles}
+                styles={partyStyles(picks.party)}
               />
             )}
-            {step === 'styles' && <StylePicker value={picks.styles} onChange={(styles) => answer((p) => ({ ...p, styles }))} />}
+            {step === 'party' && <PartyPicker value={picks.party} onChange={(party) => answer((p) => ({ ...p, party }))} />}
             {step === 'budget' && (
               <>
                 <BudgetRange min={picks.budgetMin} max={picks.budgetMax} onChange={(budgetMin, budgetMax) => answer((p) => ({ ...p, budgetMin, budgetMax }))} />
@@ -292,9 +292,9 @@ export default function OnboardingScreen() {
                     const bottom = Math.floor(v / 10_000) * 10_000;
                     answer((p) => ({ ...p, budgetMin: bottom <= bounds.min ? '' : String(bottom) }));
                   }}
-                  onChangeStyle={() => setStepIndex(STEPS.indexOf('styles'))}
+                  onChangeStyle={() => setStepIndex(STEPS.indexOf('party'))}
                   missingStyle={missingStyle}
-                  styles={picks.styles}
+                  styles={partyStyles(picks.party)}
                   onRemoveCity={(city) => answer((p) => ({ ...p, cities: p.cities.filter((c) => c !== city) }))}
                 />
               </>

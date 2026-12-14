@@ -124,7 +124,8 @@
       "placeholder": "Briefly explain the files you are adding.",
       "noteLabel": "Additional details",
       "tooShort": "Write at least 10 characters.",
-      "submit": "Send additions"
+      "submit": "Send additions",
+      "sent": "Your extra evidence was sent."
     },
     "noPermission": "Your account does not have the Refund permission, so this could not be sent. Ask the hotel owner to grant it, or to send it themselves."
   },
@@ -140,7 +141,8 @@
     "tooShort": "Write at least 10 characters.",
     "sendFailed": "Could not send. Please try again.",
     "submit": "Send explanation",
-    "needsPermission": "The Refund permission is needed to send an explanation."
+    "needsPermission": "The Refund permission is needed to send an explanation.",
+    "sent": "Your answer was sent to StayReco."
   },
   "disputePage": {
     "sendFailed": "Could not send. Please try again.",
