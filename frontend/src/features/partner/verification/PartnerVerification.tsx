@@ -221,7 +221,7 @@ function VerificationWorkspace({ hotelId }: { hotelId: string }) {
               <ErrorPanel error={previousQuery.error} onRetry={() => void previousQuery.refetch()} />
             ) : hasDraft && draftData && !needsResubmit && !useForm ? (
               <DraftSubmission
-                hotelId={hotel.id}
+                hotel={hotel}
                 draft={draftData}
                 onReimport={() => setImportOpen(true)}
                 onUseForm={() => setUseForm(true)}

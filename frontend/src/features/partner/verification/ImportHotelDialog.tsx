@@ -156,7 +156,7 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
         showNotice(
           isReimport
             ? `Đã cập nhật "${result.hotelName}" từ file Excel.`
-            : `Đã tạo khách sạn "${result.hotelName}" ở dạng bản nháp. Bước tiếp theo: tải giấy tờ lên và gửi duyệt.`,
+            : `Đã tạo khách sạn "${result.hotelName}" ở dạng bản nháp. Bước tiếp theo: tải giấy tờ, hình ảnh lên rồi gửi duyệt.`,
         );
         onDone();
       },
