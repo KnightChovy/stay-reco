@@ -12,9 +12,12 @@ import { useAuthStore } from '@/stores/auth.store';
 
 export function BrandMark({ size = 40 }: { size?: number }) {
   return (
-    <View className="items-center justify-center rounded-md bg-primary-container" style={{ width: size, height: size }}>
-      <Icon name="roofing" size={size * 0.55} color={colors.onPrimary} />
-    </View>
+    <Image
+      source={require('@/assets/images/logo-stayreco-mini.png')}
+      style={{ width: size, height: size }}
+      contentFit="contain"
+      accessibilityLabel="Logo StayReco"
+    />
   );
 }
 
