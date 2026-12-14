@@ -41,7 +41,7 @@ const accountNotice = {
 /**
  * Everything the /account pages share, once: the site header, the account tab bar on the top-level pages (a booking's
  * own pages navigate with their breadcrumb instead), the page background, the footer and the toasts.
- * The toasts sit above the floating AI button.
+ * The toasts sit in the bottom corner beside the floating AI button; under `lg`, above it and the fixed action bars.
  */
 export function AccountShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -62,7 +62,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <ToastPortal>
-        <ToastViewport className="bottom-24 z-60 sm:bottom-24">
+        <ToastViewport className="bottom-24 z-60 sm:bottom-24 lg:right-24 lg:bottom-6">
           <AccountToasts />
         </ToastViewport>
       </ToastPortal>

@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, type ChangeEvent } from "react";
-import { ImagePlus, Star, Trash2 } from "lucide-react";
+import { useState, type ChangeEvent, type DragEvent } from "react";
+import { Star, Trash2, UploadCloud } from "lucide-react";
 import { UPLOAD_RULES } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
 import { ConfirmDialog, StatusBadge } from "./PartnerUi";
 
 type GalleryImage = { id: string; url: string; caption: string | null; isCover?: boolean };
@@ -21,7 +22,7 @@ export function checkImageFile(file: File): string | undefined {
 }
 
 /**
- * Upload, caption and delete images. Hotels pass `onSetCover` (exactly one cover); room types have no cover and are
+ * Upload (several files at once, dropped or picked), caption and delete images. Hotels pass `onSetCover` (exactly one cover); room types have no cover and are
  * shown by `sortOrder`.
  */
 export function ImageGallery({
@@ -43,15 +44,14 @@ export function ImageGallery({
   onSetCover?: (imageId: string) => void;
   deletingId?: string;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string>();
   const [pendingDelete, setPendingDelete] = useState<GalleryImage>();
   const remaining = UPLOAD_RULES.maxImages - images.length;
+  const blocked = uploading || remaining <= 0;
 
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    event.target.value = "";
-    if (!files.length) return;
+  function addFiles(files: File[]) {
+    if (!files.length || blocked) return;
     const problems = files.map(checkImageFile).filter(Boolean);
     if (problems.length) {
       setFileError(problems.join(" "));
@@ -65,32 +65,57 @@ export function ImageGallery({
     onUpload(files);
   }
 
+  function onInput(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    addFiles(files);
+  }
+
+  function onDrop(event: DragEvent<HTMLElement>) {
+    // Always, also while blocked: the browser would otherwise leave the page to open the dropped file.
+    event.preventDefault();
+    setDragging(false);
+    addFiles(Array.from(event.dataTransfer.files));
+  }
+
   return (
     <div className="space-y-4">
       {canEdit && (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4 sm:flex-row sm:items-center">
-          <div className="flex-1 text-sm text-muted-foreground">
-            JPG, PNG hoặc WebP, tối đa 10 MB mỗi ảnh. Đã dùng {images.length}/{UPLOAD_RULES.maxImages} ảnh.
-          </div>
+        <label
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!blocked) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          className={cn(
+            "relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/50",
+            dragging ? "border-primary bg-primary/5" : "border-border",
+            blocked ? "opacity-60" : "hover:border-primary/60 hover:bg-muted/40",
+          )}
+        >
+          <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            {uploading ? <Spinner /> : <UploadCloud size={20} aria-hidden />}
+          </span>
+          <span className="text-sm font-semibold text-primary">
+            {uploading
+              ? "Đang tải lên…"
+              : remaining <= 0
+                ? "Đã đủ số ảnh, xoá bớt để thêm ảnh mới"
+                : "Kéo thả ảnh vào đây hoặc bấm để chọn"}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            JPG, PNG, WebP · tối đa 10 MB mỗi ảnh · {images.length}/{UPLOAD_RULES.maxImages} ảnh
+          </span>
           <input
-            ref={inputRef}
             type="file"
             accept={UPLOAD_RULES.image.mimeTypes.join(",")}
             multiple
             className="sr-only"
-            onChange={handleFiles}
-            aria-label="Chọn ảnh tải lên"
+            onChange={onInput}
+            disabled={blocked}
           />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={uploading || remaining <= 0}
-            onClick={() => inputRef.current?.click()}
-          >
-            {uploading ? <Spinner /> : <ImagePlus />}
-            {uploading ? "Đang tải lên..." : "Thêm ảnh"}
-          </Button>
-        </div>
+        </label>
       )}
       {fileError && (
         <p role="alert" className="text-sm text-danger">
