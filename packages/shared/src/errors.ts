@@ -53,6 +53,8 @@ export const ErrorCode = {
   HOTEL_STATUS_CONFLICT: 'HOTEL_STATUS_CONFLICT',
   /** Going on sale needs at least 3 hotel photos and a room type with a price and a room; `details` lists what is missing. */
   HOTEL_NOT_READY_TO_PUBLISH: 'HOTEL_NOT_READY_TO_PUBLISH',
+  /** The partner already has a hotel with the same name, address and city (case, accents and punctuation ignored); `details[0].message` is its id. */
+  HOTEL_DUPLICATE: 'HOTEL_DUPLICATE',
   ROOM_TYPE_NOT_FOUND: 'ROOM_TYPE_NOT_FOUND',
   ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
   STAFF_NOT_FOUND: 'STAFF_NOT_FOUND',

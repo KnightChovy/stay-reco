@@ -10,7 +10,7 @@ import type {
   VerificationDraft,
 } from '@stayreco/shared';
 import { FieldCipher } from '../../../common/crypto/field-cipher';
-import { lockHotel } from '../../../common/db/locks';
+import { lockAccount, lockHotel } from '../../../common/db/locks';
 import type { AuthUser } from '../../../common/decorators/current-user.decorator';
 import { ErrorCode } from '../../../common/errors/error-code';
 import { HotelAccessService } from '../../../common/hotel-access/hotel-access.service';
@@ -27,6 +27,7 @@ import {
   toHotelData,
   toLateCheckoutRows,
 } from '../hotel.mapper';
+import { assertNotDuplicate } from '../hotel-duplicate';
 import {
   nameKey,
   parseHotelWorkbook,
@@ -133,6 +134,13 @@ export class HotelImportService {
       draft: { missing: parsed.draftMissing },
       warnings,
     };
+    // Already in the file check (dry run), so the partner learns before importing; checked again under the lock below.
+    await assertNotDuplicate(
+      this.prisma,
+      user.accountId,
+      parsed.hotel,
+      hotelId,
+    );
     if (query.dryRun === 'true') {
       return { dryRun: true, hotelId: null, ...summary };
     }
@@ -140,6 +148,9 @@ export class HotelImportService {
     const removedImages: string[] = [];
     const id = await this.prisma.$transaction(
       async (tx) => {
+        // The partner first, then the hotel: the order every other partner lock follows.
+        await lockAccount(tx, user.accountId);
+        await assertNotDuplicate(tx, user.accountId, parsed.hotel, hotelId);
         let target = hotelId;
         if (target) {
           await lockHotel(tx, target);

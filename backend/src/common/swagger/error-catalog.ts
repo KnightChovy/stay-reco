@@ -120,6 +120,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorInfo> = {
     description:
       'The hotel cannot go on sale yet: fewer than 3 photos or no room type with a price and a room (`details`)',
   },
+  HOTEL_DUPLICATE: {
+    status: 409,
+    description:
+      'The partner already has a hotel with this name, address and city; `details[0].message` is its id',
+  },
   ROOM_TYPE_NOT_FOUND: {
     status: 404,
     description: "Room type doesn't exist or belongs to another hotel",

@@ -34,7 +34,7 @@ import {
 import { HotelImportService } from './hotel-import.service';
 
 const IMPORT_DESCRIPTION =
-  'The workbook of `GET /hotels/import/template`. Every sheet is checked before anything is written; problems come back as 400 VALIDATION_ERROR with `details[].field` = `<sheet>!<cell>` and a Vietnamese message for the partner. `dryRun=true` only checks. The verification sheet may be left partly empty: what it gives is kept as the draft (`GET /hotels/:hotelId/verification-draft`) and `draft.missing` lists what the wizard still needs; documents are uploaded afterwards.';
+  'The workbook of `GET /hotels/import/template`. Every sheet is checked before anything is written; problems come back as 400 VALIDATION_ERROR with `details[].field` = `<sheet>!<cell>` and a Vietnamese message for the partner. `dryRun=true` only checks. The verification sheet may be left partly empty: what it gives is kept as the draft (`GET /hotels/:hotelId/verification-draft`) and `draft.missing` lists what the wizard still needs; documents are uploaded afterwards. A hotel of the partner with the same name, address and city (case, accents and punctuation ignored) refuses the workbook with 409 HOTEL_DUPLICATE, in the dry run too; `details[0].message` is the id of that hotel, to import over it instead.';
 
 /**
  * Onboarding by Excel. Registered before HotelsController, so `hotels/import/...` is not read as `hotels/:hotelId`.
@@ -74,7 +74,7 @@ export class HotelImportController {
   @Roles(UserRole.HOTEL_PARTNER)
   @UploadFile('spreadsheet')
   @ApiData(hotelImportResultResponseSchema, HttpStatus.CREATED)
-  @ApiErrors(ErrorCode.PARTNER_SUSPENDED)
+  @ApiErrors(ErrorCode.PARTNER_SUSPENDED, ErrorCode.HOTEL_DUPLICATE)
   @Post('hotels/import')
   create(
     @CurrentUser() user: AuthUser,
@@ -91,7 +91,11 @@ export class HotelImportController {
   @HotelAccessRequired('owner')
   @UploadFile('spreadsheet')
   @ApiData(hotelImportResultResponseSchema, HttpStatus.CREATED)
-  @ApiErrors(ErrorCode.PARTNER_SUSPENDED, ErrorCode.HOTEL_STATUS_CONFLICT)
+  @ApiErrors(
+    ErrorCode.PARTNER_SUSPENDED,
+    ErrorCode.HOTEL_STATUS_CONFLICT,
+    ErrorCode.HOTEL_DUPLICATE,
+  )
   @Post('hotels/:hotelId/import')
   reimport(
     @CurrentUser() user: AuthUser,
