@@ -378,6 +378,34 @@ describe('Hotel import from Excel (e2e)', () => {
     expect(res.body.code).toBe('HOTEL_STATUS_CONFLICT');
   });
 
+  it('refuses the same hotel twice, already on the dry run, and names the hotel to import over instead', async () => {
+    const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+    const file = await workbook(partner.token);
+    const hotelId = (await upload(partner.token, file).expect(201)).body.data
+      .hotelId as string;
+
+    for (const query of ['?dryRun=true', '']) {
+      const res = await upload(partner.token, file, undefined, query).expect(
+        409,
+      );
+      expect(res.body).toMatchObject({
+        code: 'HOTEL_DUPLICATE',
+        details: [{ field: 'hotelId', message: hotelId }],
+      });
+    }
+    expect(await t.prisma.hotel.count()).toBe(1);
+
+    // Over that draft it is the same hotel, not a second one; another partner is not compared with.
+    await upload(
+      partner.token,
+      file,
+      `/api/v1/hotels/${hotelId}/import`,
+    ).expect(201);
+    const other = await t.signIn('HOTEL_PARTNER', 'other@hotel.test');
+    await upload(other.token, file).expect(201);
+    expect(await t.prisma.hotel.count()).toBe(2);
+  });
+
   describe('documents of the draft', () => {
     type Docs = {
       documents: { id: string; documentType: string; fileName: string }[];
