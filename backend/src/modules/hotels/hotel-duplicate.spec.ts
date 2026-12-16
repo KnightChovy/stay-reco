@@ -1,4 +1,12 @@
-import { placeKey } from './hotel-duplicate';
+import { addressKey, placeKey } from './hotel-duplicate';
+
+describe('addressKey', () => {
+  it('compares address and city only', () => {
+    expect(addressKey({ address: '12, bach dang', city: 'DA NANG' })).toBe(
+      addressKey({ address: '12 Bạch Đằng', city: 'Đà Nẵng' }),
+    );
+  });
+});
 
 describe('placeKey', () => {
   const place = {
