@@ -270,6 +270,34 @@ export const verificationRequestResponseSchema = verificationRequestSummaryRespo
   });
 export type VerificationRequest = z.infer<typeof verificationRequestResponseSchema>;
 
+/** What a hotel of another partner shares with the hotel under review (2026-12-16). */
+export const DuplicateMatch = {
+  /** The same address and city, case, accents and punctuation ignored. */
+  ADDRESS: 'ADDRESS',
+  /** The same tax code in one of its submitted verification requests. */
+  TAX_CODE: 'TAX_CODE',
+  /** The same representative ID number in one of its submitted verification requests. */
+  REPRESENTATIVE_ID: 'REPRESENTATIVE_ID',
+} as const;
+export type DuplicateMatch = (typeof DuplicateMatch)[keyof typeof DuplicateMatch];
+
+export const possibleDuplicateResponseSchema = z
+  .object({
+    hotelId: z.uuid(),
+    hotelName: z.string(),
+    address: z.string(),
+    city: z.string(),
+    status: z.enum(HotelStatus),
+    partnerName: z.string(),
+    matchedOn: z.array(z.enum(DuplicateMatch)).min(1).describe('In the order ADDRESS, TAX_CODE, REPRESENTATIVE_ID.'),
+  })
+  .register(responseSchemas, {
+    id: 'PossibleDuplicate',
+    description:
+      'A hotel of another partner that may be the same place or the same business as the one under review. A warning for the manager: nothing is blocked.',
+  });
+export type PossibleDuplicate = z.infer<typeof possibleDuplicateResponseSchema>;
+
 /** `GET /hotels/:hotelId/publication` and the answer of publishing, scheduling and taking off sale (2026-12-13). */
 export const hotelPublicationResponseSchema = z
   .object({

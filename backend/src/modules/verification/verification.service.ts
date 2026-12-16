@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   type HotelBeneficiary,
+  type PossibleDuplicate,
   REQUIRED_VERIFICATION_DOCUMENTS,
   type SubmitVerificationInput,
   type VerificationFileLink,
@@ -40,6 +41,11 @@ import {
   draftRowsWhere,
 } from '../hotels/import/verification-draft';
 import { isOwnVerificationFile } from './verification-documents';
+import {
+  findPossibleDuplicates,
+  REPRESENTATIVE_ID_KEY,
+  TAX_CODE_KEY,
+} from './verification-duplicates';
 import {
   type VerificationOutcome,
   VerificationMailer,
@@ -251,6 +257,39 @@ export class VerificationService {
       : null;
     await this.assertCanSee(user, request?.hotelId);
     return this.view(requestId, true);
+  }
+
+  /**
+   * For the manager reviewing a request: hotels of other partners at the same address, or with the same tax code or
+   * representative ID number in a submitted request. A warning only; the decision stays with the manager.
+   */
+  async possibleDuplicates(requestId: string): Promise<PossibleDuplicate[]> {
+    const request = isUuid(requestId)
+      ? await this.prisma.hotelVerificationRequest.findUnique({
+          where: { verificationRequestId: requestId },
+          select: {
+            hotel: {
+              select: { hotelPartnerId: true, address: true, city: true },
+            },
+            hotelProperties: {
+              where: {
+                propertyKey: { in: [TAX_CODE_KEY, REPRESENTATIVE_ID_KEY] },
+              },
+              select: { propertyKey: true, propertyValue: true },
+            },
+          },
+        })
+      : null;
+    if (!request) throw notFound();
+    const answer = (key: string) =>
+      request.hotelProperties.find((p) => p.propertyKey === key)?.propertyValue;
+    return findPossibleDuplicates(this.prisma, {
+      partnerId: request.hotel.hotelPartnerId,
+      address: request.hotel.address,
+      city: request.hotel.city,
+      taxCode: answer(TAX_CODE_KEY),
+      representativeIdNumber: answer(REPRESENTATIVE_ID_KEY),
+    });
   }
 
   /** Short-lived link to a private document (contract D5). */

@@ -18,6 +18,10 @@ const normalize = (text: string) =>
 export const placeKey = (place: HotelPlace) =>
   [place.name, place.address, place.city].map(normalize).join('|');
 
+/** Address and city only: hotels of different partners may carry different names for the same place. */
+export const addressKey = (place: Pick<HotelPlace, 'address' | 'city'>) =>
+  [place.address, place.city].map(normalize).join('|');
+
 /**
  * Refuses a second hotel of the same partner with the same name, address and city, whatever its status: an inactive
  * hotel is reopened, not created again. `details` carries the existing hotel's id, so an import can be offered over
