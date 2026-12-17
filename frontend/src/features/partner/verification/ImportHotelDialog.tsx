@@ -2,11 +2,13 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import {
+  ArrowRight,
   BedDouble,
   CircleCheck,
   DoorOpen,
   Download,
   FileSpreadsheet,
+  FileStack,
   RefreshCw,
   Sparkles,
   TriangleAlert,
@@ -31,6 +33,7 @@ import * as partnerService from "@/services/partner.service";
 import { partnerKeys, usePartnerMutation } from "../api/partner-queries";
 import { FormAlert, usePartnerActions, usePartnerHotel } from "../components";
 import { saveFile } from "../dashboard/ExportExcelButton";
+import { duplicateHotelId } from "../lib/hotel-duplicate";
 import { verificationFieldLabel } from "../lib/labels";
 
 /** Same limit as the backend's spreadsheet upload rule. */
@@ -87,7 +90,8 @@ function formatSize(bytes: number) {
 /**
  * Onboarding by Excel (docs/api/partner.md "Import from Excel"): download the workbook, upload it filled in. The file
  * is checked at once (`dryRun`), so the partner sees every problem cell by cell before anything is written; the import
- * itself creates a DRAFT hotel, or, with `hotel`, replaces that draft hotel's details and rooms.
+ * itself creates a DRAFT hotel, or, with `hotel`, replaces that draft hotel's details and rooms. A workbook for a hotel the
+ * partner already has (`HOTEL_DUPLICATE`) offers to import over that hotel when it is still a draft, or to open it.
  */
 export function ImportHotelDialog({
   open,
@@ -109,9 +113,13 @@ export function ImportHotelDialog({
   );
 }
 
-function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string }; onDone: () => void }) {
-  const isReimport = !!hotel;
-  const { selectHotel } = usePartnerHotel();
+type TargetHotel = { id: string; name: string };
+
+function ImportHotelFlow({ hotel, onDone }: { hotel?: TargetHotel; onDone: () => void }) {
+  const { selectHotel, hotels } = usePartnerHotel();
+  // The draft hotel the workbook goes over: the one the dialog was opened for, or the duplicate the partner chose.
+  const [target, setTarget] = useState(hotel);
+  const isReimport = !!target;
   const { showNotice } = usePartnerActions();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
@@ -121,14 +129,18 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
   const [problems, setProblems] = useState<CellProblem[]>([]);
   const [checkError, setCheckError] = useState<string>();
   const [importError, setImportError] = useState<string>();
+  /** The partner's own hotel with the workbook's name, address and city (`HOTEL_DUPLICATE`). */
+  const [duplicate, setDuplicate] = useState<{ id: string; name?: string; isDraft: boolean }>();
 
   const template = usePartnerMutation(partnerService.downloadHotelImportTemplate, {
     invalidate: () => [],
     onSuccess: ({ file: workbook, fileName }) => saveFile(workbook, fileName),
   });
 
+  // The hotel id travels with the call: the target can change between a check and the import.
   const dryRun = usePartnerMutation(
-    (workbook: File) => partnerService.importHotelWorkbook(workbook, { dryRun: true, hotelId: hotel?.id }),
+    ({ workbook, hotelId }: { workbook: File; hotelId?: string }) =>
+      partnerService.importHotelWorkbook(workbook, { dryRun: true, hotelId }),
     {
       invalidate: () => [],
       errorNotice: false,
@@ -137,24 +149,26 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
   );
 
   const runImport = usePartnerMutation(
-    (workbook: File) => partnerService.importHotelWorkbook(workbook, { dryRun: false, hotelId: hotel?.id }),
+    ({ workbook, hotelId }: { workbook: File; hotelId?: string }) =>
+      partnerService.importHotelWorkbook(workbook, { dryRun: false, hotelId }),
     {
-      invalidate: () =>
-        hotel
+      invalidate: ({ hotelId }) =>
+        hotelId
           ? [
               partnerKeys.hotels(),
-              partnerKeys.hotel(hotel.id),
-              partnerKeys.roomTypes(hotel.id),
-              partnerKeys.roomsOf(hotel.id),
-              partnerKeys.verificationDraft(hotel.id),
-              partnerKeys.statsOf(hotel.id),
+              partnerKeys.hotel(hotelId),
+              partnerKeys.roomTypes(hotelId),
+              partnerKeys.roomsOf(hotelId),
+              partnerKeys.verificationDraft(hotelId),
+              partnerKeys.statsOf(hotelId),
             ]
           : [partnerKeys.hotels()],
       errorNotice: false,
-      onSuccess: (result) => {
-        if (!isReimport && result.hotelId) selectHotel(result.hotelId);
+      onSuccess: (result, { hotelId }) => {
+        // A new hotel, or the duplicate draft imported over: show it. The hotel the dialog was opened for is shown already.
+        if (result.hotelId && result.hotelId !== hotel?.id) selectHotel(result.hotelId);
         showNotice(
-          isReimport
+          hotelId
             ? `Đã cập nhật "${result.hotelName}" từ file Excel.`
             : `Đã tạo khách sạn "${result.hotelName}" ở dạng bản nháp. Bước tiếp theo: tải giấy tờ, hình ảnh lên rồi gửi duyệt.`,
         );
@@ -170,6 +184,7 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
     setProblems([]);
     setCheckError(undefined);
     setImportError(undefined);
+    setDuplicate(undefined);
     dryRun.reset();
     runImport.reset();
   }
@@ -186,13 +201,46 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
       return;
     }
     setFile(next);
-    dryRun.mutate(next, {
-      onError: (error) => {
-        const cells = getApiErrorCode(error) === "VALIDATION_ERROR" ? toProblems(error) : [];
-        if (cells.length > 0) setProblems(cells);
-        else setCheckError(importErrorMessage(error, isReimport));
+    checkWorkbook(next, target?.id);
+  }
+
+  function checkWorkbook(workbook: File, hotelId: string | undefined) {
+    dryRun.mutate(
+      { workbook, hotelId },
+      {
+        onError: (error) => {
+          if (showDuplicate(error)) return;
+          const cells = getApiErrorCode(error) === "VALIDATION_ERROR" ? toProblems(error) : [];
+          if (cells.length > 0) setProblems(cells);
+          else setCheckError(importErrorMessage(error, !!hotelId));
+        },
       },
-    });
+    );
+  }
+
+  /** True when the error is `HOTEL_DUPLICATE`, which is then shown with its way out instead of a plain error. */
+  function showDuplicate(error: unknown) {
+    const id = duplicateHotelId(error);
+    if (!id) return false;
+    const existing = hotels.find((item) => item.id === id);
+    setCheck(undefined);
+    setDuplicate({ id, name: existing?.name, isDraft: existing?.status === "DRAFT" });
+    return true;
+  }
+
+  /** The workbook goes over the duplicate draft instead: checked again against it, with the overwrite warning shown. */
+  function importOverDuplicate() {
+    if (!file || !duplicate) return;
+    const next = { id: duplicate.id, name: duplicate.name ?? "khách sạn đã có" };
+    setTarget(next);
+    setDuplicate(undefined);
+    checkWorkbook(file, next.id);
+  }
+
+  function openDuplicate() {
+    if (!duplicate) return;
+    selectHotel(duplicate.id);
+    onDone();
   }
 
   function onInput(event: ChangeEvent<HTMLInputElement>) {
@@ -210,8 +258,10 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
   function submit() {
     if (!file || !check) return;
     setImportError(undefined);
-    runImport.mutate(file, {
+    runImport.mutate({ workbook: file, hotelId: target?.id }, {
       onError: (error) => {
+        // Another hotel with this name and address was created meanwhile: the same way out as in the check.
+        if (showDuplicate(error)) return;
         // The workbook passed the check a moment ago; a problem now (a room number taken meanwhile) is shown the same way.
         const cells = getApiErrorCode(error) === "VALIDATION_ERROR" ? toProblems(error) : [];
         if (cells.length > 0) {
@@ -231,9 +281,9 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
       <DialogHeader>
         <DialogTitle>{isReimport ? "Nhập lại từ file Excel" : "Thêm khách sạn từ file Excel"}</DialogTitle>
         <DialogDescription>
-          {hotel ? (
+          {target ? (
             <>
-              Cập nhật <strong className="text-foreground">{hotel.name}</strong> bằng file Excel đã sửa. Chỉ áp dụng khi
+              Cập nhật <strong className="text-foreground">{target.name}</strong> bằng file Excel đã sửa. Chỉ áp dụng khi
               khách sạn còn là bản nháp và chưa có đặt phòng.
             </>
           ) : (
@@ -355,6 +405,15 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
                 <Spinner /> Đang kiểm tra từng sheet…
               </p>
             )}
+            {duplicate && (
+              <DuplicateNotice
+                name={duplicate.name}
+                canImportOver={duplicate.isDraft}
+                busy={busy}
+                onImportOver={importOverDuplicate}
+                onOpen={openDuplicate}
+              />
+            )}
             {problems.length > 0 && <ProblemList problems={problems} />}
             {check && <CheckSummary result={check} isReimport={isReimport} />}
           </div>
@@ -373,6 +432,61 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: { id: string; name: string
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+/**
+ * The workbook describes a hotel the partner already has. A draft can be updated from the workbook instead of being
+ * created twice; a hotel past the draft stage is opened and edited on its own screens.
+ */
+function DuplicateNotice({
+  name,
+  canImportOver,
+  busy,
+  onImportOver,
+  onOpen,
+}: {
+  name?: string;
+  canImportOver: boolean;
+  busy: boolean;
+  onImportOver: () => void;
+  onOpen: () => void;
+}) {
+  const label = name ? `“${name}”` : "này";
+  return (
+    <div role="alert" className="space-y-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm">
+      <div className="flex items-start gap-2">
+        <TriangleAlert size={18} className="mt-0.5 shrink-0 text-warning" />
+        <div className="min-w-0">
+          <strong className="block text-warning">Bạn đã có khách sạn {label}</strong>
+          <p className="mt-1 text-foreground">
+            File có cùng tên, địa chỉ và thành phố với khách sạn đó, nên không tạo thêm khách sạn mới.{" "}
+            {canImportOver
+              ? "Khách sạn đó còn là bản nháp: bạn có thể dùng file này để cập nhật nó."
+              : "Khách sạn đó không còn là bản nháp nên không nhập đè được, hãy sửa trực tiếp trên các trang quản lý khách sạn."}{" "}
+            Nếu đây là một cơ sở khác, hãy sửa tên hoặc địa chỉ trong file rồi tải lên lại.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        {canImportOver ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onOpen}>
+              Mở khách sạn đó
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={onImportOver}>
+              <FileStack />
+              Nhập đè lên bản nháp đó
+            </Button>
+          </>
+        ) : (
+          <Button variant="outline" disabled={busy} onClick={onOpen}>
+            <ArrowRight />
+            Mở khách sạn đó
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
