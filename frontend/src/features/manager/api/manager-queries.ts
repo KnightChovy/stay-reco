@@ -18,6 +18,8 @@ export const managerKeys = {
   verifications: (params: managerService.VerificationQueueParams) =>
     [...managerKeys.verificationQueue(), params] as const,
   verification: (requestId: string) => [...managerKeys.all, "verification", requestId] as const,
+  /** Under the request's key: a decision on it refreshes the warning too. */
+  possibleDuplicates: (requestId: string) => [...managerKeys.verification(requestId), "possible-duplicates"] as const,
   payoutQueue: () => [...managerKeys.all, "payout-queue"] as const,
   payouts: (params: managerService.PayoutQueueParams) => [...managerKeys.payoutQueue(), params] as const,
   payout: (payoutId: string) => [...managerKeys.all, "payout", payoutId] as const,
@@ -82,6 +84,16 @@ export function useVerificationRequest(requestId: string | undefined) {
     queryKey: managerKeys.verification(requestId ?? ""),
     queryFn: () => managerService.getVerificationRequest(requestId!),
     enabled: !!requestId,
+  });
+}
+
+/** Hotels of other partners that may duplicate the one under review; asked once per opening of the review dialog. */
+export function usePossibleDuplicates(requestId: string | undefined) {
+  return useQuery({
+    queryKey: managerKeys.possibleDuplicates(requestId ?? ""),
+    queryFn: () => managerService.getPossibleDuplicates(requestId!),
+    enabled: !!requestId,
+    staleTime: 60_000,
   });
 }
 
