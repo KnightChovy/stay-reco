@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
-import { Heart, LineChart, Send, Loader2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
+import { ExternalLink, Heart, LineChart, Send, Loader2, MessageCircle, RefreshCw, Share2 } from "lucide-react";
 import type { ContentMetric, ContentSchedule } from "@stayreco/shared";
 import Pagination from "@/components/common/pagination/Pagination";
 import { EmptyState } from "@/components/common/StateViews";
@@ -16,7 +16,7 @@ import { formatDateTime } from "@/features/stays/lib/format";
 import * as marketingService from "@/services/marketing.service";
 import { useStaffHotel } from "@/features/staff/components/StaffHotelProvider";
 import { marketingKeys, useRefreshMetrics, useSchedules } from "@/features/staff/api/marketing-queries";
-import { formatCount } from "@/features/staff/lib/marketing-labels";
+import { formatCount, platformLabels, publishedPostUrl } from "@/features/staff/lib/marketing-labels";
 import { isMissingMarketingPermission } from "@/features/staff/lib/marketing-errors";
 import { MarketingErrorPanel, MarketingHeader, PlatformPill } from "@/features/staff/marketing/MarketingParts";
 
@@ -85,6 +85,17 @@ function PostRow({
           >
             {schedule.title || t("marketingAnalytics.untitled")}
           </Link>
+          {publishedPostUrl(schedule) && (
+            <a
+              href={publishedPostUrl(schedule)!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              {t("marketingAnalytics.viewOnPlatform", { platform: platformLabels[schedule.platform] })}
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          )}
         </div>
         <Button
           variant="outline"

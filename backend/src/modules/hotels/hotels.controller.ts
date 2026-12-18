@@ -51,10 +51,14 @@ export class HotelsController {
     return this.hotels.myHotels(user);
   }
 
-  @ApiOperation({ summary: 'Create a hotel (status DRAFT)' })
+  @ApiOperation({
+    summary: 'Create a hotel (status DRAFT)',
+    description:
+      'The partner cannot have two hotels with the same name, address and city (case, accents and punctuation ignored, any status): 409 HOTEL_DUPLICATE with the existing hotel id in `details[0].message`.',
+  })
   @Roles(UserRole.HOTEL_PARTNER)
   @ApiData(hotelResponseSchema, HttpStatus.CREATED)
-  @ApiErrors(ErrorCode.PARTNER_SUSPENDED)
+  @ApiErrors(ErrorCode.PARTNER_SUSPENDED, ErrorCode.HOTEL_DUPLICATE)
   @Post('hotels')
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateHotelDto) {
     return this.hotels.create(user, dto);
@@ -72,9 +76,12 @@ export class HotelsController {
 
   @ApiOperation({
     summary: 'Update hotel details; send `null` to clear an optional field',
+    description:
+      'A new name, address or city that matches another hotel of the partner: 409 HOTEL_DUPLICATE, nothing saved.',
   })
   @HotelAccessRequired('owner')
   @ApiData(hotelResponseSchema)
+  @ApiErrors(ErrorCode.HOTEL_DUPLICATE)
   @Patch('hotels/:hotelId')
   update(@Param('hotelId') hotelId: string, @Body() dto: UpdateHotelDto) {
     return this.hotels.update(hotelId, dto);

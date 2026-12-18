@@ -40,6 +40,7 @@ import {
   verificationStatusLabels,
   verificationTypeLabels,
 } from "../lib/labels";
+import { PossibleDuplicates } from "./PossibleDuplicates";
 
 /** Same limit as `reasonSchema` in @stayreco/shared. */
 const REASON_MAX = 2000;
@@ -304,6 +305,8 @@ function VerificationDetail({ request, onDecided }: { request: VerificationReque
           </CheckItem>
         </section>
       )}
+
+      <PossibleDuplicates requestId={request.id} />
 
       <section className="grid gap-5 md:grid-cols-2">
         <div>

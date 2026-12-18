@@ -13,7 +13,7 @@ import type {
   UpdateHotelInput,
 } from '@stayreco/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
-import { lockHotel } from '../../common/db/locks';
+import { lockAccount, lockHotel } from '../../common/db/locks';
 import { ErrorCode } from '../../common/errors/error-code';
 import { HotelAccessService } from '../../common/hotel-access/hotel-access.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -29,6 +29,7 @@ import {
   toHotelData,
   toHotelSummary,
 } from './hotel.mapper';
+import { assertNotDuplicate } from './hotel-duplicate';
 
 /**
  * Hotel profile, amenities, policies and room configuration.
@@ -59,12 +60,20 @@ export class HotelsService {
     return hotels.map((h) => toHotelSummary(h, 'STAFF'));
   }
 
-  /** New hotels start as DRAFT until a verification request is approved. Suspended partners cannot add hotels. */
+  /**
+   * New hotels start as DRAFT until a verification request is approved. Suspended partners cannot add hotels, and a
+   * partner cannot add a second hotel with the same name, address and city (`HOTEL_DUPLICATE`).
+   */
   async create(user: AuthUser, input: CreateHotelInput): Promise<Hotel> {
     await this.access.assertPartnerNotSuspended(user.accountId);
-    const hotel = await this.prisma.hotel.create({
-      data: { ...toHotelData(input), hotelPartnerId: user.accountId },
-      include: hotelInclude,
+    const hotel = await this.prisma.$transaction(async (tx) => {
+      // The partner's row serialises its creations, so two clicks cannot both pass the duplicate check.
+      await lockAccount(tx, user.accountId);
+      await assertNotDuplicate(tx, user.accountId, input);
+      return tx.hotel.create({
+        data: { ...toHotelData(input), hotelPartnerId: user.accountId },
+        include: hotelInclude,
+      });
     });
     return toHotel(hotel);
   }
@@ -77,12 +86,43 @@ export class HotelsService {
     return toHotel(hotel);
   }
 
-  /** Edits apply immediately, also for ACTIVE hotels (contract D9: no re-approval). */
+  /**
+   * Edits apply immediately, also for ACTIVE hotels (contract D9: no re-approval). A new name, address or city must
+   * not make the hotel the same as another of the partner's (`HOTEL_DUPLICATE`).
+   */
   async update(hotelId: string, input: UpdateHotelInput): Promise<Hotel> {
-    const hotel = await this.prisma.hotel.update({
-      where: { hotelId },
-      data: toHotelData(input),
-      include: hotelInclude,
+    const hotel = await this.prisma.$transaction(async (tx) => {
+      if (
+        input.name !== undefined ||
+        input.address !== undefined ||
+        input.city !== undefined
+      ) {
+        const { hotelPartnerId } = await tx.hotel.findUniqueOrThrow({
+          where: { hotelId },
+          select: { hotelPartnerId: true },
+        });
+        // The partner first, then the hotel row (the update below), the order every other partner lock follows.
+        await lockAccount(tx, hotelPartnerId);
+        const current = await tx.hotel.findUniqueOrThrow({
+          where: { hotelId },
+          select: { name: true, address: true, city: true },
+        });
+        await assertNotDuplicate(
+          tx,
+          hotelPartnerId,
+          {
+            name: input.name ?? current.name,
+            address: input.address ?? current.address,
+            city: input.city ?? current.city,
+          },
+          hotelId,
+        );
+      }
+      return tx.hotel.update({
+        where: { hotelId },
+        data: toHotelData(input),
+        include: hotelInclude,
+      });
     });
     return toHotel(hotel);
   }

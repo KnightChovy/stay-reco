@@ -11,6 +11,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   hotelBeneficiaryResponseSchema,
+  possibleDuplicateResponseSchema,
   submitVerificationSchema,
   verificationDecisionSchema,
   verificationFileLinkResponseSchema,
@@ -105,6 +106,20 @@ export class VerificationController {
   @Get('verification-requests/:id')
   detail(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.verification.detail(user, id);
+  }
+
+  @Roles(UserRole.PLATFORM_MANAGER)
+  @ApiOperation({
+    summary:
+      'Hotels of other partners that may be the same place or business as the one under review',
+    description:
+      'A warning for the review, nothing is blocked. Lists hotels of **other** partners, any status, that share the address and city (case, accents and punctuation ignored), or the tax code or representative ID number of this request in one of their submitted requests (drafts are not counted). `matchedOn` says which; the most matches first, at most 20. Hotels of the same partner are not listed: a company with several properties shares its tax code. Empty list when nothing matches. Managers only: the owner never sees other partners.',
+  })
+  @ApiData(z.array(possibleDuplicateResponseSchema))
+  @ApiErrors(ErrorCode.VERIFICATION_NOT_FOUND)
+  @Get('verification-requests/:id/possible-duplicates')
+  possibleDuplicates(@Param('id') id: string) {
+    return this.verification.possibleDuplicates(id);
   }
 
   @ApiAccess(OWNER_OR_MANAGER)

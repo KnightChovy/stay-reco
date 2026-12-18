@@ -276,6 +276,81 @@ describe('Hotels (e2e)', () => {
     });
   });
 
+  describe('duplicates', () => {
+    const create = (token: string, body: object) =>
+      t.api().post('/api/v1/hotels').set(auth(token)).send(body);
+
+    it('refuses a second hotel of the partner at the same name, address and city, however it is written', async () => {
+      const { token, hotelId } = await partnerWithHotel();
+      // Inactive hotels count too: the partner reopens the one it has.
+      await t.prisma.hotel.update({
+        where: { hotelId },
+        data: { status: 'INACTIVE' },
+      });
+
+      const res = await create(token, {
+        ...newHotel,
+        name: '  an nhien  RIVERSIDE ',
+        address: '12, Bach Dang.',
+        city: 'Da Nang',
+      }).expect(409);
+      expect(res.body).toMatchObject({
+        code: 'HOTEL_DUPLICATE',
+        details: [{ field: 'hotelId', message: hotelId }],
+      });
+      expect(await t.prisma.hotel.count()).toBe(1);
+
+      // Another address, or the same hotel registered by another partner, is not a duplicate of this partner's.
+      await create(token, { ...newHotel, address: '14 Bạch Đằng' }).expect(201);
+      const other = await t.signIn('HOTEL_PARTNER', 'other@hotel.test');
+      await create(other.token, newHotel).expect(201);
+    });
+
+    it('lets one of two simultaneous creations through', async () => {
+      const partner = await t.signIn('HOTEL_PARTNER', 'owner@hotel.test');
+      const statuses = (
+        await Promise.all([
+          create(partner.token, newHotel),
+          create(partner.token, newHotel),
+        ])
+      ).map((r) => r.status);
+      expect(statuses.sort()).toEqual([201, 409]);
+      expect(await t.prisma.hotel.count()).toBe(1);
+    });
+
+    it('refuses an edit that makes the hotel the same as another of the partner', async () => {
+      const { token, hotelId } = await partnerWithHotel();
+      const second = (
+        await create(token, { ...newHotel, address: '14 Bạch Đằng' }).expect(
+          201,
+        )
+      ).body.data.id as string;
+      const url = `/api/v1/hotels/${second}`;
+
+      const res = await t
+        .api()
+        .patch(url)
+        .set(auth(token))
+        .send({ address: '12 bạch đằng' })
+        .expect(409);
+      expect(res.body.details).toEqual([
+        { field: 'hotelId', message: hotelId },
+      ]);
+      const unchanged = await t.prisma.hotel.findUniqueOrThrow({
+        where: { hotelId: second },
+      });
+      expect(unchanged.address).toBe('14 Bạch Đằng');
+
+      // Its own name and address again, or other fields, are not a duplicate.
+      await t
+        .api()
+        .patch(url)
+        .set(auth(token))
+        .send({ name: newHotel.name, address: '14 Bạch Đằng', starRating: 3 })
+        .expect(200);
+    });
+  });
+
   describe('owner edits', () => {
     it('updates only the sent fields and clears fields set to null', async () => {
       const { token, hotelId } = await partnerWithHotel();
