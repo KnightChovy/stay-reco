@@ -299,6 +299,7 @@
     "waiting": "Waiting to post (within 1 minute)",
     "publishNowNoTime": "Post now (no set time)",
     "reason": "Reason: {{reason}}",
+    "viewOnPlatform": "View the post on {{platform}}",
     "viewPerformance": "View post performance",
     "cancelTitle": "Cancel this scheduled post?",
     "cancelConfirm": "The post will not go to {{platform}} ({{account}}). You can schedule it again later.",

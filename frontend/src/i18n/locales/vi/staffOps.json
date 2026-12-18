@@ -299,6 +299,7 @@
     "waiting": "Đang chờ đăng (trong vòng 1 phút)",
     "publishNowNoTime": "Đăng ngay (không hẹn giờ)",
     "reason": "Lý do: {{reason}}",
+    "viewOnPlatform": "Xem bài trên {{platform}}",
     "viewPerformance": "Xem hiệu quả bài đăng",
     "cancelTitle": "Huỷ lịch đăng này?",
     "cancelConfirm": "Bài sẽ không được đăng lên {{platform}} ({{account}}). Bạn có thể lên lịch lại sau.",

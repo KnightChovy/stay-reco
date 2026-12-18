@@ -539,6 +539,7 @@
     "ownerOnly": "Only the hotel owner can connect or disconnect pages. TikTok only accepts video, so posting there is not supported yet."
   },
   "marketingAnalytics": {
+    "viewOnPlatform": "View the post on {{platform}}",
     "figures": {
       "likes": "Likes",
       "shares": "Shares",
