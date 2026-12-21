@@ -65,8 +65,9 @@ export function parseDate(input: string): string | null | undefined {
   return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : undefined;
 }
 
+/** Lưu trú khi khách chưa chọn: nhận hôm nay, trả ngày mai (như Traveloka); điểm đến mặc định cho màn cần một điểm đến. */
 export function defaultStay(): Stay {
-  return { destination: DEFAULT_DESTINATION, checkIn: dateInput(1), checkOut: dateInput(3), guests: 2, rooms: 1 };
+  return { destination: DEFAULT_DESTINATION, checkIn: dateInput(0), checkOut: dateInput(1), guests: 2, rooms: 1 };
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

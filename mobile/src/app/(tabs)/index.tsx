@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { images } from '@/lib/mock-data';
-import { defaultStay, type Stay } from '@/lib/stay';
+import { dateInput, defaultStay, type Stay } from '@/lib/stay';
 import { HomeSearch, destinationsQuery } from '@/features/stays/HomeSearch';
 import { RecommendedHotelCard } from '@/features/recommendations/RecommendedHotelCard';
 import { recommendationsQuery } from '@/services/recommendations.service';
@@ -56,14 +56,15 @@ function SectionTitle({ title, subtitle, action }: { title: string; subtitle: st
   );
 }
 
-// Khách sạn nổi bật: tìm theo điểm đến mặc định cho 2 đêm tới, như trang chủ web.
-const featuredStay = defaultStay();
+// Khách sạn nổi bật: tìm theo điểm đến mặc định cho 2 đêm từ ngày mai.
+const featuredStay: Stay = { ...defaultStay(), checkIn: dateInput(1), checkOut: dateInput(3) };
 
 export default function HomeScreen() {
   const refresh = usePullRefresh();
   const accountId = useAuthStore((state) => state.account?.id);
   const hydrating = useAuthStore((state) => state.hydrating);
-  const [stay, setStay] = useState<Stay>(defaultStay);
+  // Ô điểm đến để trống; bấm vào thì hiện điểm đến phổ biến.
+  const [stay, setStay] = useState<Stay>(() => ({ ...defaultStay(), destination: '' }));
   const personal = useAuthStore((st) => st.account?.role === 'CUSTOMER');
   // Ẩn hẳn khi chưa có gợi ý (recommender chưa chạy).
   const places = useQuery(destinationsQuery).data ?? [];
