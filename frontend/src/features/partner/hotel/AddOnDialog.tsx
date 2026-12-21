@@ -10,6 +10,7 @@ import {
   type HotelAddOn,
   type UpdateAddOnInput,
 } from "@stayreco/shared";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -103,8 +104,8 @@ function AddOnForm({ hotelId, addOn, onSaved }: { hotelId: string; addOn?: Hotel
         <Textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} maxLength={1000} />
       </FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label="Giá mỗi lượt (₫)" required error={errors.price}>
-          <Input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="numeric" />
+        <FormField label="Giá mỗi lượt" required error={errors.price}>
+          <MoneyInput value={price} onValueChange={setPrice} aria-invalid={!!errors.price || undefined} />
         </FormField>
         <FormField label="Thời điểm" required error={errors.timing} hint={addOnTimingLabels[timing].description}>
           <NativeSelect

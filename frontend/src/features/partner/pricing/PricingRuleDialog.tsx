@@ -13,6 +13,7 @@ import {
   type RoomType,
   type UpdatePricingRuleInput,
 } from "@stayreco/shared";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -59,14 +60,14 @@ function initialValues(rule: PricingRule | undefined, roomTypeId: string): Value
 }
 
 const valueLabels: Record<PriceAdjustmentType, string> = {
-  SET_PRICE: "Giá mới mỗi đêm (VND)",
-  AMOUNT: "Tăng hoặc giảm bao nhiêu tiền (VND)",
+  SET_PRICE: "Giá mới mỗi đêm",
+  AMOUNT: "Tăng hoặc giảm bao nhiêu tiền",
   PERCENT: "Tăng hoặc giảm bao nhiêu phần trăm (%)",
 };
 
 const valueHints: Record<PriceAdjustmentType, string> = {
   SET_PRICE: "Khách trả đúng giá này cho mỗi đêm, thay cho giá cơ bản.",
-  AMOUNT: "Số dương là tăng giá, số âm là giảm giá. Ví dụ: 100000 là tăng 100.000 ₫, -50000 là giảm 50.000 ₫ mỗi đêm.",
+  AMOUNT: "Số dương là tăng giá, gõ dấu trừ phía trước để giảm giá. Ví dụ: 100.000 là tăng 100.000 ₫, -50.000 là giảm 50.000 ₫ mỗi đêm.",
   PERCENT: `Số dương là tăng giá, số âm là giảm giá (từ ${PRICING_LIMITS.percentMin} đến ${PRICING_LIMITS.percentMax}). Ví dụ: 20 là tăng 20%, -10 là giảm 10%.`,
 };
 
@@ -258,11 +259,20 @@ function PricingRuleForm({
           error={errors.adjustmentValue}
           hint={valueHints[values.adjustmentType]}
         >
-          <Input
-            value={values.adjustmentValue}
-            onChange={(event) => set("adjustmentValue", event.target.value)}
-            inputMode="decimal"
-          />
+          {values.adjustmentType === "PERCENT" ? (
+            <Input
+              value={values.adjustmentValue}
+              onChange={(event) => set("adjustmentValue", event.target.value)}
+              inputMode="decimal"
+            />
+          ) : (
+            <MoneyInput
+              value={values.adjustmentValue}
+              onValueChange={(digits) => set("adjustmentValue", digits)}
+              allowNegative={values.adjustmentType === "AMOUNT"}
+              aria-invalid={!!errors.adjustmentValue || undefined}
+            />
+          )}
         </FormField>
         <FormField
           label="Từ ngày"

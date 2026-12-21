@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import { createPayoutSchema, PAYOUT_PROCESSING_DAYS, type HotelBeneficiary } from "@stayreco/shared";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
 import { partnerKeys, usePartnerMutation } from "../api/partner-queries";
@@ -114,9 +114,9 @@ function PayoutForm({
           </dd>
         </div>
       </dl>
-      <FormField label="Số tiền rút (₫)" required error={errors.amount} hint="Số nguyên, không vượt quá số dư khả dụng.">
+      <FormField label="Số tiền rút" required error={errors.amount} hint="Không vượt quá số dư khả dụng.">
         <div className="flex gap-2">
-          <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="numeric" />
+          <MoneyInput value={amount} onValueChange={setAmount} aria-invalid={!!errors.amount || undefined} />
           {available !== undefined && available > 0 && (
             <button
               type="button"

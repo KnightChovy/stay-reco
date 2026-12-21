@@ -13,10 +13,50 @@ import { DateInput, ErrorPanel, PartnerPanel } from '../components';
 import {
   formatDateTime,
   formatMoney,
+  walletTxnLabel,
   walletTxnTypeLabels,
 } from '../lib/labels';
 
 const PAGE_SIZE = 20;
+
+type Txn = NonNullable<
+  ReturnType<typeof useWalletTransactions>['data']
+>['transactions'][number];
+
+type LedgerRow =
+  | { kind: 'txn'; id: string; txn: Txn }
+  | { kind: 'settlement'; id: string; txn: Txn; amount: number };
+
+/**
+ * A settlement moves money of one booking from pending to available as two adjacent movements (−X then +X). They are
+ * shown as one transfer whose balance is the one after the credit, i.e. the total before and after, which is
+ * unchanged. A leg whose partner is on another page stays on its own row, labelled by its sign.
+ */
+function ledgerRows(transactions: Txn[]): LedgerRow[] {
+  const rows: LedgerRow[] = [];
+  for (let index = 0; index < transactions.length; index++) {
+    const txn = transactions[index];
+    const next = transactions[index + 1];
+    if (
+      next &&
+      txn.type === WalletTxnType.SETTLEMENT &&
+      next.type === WalletTxnType.SETTLEMENT &&
+      txn.booking?.id === next.booking?.id &&
+      txn.amount + next.amount === 0
+    ) {
+      rows.push({
+        kind: 'settlement',
+        id: `${txn.id}+${next.id}`,
+        txn: txn.amount > 0 ? txn : next,
+        amount: Math.abs(txn.amount),
+      });
+      index++;
+    } else {
+      rows.push({ kind: 'txn', id: txn.id, txn });
+    }
+  }
+  return rows;
+}
 
 const hotelTxnTypes = [
   WalletTxnType.BOOKING_PAYMENT,
@@ -53,6 +93,7 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
   }
 
   const transactions = query.data?.transactions ?? [];
+  const rows = ledgerRows(transactions);
   const meta = query.data?.meta;
 
   return (
@@ -158,36 +199,54 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {transactions.map((txn) => (
-                  <tr key={txn.id} className="border-b last:border-0">
-                    <td className="whitespace-nowrap px-5 py-2 text-muted-foreground">
-                      {formatDateTime(txn.createdAt)}
-                    </td>
-                    <td className="px-3 py-2 text-foreground">
-                      {walletTxnTypeLabels[txn.type]}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs">
-                      {txn.booking?.code ?? '—'}
-                    </td>
+                {rows.map((row) => {
+                  const { txn } = row;
+                  return (
+                    <tr key={row.id} className="border-b last:border-0">
+                      <td className="whitespace-nowrap px-5 py-2 text-muted-foreground">
+                        {formatDateTime(txn.createdAt)}
+                      </td>
+                      <td className="px-3 py-2 text-foreground">
+                        {row.kind === 'settlement' ? (
+                          <>
+                            {walletTxnTypeLabels.SETTLEMENT}
+                            <span className="block text-xs text-muted-foreground">
+                              Tổng số dư ví không đổi
+                            </span>
+                          </>
+                        ) : (
+                          walletTxnLabel(txn.type, txn.amount)
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">
+                        {txn.booking?.code ?? '—'}
+                      </td>
 
-                    <td
-                      className={cn(
-                        'whitespace-nowrap px-3 py-2 text-right font-semibold',
-                        txn.amount > 0
-                          ? 'text-success'
-                          : txn.amount < 0
-                            ? 'text-danger'
-                            : 'text-foreground',
+                      {row.kind === 'settlement' ? (
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-foreground">
+                          {formatMoney(row.amount)}
+                        </td>
+                      ) : (
+                        <td
+                          className={cn(
+                            'whitespace-nowrap px-3 py-2 text-right font-semibold',
+                            txn.amount > 0
+                              ? 'text-success'
+                              : txn.amount < 0
+                                ? 'text-danger'
+                                : 'text-foreground',
+                          )}
+                        >
+                          {txn.amount > 0 ? '+' : ''}
+                          {formatMoney(txn.amount)}
+                        </td>
                       )}
-                    >
-                      {txn.amount > 0 ? '+' : ''}
-                      {formatMoney(txn.amount)}
-                    </td>
-                    <td className="whitespace-nowrap px-5 py-2 text-right">
-                      {formatMoney(txn.balanceAfter)}
-                    </td>
-                  </tr>
-                ))}
+                      <td className="whitespace-nowrap px-5 py-2 text-right">
+                        {formatMoney(txn.balanceAfter)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

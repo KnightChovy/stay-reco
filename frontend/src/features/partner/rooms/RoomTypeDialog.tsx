@@ -9,6 +9,7 @@ import {
   type RoomType,
   type UpdateRoomTypeInput,
 } from "@stayreco/shared";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,6 @@ import * as partnerService from "@/services/partner.service";
 import { partnerKeys, useBedTypes, usePartnerMutation } from "../api/partner-queries";
 import { FormAlert, FormField, SubmitButton, toOptionalNumber, toOptionalText } from "../components";
 import { AmenityPicker } from "../hotel/AmenityPicker";
-import { formatMoney } from "../lib/labels";
 
 type BedRow = { key: number; bedTypeId: string; quantity: string };
 
@@ -124,8 +124,6 @@ function RoomTypeForm({
     });
   }
 
-  const pricePreview = toOptionalNumber(basePrice);
-
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2">
@@ -141,14 +139,8 @@ function RoomTypeForm({
         <FormField label="Diện tích (m²)" required error={errors.areaSqm}>
           <Input value={areaSqm} onChange={(event) => setAreaSqm(event.target.value)} inputMode="decimal" />
         </FormField>
-        <FormField
-          label="Giá cơ bản mỗi đêm (VND)"
-          required
-          error={errors.basePrice}
-          hint={pricePreview !== undefined && !Number.isNaN(pricePreview) ? formatMoney(pricePreview) : undefined}
-          className="md:col-span-2"
-        >
-          <Input value={basePrice} onChange={(event) => setBasePrice(event.target.value)} inputMode="decimal" />
+        <FormField label="Giá cơ bản mỗi đêm" required error={errors.basePrice} className="md:col-span-2">
+          <MoneyInput value={basePrice} onValueChange={setBasePrice} aria-invalid={!!errors.basePrice || undefined} />
         </FormField>
       </div>
 

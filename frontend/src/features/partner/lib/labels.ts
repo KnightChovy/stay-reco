@@ -160,14 +160,27 @@ export const bookingStatusLabels: Record<BookingStatus, Labelled> = {
 };
 
 export const walletTxnTypeLabels: Record<WalletTxnType, string> = {
-  BOOKING_PAYMENT: 'Thanh toán đặt phòng',
+  BOOKING_PAYMENT: 'Tiền khách đặt phòng',
   COMMISSION: 'Phí hoa hồng nền tảng',
-  REFUND: 'Hoàn tiền hủy phòng',
-  SETTLEMENT: 'Quyết toán – chuyển số dư khả dụng',
-  PAYOUT: 'Rút tiền',
+  REFUND: 'Hoàn tiền cho khách hủy phòng',
+  SETTLEMENT: 'Tất toán: Đang chờ → Khả dụng',
+  PAYOUT: 'Rút tiền về tài khoản ngân hàng',
   ADJUSTMENT: 'Điều chỉnh số dư',
-  TOPUP: 'Nạp tiền',
+  TOPUP: 'Nạp tiền vào ví',
 };
+
+/**
+ * The label of one ledger movement. A settlement is written as two movements (pending −X, available +X), so a
+ * settlement row shown on its own says which side it moved.
+ */
+export function walletTxnLabel(type: WalletTxnType, amount: number): string {
+  if (type === 'SETTLEMENT') {
+    return amount < 0
+      ? 'Tất toán – trừ khỏi số dư đang chờ'
+      : 'Tất toán – cộng vào số dư khả dụng';
+  }
+  return walletTxnTypeLabels[type];
+}
 
 export const payoutStatusLabels: Record<PayoutStatus, Labelled> = {
   PENDING: { label: 'Chờ xử lý', tone: 'warning' },
