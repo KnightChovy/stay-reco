@@ -181,6 +181,27 @@ describe('Payment confirmation (e2e)', () => {
         .set(auth(stranger.token))
         .expect(404);
     });
+
+    it('keeps a paid booking from being deleted by hand while its money is in the ledger', async () => {
+      const h = await hotel();
+      const customer = await t.signIn('CUSTOMER', 'guest@mail.test');
+      const booking = await book(customer.token, h.roomTypeId);
+      await t
+        .api()
+        .post(`/api/v1/dev/bookings/${booking.id}/simulate-payment`)
+        .set(auth(customer.token))
+        .expect(200);
+
+      // Even with its invoice gone, the wallet rows hold the booking: deleting it fails instead of unlinking them.
+      await t.prisma.invoice.delete({ where: { bookingId: booking.id } });
+      await expect(
+        t.prisma.booking.delete({ where: { bookingId: booking.id } }),
+      ).rejects.toMatchObject({ code: 'P2003' });
+      const rows = await t.prisma.walletTransaction.findMany({
+        where: { bookingId: booking.id },
+      });
+      expect(rows.map((r) => r.type)).toEqual(['BOOKING_PAYMENT']);
+    });
   });
 
   describe('POST /dev/wallet/simulate-top-up', () => {

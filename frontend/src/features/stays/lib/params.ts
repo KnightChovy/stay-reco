@@ -22,7 +22,8 @@ export function addDays(date: string, days: number) {
   return `${next.getFullYear()}-${month}-${day}`;
 }
 
-export function defaultStay(daysAhead = 1, nights = 2) {
+/** The stay used when none is chosen: tonight, one night (as Traveloka). */
+export function defaultStay(daysAhead = 0, nights = 1) {
   return {
     checkIn: dateInput(daysAhead),
     checkOut: dateInput(daysAhead + nights),
