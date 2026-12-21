@@ -248,11 +248,14 @@ export default function OnboardingScreen() {
             <Text variant="caption" weight="semibold" color={colors.primary}>
               Bước {stepIndex + 1}/{STEPS.length}
             </Text>
-            <View className={`rounded-full px-2 py-0.5 ${stepRequired ? 'bg-secondary-fixed' : 'bg-surface-container-high'}`}>
-              <Text variant="caption" weight="semibold" color={stepRequired ? colors.secondary : colors.onSurfaceVariant}>
-                {stepRequired ? 'Bắt buộc' : 'Tuỳ chọn'}
-              </Text>
-            </View>
+            {/* Chỉ đánh dấu bước tuỳ chọn; bước còn lại không cần nhãn. */}
+            {!stepRequired && (
+              <View className="rounded-full bg-surface-container-high px-2 py-0.5">
+                <Text variant="caption" weight="semibold" color={colors.onSurfaceVariant}>
+                  Tuỳ chọn
+                </Text>
+              </View>
+            )}
           </View>
           <Pressable accessibilityRole="button" onPress={leave} disabled={busy} hitSlop={8}>
             <Text variant="small" weight="semibold" color={colors.onSurfaceVariant}>

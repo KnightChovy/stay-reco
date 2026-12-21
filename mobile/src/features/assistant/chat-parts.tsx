@@ -440,6 +440,7 @@ function TripPicker({ ask, onSend }: { ask: NonNullable<AssistantMessage['askTri
       <HomeSearch
         stay={stay}
         onChange={setStay}
+        suggestHotels={false}
         submitLabel="Gửi cho trợ lý"
         onSearch={() =>
           onSend(

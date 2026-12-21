@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { roomConfigSchema, type Hotel, type RoomConfigInput } from "@stayreco/shared";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
@@ -16,7 +17,6 @@ import {
   usePartnerHotel,
   useUnsavedChanges,
 } from "../components";
-import { formatMoney } from "../lib/labels";
 
 /** Required before any room can be created; `totalRooms` caps the number of rooms (ROOM_LIMIT_REACHED). */
 export function RoomConfigForm({ hotel }: { hotel: Hotel }) {
@@ -64,8 +64,6 @@ export function RoomConfigForm({ hotel }: { hotel: Hotel }) {
     void save();
   }
 
-  const preview = toOptionalNumber(basePrice);
-
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       {!hotel.roomConfig && (
@@ -89,15 +87,14 @@ export function RoomConfigForm({ hotel }: { hotel: Hotel }) {
           />
         </FormField>
         <FormField
-          label="Giá cơ bản mỗi đêm (VND)"
+          label="Giá cơ bản mỗi đêm"
           required
           error={errors.basePrice}
-          hint={preview !== undefined && !Number.isNaN(preview) ? formatMoney(preview) : "Giá mặc định cho loại phòng mới."}
+          hint="Giá mặc định cho loại phòng mới."
         >
-          <Input
+          <MoneyInput
             value={basePrice}
-            onChange={(event) => setBasePrice(event.target.value)}
-            inputMode="decimal"
+            onValueChange={setBasePrice}
             aria-invalid={!!errors.basePrice || undefined}
             disabled={!canEdit}
           />

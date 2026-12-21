@@ -1,13 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BarChart3, BookOpenCheck, Sparkles, Target } from "lucide-react";
+import { BarChart3, BookOpenCheck, FileSpreadsheet, Sparkles, Target } from "lucide-react";
 import type { RecommenderEvaluation } from "@stayreco/shared";
 import { EmptyState, ErrorState } from "@/components/common/StateViews";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { saveFile } from "@/features/partner/dashboard/ExportExcelButton";
+import { todayInVietnam } from "@/features/partner/lib/dates";
 import { cn } from "@/lib/utils";
+import { exportRecommenderEvaluation } from "@/services/admin.service";
 import { PageTitle, Panel } from "../admin-primitives";
-import { useRecommenderEvaluation } from "../api/admin-queries";
+import { useAdminMutation, useRecommenderEvaluation } from "../api/admin-queries";
 import { formatDateTime } from "../lib/labels";
 
 type Method = RecommenderEvaluation["methods"][number];
@@ -119,6 +123,7 @@ function Section({ title, description, children }: { title: string; description:
 export default function AdminRecommender() {
   const query = useRecommenderEvaluation();
   const data = query.data;
+  const exportFile = useAdminMutation(exportRecommenderEvaluation, { successMessage: "Đã xuất file Excel." });
 
   return (
     <div className="space-y-6">
@@ -126,6 +131,23 @@ export default function AdminRecommender() {
         eyebrow="Hệ thống gợi ý"
         title="Gợi ý có đúng không?"
         description="Hệ thống gợi ý có đoán đúng nơi khách thích không, và tốt hơn những cách gợi ý đơn giản bao nhiêu."
+        action={
+          data?.run && (
+            <Button
+              variant="outline"
+              className="h-10"
+              disabled={exportFile.isPending}
+              onClick={() =>
+                exportFile.mutate(undefined, {
+                  onSuccess: (file) => saveFile(file, `StayReco_danh-gia-goi-y_${todayInVietnam()}.xlsx`),
+                })
+              }
+            >
+              <FileSpreadsheet aria-hidden />
+              {exportFile.isPending ? "Đang xuất…" : "Xuất Excel"}
+            </Button>
+          )
+        }
       />
       {query.isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

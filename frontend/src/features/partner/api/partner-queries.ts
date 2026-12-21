@@ -360,6 +360,34 @@ export function useWalletTransactions(
   });
 }
 
+/** The most the API returns per page, and the most pages read for the whole ledger (10,000 movements). */
+const LEDGER_PAGE_SIZE = 100;
+const LEDGER_MAX_PAGES = 100;
+
+/**
+ * The hotel wallet's whole ledger, unfiltered, to replay its available and pending balances (`wallet-balances.ts`).
+ * `null` past {@link LEDGER_MAX_PAGES} pages: the ledger then shows the total only. Under the wallet's key, so a
+ * payout or its cancellation reloads it.
+ */
+export function useWholeWalletLedger(hotelId: string | undefined) {
+  return useQuery({
+    queryKey: [...partnerKeys.walletOf(hotelId ?? ''), 'ledger'] as const,
+    queryFn: async () => {
+      const first = await partnerService.getWalletTransactions(hotelId!, { page: 1, pageSize: LEDGER_PAGE_SIZE });
+      const pages = Math.ceil(first.meta.total / LEDGER_PAGE_SIZE);
+      if (pages > LEDGER_MAX_PAGES) return null;
+      const transactions = [...first.transactions];
+      for (let page = 2; page <= pages; page++) {
+        const next = await partnerService.getWalletTransactions(hotelId!, { page, pageSize: LEDGER_PAGE_SIZE });
+        transactions.push(...next.transactions);
+      }
+      return transactions;
+    },
+    enabled: !!hotelId,
+    staleTime: 60_000,
+  });
+}
+
 export function useBeneficiary(hotelId: string | undefined) {
   return useQuery({
     queryKey: partnerKeys.beneficiary(hotelId ?? ''),

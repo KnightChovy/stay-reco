@@ -160,14 +160,23 @@ export const bookingStatusLabels: Record<BookingStatus, Labelled> = {
 };
 
 export const walletTxnTypeLabels: Record<WalletTxnType, string> = {
-  BOOKING_PAYMENT: 'Thanh toán đặt phòng',
+  BOOKING_PAYMENT: 'Tiền khách đặt phòng',
   COMMISSION: 'Phí hoa hồng nền tảng',
-  REFUND: 'Hoàn tiền hủy phòng',
-  SETTLEMENT: 'Quyết toán – chuyển số dư khả dụng',
-  PAYOUT: 'Rút tiền',
+  REFUND: 'Hoàn tiền cho khách hủy phòng',
+  SETTLEMENT: 'Tiền sẵn sàng để rút',
+  PAYOUT: 'Rút tiền về tài khoản ngân hàng',
   ADJUSTMENT: 'Điều chỉnh số dư',
-  TOPUP: 'Nạp tiền',
+  TOPUP: 'Nạp tiền vào ví',
 };
+
+/**
+ * A settlement is written as two movements of the same amount (pending −X, available +X); each row says which balance
+ * it moved. `undefined` for every other type.
+ */
+export function settlementSide(type: WalletTxnType, amount: number): string | undefined {
+  if (type !== 'SETTLEMENT') return undefined;
+  return amount < 0 ? 'Trừ khỏi ví Đang chờ' : 'Cộng vào ví Khả dụng';
+}
 
 export const payoutStatusLabels: Record<PayoutStatus, Labelled> = {
   PENDING: { label: 'Chờ xử lý', tone: 'warning' },

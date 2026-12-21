@@ -97,10 +97,10 @@ export function PeriodFilter({
   return (
     <>
       <Filter label="Từ ngày">
-        <DateInput value={from} onChange={(value) => onChange(value, to)} max={to || undefined} clearable aria-label="Từ ngày" />
+        <DateInput value={from} onChange={(value) => onChange(value, to)} max={to || undefined} clearable className="h-10" aria-label="Từ ngày" />
       </Filter>
       <Filter label="Đến ngày">
-        <DateInput value={to} onChange={(value) => onChange(from, value)} min={from || undefined} clearable aria-label="Đến ngày" />
+        <DateInput value={to} onChange={(value) => onChange(from, value)} min={from || undefined} clearable className="h-10" aria-label="Đến ngày" />
       </Filter>
       {!from !== !to && (
         <p className="basis-full text-xs text-warning">Chọn cả hai ngày để lọc theo khoảng thời gian.</p>
@@ -331,7 +331,7 @@ export function SelectFilter({
 }) {
   return (
     <Filter label={label} className="sm:w-48">
-      <NativeSelect value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full">
+      <NativeSelect value={value} onChange={(event) => onChange(event.target.value)} className="w-full [&>select]:h-10">
         <NativeSelectOption value="">Tất cả</NativeSelectOption>
         {options.map(([optionValue, optionLabel]) => (
           <NativeSelectOption key={optionValue} value={optionValue}>
