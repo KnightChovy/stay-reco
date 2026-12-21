@@ -99,19 +99,23 @@ export function RecognitionTypePanel({ revenue }: { revenue: HotelRevenue }) {
   return (
     <PartnerPanel className="h-full gap-3! p-5">
       <h2 className="font-bold text-primary">Theo loại ghi nhận</h2>
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {revenue.byRecognitionType.map((row) => (
-          <li key={row.type} className="rounded-lg border border-border p-3">
-            <span className="block text-sm font-semibold text-foreground">{recognitionTypeLabels[row.type].label}</span>
-            <span className="mt-1 block text-lg font-bold tabular-nums text-primary">{formatMoney(row.netRevenue)}</span>
-            <span className="block text-xs text-muted-foreground">
-              {formatNumber(row.bookings)} booking
-              {total > 0 && row.netRevenue > 0 ? ` · ${formatNumber((row.netRevenue / total) * 100)}% thực nhận` : ""}
-            </span>
-            <span className="mt-1 block text-xs text-muted-foreground">{recognitionTypeLabels[row.type].hint}</span>
-          </li>
-        ))}
-      </ul>
+      {/* Always four types: one row when the panel is wide, two rows of two otherwise, never three and an orphan.
+          Sized on the panel, not the screen, because the front-desk panel can sit beside it. */}
+      <div className="@container">
+        <ul className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
+          {revenue.byRecognitionType.map((row) => (
+            <li key={row.type} className="rounded-lg border border-border p-3">
+              <span className="block text-sm font-semibold text-foreground">{recognitionTypeLabels[row.type].label}</span>
+              <span className="mt-1 block text-lg font-bold tabular-nums text-primary">{formatMoney(row.netRevenue)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {formatNumber(row.bookings)} booking
+                {total > 0 && row.netRevenue > 0 ? ` · ${formatNumber((row.netRevenue / total) * 100)}% thực nhận` : ""}
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground">{recognitionTypeLabels[row.type].hint}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </PartnerPanel>
   );
 }

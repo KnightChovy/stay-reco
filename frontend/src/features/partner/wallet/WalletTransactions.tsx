@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Info } from 'lucide-react';
 import { WalletTxnType } from '@stayreco/shared';
 import { TablePagination } from '@/components/common/table/TablePagination';
 import {
@@ -8,54 +9,55 @@ import {
   NativeSelectOption,
 } from '@/components/ui/native-select';
 import { cn } from '@/lib/utils';
-import { useWalletTransactions } from '../api/partner-queries';
+import {
+  useStatsOverview,
+  useWalletTransactions,
+  useWholeWalletLedger,
+} from '../api/partner-queries';
 import { DateInput, ErrorPanel, PartnerPanel } from '../components';
 import {
   formatDateTime,
   formatMoney,
-  walletTxnLabel,
+  settlementSide,
   walletTxnTypeLabels,
 } from '../lib/labels';
+import {
+  balancesAfterEachMovement,
+  newestFirst,
+  type BalancesAfter,
+  type WalletSide,
+} from './wallet-balances';
 
 const PAGE_SIZE = 20;
 
-type Txn = NonNullable<
-  ReturnType<typeof useWalletTransactions>['data']
->['transactions'][number];
-
-type LedgerRow =
-  | { kind: 'txn'; id: string; txn: Txn }
-  | { kind: 'settlement'; id: string; txn: Txn; amount: number };
-
-/**
- * A settlement moves money of one booking from pending to available as two adjacent movements (−X then +X). They are
- * shown as one transfer whose balance is the one after the credit, i.e. the total before and after, which is
- * unchanged. A leg whose partner is on another page stays on its own row, labelled by its sign.
- */
-function ledgerRows(transactions: Txn[]): LedgerRow[] {
-  const rows: LedgerRow[] = [];
-  for (let index = 0; index < transactions.length; index++) {
-    const txn = transactions[index];
-    const next = transactions[index + 1];
-    if (
-      next &&
-      txn.type === WalletTxnType.SETTLEMENT &&
-      next.type === WalletTxnType.SETTLEMENT &&
-      txn.booking?.id === next.booking?.id &&
-      txn.amount + next.amount === 0
-    ) {
-      rows.push({
-        kind: 'settlement',
-        id: `${txn.id}+${next.id}`,
-        txn: txn.amount > 0 ? txn : next,
-        amount: Math.abs(txn.amount),
-      });
-      index++;
-    } else {
-      rows.push({ kind: 'txn', id: txn.id, txn });
-    }
+/** One wallet's balance after a movement: strong when the movement changed it, muted otherwise. */
+function SideBalance({
+  balances,
+  side,
+  loading,
+}: {
+  balances: BalancesAfter | undefined;
+  side: WalletSide;
+  loading: boolean;
+}) {
+  if (!balances) {
+    return (
+      <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+        {loading ? '…' : '—'}
+      </td>
+    );
   }
-  return rows;
+  const moved = balances.side === side;
+  return (
+    <td
+      className={cn(
+        'whitespace-nowrap px-3 py-2 text-right',
+        moved ? 'font-semibold text-foreground' : 'text-muted-foreground',
+      )}
+    >
+      {formatMoney(balances[side])}
+    </td>
+  );
 }
 
 const hotelTxnTypes = [
@@ -92,28 +94,49 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
     };
   }
 
-  const transactions = query.data?.transactions ?? [];
-  const rows = ledgerRows(transactions);
+  // The API gives only the total after each movement: the two balances are replayed from the whole ledger and kept
+  // only when they end on the wallet's real balances (wallet-balances.ts).
+  const overview = useStatsOverview(hotelId, {});
+  const ledger = useWholeWalletLedger(hotelId);
+  const wallet = overview.data?.wallet;
+  const split = useMemo(
+    () =>
+      ledger.data && wallet
+        ? balancesAfterEachMovement(ledger.data, wallet)
+        : null,
+    [ledger.data, wallet],
+  );
+  const splitLoading = ledger.isLoading || overview.isLoading;
+  const showSplit = split !== null || splitLoading;
+
+  const transactions = newestFirst(query.data?.transactions ?? [], split);
+  const hasSettlement = transactions.some(
+    (txn) => txn.type === WalletTxnType.SETTLEMENT,
+  );
   const meta = query.data?.meta;
+  // Numbered on from the earlier pages, so a row keeps its number when the page changes.
+  const firstRowNumber = (page - 1) * (meta?.pageSize ?? PAGE_SIZE) + 1;
 
   return (
     <PartnerPanel className="overflow-hidden p-0">
-      <div className="flex flex-col gap-3 p-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="space-y-4 p-5">
         <div>
           <h2 className="font-bold text-primary">Lịch sử giao dịch ví</h2>
           <p className="text-xs text-muted-foreground">
-            Mới nhất trước. Số dư sau là khả dụng + đang chờ.
+            {showSplit
+              ? 'Mới nhất trước. Hai cột Khả dụng và Đang chờ là số dư của từng ví ngay sau giao dịch; số in đậm là ví mà giao dịch đó làm thay đổi.'
+              : 'Mới nhất trước. Số dư sau = Khả dụng + Đang chờ.'}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1.5 text-xs font-semibold">
+          <label className="grid w-full gap-1.5 text-xs font-semibold sm:w-60">
             Loại giao dịch
             <NativeSelect
               value={type}
               onChange={(event) =>
                 update(setType)(event.target.value as WalletTxnType | '')
               }
-              className="min-w-44"
+              className="w-full"
             >
               <NativeSelectOption value="">Tất cả</NativeSelectOption>
               {hotelTxnTypes.map((value) => (
@@ -123,32 +146,44 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
               ))}
             </NativeSelect>
           </label>
-          <label className="grid gap-1.5 text-xs font-semibold">
+          <label className="grid w-[calc(50%-0.375rem)] gap-1.5 text-xs font-semibold sm:w-44">
             Từ ngày
             <DateInput
               value={from}
               onChange={update(setFrom)}
               clearable
-              className="min-w-40"
+              className="w-full"
             />
           </label>
-          <label className="grid gap-1.5 text-xs font-semibold">
+          <label className="grid w-[calc(50%-0.375rem)] gap-1.5 text-xs font-semibold sm:w-44">
             Đến ngày
             <DateInput
               value={to}
               onChange={update(setTo)}
               min={from || undefined}
               clearable
-              className="min-w-40"
+              className="w-full"
             />
           </label>
         </div>
+        {rangeError && (
+          <p role="alert" className="text-xs text-danger">
+            {rangeError}
+          </p>
+        )}
+        {hasSettlement && (
+          <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span>
+              <strong className="font-semibold">Tiền sẵn sàng để rút</strong>:
+              sau khi khách trả phòng và hết thời gian giữ, tiền thực nhận của
+              đơn (đã trừ hoa hồng và hoàn tiền) được chuyển để bạn rút. Mỗi lần
+              chuyển ghi hai dòng cùng số tiền: một dòng trừ khỏi ví Đang chờ,
+              một dòng cộng vào ví Khả dụng. Tổng ví trước và sau không đổi.
+            </span>
+          </p>
+        )}
       </div>
-      {rangeError && (
-        <p role="alert" className="px-5 pb-3 text-xs text-danger">
-          {rangeError}
-        </p>
-      )}
 
       {query.error ? (
         <div className="p-5">
@@ -171,78 +206,110 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
               query.isFetching && 'opacity-60 transition-opacity',
             )}
           >
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="sr-table-numbered w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="px-5 py-2 font-semibold">
-                    Thời gian
-                  </th>
-                  <th scope="col" className="px-3 py-2 font-semibold">
-                    Loại
+                  <th
+                    scope="col"
+                    className="px-5 py-2 text-right font-semibold"
+                  >
+                    STT
                   </th>
                   <th scope="col" className="px-3 py-2 font-semibold">
                     Mã đặt phòng
                   </th>
-
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Loại
+                  </th>
                   <th
                     scope="col"
                     className="px-3 py-2 text-right font-semibold"
                   >
                     Số tiền
                   </th>
+                  {showSplit ? (
+                    <>
+                      <th
+                        scope="col"
+                        className="px-3 py-2 text-right font-semibold"
+                      >
+                        Khả dụng
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2 text-right font-semibold"
+                      >
+                        Đang chờ
+                      </th>
+                    </>
+                  ) : (
+                    <th
+                      scope="col"
+                      className="px-3 py-2 text-right font-semibold"
+                    >
+                      Số dư sau
+                    </th>
+                  )}
                   <th
                     scope="col"
                     className="px-5 py-2 text-right font-semibold"
                   >
-                    Số dư sau
+                    Thời gian
                   </th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {rows.map((row) => {
-                  const { txn } = row;
+                {transactions.map((txn, index) => {
+                  const side = settlementSide(txn.type, txn.amount);
                   return (
-                    <tr key={row.id} className="border-b last:border-0">
-                      <td className="whitespace-nowrap px-5 py-2 text-muted-foreground">
-                        {formatDateTime(txn.createdAt)}
-                      </td>
-                      <td className="px-3 py-2 text-foreground">
-                        {row.kind === 'settlement' ? (
-                          <>
-                            {walletTxnTypeLabels.SETTLEMENT}
-                            <span className="block text-xs text-muted-foreground">
-                              Tổng số dư ví không đổi
-                            </span>
-                          </>
-                        ) : (
-                          walletTxnLabel(txn.type, txn.amount)
-                        )}
+                    <tr key={txn.id} className="border-b last:border-0">
+                      <td className="px-5 py-2 text-right text-muted-foreground">
+                        {firstRowNumber + index}
                       </td>
                       <td className="px-3 py-2 font-mono text-xs">
                         {txn.booking?.code ?? '—'}
                       </td>
-
-                      {row.kind === 'settlement' ? (
-                        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-foreground">
-                          {formatMoney(row.amount)}
-                        </td>
+                      <td className="px-3 py-2 text-foreground">
+                        {walletTxnTypeLabels[txn.type]}
+                        {side && (
+                          <span className="block text-xs text-muted-foreground">
+                            {side}
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className={cn(
+                          'whitespace-nowrap px-3 py-2 text-right font-semibold',
+                          txn.amount > 0
+                            ? 'text-success'
+                            : txn.amount < 0
+                              ? 'text-danger'
+                              : 'text-foreground',
+                        )}
+                      >
+                        {txn.amount > 0 ? '+' : ''}
+                        {formatMoney(txn.amount)}
+                      </td>
+                      {showSplit ? (
+                        <>
+                          <SideBalance
+                            balances={split?.get(txn.id)}
+                            side="available"
+                            loading={splitLoading}
+                          />
+                          <SideBalance
+                            balances={split?.get(txn.id)}
+                            side="pending"
+                            loading={splitLoading}
+                          />
+                        </>
                       ) : (
-                        <td
-                          className={cn(
-                            'whitespace-nowrap px-3 py-2 text-right font-semibold',
-                            txn.amount > 0
-                              ? 'text-success'
-                              : txn.amount < 0
-                                ? 'text-danger'
-                                : 'text-foreground',
-                          )}
-                        >
-                          {txn.amount > 0 ? '+' : ''}
-                          {formatMoney(txn.amount)}
+                        <td className="whitespace-nowrap px-3 py-2 text-right">
+                          {formatMoney(txn.balanceAfter)}
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-5 py-2 text-right">
-                        {formatMoney(txn.balanceAfter)}
+                      <td className="whitespace-nowrap px-5 py-2 text-right text-muted-foreground">
+                        {formatDateTime(txn.createdAt)}
                       </td>
                     </tr>
                   );
