@@ -1601,7 +1601,8 @@ model WalletTransaction {
   idempotencyKey      String           @unique @map("idempotency_key") @db.VarChar(100)
   createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   wallet              Wallet           @relation(fields: [walletId], references: [walletId])
-  booking             Booking?         @relation(fields: [bookingId], references: [bookingId])
+  /// Restrict: a booking with money moved cannot be deleted, or the reconciliation (money-rules §5.3) breaks silently.
+  booking             Booking?         @relation(fields: [bookingId], references: [bookingId], onDelete: Restrict)
   platformManager     PlatformManager? @relation(fields: [platformManagerId], references: [platformManagerId])
 
   // A wallet's ledger over a period (dashboard cash figures, statements).
