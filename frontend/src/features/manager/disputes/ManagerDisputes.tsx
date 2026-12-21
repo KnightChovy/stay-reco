@@ -26,7 +26,7 @@ import {
 } from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -764,10 +764,8 @@ function ResolveForm({ dispute }: { dispute: BookingDispute }) {
   );
 }
 
-const groupDigits = new Intl.NumberFormat("vi-VN");
-
 /**
- * The refund in whole dong. `amount` stays the bare digits ("1800000") and is shown grouped ("1.800.000"), so a
+ * The refund in whole dong. `amount` stays the bare digits ("1800000") and `MoneyInput` shows it grouped ("1.800.000"), so a
  * missing or extra zero is visible; the most it can be and a one-tap "all of it" sit next to it.
  */
 function RefundAmountField({
@@ -792,20 +790,15 @@ function RefundAmountField({
         {optional ? "Hoàn thêm cho khách (không bắt buộc)" : "Số tiền hoàn cho khách"}
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs">
-          <Input
-            id="dispute-refund"
-            inputMode="numeric"
-            autoComplete="off"
-            value={value === null ? "" : groupDigits.format(value)}
-            // Digits only, no leading zero; 12 digits is far above any booking.
-            onChange={(event) => onChange(event.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12))}
-            aria-invalid={tooMuch || undefined}
-            aria-describedby="dispute-refund-hint"
-            className="pr-8 text-right font-semibold tabular-nums"
-          />
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">₫</span>
-        </div>
+        <MoneyInput
+          id="dispute-refund"
+          value={amount}
+          onValueChange={onChange}
+          aria-invalid={tooMuch || undefined}
+          aria-describedby="dispute-refund-hint"
+          containerClassName="max-w-xs"
+          className="font-semibold"
+        />
         {value !== refundable && (
           <Button type="button" variant="outline" size="sm" onClick={() => onChange(String(refundable))}>
             Hoàn toàn bộ

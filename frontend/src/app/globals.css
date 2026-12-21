@@ -563,6 +563,12 @@ body:has(.partner-role)
     width: 28% !important;
   }
 
+  /* Tables led by a row number (STT): the number column is only as wide as its figures. */
+  .sr-dense-ui table.sr-table-numbered th:first-child {
+    width: 1% !important;
+    white-space: nowrap;
+  }
+
   /* Statements (line name and its note, then a few amounts): the name column takes half. */
   .sr-dense-ui table.sr-table-statement th:first-child {
     width: 50% !important;

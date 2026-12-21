@@ -9,6 +9,7 @@ import {
   type Promotion,
   type UpdatePromotionInput,
 } from "@stayreco/shared";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -157,22 +158,30 @@ function PromotionForm({
           </NativeSelect>
         </FormField>
         <FormField
-          label={discountType === "PERCENTAGE" ? "Mức giảm (%)" : "Mức giảm (₫)"}
+          label={discountType === "PERCENTAGE" ? "Mức giảm (%)" : "Mức giảm"}
           required
           error={errors.discountValue}
           hint={discountType === "PERCENTAGE" ? "Lớn hơn 0, tối đa 100." : "Trừ thẳng vào tiền phòng."}
         >
-          <Input
-            value={discountValue}
-            onChange={(event) => setDiscountValue(event.target.value)}
-            inputMode="decimal"
-          />
+          {discountType === "PERCENTAGE" ? (
+            <Input
+              value={discountValue}
+              onChange={(event) => setDiscountValue(event.target.value)}
+              inputMode="decimal"
+            />
+          ) : (
+            <MoneyInput
+              value={discountValue}
+              onValueChange={setDiscountValue}
+              aria-invalid={!!errors.discountValue || undefined}
+            />
+          )}
         </FormField>
-        <FormField label="Đơn tối thiểu (₫)" error={errors.minBookingAmount} hint="Để trống nếu không yêu cầu.">
-          <Input
+        <FormField label="Đơn tối thiểu" error={errors.minBookingAmount} hint="Để trống nếu không yêu cầu.">
+          <MoneyInput
             value={minBookingAmount}
-            onChange={(event) => setMinBookingAmount(event.target.value)}
-            inputMode="numeric"
+            onValueChange={setMinBookingAmount}
+            aria-invalid={!!errors.minBookingAmount || undefined}
           />
         </FormField>
         <FormField label="Số lượt tối đa" error={errors.maxUses} hint="Để trống nếu không giới hạn.">

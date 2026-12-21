@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Send, TriangleAlert } from "lucide-react";
 import { issueVouchersSchema, type IssueVouchersInput, type Promotion } from "@stayreco/shared";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/common/MoneyInput";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
 import { partnerKeys, usePartnerMutation } from "../api/partner-queries";
@@ -145,8 +145,12 @@ function IssueVouchersForm({
           />
         </FormField>
         {isPercentage && (
-          <FormField label="Giảm tối đa (₫)" error={errors.maxDiscount} hint="Để trống nếu không giới hạn số tiền.">
-            <Input value={maxDiscount} onChange={(event) => setMaxDiscount(event.target.value)} inputMode="numeric" />
+          <FormField label="Giảm tối đa" error={errors.maxDiscount} hint="Để trống nếu không giới hạn số tiền.">
+            <MoneyInput
+              value={maxDiscount}
+              onValueChange={setMaxDiscount}
+              aria-invalid={!!errors.maxDiscount || undefined}
+            />
           </FormField>
         )}
       </div>
