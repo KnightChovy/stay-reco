@@ -63,6 +63,8 @@ type DemoRoomType = {
   beds: [bedName: string, quantity: number][];
   amenities: string[];
   rooms: [roomNumber: string, floor: number][];
+  /** Real photos; placeholders when left out. */
+  images?: string[];
 };
 
 type DemoHotel = {
@@ -87,6 +89,11 @@ type DemoHotel = {
   legalName: string;
   taxCode: string;
   accountNumber: string;
+  /** Real photos, the first one the cover; placeholders when left out. */
+  images?: string[];
+  /** Verification wizard values; a company and a hotel by its stars when left out. */
+  businessType?: string;
+  propertyType?: string;
 };
 
 type DemoPartner = {
@@ -716,6 +723,129 @@ const PARTNERS: DemoPartner[] = [
       },
     ],
   },
+  {
+    // The hotel of the money demo (defense of 2026-12-24): cheap rooms, so its bookings can be paid by real transfers.
+    email: 'partner.thongreo@stayreco.local',
+    fullName: 'Trần Thị Mai Anh',
+    company: 'Thông Reo Homestay',
+    phone: '0918246135',
+    staffEmail: 'staff.thongreo@stayreco.local',
+    hotels: [
+      {
+        name: 'Thông Reo Homestay',
+        description:
+          'Homestay nhỏ giữa đồi thông Trại Mát, cách hồ Xuân Hương 10 phút đi xe. Có giường tầng giá rẻ cho khách đi một mình, phòng đôi ấm cúng và phòng gia đình có ban công. Sân vườn có bếp lửa buổi tối, cà phê và bữa sáng bánh mì miễn phí.',
+        address: '18 đường Trại Mát, Phường 11',
+        city: 'Đà Lạt',
+        latitude: 11.9452,
+        longitude: 108.4721,
+        starRating: 3,
+        phone: '0263 382 6688',
+        email: 'booking@thongreo.demo',
+        website: 'https://thongreo.demo',
+        checkInTime: '14:00',
+        checkOutTime: '12:00',
+        amenities: [
+          'Bữa sáng',
+          'Chỗ đậu xe',
+          'Giữ hành lý',
+          'Hướng vườn',
+          'Wi-Fi miễn phí',
+        ],
+        policies: {},
+        totalRooms: 12,
+        roomTypes: [
+          {
+            name: 'Dorm Bed',
+            description:
+              'Giường tầng trong phòng tập thể 6 người, có rèm riêng, tủ khoá và đèn đọc sách.',
+            maxOccupancy: 1,
+            areaSqm: 24,
+            basePrice: 120_000,
+            beds: [['Giường tầng', 1]],
+            amenities: ['Không hút thuốc', 'Máy sấy tóc', 'Wi-Fi miễn phí'],
+            rooms: [
+              ['101', 1],
+              ['102', 1],
+              ['103', 1],
+              ['104', 1],
+              ['105', 1],
+              ['106', 1],
+            ],
+            images: [
+              'https://live.staticflickr.com/3114/2548057912_00071e51dd_b.jpg',
+              'https://live.staticflickr.com/7314/9138916699_3120f7420b_b.jpg',
+            ],
+          },
+          {
+            name: 'Cozy Double',
+            description:
+              'Phòng đôi ấm cúng, cửa sổ nhìn ra đồi thông, có chăn dày và ấm đun nước.',
+            maxOccupancy: 2,
+            areaSqm: 18,
+            basePrice: 260_000,
+            beds: [['Giường đôi', 1]],
+            amenities: [
+              'Hướng núi',
+              'Không hút thuốc',
+              'Máy sấy tóc',
+              'Wi-Fi miễn phí',
+            ],
+            rooms: [
+              ['201', 2],
+              ['202', 2],
+              ['203', 2],
+              ['204', 2],
+            ],
+            images: [
+              'https://live.staticflickr.com/7314/9138916699_3120f7420b_b.jpg',
+              'https://live.staticflickr.com/2579/4317647538_52b66b28e1_b.jpg',
+            ],
+          },
+          {
+            name: 'Family Room',
+            description:
+              'Phòng gia đình có ban công, một giường đôi và hai giường đơn, hợp nhóm bạn hoặc gia đình 4 người.',
+            maxOccupancy: 4,
+            areaSqm: 32,
+            basePrice: 450_000,
+            beds: [
+              ['Giường đôi', 1],
+              ['Giường đơn', 2],
+            ],
+            amenities: [
+              'Ban công',
+              'Hướng núi',
+              'Không hút thuốc',
+              'Máy sấy tóc',
+              'TV màn hình phẳng',
+              'Wi-Fi miễn phí',
+            ],
+            rooms: [
+              ['301', 3],
+              ['302', 3],
+            ],
+            images: [
+              'https://live.staticflickr.com/3637/3348335200_54c62bfa7b_b.jpg',
+              'https://live.staticflickr.com/7247/7745320396_9178f45b79_b.jpg',
+            ],
+          },
+        ],
+        verification: 'APPROVED',
+        legalName: 'Hộ kinh doanh Thông Reo Homestay',
+        taxCode: '5800654321',
+        accountNumber: '0631000456789',
+        businessType: 'Hộ kinh doanh',
+        propertyType: 'Homestay',
+        images: [
+          'https://live.staticflickr.com/7330/16374167999_cdcfa3927d_b.jpg',
+          'https://live.staticflickr.com/7813/32286979197_211a634dfa_b.jpg',
+          'https://live.staticflickr.com/32/55061230_9e22f1ce40_b.jpg',
+          'https://live.staticflickr.com/31/55061797_ad4010ce58_b.jpg',
+        ],
+      },
+    ],
+  },
 ];
 
 const MANAGER_EMAIL = 'pm@stayreco.local';
@@ -827,7 +957,9 @@ export async function seedDemo(prisma: PrismaClient) {
             },
             hotelImages: {
               create: [1, 2, 3, 4].map((n) => ({
-                imageUrl: photo(`stayreco-${slug(demo.name)}-${n}`),
+                imageUrl:
+                  demo.images?.[n - 1] ??
+                  photo(`stayreco-${slug(demo.name)}-${n}`),
                 storageKey: `seed/${slug(demo.name)}-${n}`,
                 isCover: n === 1,
                 sortOrder: n - 1,
@@ -870,9 +1002,9 @@ export async function seedDemo(prisma: PrismaClient) {
               },
               roomTypeImages: {
                 create: [1, 2].map((n) => ({
-                  imageUrl: photo(
-                    `stayreco-${slug(demo.name)}-${slug(rt.name)}-${n}`,
-                  ),
+                  imageUrl:
+                    rt.images?.[n - 1] ??
+                    photo(`stayreco-${slug(demo.name)}-${slug(rt.name)}-${n}`),
                   storageKey: `seed/${slug(demo.name)}-${slug(rt.name)}-${n}`,
                   sortOrder: n - 1,
                 })),
@@ -891,7 +1023,7 @@ export async function seedDemo(prisma: PrismaClient) {
           legal: {
             legalName: demo.legalName,
             taxCode: demo.taxCode,
-            businessType: 'Doanh nghiệp',
+            businessType: demo.businessType ?? 'Doanh nghiệp',
             representativeName: partner.fullName,
             representativeTitle: 'Giám đốc',
             representativeIdNumber: `0791${demo.taxCode.slice(-8)}`,
@@ -906,9 +1038,10 @@ export async function seedDemo(prisma: PrismaClient) {
           property: {
             tradeName: demo.name,
             propertyType:
-              demo.starRating >= 5
+              demo.propertyType ??
+              (demo.starRating >= 5
                 ? 'Khu nghỉ dưỡng / Khách sạn 5 sao'
-                : 'Khách sạn',
+                : 'Khách sạn'),
             starRating: demo.starRating,
             physicalRooms: demo.totalRooms,
             propertyManager: partner.fullName,
@@ -1072,6 +1205,7 @@ const DEMO_POLICIES: Record<string, CancellationPolicyInput> = {
   'Sơn Trà Bay Resort & Spa': { freeCancellationDays: 3, feePercent: 50 },
   'Hồ Gươm Heritage Hotel': { freeCancellationDays: null, feePercent: 100 },
   'Bạch Đằng Riverside Hotel': { freeCancellationDays: 0, feePercent: 30 },
+  'Thông Reo Homestay': { freeCancellationDays: 2, feePercent: 50 },
 };
 
 type DemoRule = Omit<
@@ -1456,6 +1590,7 @@ const HISTORY_HOTELS = [
   'Bạch Đằng Riverside Hotel',
   'Sơn Trà Bay Resort & Spa',
   'Hồ Gươm Heritage Hotel',
+  'Thông Reo Homestay',
 ];
 /** Check-ins from this many days ago to this many days ahead. */
 const HISTORY_PAST_DAYS = 150;
