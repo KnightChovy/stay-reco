@@ -53,7 +53,7 @@ const fieldLabel = 'flex items-center gap-1 text-xs font-semibold text-muted-for
 
 /** Compact stay search used on the landing page and the search results page (public customer area). */
 export function StaySearchBar({
-  initialDestination = 'Đà Nẵng',
+  initialDestination = '',
   initialCheckIn,
   initialCheckOut,
   initialGuests,
