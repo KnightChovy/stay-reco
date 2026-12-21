@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { BOOKING_LIMITS } from '@stayreco/shared';
 import { Button } from '@/components/ui/button';
@@ -9,10 +11,8 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { colors } from '@/constants/theme';
 import { addDays, dateInput, formatDate, nightsBetween, toDate, type Stay } from '@/lib/stay';
-import { getBookingLimits, getDestinations } from '@/services/stays.service';
-
-/** Bỏ dấu và chữ hoa để "da nang" vẫn tìm ra "Đà Nẵng". */
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
+import { fold, hotelRank, matchRank } from '@/lib/destination-match';
+import { getBookingLimits, getDestinations, searchHotels } from '@/services/stays.service';
 
 /** Thành phố có khách sạn đang mở bán (`GET /destinations`), dùng chung cho mọi ô chọn điểm đến. */
 export const destinationsQuery = { queryKey: ['stays', 'destinations'], queryFn: () => getDestinations(20), staleTime: 60 * 60_000 };
@@ -40,16 +40,24 @@ export function HomeSearch({
   onChange,
   onSearch,
   submitLabel = 'Tìm kiếm chỗ nghỉ',
+  suggestHotels = true,
 }: {
   stay: Stay;
   onChange: (stay: Stay) => void;
   onSearch: () => void;
   submitLabel?: string;
+  /** Gợi ý cả khách sạn (chọn là mở trang khách sạn); tắt ở chỗ rời màn hình là lạc luồng (khung hỏi chuyến đi của trợ lý). */
+  suggestHotels?: boolean;
 }) {
   const known = useKnownDestination(stay.destination);
   return (
     <View className="gap-2">
-      <DestinationField value={stay.destination} onChange={(destination) => onChange({ ...stay, destination })} onSubmit={onSearch} />
+      <DestinationField
+        stay={stay}
+        suggestHotels={suggestHotels}
+        onChange={(destination) => onChange({ ...stay, destination })}
+        onSubmit={onSearch}
+      />
       <StayFields stay={stay} onChange={onChange} />
       <Button label={submitLabel} leadingIcon="search" disabled={!stay.destination.trim() || !known} onPress={onSearch} />
     </View>
@@ -118,13 +126,124 @@ export function StayFields({ stay, onChange, withRooms = true }: { stay: Stay; o
   );
 }
 
-function DestinationField({ value, onChange, onSubmit }: { value: string; onChange: (v: string) => void; onSubmit: () => void }) {
+const POPULAR = 8;
+const MATCHES = 5;
+
+/** Giá trị chỉ đổi sau khi ngừng thay đổi `delay` ms (đỡ gọi tìm kiếm mỗi lần gõ). */
+function useDebounced<T>(value: T, delay: number) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(id);
+  }, [value, delay]);
+  return debounced;
+}
+
+/**
+ * Khách sạn còn phòng cho lưu trú đang chọn mà tên hoặc thành phố khớp chữ gõ: tìm `GET /hotels` theo chữ đó, giữ những
+ * khách sạn khớp tên/thành phố (tìm kiếm còn khớp địa chỉ) và xếp theo `hotelRank`, như web.
+ */
+function useHotelSuggestions(typed: string, stay: Stay, enabled: boolean) {
+  const destination = typed.trim();
+  const query = {
+    destination,
+    checkIn: stay.checkIn,
+    checkOut: stay.checkOut,
+    guests: stay.guests,
+    rooms: stay.rooms,
+    page: 1,
+    pageSize: 30,
+    sort: 'recommended' as const,
+  };
+  return useQuery({
+    queryKey: ['stays', 'hotel-suggestions', query],
+    queryFn: async () => {
+      const { hotels } = await searchHotels(query);
+      return hotels
+        .flatMap((hotel) => {
+          const rank = hotelRank(hotel.name, hotel.city, destination);
+          return rank === null ? [] : [{ hotel, rank }];
+        })
+        .sort(
+          (a, b) =>
+            a.rank - b.rank ||
+            (b.hotel.starRating ?? 0) - (a.hotel.starRating ?? 0) ||
+            a.hotel.name.localeCompare(b.hotel.name, 'vi'),
+        )
+        .slice(0, MATCHES)
+        .map(({ hotel }) => hotel);
+    },
+    enabled: enabled && destination.length > 0 && nightsBetween(stay.checkIn, stay.checkOut) > 0,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Ô điểm đến như Traveloka: bấm vào là hiện điểm đến phổ biến; gõ thì hiện thành phố khớp (khớp đầu tên trước) rồi khách
+ * sạn còn phòng khớp tên. Chọn thành phố là điền vào ô; chọn khách sạn là mở trang khách sạn với lưu trú đang chọn.
+ */
+function DestinationField({
+  stay,
+  suggestHotels,
+  onChange,
+  onSubmit,
+}: {
+  stay: Stay;
+  suggestHotels: boolean;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+}) {
+  const value = stay.destination;
   const [focused, setFocused] = useState(false);
+  // The list closes a moment after the box loses focus: a tap on a row blurs the box first (on the web always), and
+  // closing at once would remove the row before the tap lands.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  // Chưa gõ từ lúc bấm vào ô thì vẫn hiện danh sách phổ biến, kể cả khi ô đã có sẵn một thành phố.
+  const [typedSinceFocus, setTypedSinceFocus] = useState(false);
   // Danh sách thành phố ít đổi, giữ 1 giờ; tải sẵn để biết ngay điểm đến gõ vào có khách sạn hay không.
   const { data = [] } = useQuery(destinationsQuery);
+  const query = typedSinceFocus ? value.trim() : '';
+  const debounced = useDebounced(query, 200);
+  const hotels = useHotelSuggestions(debounced, stay, suggestHotels);
+  const searching = suggestHotels && !!query && (debounced !== query || hotels.isFetching);
+
   const typed = fold(value);
-  const matches = data.filter((d) => fold(d.city).includes(typed) && fold(d.city) !== typed);
   const unknown = !!typed && data.length > 0 && !data.some((d) => fold(d.city) === typed);
+  const cities = query
+    ? data
+        .flatMap((d) => {
+          const rank = matchRank(d.city, query);
+          return rank === null ? [] : [{ d, rank }];
+        })
+        // Sắp xếp ổn định: cùng mức thì giữ thứ tự nhiều khách sạn trước như API trả.
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, MATCHES)
+        .map(({ d }) => d)
+    : data.slice(0, POPULAR);
+  const hotelList = suggestHotels && query ? (hotels.data ?? []) : [];
+  const exactCity = !!query && cities.length === 1 && fold(cities[0].city) === typed && hotelList.length === 0;
+  const showList = focused && !exactCity && (cities.length > 0 || hotelList.length > 0 || searching);
+
+  const close = () => {
+    clearTimeout(blurTimer.current);
+    setFocused(false);
+    Keyboard.dismiss();
+  };
+  const pickCity = (city: string) => {
+    onChange(city);
+    setTypedSinceFocus(false);
+    close();
+  };
+  const pickHotel = (hotel: { id: string; city: string }) => {
+    close();
+    router.push({
+      pathname: '/hotels/[id]',
+      // The hotel's city, not the text typed, so going back to a search from it finds the hotel again.
+      params: { ...stay, destination: hotel.city, id: hotel.id, guests: String(stay.guests), rooms: String(stay.rooms) },
+    });
+  };
 
   return (
     <View>
@@ -135,33 +254,50 @@ function DestinationField({ value, onChange, onSubmit }: { value: string; onChan
           placeholder="Bạn muốn đi đâu?"
           placeholderTextColor={colors.outline}
           value={value}
-          onChangeText={onChange}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onChangeText={(text) => {
+            onChange(text);
+            setTypedSinceFocus(true);
+          }}
+          onFocus={() => {
+            clearTimeout(blurTimer.current);
+            setFocused(true);
+            setTypedSinceFocus(false);
+          }}
+          onBlur={() => {
+            blurTimer.current = setTimeout(() => setFocused(false), 200);
+          }}
+          selectTextOnFocus
           returnKeyType="search"
           onSubmitEditing={() => !unknown && onSubmit()}
           className="flex-1 p-0 font-be-medium text-sm text-on-surface"
         />
+        {searching && <ActivityIndicator size="small" color={colors.outline} />}
         {!!value && (
-          <Pressable accessibilityLabel="Xoá điểm đến" hitSlop={10} onPress={() => onChange('')}>
+          <Pressable
+            accessibilityLabel="Xoá điểm đến"
+            hitSlop={10}
+            onPress={() => {
+              onChange('');
+              setTypedSinceFocus(true);
+            }}
+          >
             <Icon name="close" size={18} color={colors.outline} />
           </Pressable>
         )}
       </View>
-      {focused && matches.length > 0 && (
+      {showList && (
         <View className="mt-1 overflow-hidden rounded-md border border-surface-container-high bg-surface-container-lowest">
-          {matches.slice(0, 6).map((d) => (
+          {cities.length > 0 && <GroupLabel>{query ? 'Thành phố' : 'Điểm đến phổ biến'}</GroupLabel>}
+          {cities.map((d) => (
             <Pressable
               key={d.city}
               accessibilityRole="button"
-              onPress={() => {
-                onChange(d.city);
-                Keyboard.dismiss();
-              }}
-              className="flex-row items-center gap-2.5 border-b border-surface-container px-3 py-3 active:bg-surface-container-low"
+              accessibilityLabel={`${d.city}, ${d.hotelCount} chỗ nghỉ`}
+              onPress={() => pickCity(d.city)}
+              className="flex-row items-center gap-2.5 border-b border-surface-container px-3 py-2.5 active:bg-surface-container-low"
             >
-              <Icon name="location_on" size={18} color={colors.outline} />
-              <Text variant="small" weight="semibold" className="flex-1">
+              <Thumb uri={d.coverImageUrl} icon="location_on" />
+              <Text variant="small" weight="semibold" className="flex-1" numberOfLines={1}>
                 {d.city}
               </Text>
               <Text variant="caption" color={colors.outline}>
@@ -169,13 +305,64 @@ function DestinationField({ value, onChange, onSubmit }: { value: string; onChan
               </Text>
             </Pressable>
           ))}
+          {hotelList.length > 0 && <GroupLabel>Khách sạn còn phòng</GroupLabel>}
+          {hotelList.map((h) => (
+            <Pressable
+              key={h.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${h.name}, ${h.city}${h.starRating ? `, ${h.starRating} sao` : ''}`}
+              onPress={() => pickHotel(h)}
+              className="flex-row items-center gap-2.5 border-b border-surface-container px-3 py-2.5 active:bg-surface-container-low"
+            >
+              <Thumb uri={h.coverImageUrl} icon="apartment" />
+              <View className="flex-1">
+                <Text variant="small" weight="semibold" numberOfLines={1}>
+                  {h.name}
+                </Text>
+                <Text variant="caption" color={colors.outline} numberOfLines={1}>
+                  {h.city} · {h.address}
+                </Text>
+              </View>
+              {!!h.starRating && (
+                <View className="flex-row items-center gap-0.5">
+                  <Text variant="caption" color={colors.outline}>
+                    {h.starRating}
+                  </Text>
+                  <Icon name="star" size={12} color={colors.secondary} />
+                </View>
+              )}
+            </Pressable>
+          ))}
+          {searching && cities.length === 0 && hotelList.length === 0 && (
+            <Text variant="caption" color={colors.outline} className="px-3 py-3">
+              Đang tìm…
+            </Text>
+          )}
         </View>
       )}
-      {unknown && (!focused || !matches.length) && (
+      {unknown && !searching && (!focused || (cities.length === 0 && hotelList.length === 0)) && (
         <Text variant="caption" color={colors.error} className="mt-1">
           Chưa có chỗ nghỉ ở “{value.trim()}”. Chọn một điểm đến trong danh sách gợi ý.
         </Text>
       )}
+    </View>
+  );
+}
+
+function GroupLabel({ children }: { children: string }) {
+  return (
+    <Text variant="caption" weight="semibold" color={colors.outline} className="px-3 pb-1 pt-2.5" style={{ fontSize: 11 }}>
+      {children.toUpperCase()}
+    </Text>
+  );
+}
+
+function Thumb({ uri, icon }: { uri: string | null; icon: IconName }) {
+  return uri ? (
+    <Image source={{ uri }} className="h-9 w-9 rounded-md" contentFit="cover" />
+  ) : (
+    <View className="h-9 w-9 items-center justify-center rounded-md bg-surface-container">
+      <Icon name={icon} size={18} color={colors.outline} />
     </View>
   );
 }

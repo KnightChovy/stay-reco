@@ -244,7 +244,6 @@
     "description": "StayReco dùng các lựa chọn này để gợi ý khách sạn và phòng nghỉ hợp gu của bạn. Bạn có thể đổi bất cứ lúc nào.",
     "loading": "Đang tải sở thích…",
     "loadError": "Không tải được sở thích",
-    "required": "Bắt buộc",
     "optional": "Tuỳ chọn",
     "notChosen": "Chưa chọn",
     "answer": {
@@ -252,7 +251,7 @@
       "budget": "Khoảng giá",
       "party": "Đi với ai"
     },
-    "stillMissing": "Còn thiếu: {{items}}. Chọn đủ 3 mục bắt buộc để lưu.",
+    "stillMissing": "Còn thiếu: {{items}}. Chọn đủ 3 mục để lưu.",
     "missingShort_one": "Còn thiếu {{count}} mục",
     "missingShort_other": "Còn thiếu {{count}} mục",
     "willClear": "Bạn đã bỏ hết lựa chọn. Lưu sẽ xoá toàn bộ sở thích.",
@@ -313,7 +312,7 @@
     },
     "summary": {
       "title": "Tóm tắt sở thích",
-      "progress": "{{done}}/3 câu bắt buộc",
+      "progress": "{{done}}/3 câu",
       "upTo": "Tối đa {{price}}",
       "optionalTitle": "Thêm (tuỳ chọn)",
       "noExtras": "Chưa chọn",
@@ -326,7 +325,7 @@
       "noChanges": "Chưa có thay đổi nào để lưu."
     },
     "extrasTitle": "Để gợi ý sát hơn",
-    "extrasHint": "Không bắt buộc. Chọn thêm nếu bạn có yêu cầu riêng.",
+    "extrasHint": "Chọn thêm nếu bạn có yêu cầu riêng.",
     "styleJoin": " hay ",
     "party": {
       "solo": {

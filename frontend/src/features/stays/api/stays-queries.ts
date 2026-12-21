@@ -4,7 +4,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BOOKING_LIMITS, type HotelSearchQuery, type StayQuery } from "@stayreco/shared";
 import { useAuthStore } from "@/lib/auth-store";
 import * as staysService from "@/services/stays.service";
-import { toApiSearch } from "../lib/params";
+import { hotelRank } from "../lib/destination-match";
+import { nightsBetween, toApiSearch } from "../lib/params";
 
 export const staysKeys = {
   all: ["stays"] as const,
@@ -90,5 +91,46 @@ export function useDestinations(limit = 4) {
     queryKey: [...staysKeys.all, "destinations", limit] as const,
     queryFn: () => staysService.getDestinations(limit),
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Hotels for the destination box while the customer types `text` (already debounced): the search `GET /hotels` for
+ * that text and the stay chosen, so only hotels with rooms free then, kept to those whose name or city matches and
+ * ordered as `hotelRank` says. Nothing is asked while the text is empty or the stay has no night.
+ */
+export function useHotelSuggestions(text: string, stay: StayQuery, limit = 5, enabled = true) {
+  const destination = text.trim();
+  const query: HotelSearchQuery = {
+    destination,
+    checkIn: stay.checkIn ?? "",
+    checkOut: stay.checkOut ?? "",
+    guests: stay.guests,
+    rooms: stay.rooms,
+    page: 1,
+    pageSize: 30,
+    sort: "recommended",
+  };
+  return useQuery({
+    queryKey: [...staysKeys.all, "hotel-suggestions", query, limit] as const,
+    queryFn: async () => {
+      const { hotels } = await staysService.searchHotels(query);
+      return hotels
+        .flatMap((hotel) => {
+          const rank = hotelRank(hotel.name, hotel.city, destination);
+          return rank === null ? [] : [{ hotel, rank }];
+        })
+        .sort(
+          (a, b) =>
+            a.rank - b.rank ||
+            (b.hotel.starRating ?? 0) - (a.hotel.starRating ?? 0) ||
+            a.hotel.name.localeCompare(b.hotel.name, "vi"),
+        )
+        .slice(0, limit)
+        .map(({ hotel }) => hotel);
+    },
+    enabled: enabled && destination.length > 0 && !!stay.checkIn && !!stay.checkOut && nightsBetween(stay.checkIn, stay.checkOut) > 0,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
   });
 }
