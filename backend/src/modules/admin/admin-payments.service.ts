@@ -55,7 +55,8 @@ interface TransactionRow {
 
 /**
  * One row per invoice with what the payment confirmation reported and the refunds. The JSON of an audit row is only
- * read inside `CASE` on its action: Postgres may test the WHERE terms in any order.
+ * read inside `CASE` on its action: Postgres may test the WHERE terms in any order. The refunds are summed once for all
+ * bookings, not per row: `wallet_transaction.booking_id` has no index.
  */
 const FROM = Prisma.sql`
   FROM invoice i
@@ -70,17 +71,18 @@ const FROM = Prisma.sql`
     ORDER BY a.created_at DESC
     LIMIT 1
   ) conf ON TRUE
-  LEFT JOIN LATERAL (
-    SELECT coalesce(sum(wt.amount), 0) AS amount
+  LEFT JOIN (
+    SELECT wt.booking_id, sum(wt.amount) AS amount
     FROM wallet_transaction wt JOIN wallet w ON w.wallet_id = wt.wallet_id
-    WHERE wt.booking_id = b.booking_id AND w.owner_type = 'CUSTOMER' AND wt.type = 'REFUND' AND wt.amount > 0
-  ) ref ON TRUE`;
+    WHERE w.owner_type = 'CUSTOMER' AND wt.type = 'REFUND' AND wt.amount > 0
+    GROUP BY wt.booking_id
+  ) ref ON ref.booking_id = b.booking_id`;
 
 const COLUMNS = Prisma.sql`
   SELECT i.invoice_id AS "invoiceId", b.booking_id AS "bookingId", i.invoice_number AS code,
     h.hotel_id AS "hotelId", h.name AS "hotelName", i.payment_method::text AS method,
     i.payment_status::text AS status, i.total_amount AS expected, conf.amount AS confirmed,
-    ref.amount AS refunded, i.vnpay_txn_ref AS txn, i.paid_at AS "paidAt", i.created_at AS "createdAt"`;
+    coalesce(ref.amount, 0) AS refunded, i.vnpay_txn_ref AS txn, i.paid_at AS "paidAt", i.created_at AS "createdAt"`;
 
 const MISMATCH = Prisma.sql`(conf.amount IS NOT NULL AND conf.amount <> i.total_amount)`;
 

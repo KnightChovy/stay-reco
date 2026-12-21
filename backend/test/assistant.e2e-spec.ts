@@ -706,6 +706,11 @@ describe('Recommendations and assistant (e2e)', () => {
         fromRecommendations: 1,
         medianRank: 2,
       });
+
+      const file = '/api/v1/admin/recommender/evaluation/export';
+      await t.api().get(file).set(auth(guest.token)).expect(403);
+      const xlsx = await t.api().get(file).set(auth(admin.token)).expect(200);
+      expect(xlsx.headers['content-type']).toContain('spreadsheetml');
     });
 
     it("serves the customer's own list, filtered by city ignoring accents", async () => {
