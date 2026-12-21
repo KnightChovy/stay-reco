@@ -15,7 +15,26 @@
     "guests": "Khách",
     "rooms": "Phòng",
     "decrease": "Giảm {{label}}",
-    "increase": "Tăng {{label}}"
+    "increase": "Tăng {{label}}",
+    "suggest": {
+      "popular": "Điểm đến phổ biến",
+      "cities": "Thành phố",
+      "hotels": "Khách sạn còn phòng",
+      "cityBadge": "Thành phố",
+      "hotelBadge": "Khách sạn",
+      "hotelCount_other": "{{count}} khách sạn",
+      "stars_other": "{{count}} sao",
+      "loading": "Đang tìm…",
+      "error": "Chưa tải được gợi ý. Bạn vẫn có thể bấm Tìm khách sạn.",
+      "noMatch": "Không có thành phố hay khách sạn nào khớp “{{query}}”. Bấm Tìm khách sạn để tìm theo địa chỉ.",
+      "clear": "Xoá điểm đến",
+      "regions": {
+        "NORTH": "Miền Bắc, Việt Nam",
+        "CENTRAL": "Miền Trung, Việt Nam",
+        "SOUTH": "Miền Nam, Việt Nam",
+        "OTHER": "Việt Nam"
+      }
+    }
   },
   "gallery": {
     "view": "Xem ảnh {{index}} trên {{count}}",

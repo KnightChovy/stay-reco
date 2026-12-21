@@ -18,7 +18,28 @@
     "guests": "Guests",
     "rooms": "Rooms",
     "decrease": "Decrease {{label}}",
-    "increase": "Increase {{label}}"
+    "increase": "Increase {{label}}",
+    "suggest": {
+      "popular": "Popular destinations",
+      "cities": "Cities",
+      "hotels": "Hotels with rooms free",
+      "cityBadge": "City",
+      "hotelBadge": "Hotel",
+      "hotelCount_one": "{{count}} hotel",
+      "hotelCount_other": "{{count}} hotels",
+      "stars_one": "{{count}} star",
+      "stars_other": "{{count}} stars",
+      "loading": "Searching…",
+      "error": "Couldn't load suggestions. You can still press Search hotels.",
+      "noMatch": "No city or hotel matches “{{query}}”. Press Search hotels to search by address.",
+      "clear": "Clear destination",
+      "regions": {
+        "NORTH": "Northern Vietnam",
+        "CENTRAL": "Central Vietnam",
+        "SOUTH": "Southern Vietnam",
+        "OTHER": "Vietnam"
+      }
+    }
   },
   "gallery": {
     "view": "View photo {{index}} of {{count}}",
