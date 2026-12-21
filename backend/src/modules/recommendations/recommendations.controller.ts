@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   recommendationsResponseSchema,
@@ -10,10 +10,13 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { ApiData } from '../../common/swagger/api-docs.decorators';
+import { todayInVietnam } from '../../common/http/calendar-date';
+import { ApiData, ApiFile } from '../../common/swagger/api-docs.decorators';
 import { UserRole } from '../../generated/prisma/client';
+import { XLSX_MIME } from '../stats/stats-export.service';
 import { RecommendationQueryDto } from './dto/recommendation.dto';
 import { RecommendationsService } from './recommendations.service';
+import { evaluationWorkbook } from './recommender-evaluation.export';
 import { RecommenderEvaluationService } from './recommender-evaluation.service';
 
 /** Hotels picked by the trained recommender (recommender/ at the repo root), newest run first. */
@@ -35,6 +38,29 @@ export class RecommendationsController {
   @Get('admin/recommender/evaluation')
   evaluate() {
     return this.evaluation.latest();
+  }
+
+  @ApiOperation({
+    summary: 'The recommender evaluation as an Excel file',
+    description:
+      'Admin only. The figures of `GET /admin/recommender/evaluation` in four sheets: overview, methods, guest groups and long tail.',
+  })
+  @ApiFile(
+    XLSX_MIME,
+    'The workbook, named `StayReco_danh-gia-goi-y_<today>.xlsx`.',
+  )
+  @Roles(UserRole.ADMIN)
+  @Get('admin/recommender/evaluation/export')
+  async exportEvaluation() {
+    const now = new Date();
+    const book = evaluationWorkbook(await this.evaluation.latest(now), now);
+    const raw = await book.xlsx.writeBuffer();
+    const content = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+    return new StreamableFile(content, {
+      type: XLSX_MIME,
+      disposition: `attachment; filename="StayReco_danh-gia-goi-y_${todayInVietnam(now)}.xlsx"`,
+      length: content.length,
+    });
   }
 
   @ApiOperation({

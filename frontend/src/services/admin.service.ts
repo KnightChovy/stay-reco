@@ -162,3 +162,9 @@ export async function getRecommenderEvaluation() {
   const { data } = await api.get<APIResponse<RecommenderEvaluation>>("/admin/recommender/evaluation");
   return data.data;
 }
+
+/** The figures of the evidence page as an `.xlsx`. */
+export async function exportRecommenderEvaluation() {
+  const { data } = await api.get<Blob>("/admin/recommender/evaluation/export", { responseType: "blob", timeout: 60_000 });
+  return data;
+}
