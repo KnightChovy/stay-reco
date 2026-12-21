@@ -67,7 +67,7 @@ export function StaySearchBar({
   const { t, i18n } = useTranslation('stays');
   const limits = useBookingLimits();
   const router = useRouter();
-  const fallback = defaultStay(1, 2);
+  const fallback = defaultStay();
   const checkInStart = initialCheckIn ?? fallback.checkIn;
   const checkOutStart = initialCheckOut ?? fallback.checkOut;
   const [destination, setDestination] = useState(initialDestination);
