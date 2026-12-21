@@ -6,6 +6,7 @@ import { addDays, differenceInCalendarDays, format, isSameDay, parseISO } from '
 import { enUS, vi } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
 import type { DateRange } from 'react-day-picker';
+import type { HotelSearchResult } from '@stayreco/shared';
 import { CalendarDays, MapPin, Minus, Plus, Search, Users } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,6 +19,7 @@ import {
   nightsBetween,
 } from '../lib/params';
 import { useBookingLimits } from '../api/stays-queries';
+import { DestinationCombobox } from './DestinationCombobox';
 
 type StaySearchParams = {
   destination: string;
@@ -39,6 +41,8 @@ type StaySearchBarProps = {
   submitLabel?: string;
   /** One field under another whatever the screen width: for narrow places like the assistant chat. */
   stacked?: boolean;
+  /** Offer hotels by name under the destination, picking one opening its page. Off where that would leave a flow. */
+  suggestHotels?: boolean;
 };
 
 // text-base on phones keeps iOS from zooming into the field on focus.
@@ -49,7 +53,7 @@ const fieldLabel = 'flex items-center gap-1 text-xs font-semibold text-muted-for
 
 /** Compact stay search used on the landing page and the search results page (public customer area). */
 export function StaySearchBar({
-  initialDestination = 'Đà Nẵng',
+  initialDestination = '',
   initialCheckIn,
   initialCheckOut,
   initialGuests,
@@ -58,11 +62,12 @@ export function StaySearchBar({
   showDestination = true,
   submitLabel,
   stacked = false,
+  suggestHotels = true,
 }: StaySearchBarProps) {
   const { t, i18n } = useTranslation('stays');
   const limits = useBookingLimits();
   const router = useRouter();
-  const fallback = defaultStay(1, 2);
+  const fallback = defaultStay();
   const checkInStart = initialCheckIn ?? fallback.checkIn;
   const checkOutStart = initialCheckOut ?? fallback.checkOut;
   const [destination, setDestination] = useState(initialDestination);
@@ -137,6 +142,15 @@ export function StaySearchBar({
     router.push(buildSearchHref(params));
   };
 
+  const handlePickHotel = (hotel: HotelSearchResult) => {
+    const stay = new URLSearchParams({ guests: String(guests), rooms: String(rooms) });
+    if (nights > 0) {
+      stay.set('checkIn', checkIn);
+      stay.set('checkOut', checkOut);
+    }
+    router.push(`/hotels/${hotel.id}?${stay}`);
+  };
+
   return (
     <div className="rounded-2xl border border-border bg-card p-1.5 shadow-[0_8px_30px_rgba(20,45,66,0.08)]">
       <div
@@ -151,18 +165,20 @@ export function StaySearchBar({
         )}
       >
         {showDestination && (
-          <label className="group flex min-h-14 min-w-0 flex-col justify-center gap-1 rounded-xl px-3 py-2 transition-colors hover:bg-muted">
-            <span className={fieldLabel}>
-              <MapPin className="size-3.5" aria-hidden /> {t('searchBar.destination')}
-            </span>
-            <input
-              type="text"
-              value={destination}
-              onChange={(event) => setDestination(event.target.value)}
-              className={inputClass}
-              placeholder={t('searchBar.destinationPlaceholder')}
-            />
-          </label>
+          <DestinationCombobox
+            value={destination}
+            onValueChange={setDestination}
+            onPickHotel={handlePickHotel}
+            onSubmit={handleSearch}
+            stay={{ checkIn, checkOut, guests, rooms }}
+            suggestHotels={suggestHotels}
+            inputClassName={inputClass}
+            label={
+              <>
+                <MapPin className="size-3.5" aria-hidden /> {t('searchBar.destination')}
+              </>
+            }
+          />
         )}
 
         <Popover>

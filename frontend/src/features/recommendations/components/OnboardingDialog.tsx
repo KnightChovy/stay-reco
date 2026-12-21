@@ -325,7 +325,7 @@ export function OnboardingDialog({
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {summaries[key] ||
-                              (isRequired ? tAccount("preferences.required") : tAccount("preferences.optional"))}
+                              (isRequired ? tAccount("preferences.notChosen") : tAccount("preferences.optional"))}
                           </span>
                         </span>
                       </button>
@@ -355,18 +355,12 @@ export function OnboardingDialog({
               </div>
               <p className="flex items-center gap-2 text-xs font-semibold text-primary">
                 {t("onboarding.step", { current: stepIndex + 1, total: STEPS.length })}
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-semibold",
-                    REQUIRED_STEPS.includes(step) || step === "profile"
-                      ? "bg-amber-100 text-amber-900"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {REQUIRED_STEPS.includes(step) || step === "profile"
-                    ? tAccount("preferences.required")
-                    : tAccount("preferences.optional")}
-                </span>
+                {/* Only the optional steps are marked; the others need no label. */}
+                {!(REQUIRED_STEPS.includes(step) || step === "profile") && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                    {tAccount("preferences.optional")}
+                  </span>
+                )}
               </p>
               {/* `leading-snug`: the title's default `leading-none` clips Vietnamese marks at this size. */}
               <DialogTitle className="text-xl leading-snug font-bold tracking-tight">{t(TITLE_KEYS[step])}</DialogTitle>

@@ -648,6 +648,7 @@ function TripPicker({ ask, onSend }: { ask: NonNullable<AssistantMessage["askTri
     <div className="max-w-sm">
       <StaySearchBar
         stacked
+        suggestHotels={false}
         initialDestination={ask.destination ?? ""}
         initialCheckIn={ask.checkIn ?? undefined}
         initialCheckOut={ask.checkOut ?? undefined}

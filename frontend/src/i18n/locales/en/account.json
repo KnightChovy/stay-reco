@@ -244,7 +244,6 @@
     "description": "StayReco uses these choices to suggest hotels and rooms that suit your taste. You can change them any time.",
     "loading": "Loading preferences…",
     "loadError": "Couldn't load preferences",
-    "required": "Required",
     "optional": "Optional",
     "notChosen": "Not chosen",
     "answer": {
@@ -252,7 +251,7 @@
       "budget": "Price range",
       "party": "Travelling with"
     },
-    "stillMissing": "Still missing: {{items}}. Answer all 3 required questions to save.",
+    "stillMissing": "Still missing: {{items}}. Answer all 3 questions to save.",
     "missingShort_one": "{{count}} answer missing",
     "missingShort_other": "{{count}} answers missing",
     "willClear": "You removed every choice. Saving deletes all your preferences.",
@@ -313,7 +312,7 @@
     },
     "summary": {
       "title": "Your preferences",
-      "progress": "{{done}}/3 required",
+      "progress": "{{done}}/3 answered",
       "upTo": "Up to {{price}}",
       "optionalTitle": "Extras (optional)",
       "noExtras": "None chosen",
@@ -326,7 +325,7 @@
       "noChanges": "No changes to save."
     },
     "extrasTitle": "For closer suggestions",
-    "extrasHint": "Optional. Pick more if you have particular wishes.",
+    "extrasHint": "Pick more if you have particular wishes.",
     "styleJoin": " or ",
     "party": {
       "solo": {

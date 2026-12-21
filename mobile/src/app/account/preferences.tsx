@@ -147,7 +147,7 @@ function PreferencesForm({ initial, justSaved, onSaved }: { initial: PreferenceF
         <View className="gap-1 pt-2">
           <Text variant="h3">Để gợi ý sát hơn</Text>
           <Text variant="small" color={colors.onSurfaceVariant}>
-            Không bắt buộc. Chọn thêm nếu bạn có yêu cầu riêng.
+            Chọn thêm nếu bạn có yêu cầu riêng.
           </Text>
         </View>
 
@@ -208,7 +208,7 @@ function PreferencesForm({ initial, justSaved, onSaved }: { initial: PreferenceF
       {dirty && (
         <View className="gap-2 border-t border-surface-container-high bg-surface-container-lowest px-4 pb-6 pt-3">
           <Text variant="caption" weight={canSave ? 'regular' : 'semibold'} color={canSave ? colors.onSurfaceVariant : colors.secondary}>
-            {canSave ? (empty ? 'Bạn đã bỏ hết lựa chọn. Lưu sẽ xoá toàn bộ sở thích.' : 'Bạn có thay đổi chưa lưu.') : `Còn thiếu: ${missingText(form)}. Chọn đủ 3 mục bắt buộc để lưu.`}
+            {canSave ? (empty ? 'Bạn đã bỏ hết lựa chọn. Lưu sẽ xoá toàn bộ sở thích.' : 'Bạn có thay đổi chưa lưu.') : `Còn thiếu: ${missingText(form)}. Chọn đủ 3 mục để lưu.`}
           </Text>
           <View className="flex-row gap-2">
             <Button label="Huỷ thay đổi" variant="ghost" disabled={save.isPending} onPress={() => setForm(initial)} />
