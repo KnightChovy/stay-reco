@@ -1,4 +1,4 @@
-import type { ContentIdea, ContentStatus, ContentType, ScheduleStatus, SocialPlatform } from "@stayreco/shared";
+import type { ContentIdea, ContentSchedule, ContentStatus, ContentType, ScheduleStatus, SocialPlatform } from "@stayreco/shared";
 import i18n from "@/i18n";
 import type { StatusTone } from "./labels";
 
@@ -79,4 +79,15 @@ const compact = new Intl.NumberFormat("vi-VN");
 
 export function formatCount(value: number) {
   return compact.format(value);
+}
+
+/**
+ * Where a published post can be opened on its platform, or null. A Facebook page post id is `<page id>_<post id>`,
+ * which `facebook.com/<page id>/posts/<post id>` opens. An Instagram media id does not make a link, so none is given.
+ */
+export function publishedPostUrl(schedule: Pick<ContentSchedule, "platform" | "status" | "externalPostId">) {
+  if (schedule.status !== "PUBLISHED" || !schedule.externalPostId || schedule.platform !== "FACEBOOK") return null;
+  const [page, post] = schedule.externalPostId.split("_");
+  const path = post ? `${encodeURIComponent(page)}/posts/${encodeURIComponent(post)}` : encodeURIComponent(page);
+  return `https://www.facebook.com/${path}`;
 }

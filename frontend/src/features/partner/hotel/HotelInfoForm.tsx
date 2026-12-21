@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
+  ArrowRight,
   Building2,
   Clock,
   MapPin,
@@ -45,6 +46,7 @@ import {
   usePartnerHotel,
   useUnsavedChanges,
 } from "../components";
+import { duplicateHotelId } from "../lib/hotel-duplicate";
 
 type HotelFormValues = {
   name: string;
@@ -106,7 +108,7 @@ export function HotelInfoForm({
   onSaved?: (hotel: Hotel) => void;
   onCancel?: () => void;
 }) {
-  const { canEdit, isSuspended, selectHotel } = usePartnerHotel();
+  const { canEdit, isSuspended, selectHotel, hotels } = usePartnerHotel();
   const accountEmail = useAuthStore((state) => state.user?.email ?? "");
   // The account email is the usual contact of a new hotel; the partner can change it.
   const [values, setValues] = useState<HotelFormValues>(() =>
@@ -114,6 +116,8 @@ export function HotelInfoForm({
   );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
+  /** The partner's own hotel with the same name, address and city, from the last save (`HOTEL_DUPLICATE`). */
+  const [duplicate, setDuplicate] = useState<{ id: string; name?: string }>();
   const isCreate = !hotel;
   // Creating does not depend on the selected hotel, where the partner may only be staff.
   const readOnly = isCreate ? isSuspended : !canEdit;
@@ -148,6 +152,7 @@ export function HotelInfoForm({
 
   async function save() {
     setFormError(undefined);
+    setDuplicate(undefined);
     const optional = (value: string) =>
       isCreate ? toOptionalText(value) : (toOptionalText(value) ?? null);
     const optionalNumber = (value: string) =>
@@ -180,6 +185,20 @@ export function HotelInfoForm({
       await mutation.mutateAsync(result.data);
       return true;
     } catch (error) {
+      const duplicateId = duplicateHotelId(error);
+      if (duplicateId) {
+        const name = hotels.find((item) => item.id === duplicateId)?.name;
+        const where = name ? `khách sạn “${name}”` : "một khách sạn khác của bạn";
+        // The three fields that make two hotels the same: change any of them, or open the hotel already there.
+        setErrors({ name: `Trùng với ${where}.`, address: `Trùng với ${where}.`, city: `Trùng với ${where}.` });
+        setDuplicate({ id: duplicateId, name });
+        setFormError(
+          isCreate
+            ? `Bạn đã có ${where} cùng tên, địa chỉ và thành phố. Mở khách sạn đó, hoặc sửa một trong ba thông tin này nếu đây là cơ sở khác.`
+            : `Tên, địa chỉ và thành phố mới trùng với ${where}. Sửa một trong ba thông tin này rồi lưu lại.`,
+        );
+        return false;
+      }
       setErrors(getApiFieldErrors(error));
       setFormError(getApiErrorMessage(error));
       return false;
@@ -338,6 +357,21 @@ export function HotelInfoForm({
       </FormSection>
 
       <FormAlert message={formError} />
+      {isCreate && duplicate && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              selectHotel(duplicate.id);
+              onCancel?.();
+            }}
+          >
+            <ArrowRight />
+            {duplicate.name ? `Mở “${duplicate.name}”` : "Mở khách sạn đó"}
+          </Button>
+        </div>
+      )}
       {isCreate
         ? !readOnly && (
             <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
@@ -365,6 +399,7 @@ export function HotelInfoForm({
                 setValues(toValues(hotel));
                 setErrors({});
                 setFormError(undefined);
+                setDuplicate(undefined);
               }}
             />
           )}

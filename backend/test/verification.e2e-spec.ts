@@ -554,6 +554,124 @@ describe('Hotel verification (e2e)', () => {
     });
   });
 
+  describe('possible duplicates', () => {
+    const hotelAt = async (email: string, name: string, address: string) => {
+      const partner = await t.signIn('HOTEL_PARTNER', email);
+      const res = await t
+        .api()
+        .post('/api/v1/hotels')
+        .set(auth(partner.token))
+        .send({ name, address, city: 'Đà Nẵng', email: 'c@hotel.test' })
+        .expect(201);
+      return { ...partner, hotelId: res.body.data.id as string };
+    };
+    /** Submits the default wizard with some legal answers changed. */
+    const submitWith = async (
+      token: string,
+      hotelId: string,
+      legal: Record<string, string>,
+    ) => {
+      const body = await wizard(token);
+      return requestOf(
+        await submit(token, hotelId, {
+          ...body,
+          legal: { ...body.legal, ...legal },
+        }).expect(201),
+      );
+    };
+    const duplicates = (token: string, requestId: string) =>
+      t
+        .api()
+        .get(`/api/v1/verification-requests/${requestId}/possible-duplicates`)
+        .set(auth(token));
+
+    it('lists hotels of other partners by address, tax code and representative ID, closest first', async () => {
+      const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      // Under review: 1 Bạch Đằng, tax code 0401234567, ID 079123456789 (the default wizard).
+      const owner = await partnerWithHotel('a@hotel.test', 'Riverside');
+      const request = requestOf(await submitNew(owner.token, owner.hotelId));
+
+      // Same address written differently, and the same tax code: two matches.
+      const both = await hotelAt('b@hotel.test', 'Bờ Sông', '1, bach dang');
+      await submitWith(both.token, both.hotelId, {
+        representativeIdNumber: '079000000002',
+      });
+      const taxOnly = await hotelAt('c@hotel.test', 'Cát Vàng', '9 Trần Phú');
+      await submitWith(taxOnly.token, taxOnly.hotelId, {
+        representativeIdNumber: '079000000003',
+      });
+      const idOnly = await hotelAt('d@hotel.test', 'Đồi Thông', '7 Lê Lợi');
+      await submitWith(idOnly.token, idOnly.hotelId, {
+        taxCode: '0409999999',
+      });
+      // Same address, nothing submitted yet: still listed, with its status.
+      const draft = await hotelAt('e@hotel.test', 'Nhà Gỗ', '1 Bạch Đằng');
+
+      // Not listed: another hotel of the same partner sharing everything, and an unrelated hotel.
+      const sibling = await t
+        .api()
+        .post('/api/v1/hotels')
+        .set(auth(owner.token))
+        .send({
+          name: 'Riverside 2',
+          address: '3 Bạch Đằng',
+          city: 'Đà Nẵng',
+          email: 'c@hotel.test',
+        })
+        .expect(201);
+      await submitNew(owner.token, sibling.body.data.id as string);
+      const unrelated = await hotelAt('f@hotel.test', 'Xa Lạ', '5 Hùng Vương');
+      const unrelatedRequest = await submitWith(
+        unrelated.token,
+        unrelated.hotelId,
+        { taxCode: '0408888888', representativeIdNumber: '079000000006' },
+      );
+
+      const res = await duplicates(manager.token, request.id).expect(200);
+      expect(res.body.data).toEqual([
+        {
+          hotelId: both.hotelId,
+          hotelName: 'Bờ Sông',
+          address: '1, bach dang',
+          city: 'Đà Nẵng',
+          status: 'PENDING_VERIFICATION',
+          partnerName: expect.any(String),
+          matchedOn: ['ADDRESS', 'TAX_CODE'],
+        },
+        expect.objectContaining({
+          hotelId: taxOnly.hotelId,
+          matchedOn: ['TAX_CODE'],
+        }),
+        expect.objectContaining({
+          hotelId: idOnly.hotelId,
+          matchedOn: ['REPRESENTATIVE_ID'],
+        }),
+        expect.objectContaining({
+          hotelId: draft.hotelId,
+          status: 'DRAFT',
+          matchedOn: ['ADDRESS'],
+        }),
+      ]);
+
+      const none = await duplicates(manager.token, unrelatedRequest.id).expect(
+        200,
+      );
+      expect(none.body.data).toEqual([]);
+    });
+
+    it('is for managers only', async () => {
+      const owner = await partnerWithHotel('a@hotel.test');
+      const request = requestOf(await submitNew(owner.token, owner.hotelId));
+      await duplicates(owner.token, request.id).expect(403);
+
+      const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');
+      for (const id of [randomUUID(), 'nope']) {
+        const res = await duplicates(manager.token, id).expect(404);
+        expect(res.body.code).toBe('VERIFICATION_NOT_FOUND');
+      }
+    });
+  });
+
   describe('access to requests and documents', () => {
     it('shows requests and private files to the owner and managers only', async () => {
       const manager = await t.signIn('PLATFORM_MANAGER', 'pm@stayreco.test');

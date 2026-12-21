@@ -209,6 +209,7 @@
       "HOTEL_NOT_FOUND": "Không tìm thấy khách sạn.",
       "PARTNER_SUSPENDED": "Tài khoản đối tác đang bị tạm ngưng: bạn chỉ có thể xem dữ liệu, không thể tạo hoặc chỉnh sửa.",
       "HOTEL_STATUS_CONFLICT": "Trạng thái hiện tại của khách sạn không cho phép thao tác này.",
+      "HOTEL_DUPLICATE": "Bạn đã có một khách sạn cùng tên và địa chỉ này. Hãy mở khách sạn đó thay vì tạo mới.",
       "HOTEL_NOT_READY_TO_PUBLISH": "Khách sạn chưa đủ điều kiện mở bán. Bổ sung các mục còn thiếu rồi thử lại.",
       "ROOM_TYPE_NOT_FOUND": "Không tìm thấy loại phòng. Danh sách đã được tải lại.",
       "ROOM_NOT_FOUND": "Không tìm thấy phòng. Danh sách đã được tải lại.",

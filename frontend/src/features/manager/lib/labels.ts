@@ -3,6 +3,7 @@ import { vi } from 'date-fns/locale';
 import type {
   CommissionStatus,
   DocumentType,
+  DuplicateMatch,
   HotelStatus,
   PartnerStatus,
   Region,
@@ -53,6 +54,13 @@ export const hotelStatusLabels: Record<HotelStatus, Labelled> = {
   ACTIVE: { label: 'Đang bán', tone: 'success' },
   SUSPENDED: { label: 'Tạm ngưng', tone: 'danger' },
   INACTIVE: { label: 'Ngừng hoạt động', tone: 'muted' },
+};
+
+/** Why a hotel of another partner may be the same as the one under review (`PossibleDuplicate.matchedOn`). */
+export const duplicateMatchLabels: Record<DuplicateMatch, string> = {
+  ADDRESS: 'Trùng địa chỉ',
+  TAX_CODE: 'Trùng mã số thuế',
+  REPRESENTATIVE_ID: 'Trùng CCCD người đại diện',
 };
 
 export const regionLabels: Record<Region, string> = {

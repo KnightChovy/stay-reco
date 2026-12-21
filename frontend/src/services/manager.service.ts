@@ -30,6 +30,7 @@ import type {
   PlatformHotelListQuery,
   PlatformHotelRow,
   PlatformOverview,
+  PossibleDuplicate,
   VerificationFileLink,
   VerificationListQuery,
   VerificationRequest,
@@ -55,6 +56,18 @@ export async function getVerificationQueue(params: VerificationQueueParams) {
 /** Full request, account and ID card numbers unmasked. */
 export async function getVerificationRequest(requestId: string) {
   const { data } = await api.get<APIResponse<VerificationRequest>>(`/verification-requests/${requestId}`);
+  return data.data;
+}
+
+/**
+ * Hotels of other partners that may be the same place or business as the one under review: same address and city, or
+ * the same tax code or representative ID number in one of their submitted requests. A warning only; most matches first,
+ * at most 20, empty when nothing matches.
+ */
+export async function getPossibleDuplicates(requestId: string) {
+  const { data } = await api.get<APIResponse<PossibleDuplicate[]>>(
+    `/verification-requests/${requestId}/possible-duplicates`,
+  );
   return data.data;
 }
 

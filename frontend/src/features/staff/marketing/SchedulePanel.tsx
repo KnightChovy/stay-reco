@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CalendarClock, Loader2, Send, XCircle } from "lucide-react";
+import { AlertTriangle, CalendarClock, ExternalLink, Loader2, Send, XCircle } from "lucide-react";
 import type { ContentSchedule, MarketingContent, SocialAccount } from "@stayreco/shared";
 import { ActionMenu } from "@/components/common/ActionBar";
 import { useNotice } from "@/components/common/NoticeProvider";
@@ -20,7 +20,7 @@ import {
   useSchedules,
   useSocialAccounts,
 } from "../api/marketing-queries";
-import { platformLabels, SCHEDULABLE_STATUSES } from "../lib/marketing-labels";
+import { platformLabels, publishedPostUrl, SCHEDULABLE_STATUSES } from "../lib/marketing-labels";
 import { getMarketingErrorMessage } from "../lib/marketing-errors";
 import { ConfirmDialog, PlatformPill, ScheduleStatusPill } from "./MarketingParts";
 
@@ -78,6 +78,7 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
   const { t } = useTranslation("staffOps");
   const cancel = useCancelSchedule();
   const [confirm, setConfirm] = useState(false);
+  const postUrl = publishedPostUrl(schedule);
   return (
     <li className="space-y-1.5 rounded-lg border border-border p-3">
       <div className="flex items-center justify-between gap-2">
@@ -116,9 +117,22 @@ function ScheduleRow({ schedule }: { schedule: ContentSchedule }) {
         <p className="rounded bg-destructive/10 px-2 py-1 text-xs text-destructive">{t("schedule.reason", { reason: schedule.failureReason })}</p>
       )}
       {schedule.status === "PUBLISHED" && (
-        <Link href={`/staff/marketing/analytics?schedule=${schedule.id}`} className="inline-flex h-10 items-center text-xs font-semibold text-primary hover:underline">
-          {t("schedule.viewPerformance")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-4">
+          {postUrl && (
+            <a
+              href={postUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              {t("schedule.viewOnPlatform", { platform: platformLabels[schedule.platform] })}
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          )}
+          <Link href={`/staff/marketing/analytics?schedule=${schedule.id}`} className="inline-flex h-10 items-center text-xs font-semibold text-primary hover:underline">
+            {t("schedule.viewPerformance")}
+          </Link>
+        </div>
       )}
       <ConfirmDialog
         open={confirm}

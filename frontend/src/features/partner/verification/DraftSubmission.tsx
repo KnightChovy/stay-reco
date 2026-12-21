@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 import {
   DocumentType,
+  HOTEL_PUBLISH_RULES,
   MAX_DRAFT_DOCUMENTS,
   REQUIRED_VERIFICATION_DOCUMENTS,
   UPLOAD_RULES,
   type DraftDocuments,
+  type Hotel,
   type VerificationDraft,
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
@@ -35,6 +37,7 @@ import * as partnerService from "@/services/partner.service";
 import { partnerKeys, usePartnerMutation } from "../api/partner-queries";
 import { ConfirmDialog, FormAlert, PartnerPanel, usePartnerActions } from "../components";
 import { documentTypeLabels, formatDateTime, verificationFieldLabel } from "../lib/labels";
+import { ListingPhotos } from "./ListingPhotos";
 
 const documentTypes = Object.keys(documentTypeLabels) as DocumentType[];
 const accept = UPLOAD_RULES.document.mimeTypes.join(",");
@@ -46,19 +49,20 @@ const maskAccount = (value?: string) => (value ? `•••• ${value.slice(-4)
 /**
  * The verification request built from the Excel import (docs/api/partner.md "Documents of the draft"): the answers come
  * from the workbook, the documents are added here several at once (type guessed from the file name, fixed with a
- * select), then the draft is submitted as it is. Fields still missing are fixed by importing again or in the form.
+ * select), the photos of the hotel and its room types too, then the draft is submitted as it is. Fields still missing are fixed by importing again or in the form.
  */
 export function DraftSubmission({
-  hotelId,
+  hotel,
   draft,
   onReimport,
   onUseForm,
 }: {
-  hotelId: string;
+  hotel: Hotel;
   draft: VerificationDraft;
   onReimport: () => void;
   onUseForm: () => void;
 }) {
+  const hotelId = hotel.id;
   const queryClient = useQueryClient();
   const { showNotice } = usePartnerActions();
   const [dragging, setDragging] = useState(false);
@@ -396,7 +400,15 @@ export function DraftSubmission({
         )}
       </Section>
 
-      <Section index={3} title="Cam kết & gửi duyệt">
+      <Section
+        index={3}
+        title="Hình ảnh"
+        description={`Chọn khách sạn hoặc loại phòng rồi thả nhiều ảnh một lần. Không bắt buộc để gửi duyệt, nhưng cần ít nhất ${HOTEL_PUBLISH_RULES.minPhotos} ảnh khách sạn để mở bán.`}
+      >
+        <ListingPhotos hotel={hotel} />
+      </Section>
+
+      <Section index={4} title="Cam kết & gửi duyệt">
         <label className="flex items-start gap-3 rounded-xl bg-brand-accent-soft p-4 text-sm">
           <Checkbox className="mt-0.5" checked={commitment} onCheckedChange={setCommitment} />
           <span>Tôi cam kết toàn bộ thông tin và hồ sơ tải lên là chính xác, đúng pháp luật.</span>

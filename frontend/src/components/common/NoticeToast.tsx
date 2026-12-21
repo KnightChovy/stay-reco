@@ -39,8 +39,7 @@ export function NoticeToast({
       role={tone === "error" ? "alert" : "status"}
       className={cn(
         // Above the dialogs (z-50): an action may answer while one is still open, whose overlay would blur the notice.
-        // High enough to leave the sticky action bars at the bottom of a screen (check-in, save bars) usable.
-        "fixed right-5 bottom-24 z-60 ml-5 flex max-w-sm items-center gap-3 rounded-xl border p-4 text-sm shadow-dialog motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4",
+        "fixed right-5 bottom-5 z-60 ml-5 flex max-w-sm items-center gap-3 rounded-xl border p-4 text-sm shadow-dialog motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4",
         box,
       )}
     >

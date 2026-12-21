@@ -7,7 +7,7 @@ Every route on this page is for `PLATFORM_MANAGER` only; every other role gets `
 ## Main flow: verifying a hotel
 
 1. `GET /verification-requests?status=PENDING` (the queue, oldest first).
-2. `GET /verification-requests/:id` (full detail); view each document with `GET /verification-documents/:docId/file` → open `url`.
+2. `GET /verification-requests/:id` (full detail); view each document with `GET /verification-documents/:docId/file` → open `url`. Check `GET /verification-requests/:id/possible-duplicates` for hotels of other partners at the same place or with the same tax code or representative.
 3. `POST .../approve`, or `.../reject` / `.../request-changes` with `{ reason }`. On `409 VERIFICATION_ALREADY_DECIDED`, reload the request.
 4. An active hotel that needs to be verified again (for example an expired license): `POST /hotels/:id/reverification { reason }`.
 
@@ -17,6 +17,7 @@ Every route on this page is for `PLATFORM_MANAGER` only; every other role gets `
 |---|---|---|---|
 | GET | `/verification-requests` | `?status=&search=&sort=&page=&pageSize=` (`verificationListQuerySchema`) | `VerificationRequestSummary[]` + `meta` |
 | GET | `/verification-requests/:id` | | `VerificationRequest` (full, account and ID card numbers unmasked) |
+| GET | `/verification-requests/:id/possible-duplicates` | | `PossibleDuplicate[]` (added 2026-12-16) |
 | GET | `/verification-documents/:id/file` | | `VerificationFileLink` `{ url, expiresAt }` (signed link, 5 minutes; how to open it: [partner.md](./partner.md#verification-requests-partner-side)) |
 | POST | `/verification-requests/:id/approve` | | `VerificationRequest` |
 | POST | `/verification-requests/:id/reject` | `{ reason }` (`verificationDecisionSchema`) | `VerificationRequest` |
@@ -26,6 +27,7 @@ Every route on this page is for `PLATFORM_MANAGER` only; every other role gets `
 - **Queue**: oldest first by default (`sort` is one of `VERIFICATION_SORTS`: `submitted-asc`, `submitted-desc`); `search` matches the hotel name; filter by `status`. The FE computes the SLA from `submittedAt`. The queue has no beneficiary data.
 - **Decisions** only apply to `PENDING` requests; when two managers decide at the same time, the second gets `VERIFICATION_ALREADY_DECIDED`. Reject and request-changes require a reason.
 - **First request (`INITIAL`)**: approve → the hotel is `ACTIVE` but not on sale until its owner puts it on sale (2026-12-13, [partner.md](./partner.md#going-on-sale)), and the partner becomes `APPROVED` if it is their first hotel; reject / request-changes → the hotel goes back to `DRAFT`. It **cannot be approved** while the partner is suspended (`409 PARTNER_SUSPENDED`); reject and request-changes still work.
+- **Possible duplicates** (2026-12-16): hotels of **other** partners, any status, that share the address and city of the hotel (case, accents and punctuation ignored), or this request's `legal.taxCode` or `legal.representativeIdNumber` in one of their submitted requests (drafts are not counted). `matchedOn` lists `ADDRESS`, `TAX_CODE`, `REPRESENTATIVE_ID`; the most matches first, then by name, at most 20; `[]` when nothing matches. A warning only: nothing is blocked, the manager decides (for example asks the partner for proof of ownership). Hotels of the same partner are left out (a company with several properties shares its tax code; its own duplicates are refused when created, `HOTEL_DUPLICATE`). Managers only: the owner gets `403`.
 - **`UPDATE` / `RENEWAL` requests** never change the hotel status, whatever the result.
 - **Re-verification**: only for `ACTIVE` hotels (otherwise `HOTEL_STATUS_CONFLICT`); a pending request or an earlier re-verification request returns `VERIFICATION_PENDING`. The hotel stays active while the partner prepares the `RENEWAL` request.
 - Every decision and every re-verification request **emails** the partner with the reason (to the request's `legal.notificationEmail`; re-verification uses the latest request's email, or the partner's contact email if there is none), and is written to the audit log.
@@ -35,6 +37,12 @@ Every route on this page is for `PLATFORM_MANAGER` only; every other role gets `
 // VerificationRequestSummary (queue)
 { "id": "uuid", "hotelId": "uuid", "hotelName": "Mỹ Khê Boutique Hotel", "requestType": "INITIAL",
   "status": "PENDING", "submittedAt": "…", "reviewedAt": null }
+```
+
+```jsonc
+// PossibleDuplicate
+{ "hotelId": "uuid", "hotelName": "Bờ Sông", "address": "1, bach dang", "city": "Đà Nẵng",
+  "status": "PENDING_VERIFICATION", "partnerName": "Công ty Bờ Sông", "matchedOn": ["ADDRESS", "TAX_CODE"] }
 ```
 
 `VerificationRequest` (detail) and `VerificationFileLink`: see [partner.md](./partner.md#types).
