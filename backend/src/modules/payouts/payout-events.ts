@@ -30,7 +30,23 @@ export interface RequestedValue {
 }
 export interface PaidValue {
   bankReference: string;
+  /** Storage key of the private photo or PDF of the transfer receipt, when the manager attached one. */
+  receipt?: string;
 }
+
+/** Folder of a manager's receipt uploads; a withdrawal only accepts a receipt of the manager who pays it. */
+export const receiptFolder = (managerId: string) =>
+  `stayreco/payouts/${managerId}`;
+
+/** Exact shape produced by `StorageService.uploadPrivate`, so `<folder>/../x.pdf` is refused. */
+const FILE_NAME = /^[A-Za-z0-9_-]{1,100}\.(pdf|jpg|jpeg|png)$/;
+
+export const isOwnReceipt = (managerId: string, fileId: string) => {
+  const folder = `${receiptFolder(managerId)}/`;
+  return (
+    fileId.startsWith(folder) && FILE_NAME.test(fileId.slice(folder.length))
+  );
+};
 export interface RejectedValue {
   reason: string;
 }

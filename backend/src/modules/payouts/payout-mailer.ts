@@ -27,12 +27,15 @@ export class PayoutMailer {
     private readonly composer: MailComposer,
   ) {}
 
-  paid(payoutId: string, bankReference: string) {
+  paid(payoutId: string, bankReference: string, hasReceipt: boolean) {
     this.send(payoutId, (p) => ({
       subject: `Đã chuyển khoản ${vnd(p.amount)} cho ${p.hotel}`,
       lines: [
         `Yêu cầu rút ${vnd(p.amount)} của khách sạn ${p.hotel} đã được chuyển về tài khoản thụ hưởng.`,
         `Mã giao dịch ngân hàng: ${bankReference}`,
+        ...(hasReceipt
+          ? ['Ảnh chứng từ chuyển khoản có trong lịch sử rút tiền ở mục Ví.']
+          : []),
       ],
     }));
   }

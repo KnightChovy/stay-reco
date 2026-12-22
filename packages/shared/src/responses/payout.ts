@@ -22,6 +22,9 @@ const payoutFields = {
   overdue: z.boolean().describe('Still `PENDING` after `dueBy`.'),
   decidedAt: isoDateTime().nullable().describe('When it was paid, rejected or cancelled.'),
   bankReference: z.string().nullable().describe('`PAID`: the reference of the bank transfer.'),
+  hasReceipt: z
+    .boolean()
+    .describe('`PAID` with a photo or PDF of the transfer receipt; open it through the `/receipt` link of the withdrawal.'),
   reason: z.string().nullable().describe("`REJECTED`: the manager's reason."),
 };
 

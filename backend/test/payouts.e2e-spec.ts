@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { FieldCipher } from '../src/common/crypto/field-cipher';
 import { PayoutMailer } from '../src/modules/payouts/payout-mailer';
-import { createTestApp } from './helpers';
+import { FILES, createTestApp } from './helpers';
 
 type Payout = {
   id: string;
@@ -17,6 +17,7 @@ type Payout = {
   overdue: boolean;
   decidedAt: string | null;
   bankReference: string | null;
+  hasReceipt: boolean;
   reason: string | null;
   partner?: { id: string; name: string; status: string };
   decidedBy?: { id: string; fullName: string } | null;
@@ -428,6 +429,7 @@ describe('Withdrawals (e2e)', () => {
       expect(res.body.data).toMatchObject({
         status: 'PAID',
         bankReference: 'FT2631600123',
+        hasReceipt: false,
         beneficiary: { accountNumber: '****6789' },
         decidedBy: { id: manager.id, fullName: 'manager' },
       });
@@ -468,6 +470,138 @@ describe('Withdrawals (e2e)', () => {
         pending: 0,
         reserved: 0,
       });
+    });
+
+    it('keeps the photo of the transfer receipt for the manager and the owner', async () => {
+      const owner = await ready();
+      const manager = await t.signIn(
+        'PLATFORM_MANAGER',
+        'manager@stayreco.test',
+      );
+      const payout = (
+        await ask(owner.token, owner.hotelId, 1500000).expect(201)
+      ).body.data as Payout;
+      const upload = (token: string, file = FILES.jpg, name = 'bill.jpg') =>
+        t
+          .api()
+          .post('/api/v1/payouts/receipts')
+          .set(auth(token))
+          .attach('file', file, name);
+
+      await upload(owner.token).expect(403);
+      await upload(manager.token, FILES.text, 'bill.txt').expect(400);
+      const fileId = (await upload(manager.token).expect(201)).body.data
+        .fileId as string;
+      expect(fileId).toMatch(new RegExp(`^stayreco/payouts/${manager.id}/`));
+      expect(t.storage.uploads).toEqual([
+        { folder: `stayreco/payouts/${manager.id}`, private: true },
+      ]);
+
+      // Only a receipt this manager uploaded: not another manager's, nor any other private file.
+      const other = await t.signIn(
+        'PLATFORM_MANAGER',
+        'other.manager@stayreco.test',
+      );
+      const foreign = (await upload(other.token).expect(201)).body.data
+        .fileId as string;
+      for (const receipt of [
+        foreign,
+        `stayreco/compliance/${manager.id}/doc1.pdf`,
+        `stayreco/payouts/${manager.id}/../x.pdf`,
+      ]) {
+        const refused = await t
+          .api()
+          .post(`/api/v1/payouts/${payout.id}/paid`)
+          .set(auth(manager.token))
+          .send({ bankReference: 'FT1', receipt })
+          .expect(400);
+        expect(refused.body.details).toEqual([
+          expect.objectContaining({ field: 'receipt' }),
+        ]);
+      }
+      expect((await balances(owner.hotelId)).reserved).toBe(1500000);
+
+      const res = await t
+        .api()
+        .post(`/api/v1/payouts/${payout.id}/paid`)
+        .set(auth(manager.token))
+        .send({ bankReference: 'FT2631600999', receipt: fileId })
+        .expect(200);
+      expect(res.body.data).toMatchObject({ status: 'PAID', hasReceipt: true });
+
+      const managerLink = await t
+        .api()
+        .get(`/api/v1/payouts/${payout.id}/receipt`)
+        .set(auth(manager.token))
+        .expect(200);
+      expect(managerLink.body.data.url).toBe(
+        `https://signed.test/${fileId}?expires=300`,
+      );
+      const list = await t
+        .api()
+        .get(`/api/v1/hotels/${owner.hotelId}/payouts`)
+        .set(auth(owner.token))
+        .expect(200);
+      expect(list.body.data[0]).toMatchObject({
+        id: payout.id,
+        hasReceipt: true,
+      });
+      const ownerLink = await t
+        .api()
+        .get(`/api/v1/hotels/${owner.hotelId}/payouts/${payout.id}/receipt`)
+        .set(auth(owner.token))
+        .expect(200);
+      expect(ownerLink.body.data.url).toBe(managerLink.body.data.url);
+
+      // Another owner reaches neither the receipt through their hotel nor through this one.
+      const stranger = await partnerWithHotel('other@hotel.test', 'Seaside');
+      await t
+        .api()
+        .get(`/api/v1/hotels/${stranger.hotelId}/payouts/${payout.id}/receipt`)
+        .set(auth(stranger.token))
+        .expect(404);
+      await t
+        .api()
+        .get(`/api/v1/hotels/${owner.hotelId}/payouts/${payout.id}/receipt`)
+        .set(auth(stranger.token))
+        .expect(404);
+
+      await t.app.get(PayoutMailer).idle();
+      expect(t.outbox[0].text).toContain('Ảnh chứng từ chuyển khoản');
+    });
+
+    it('answers 404 for the receipt of a withdrawal paid without one', async () => {
+      const owner = await ready();
+      const manager = await t.signIn(
+        'PLATFORM_MANAGER',
+        'manager@stayreco.test',
+      );
+      const payout = (
+        await ask(owner.token, owner.hotelId, 1000000).expect(201)
+      ).body.data as Payout;
+      await t
+        .api()
+        .get(`/api/v1/payouts/${payout.id}/receipt`)
+        .set(auth(manager.token))
+        .expect(404);
+      await t
+        .api()
+        .post(`/api/v1/payouts/${payout.id}/paid`)
+        .set(auth(manager.token))
+        .send({ bankReference: 'FT3' })
+        .expect(200);
+      await t
+        .api()
+        .get(`/api/v1/payouts/${payout.id}/receipt`)
+        .set(auth(manager.token))
+        .expect(404);
+      await t
+        .api()
+        .get(`/api/v1/hotels/${owner.hotelId}/payouts/${payout.id}/receipt`)
+        .set(auth(owner.token))
+        .expect(404);
+      await t.app.get(PayoutMailer).idle();
+      expect(t.outbox[0].text).not.toContain('Ảnh chứng từ');
     });
 
     it('rejects a withdrawal with a reason and gives the amount back', async () => {

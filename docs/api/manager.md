@@ -77,12 +77,15 @@ The withdrawal queue (UC74, SRS 3.15.5, BR-22, decisions M1–M3). Status: `BE D
 |---|---|---|---|
 | GET | `/payouts` | `?status=&hotelId=&search=&page=&pageSize=` (`managerPayoutListQuerySchema`) | `ManagerPayout[]` + `meta` |
 | GET | `/payouts/:id` | | `ManagerPayout` with the full account number |
-| POST | `/payouts/:id/paid` | `{ bankReference }` (`payoutPaidSchema`, 1–50 characters) | `ManagerPayout` |
+| POST | `/payouts/receipts` | multipart `file`: JPG, PNG or PDF, up to 10 MB | `{ fileId }` (201) |
+| POST | `/payouts/:id/paid` | `{ bankReference, receipt? }` (`payoutPaidSchema`, reference 1–50 characters) | `ManagerPayout` |
+| GET | `/payouts/:id/receipt` | | `{ url, expiresAt }` (`EvidenceLink`, 5 minutes) |
 | POST | `/payouts/:id/reject` | `{ reason }` (`payoutRejectSchema`, 1–500 characters) | `ManagerPayout` |
 
 - **Queue**: `PENDING` by default, **oldest first**, so the 2-working-day limit is met; `status` may be repeated; `search` matches the hotel or partner name; other statuses are listed newest first. Accounts are masked in the list.
 - **Detail**: the full account number to transfer to; each opening is written to the audit log (`PAYOUT_ACCOUNT_VIEWED`, M3).
 - **Paid**: transfer the money from the bank's app first, then send the reference of that transfer. The reserved amount leaves the hotel wallet.
+- **Receipt (optional)**: upload a photo or PDF of the transfer with `POST /payouts/receipts`, then pass its `fileId` as `receipt` with the reference. Stored privately; only a file the same manager uploaded is accepted (`400 VALIDATION_ERROR` on `receipt` otherwise). The withdrawal then shows `hasReceipt: true`, the manager and the owner open it through `…/receipt`, and the email to the partner says it is there. No database change: the file id is kept in the `PAYOUT_PAID` audit event with the reference.
 - **Reject**: a reason, sent to the partner; the amount goes back to the hotel's available balance.
 - Only `PENDING` withdrawals can be decided: otherwise, or when another manager or the partner (cancel) acted first, `409 PAYOUT_STATUS_CONFLICT`; reload the withdrawal. Unknown id: `404 PAYOUT_NOT_FOUND`.
 - The partner is notified in the app and by email; the decision is written to the audit log with the manager.
