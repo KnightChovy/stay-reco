@@ -7,6 +7,7 @@ import { z, type Amenity } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -79,7 +80,7 @@ export function AmenityDialog({
   const isCategory = mode === "category";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent fixedHeader className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {isCategory ? "Thêm danh mục tiện ích" : "Thêm tiện ích"}
@@ -90,17 +91,19 @@ export function AmenityDialog({
               : "Tiện ích mới được thêm vào danh mục chung và chọn sẵn cho khách sạn của bạn."}
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <AmenityForm
-            mode={mode}
-            defaultCategory={defaultCategory}
-            onDone={(amenity) => {
-              onCreated(amenity);
-              onOpenChange(false);
-            }}
-            onCancel={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <AmenityForm
+              mode={mode}
+              defaultCategory={defaultCategory}
+              onDone={(amenity) => {
+                onCreated(amenity);
+                onOpenChange(false);
+              }}
+              onCancel={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

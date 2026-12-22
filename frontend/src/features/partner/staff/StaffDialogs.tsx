@@ -9,7 +9,7 @@ import {
   type StaffMember,
 } from "@stayreco/shared";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   getApiErrorCode,
@@ -36,14 +36,16 @@ export function InviteStaffDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Mời nhân viên</DialogTitle>
           <DialogDescription>
             Nhân viên nhận email mời làm việc tại {hotelName} và tự đặt mật khẩu qua liên kết trong email.
           </DialogDescription>
         </DialogHeader>
-        {open && <InviteStaffForm hotelId={hotelId} onSaved={() => onOpenChange(false)} />}
+        <DialogBody>
+          {open && <InviteStaffForm hotelId={hotelId} onSaved={() => onOpenChange(false)} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
@@ -120,16 +122,18 @@ export function StaffPermissionsDialog({
 }) {
   return (
     <Dialog open={!!staff} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Phân quyền cho {staff?.fullName}</DialogTitle>
           <DialogDescription>
             Thay đổi có hiệu lực từ lần thao tác tiếp theo của nhân viên. Bỏ chọn tất cả để chỉ cho phép xem.
           </DialogDescription>
         </DialogHeader>
-        {staff && (
-          <PermissionsForm key={staff.id} staff={staff} hotelId={hotelId} onSaved={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {staff && (
+            <PermissionsForm key={staff.id} staff={staff} hotelId={hotelId} onSaved={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

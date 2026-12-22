@@ -12,7 +12,7 @@ import {
 } from "@stayreco/shared";
 import { DisputeSummary, HotelDisputeAnswer, useBookingDispute } from "@/features/disputes";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { BookingInvoice } from "@/features/booking/components/BookingInvoice";
@@ -64,23 +64,25 @@ export function BookingDetailDialog({
 
   return (
     <Dialog open={!!bookingId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Booking {booking?.code ?? ""}</DialogTitle>
           <DialogDescription>
             {booking ? `${bookingRoomsLabel(booking.items)} · ${booking.guests} khách` : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
-        {bookingQuery.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : bookingQuery.error || !booking ? (
-          <ErrorPanel error={bookingQuery.error} onRetry={() => void bookingQuery.refetch()} />
-        ) : (
-          <BookingDetail booking={booking} hotelId={hotelId} onDecided={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {bookingQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          ) : bookingQuery.error || !booking ? (
+            <ErrorPanel error={bookingQuery.error} onRetry={() => void bookingQuery.refetch()} />
+          ) : (
+            <BookingDetail booking={booking} hotelId={hotelId} onDecided={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

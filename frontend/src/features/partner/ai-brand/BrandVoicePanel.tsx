@@ -10,7 +10,7 @@ import {
   type UpdateBrandVoiceInput,
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { marketingKeys, useBrandVoice } from "@/features/staff/api/marketing-queries";
@@ -191,14 +191,16 @@ export function LearnVoiceDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Học giọng văn từ bài mẫu</DialogTitle>
           <DialogDescription>
             Dán 2–5 bài đăng bạn ưng ý (mỗi bài từ 40 ký tự). AI đọc và viết lại mô tả giọng văn, thay cho mô tả hiện tại.
           </DialogDescription>
         </DialogHeader>
-        {open && <LearnVoiceForm hotelId={hotelId} onDone={() => onOpenChange(false)} />}
+        <DialogBody>
+          {open && <LearnVoiceForm hotelId={hotelId} onDone={() => onOpenChange(false)} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

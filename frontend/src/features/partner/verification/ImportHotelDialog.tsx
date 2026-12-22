@@ -20,6 +20,7 @@ import type { HotelImportResult } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -105,8 +106,7 @@ export function ImportHotelDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* minmax(0,1fr): the dialog is a grid, and a long file name (nowrap) would otherwise widen it past the screen. */}
-      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         {open && <ImportHotelFlow hotel={hotel} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
@@ -294,143 +294,144 @@ function ImportHotelFlow({ hotel, onDone }: { hotel?: TargetHotel; onDone: () =>
           )}
         </DialogDescription>
       </DialogHeader>
-
-      {isReimport && (
-        <div role="note" className="flex items-start gap-3 rounded-xl bg-warning-soft p-4 text-sm text-warning">
-          <TriangleAlert size={18} className="mt-0.5 shrink-0" />
-          <div className="space-y-1">
-            <strong className="block">File sẽ thay thế dữ liệu hiện tại</strong>
-            <p className="opacity-90">
-              Thông tin chung, tiện ích, chính sách, danh sách phòng và thông tin xác minh được ghi đè theo file (ô để
-              trống sẽ xoá giá trị cũ). Loại phòng trùng tên giữ nguyên ảnh; loại phòng không còn trong file bị xoá cùng
-              ảnh. Ảnh khách sạn và giấy tờ đã tải lên không bị ảnh hưởng.
-            </p>
-          </div>
-        </div>
-      )}
-
-      <ol className="space-y-5">
-        <Step index={1} title={isReimport ? "Tải file mẫu (nếu cần)" : "Tải file mẫu"}>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {sheets.map((sheet) => (
-              <li key={sheet.name} className="rounded-lg border border-border/70 px-3 py-2">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-                  <FileSpreadsheet size={14} aria-hidden />
-                  Sheet “{sheet.name}”
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">{sheet.description}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={template.isPending}
-              onClick={() => template.mutate(false)}
-            >
-              {template.isPending && template.variables === false ? <Spinner /> : <Download />}
-              Tải file mẫu trống
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={template.isPending}
-              onClick={() => template.mutate(true)}
-            >
-              {template.isPending && template.variables === true ? <Spinner /> : <Sparkles />}
-              Tải file ví dụ đã điền sẵn
-            </Button>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Tiện ích không cần gõ: chọn ✓ trong ô của sheet “Danh mục” (cột “Khách sạn” và một cột cho mỗi loại phòng).
-            Sheet “Hướng dẫn” giải thích từng cột.
-          </p>
-        </Step>
-
-        <Step index={2} title="Tải lên file đã điền">
-          {!file ? (
-            <label
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              className={cn(
-                "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
-                dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/60 hover:bg-muted/40",
-              )}
-            >
-              <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-                <UploadCloud size={22} aria-hidden />
-              </span>
-              <span className="text-sm font-semibold text-primary">Kéo thả file vào đây hoặc bấm để chọn</span>
-              <span className="text-xs text-muted-foreground">File .xlsx, tối đa 2 MB</span>
-              <input
-                ref={inputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="sr-only"
-                onChange={onInput}
-              />
-            </label>
-          ) : (
-            <div className="flex items-center gap-3 rounded-xl border border-border/70 p-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-success-soft text-success">
-                <FileSpreadsheet size={20} aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-foreground">{file.name}</p>
-                <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
-              </div>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
-                <RefreshCw />
-                Chọn file khác
-              </Button>
-              <Button variant="ghost" size="icon-sm" disabled={busy} onClick={reset} aria-label="Bỏ file này">
-                <X />
-              </Button>
-              <input
-                ref={inputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="sr-only"
-                onChange={onInput}
-              />
-            </div>
-          )}
-          <div className="mt-3 space-y-3" aria-live="polite">
-            <FormAlert message={fileError ?? checkError} />
-            {dryRun.isPending && (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner /> Đang kiểm tra từng sheet…
+      <DialogBody>
+        {isReimport && (
+          <div role="note" className="flex items-start gap-3 rounded-xl bg-warning-soft p-4 text-sm text-warning">
+            <TriangleAlert size={18} className="mt-0.5 shrink-0" />
+            <div className="space-y-1">
+              <strong className="block">File sẽ thay thế dữ liệu hiện tại</strong>
+              <p className="opacity-90">
+                Thông tin chung, tiện ích, chính sách, danh sách phòng và thông tin xác minh được ghi đè theo file (ô để
+                trống sẽ xoá giá trị cũ). Loại phòng trùng tên giữ nguyên ảnh; loại phòng không còn trong file bị xoá cùng
+                ảnh. Ảnh khách sạn và giấy tờ đã tải lên không bị ảnh hưởng.
               </p>
-            )}
-            {duplicate && (
-              <DuplicateNotice
-                name={duplicate.name}
-                canImportOver={duplicate.isDraft}
-                busy={busy}
-                onImportOver={importOverDuplicate}
-                onOpen={openDuplicate}
-              />
-            )}
-            {problems.length > 0 && <ProblemList problems={problems} />}
-            {check && <CheckSummary result={check} isReimport={isReimport} />}
+            </div>
           </div>
-        </Step>
-      </ol>
+        )}
 
-      <FormAlert message={importError} />
+        <ol className="space-y-5">
+          <Step index={1} title={isReimport ? "Tải file mẫu (nếu cần)" : "Tải file mẫu"}>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {sheets.map((sheet) => (
+                <li key={sheet.name} className="rounded-lg border border-border/70 px-3 py-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <FileSpreadsheet size={14} aria-hidden />
+                    Sheet “{sheet.name}”
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{sheet.description}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={template.isPending}
+                onClick={() => template.mutate(false)}
+              >
+                {template.isPending && template.variables === false ? <Spinner /> : <Download />}
+                Tải file mẫu trống
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={template.isPending}
+                onClick={() => template.mutate(true)}
+              >
+                {template.isPending && template.variables === true ? <Spinner /> : <Sparkles />}
+                Tải file ví dụ đã điền sẵn
+              </Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Tiện ích không cần gõ: chọn ✓ trong ô của sheet “Danh mục” (cột “Khách sạn” và một cột cho mỗi loại phòng).
+              Sheet “Hướng dẫn” giải thích từng cột.
+            </p>
+          </Step>
 
-      <DialogFooter>
-        <Button variant="outline" disabled={runImport.isPending} onClick={onDone}>
-          Huỷ
-        </Button>
-        <Button disabled={!check || busy} onClick={submit}>
-          {runImport.isPending && <Spinner />}
-          {isReimport ? "Ghi đè bằng file này" : "Tạo khách sạn"}
-        </Button>
-      </DialogFooter>
+          <Step index={2} title="Tải lên file đã điền">
+            {!file ? (
+              <label
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+                  dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/60 hover:bg-muted/40",
+                )}
+              >
+                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <UploadCloud size={22} aria-hidden />
+                </span>
+                <span className="text-sm font-semibold text-primary">Kéo thả file vào đây hoặc bấm để chọn</span>
+                <span className="text-xs text-muted-foreground">File .xlsx, tối đa 2 MB</span>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="sr-only"
+                  onChange={onInput}
+                />
+              </label>
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl border border-border/70 p-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-success-soft text-success">
+                  <FileSpreadsheet size={20} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">{file.name}</p>
+                  <p className="text-xs text-muted-foreground">{formatSize(file.size)}</p>
+                </div>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+                  <RefreshCw />
+                  Chọn file khác
+                </Button>
+                <Button variant="ghost" size="icon-sm" disabled={busy} onClick={reset} aria-label="Bỏ file này">
+                  <X />
+                </Button>
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="sr-only"
+                  onChange={onInput}
+                />
+              </div>
+            )}
+            <div className="mt-3 space-y-3" aria-live="polite">
+              <FormAlert message={fileError ?? checkError} />
+              {dryRun.isPending && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner /> Đang kiểm tra từng sheet…
+                </p>
+              )}
+              {duplicate && (
+                <DuplicateNotice
+                  name={duplicate.name}
+                  canImportOver={duplicate.isDraft}
+                  busy={busy}
+                  onImportOver={importOverDuplicate}
+                  onOpen={openDuplicate}
+                />
+              )}
+              {problems.length > 0 && <ProblemList problems={problems} />}
+              {check && <CheckSummary result={check} isReimport={isReimport} />}
+            </div>
+          </Step>
+        </ol>
+
+        <FormAlert message={importError} />
+
+        <DialogFooter>
+          <Button variant="outline" disabled={runImport.isPending} onClick={onDone}>
+            Huỷ
+          </Button>
+          <Button disabled={!check || busy} onClick={submit}>
+            {runImport.isPending && <Spinner />}
+            {isReimport ? "Ghi đè bằng file này" : "Tạo khách sạn"}
+          </Button>
+        </DialogFooter>
+      </DialogBody>
     </>
   );
 }

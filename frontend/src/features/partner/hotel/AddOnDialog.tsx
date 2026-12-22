@@ -12,7 +12,7 @@ import {
 } from "@stayreco/shared";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -36,14 +36,16 @@ export function AddOnDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{addOn ? `Sửa dịch vụ ${addOn.name}` : "Thêm dịch vụ"}</DialogTitle>
           <DialogDescription>
             Booking đã đặt giữ nguyên tên và giá lúc bán; thay đổi chỉ áp dụng cho lần bán sau.
           </DialogDescription>
         </DialogHeader>
-        {open && <AddOnForm hotelId={hotelId} addOn={addOn} onSaved={() => onOpenChange(false)} />}
+        <DialogBody>
+          {open && <AddOnForm hotelId={hotelId} addOn={addOn} onSaved={() => onOpenChange(false)} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

@@ -230,20 +230,25 @@ export default function ManagerPartners() {
       />
 
       <ManagerPanel className="overflow-hidden p-0">
-        <div className="grid gap-3 border-b px-5 py-4 md:grid-cols-2 xl:grid-cols-[1fr_repeat(3,minmax(0,11rem))]">
-          <label className="relative block md:col-span-2 xl:col-span-1 xl:self-end">
-            <span className="sr-only">Tìm theo tên khách sạn hoặc đối tác</span>
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              value={search}
-              onChange={(event) => update(setSearch)(event.target.value)}
-              placeholder="Tìm theo tên khách sạn hoặc đối tác"
-              className="h-10 pl-9"
-              maxLength={100}
-            />
+        {/* One row from xl: the search twice as wide as each filter, every field labelled the same way so they line up. */}
+        <div className="grid gap-3 border-b px-5 py-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+          <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground sm:col-span-3 xl:col-span-1">
+            <span>Tìm kiếm</span>
+            <span className="relative">
+              <Search
+                size={16}
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                value={search}
+                onChange={(event) => update(setSearch)(event.target.value)}
+                placeholder="Tên khách sạn hoặc đối tác"
+                className="h-10 pl-9 text-sm font-normal text-foreground"
+                maxLength={100}
+              />
+            </span>
           </label>
           <FilterSelect
             label="Trạng thái khách sạn"
@@ -371,9 +376,13 @@ function FilterSelect({
   options: [string, string][];
 }) {
   return (
-    <label className="grid gap-1.5 text-xs font-semibold text-foreground">
+    <label className="grid gap-1.5 text-xs font-semibold text-muted-foreground">
       <span>{label}</span>
-      <NativeSelect value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full">
+      <NativeSelect
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full text-sm font-normal text-foreground *:data-[slot=native-select]:h-10"
+      >
         <NativeSelectOption value="">Tất cả</NativeSelectOption>
         {options.map(([optionValue, optionLabel]) => (
           <NativeSelectOption key={optionValue} value={optionValue}>

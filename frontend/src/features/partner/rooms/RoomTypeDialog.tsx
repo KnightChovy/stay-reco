@@ -11,7 +11,7 @@ import {
 } from "@stayreco/shared";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,19 +40,21 @@ export function RoomTypeDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent fixedHeader className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{roomType ? `Sửa loại phòng ${roomType.name}` : "Thêm loại phòng"}</DialogTitle>
           <DialogDescription>Giá cơ bản là giá mỗi đêm bình thường. Giá lễ Tết, cuối tuần hay giảm giá đặt sớm được đặt riêng ở mục Giá phòng.</DialogDescription>
         </DialogHeader>
-        {open && (
-          <RoomTypeForm
-            hotelId={hotelId}
-            roomType={roomType}
-            defaultBasePrice={defaultBasePrice}
-            onSaved={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <RoomTypeForm
+              hotelId={hotelId}
+              roomType={roomType}
+              defaultBasePrice={defaultBasePrice}
+              onSaved={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { CalendarCheck, CalendarX2, Save, SlidersHorizontal } from "lucide-react";
 import { PRICING_LIMITS, updateAvailabilitySchema, type AvailabilityDay, type RoomType } from "@stayreco/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
@@ -84,22 +84,24 @@ export function AvailabilityDialog({
 }) {
   return (
     <Dialog open={!!draft} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Mở / ngừng bán phòng</DialogTitle>
           <DialogDescription>
             Chọn ngày và cách bán. Khách đã đặt phòng không bị ảnh hưởng.
           </DialogDescription>
         </DialogHeader>
-        {draft && (
-          <AvailabilityForm
-            key={`${draft.roomTypeId}-${draft.from}-${draft.to}`}
-            draft={draft}
-            hotelId={hotelId}
-            roomTypes={roomTypes}
-            onSaved={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {draft && (
+            <AvailabilityForm
+              key={`${draft.roomTypeId}-${draft.from}-${draft.to}`}
+              draft={draft}
+              hotelId={hotelId}
+              roomTypes={roomTypes}
+              onSaved={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
