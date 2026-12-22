@@ -11,12 +11,14 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   createPayoutSchema,
+  evidenceLinkResponseSchema,
   managerPayoutListQuerySchema,
   managerPayoutResponseSchema,
   payoutListQuerySchema,
   payoutPaidSchema,
   payoutRejectSchema,
   payoutResponseSchema,
+  uploadedEvidenceResponseSchema,
 } from '@stayreco/shared';
 import {
   type AuthUser,
@@ -35,6 +37,7 @@ import {
   ApiErrors,
   ApiPage,
 } from '../../common/swagger/api-docs.decorators';
+import { UploadedFileOf, UploadFile } from '../../common/upload/upload-file';
 import { UserRole } from '../../generated/prisma/client';
 import { PayoutsService } from './payouts.service';
 
@@ -103,6 +106,22 @@ export class PayoutsController {
     return this.payouts.cancel(user, hotelId, payoutId, meta);
   }
 
+  @HotelAccessRequired('owner-view')
+  @ApiOperation({
+    summary: 'A 5-minute link to the transfer receipt of a paid withdrawal',
+    description:
+      'Only when the manager attached one (`hasReceipt`). Returns JSON, not a redirect, because a new browser tab cannot send the Bearer token.',
+  })
+  @ApiData(evidenceLinkResponseSchema)
+  @ApiErrors(ErrorCode.PAYOUT_NOT_FOUND)
+  @Get('hotels/:hotelId/payouts/:payoutId/receipt')
+  partnerReceipt(
+    @Param('hotelId') hotelId: string,
+    @Param('payoutId') payoutId: string,
+  ) {
+    return this.payouts.receiptLink(payoutId, hotelId);
+  }
+
   @Roles(UserRole.PLATFORM_MANAGER)
   @ApiOperation({
     summary: 'The withdrawal queue',
@@ -133,10 +152,39 @@ export class PayoutsController {
   }
 
   @Roles(UserRole.PLATFORM_MANAGER)
+  @UploadFile('document')
+  @ApiOperation({
+    summary: 'Upload the receipt of a bank transfer',
+    description:
+      'A photo or PDF (JPG, PNG or PDF, up to 10 MB), stored privately. Pass the returned `fileId` as `receipt` when recording the transfer; only the manager who uploaded it can attach it.',
+  })
+  @ApiData(uploadedEvidenceResponseSchema, HttpStatus.CREATED)
+  @Post('payouts/receipts')
+  uploadReceipt(
+    @CurrentUser() user: AuthUser,
+    @UploadedFileOf('document') file: Buffer,
+  ) {
+    return this.payouts.uploadReceipt(user, file);
+  }
+
+  @Roles(UserRole.PLATFORM_MANAGER)
+  @ApiOperation({
+    summary: 'A 5-minute link to the transfer receipt of a paid withdrawal',
+    description:
+      'Only when the manager attached one (`hasReceipt`). Returns JSON, not a redirect, because a new browser tab cannot send the Bearer token.',
+  })
+  @ApiData(evidenceLinkResponseSchema)
+  @ApiErrors(ErrorCode.PAYOUT_NOT_FOUND)
+  @Get('payouts/:id/receipt')
+  receipt(@Param('id') id: string) {
+    return this.payouts.receiptLink(id, null);
+  }
+
+  @Roles(UserRole.PLATFORM_MANAGER)
   @ApiOperation({
     summary: 'Record the bank transfer of a pending withdrawal',
     description:
-      'Make the transfer from the bank first, then send its reference. The reserved amount leaves the hotel wallet; the partner is notified and emailed.',
+      'Make the transfer from the bank first, then send its reference and, optionally, the `receipt` uploaded with `POST /payouts/receipts`. The reserved amount leaves the hotel wallet; the partner is notified and emailed.',
   })
   @ApiData(managerPayoutResponseSchema)
   @ApiErrors(ErrorCode.PAYOUT_NOT_FOUND, ErrorCode.PAYOUT_STATUS_CONFLICT)
