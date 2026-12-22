@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { HotelRevenueDetail, Metric, RateMetric, WalletTransaction } from "@stayreco/shared";
 import { TablePagination } from "@/components/common/table";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useHotelRevenue, useHotelWalletTransactions } from "../api/manager-queries";
@@ -36,25 +36,27 @@ export function HotelRevenueDialog({
 
   return (
     <Dialog open={!!hotelId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent fixedHeader className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{detail?.hotel.name ?? "Doanh thu khách sạn"}</DialogTitle>
           <DialogDescription>
             {detail
-              ? `${detail.hotel.city} · ${regionLabels[detail.hotel.region]} · kỳ ${formatShortDate(detail.period.from)} – ${formatShortDate(detail.period.to)}`
+              ? `${detail.hotel.city} · ${regionLabels[detail.hotel.region]} · từ ${formatShortDate(detail.period.from)} đến ${formatShortDate(detail.period.to)}`
               : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
-        {query.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-48 w-full" />
-          </div>
-        ) : query.error || !detail ? (
-          <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <HotelRevenueBody key={detail.hotel.id} detail={detail} range={range} />
-        )}
+        <DialogBody>
+          {query.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-48 w-full" />
+            </div>
+          ) : query.error || !detail ? (
+            <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
+          ) : (
+            <HotelRevenueBody key={detail.hotel.id} detail={detail} range={range} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
@@ -94,41 +96,20 @@ function HotelRevenueBody({ detail, range }: { detail: HotelRevenueDetail; range
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <section className="rounded-xl border p-4">
-          <h3 className="text-sm font-bold text-primary">Ví khách sạn hiện tại</h3>
-          {detail.wallet ? (
-            <>
-              <dl className="mt-2 space-y-1.5 text-sm">
-                <Line label="Khả dụng" value={formatMoney(detail.wallet.available)} strong />
-                <Line label="Đang chờ" value={formatMoney(detail.wallet.pending)} />
-                <Line label="Tạm giữ" value={formatMoney(detail.wallet.reserved)} />
-              </dl>
-              {/* The hotel wallet is credited the whole payment; the commission leaves it at check-out. */}
-              <p className="mt-2 text-xs text-muted-foreground">
-                “Đang chờ” là toàn bộ tiền khách trả cho các đơn chưa trả phòng, gồm cả phần hoa hồng StayReco sẽ thu
-                khi khách trả phòng.
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">Khách sạn chưa có ví.</p>
-          )}
-        </section>
-        <section className="rounded-xl border p-4">
-          <h3 className="text-sm font-bold text-primary">Rút tiền</h3>
-          <dl className="mt-2 space-y-1.5 text-sm">
-            <Line
-              label={`Đã chuyển trong kỳ (${detail.payouts.paidCount})`}
-              value={formatMoney(detail.payouts.paidAmount)}
-            />
-            <Line
-              label={`Đang chờ (${detail.payouts.pendingCount})`}
-              value={formatMoney(detail.payouts.pendingAmount)}
-              strong={detail.payouts.pendingCount > 0}
-            />
-          </dl>
-        </section>
-      </div>
+      <section className="rounded-xl border p-4">
+        <h3 className="text-sm font-bold text-primary">Rút tiền</h3>
+        <dl className="mt-2 space-y-1.5 text-sm">
+          <Line
+            label={`Đã chuyển trong kỳ (${detail.payouts.paidCount})`}
+            value={formatMoney(detail.payouts.paidAmount)}
+          />
+          <Line
+            label={`Đang chờ (${detail.payouts.pendingCount})`}
+            value={formatMoney(detail.payouts.pendingAmount)}
+            strong={detail.payouts.pendingCount > 0}
+          />
+        </dl>
+      </section>
 
       <WalletLedger hotelId={detail.hotel.id} range={range} />
     </div>
@@ -172,34 +153,59 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 type Txn = WalletTransaction;
-type LedgerRow = { kind: "txn"; txn: Txn } | { kind: "settlement"; id: string; txn: Txn; amount: number };
+type LedgerRow =
+  | { kind: "txn"; txn: Txn }
+  | { kind: "settlement"; id: string; txn: Txn; amount: number }
+  /** One leg of a settlement whose other leg is not on this page; `edge` says on which side it is, when known. */
+  | { kind: "settlementHalf"; txn: Txn; edge?: "previous" | "next" };
 
 /**
  * A settlement is written as two movements of one booking, pending −X then available +X, so the balance column dipped
- * and came back. Two adjacent `SETTLEMENT` rows of the same booking that cancel out are shown as one transfer, with
- * the balance after both (unchanged, since the balance is available + pending).
+ * and came back. The two `SETTLEMENT` rows of the same booking that cancel out are shown as one transfer, with the
+ * balance after both (unchanged, since the balance is available + pending). A leg whose pair fell on the next or the
+ * previous page stays a settlement, so it does not read as new money in or out.
  */
 function ledgerRows(transactions: Txn[]): LedgerRow[] {
+  const paired = new Set<string>();
   const rows: LedgerRow[] = [];
-  for (let index = 0; index < transactions.length; index++) {
-    const txn = transactions[index];
-    const next = transactions[index + 1];
-    if (
-      next &&
-      txn.type === "SETTLEMENT" &&
-      next.type === "SETTLEMENT" &&
-      txn.booking?.id === next.booking?.id &&
-      txn.amount + next.amount === 0
-    ) {
-      const later = next.createdAt > txn.createdAt ? next : txn;
-      rows.push({ kind: "settlement", id: `${txn.id}+${next.id}`, txn: later, amount: Math.abs(txn.amount) });
-      index++;
-    } else {
+  transactions.forEach((txn, index) => {
+    if (paired.has(txn.id)) return;
+    if (txn.type !== "SETTLEMENT") {
       rows.push({ kind: "txn", txn });
+      return;
     }
-  }
+    const pair = transactions.find(
+      (other, otherIndex) =>
+        otherIndex > index &&
+        !paired.has(other.id) &&
+        other.type === "SETTLEMENT" &&
+        other.booking?.id === txn.booking?.id &&
+        other.amount + txn.amount === 0,
+    );
+    if (pair) {
+      paired.add(pair.id);
+      const later = pair.createdAt > txn.createdAt ? pair : txn;
+      rows.push({ kind: "settlement", id: `${txn.id}+${pair.id}`, txn: later, amount: Math.abs(txn.amount) });
+      return;
+    }
+    const edge = index === transactions.length - 1 ? "next" : index === 0 ? "previous" : undefined;
+    rows.push({ kind: "settlementHalf", txn, edge });
+  });
   return rows;
 }
+
+function rowLabel(row: LedgerRow) {
+  if (row.kind === "settlement") return `Quyết toán ${formatMoney(row.amount)} sang Khả dụng`;
+  if (row.kind === "settlementHalf") {
+    return row.txn.amount < 0 ? "Quyết toán: trừ khỏi Chờ quyết toán" : "Quyết toán: cộng vào Khả dụng";
+  }
+  return walletTxnTypeLabels[row.txn.type];
+}
+
+const halfHints = {
+  next: "Dòng còn lại của lần quyết toán ở trang sau",
+  previous: "Dòng còn lại của lần quyết toán ở trang trước",
+} as const;
 
 function WalletLedger({ hotelId, range }: { hotelId: string; range: { from: string; to: string } }) {
   const [page, setPage] = useState(1);
@@ -239,9 +245,10 @@ function WalletLedger({ hotelId, range }: { hotelId: string; range: { from: stri
                     <tr key={row.kind === "settlement" ? row.id : txn.id} className="border-b last:border-0">
                       <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">{formatDateTime(txn.createdAt)}</td>
                       <td className="px-3 py-2">
-                        {row.kind === "settlement"
-                          ? `Chuyển ${formatMoney(row.amount)} từ Đang chờ sang Khả dụng`
-                          : walletTxnTypeLabels[txn.type]}
+                        {rowLabel(row)}
+                        {row.kind === "settlementHalf" && row.edge && (
+                          <span className="block text-xs text-muted-foreground">{halfHints[row.edge]}</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 font-mono text-xs">{txn.booking?.code ?? "—"}</td>
                       {row.kind === "settlement" ? (
@@ -253,7 +260,14 @@ function WalletLedger({ hotelId, range }: { hotelId: string; range: { from: stri
                         <td
                           className={cn(
                             "whitespace-nowrap px-3 py-2 text-right font-semibold",
-                            txn.amount > 0 ? "text-success" : txn.amount < 0 ? "text-danger" : "",
+                            // Half a settlement moves money between the two balances: neither earned nor lost.
+                            row.kind === "settlementHalf"
+                              ? "text-muted-foreground"
+                              : txn.amount > 0
+                                ? "text-success"
+                                : txn.amount < 0
+                                  ? "text-danger"
+                                  : "",
                           )}
                         >
                           {txn.amount > 0 ? "+" : ""}
