@@ -363,6 +363,7 @@ The "Rút tiền" pop-up of the revenue page (UC59, SRS 3.13.5). Status: `BE Don
 | GET | `/hotels/:hotelId/payouts` | owner (also while suspended) | `?status=&page=&pageSize=` (`payoutListQuerySchema`) | `Payout[]` + `meta` |
 | POST | `/hotels/:hotelId/payouts` | owner (not while suspended) | `{ amount }` (`createPayoutSchema`) | `Payout` (201) |
 | POST | `/hotels/:hotelId/payouts/:payoutId/cancel` | owner (also while suspended) | | `Payout` |
+| GET | `/hotels/:hotelId/payouts/:payoutId/receipt` | owner (also while suspended) | | `{ url, expiresAt }` (`EvidenceLink`, 5 minutes) |
 
 - **Flow**: the pop-up reads the available balance (`GET /hotels/:hotelId/stats/overview` → `wallet.available`) and the beneficiary (`GET /hotels/:hotelId/beneficiary`), the owner types an amount and sends it. The request is `PENDING` until a platform manager pays it or rejects it, within 2 working days (BR-22); the owner gets a notification and an email either way.
 - **Amount**: whole dong, more than 0 (`400 VALIDATION_ERROR` otherwise), at most the available balance (`409 PAYOUT_EXCEEDS_BALANCE`, MSG30, `details[0].message` holds the available balance).
@@ -371,6 +372,7 @@ The "Rút tiền" pop-up of the revenue page (UC59, SRS 3.13.5). Status: `BE Don
 - **Wallet**: on request, a `PAYOUT` movement of −amount appears in `GET /hotels/:hotelId/wallet/transactions`; the amount leaves the available balance and is **reserved** (`wallet.reserved` of the overview). Paid: the reserved amount is gone (no new movement). Rejected or cancelled: an `ADJUSTMENT` of +amount brings it back to the available balance.
 - **Cancel**: only a `PENDING` request (`409 PAYOUT_STATUS_CONFLICT` otherwise, for example when the manager has just paid it). A suspended partner can cancel but not request (`403 PARTNER_SUSPENDED`).
 - **List**: newest first; `status` may be repeated (`PENDING`, `PAID`, `REJECTED`, `CANCELLED`). `PAYOUT_NOT_FOUND` for a withdrawal of another hotel.
+- **Receipt**: when the manager attached a photo or PDF of the transfer (`hasReceipt: true`), `…/receipt` returns a signed link valid 5 minutes (JSON, not a redirect: open `url` in a new tab). No receipt, or a withdrawal of another hotel: `404 PAYOUT_NOT_FOUND`.
 - Staff get `403 FORBIDDEN`; another partner gets `404 HOTEL_NOT_FOUND`.
 
 ## Alerts
@@ -483,6 +485,7 @@ TypeScript types are in `@stayreco/shared` (`responses/hotel.ts`). Money is a nu
   "overdue": false,                                     // still PENDING after dueBy
   "decidedAt": null,                                    // paid, rejected or cancelled at
   "bankReference": null,                                // PAID: the bank transfer reference
+  "hasReceipt": false,                                  // PAID with a photo or PDF of the transfer receipt
   "reason": null }                                      // REJECTED: the manager's reason
 ```
 

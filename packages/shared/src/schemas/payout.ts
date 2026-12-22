@@ -30,9 +30,13 @@ export const managerPayoutListQuerySchema = listQuerySchema.omit({ sort: true })
 });
 export type ManagerPayoutListQuery = z.infer<typeof managerPayoutListQuerySchema>;
 
-/** `POST /payouts/:id/paid`: the reference of the bank transfer the manager made. */
+/**
+ * `POST /payouts/:id/paid`: the reference of the bank transfer the manager made and, optionally, a photo or PDF of its
+ * receipt, uploaded first with `POST /payouts/receipts` by the same manager.
+ */
 export const payoutPaidSchema = z.strictObject({
   bankReference: z.string().trim().min(1).max(50),
+  receipt: z.string().trim().min(1).max(255).optional(),
 });
 export type PayoutPaidInput = z.infer<typeof payoutPaidSchema>;
 

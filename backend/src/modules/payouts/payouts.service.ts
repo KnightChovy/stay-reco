@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -7,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   type CreatePayoutInput,
+  type EvidenceLink,
   type ManagerPayout,
   type ManagerPayoutListQuery,
   type Payout,
@@ -14,6 +16,7 @@ import {
   type PayoutPaidInput,
   type PayoutRejectInput,
   type PayoutStatus,
+  type UploadedEvidence,
 } from '@stayreco/shared';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import type { RequestMeta } from '../../common/decorators/request-meta.decorator';
@@ -28,6 +31,7 @@ import type { Env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditAction } from '../audit/audit.service';
+import { StorageService } from '../storage/storage.service';
 import {
   beneficiaryAccount,
   mask,
@@ -44,8 +48,10 @@ import {
   type RequestedValue,
   STATUS_OF_EVENT,
   eventsOf,
+  isOwnReceipt,
   latestEventSql,
   payoutDueBy,
+  receiptFolder,
   recordPayoutEvent,
 } from './payout-events';
 import { PayoutMailer } from './payout-mailer';
@@ -55,6 +61,9 @@ const notFound = () =>
     code: ErrorCode.PAYOUT_NOT_FOUND,
     message: 'Withdrawal not found',
   });
+
+/** Signed receipt links live 5 minutes, like compliance evidence and verification documents. */
+const LINK_SECONDS = 300;
 
 const notPending = () =>
   new ConflictException({
@@ -119,6 +128,7 @@ export class PayoutsService {
     private readonly prisma: PrismaService,
     private readonly ledger: WalletLedger,
     private readonly mailer: PayoutMailer,
+    private readonly storage: StorageService,
     config: ConfigService<Env, true>,
   ) {
     this.cipher = new FieldCipher(
@@ -280,6 +290,15 @@ export class PayoutsService {
     return view;
   }
 
+  /** A photo or PDF of a transfer receipt, stored privately until the manager attaches it when paying. */
+  async uploadReceipt(user: AuthUser, file: Buffer): Promise<UploadedEvidence> {
+    const fileId = await this.storage.uploadPrivate(
+      file,
+      receiptFolder(user.accountId),
+    );
+    return { fileId };
+  }
+
   /** The manager made the bank transfer: the reserved amount leaves the wallet, the money left the bank account. */
   async markPaid(
     user: AuthUser,
@@ -287,6 +306,18 @@ export class PayoutsService {
     input: PayoutPaidInput,
     meta: RequestMeta,
   ): Promise<ManagerPayout> {
+    if (input.receipt && !isOwnReceipt(user.accountId, input.receipt)) {
+      throw new BadRequestException({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Validation failed',
+        details: [
+          {
+            field: 'receipt',
+            message: 'Upload the file with POST /payouts/receipts first',
+          },
+        ],
+      });
+    }
     await this.decide(payoutId, null, async (tx, payout) => {
       await tx.wallet.update({
         where: { walletId: payout.walletId },
@@ -296,12 +327,58 @@ export class PayoutsService {
         action: AuditAction.PAYOUT_PAID,
         payoutId,
         actor: { role: 'PLATFORM_MANAGER', accountId: user.accountId },
-        value: { bankReference: input.bankReference } satisfies PaidValue,
+        value: {
+          bankReference: input.bankReference,
+          ...(input.receipt && { receipt: input.receipt }),
+        } satisfies PaidValue,
         ip: meta.ip,
       });
     });
-    this.mailer.paid(payoutId, input.bankReference);
+    this.mailer.paid(payoutId, input.bankReference, !!input.receipt);
     return this.managerView(payoutId);
+  }
+
+  /**
+   * A 5-minute link to the receipt of a paid withdrawal; `hotelId` limits it to one hotel (the partner's route), so
+   * another hotel's withdrawal is not found.
+   */
+  async receiptLink(
+    payoutId: string,
+    hotelId: string | null,
+  ): Promise<EvidenceLink> {
+    const paid = isUuid(payoutId)
+      ? await this.prisma.auditLog.findFirst({
+          where: {
+            entityType: ENTITY_TYPE,
+            entityId: payoutId,
+            action: AuditAction.PAYOUT_PAID,
+          },
+          select: { newValue: true },
+        })
+      : null;
+    const receipt = paid
+      ? (JSON.parse(paid.newValue ?? '{}') as Partial<PaidValue>).receipt
+      : undefined;
+    const ofHotel =
+      receipt &&
+      (!hotelId ||
+        (await this.prisma.walletTransaction.count({
+          where: {
+            walletTransactionId: payoutId,
+            type: 'PAYOUT',
+            wallet: { hotelId },
+          },
+        })) > 0);
+    if (!receipt || !ofHotel) {
+      throw new NotFoundException({
+        code: ErrorCode.PAYOUT_NOT_FOUND,
+        message: 'No receipt for this withdrawal',
+      });
+    }
+    return {
+      url: this.storage.signedUrl(receipt, LINK_SECONDS),
+      expiresAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString(),
+    };
   }
 
   async reject(
@@ -544,6 +621,7 @@ function toManagerView(
     overdue: status === 'PENDING' && now > dueBy,
     decidedAt: decision?.createdAt.toISOString() ?? null,
     bankReference: value.bankReference ?? null,
+    hasReceipt: !!value.receipt,
     reason: value.reason ?? null,
     partner: {
       id: hotel.hotelPartner.hotelPartnerId,
@@ -571,5 +649,6 @@ const toPartnerView = (v: ManagerPayout): Payout => ({
   overdue: v.overdue,
   decidedAt: v.decidedAt,
   bankReference: v.bankReference,
+  hasReceipt: v.hasReceipt,
   reason: v.reason,
 });
