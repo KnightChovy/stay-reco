@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Copy, Landmark, X } from "lucide-react";
 import { payoutPaidSchema, payoutRejectSchema, type ManagerPayout } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -35,23 +35,25 @@ export function PayoutDetailDialog({
 
   return (
     <Dialog open={!!payoutId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent fixedHeader className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Yêu cầu rút tiền{payout ? ` · ${payout.hotel.name}` : ""}</DialogTitle>
           <DialogDescription>
             Mỗi lần mở chi tiết, số tài khoản đầy đủ được ghi vào nhật ký kiểm toán.
           </DialogDescription>
         </DialogHeader>
-        {query.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : query.error || !payout ? (
-          <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <PayoutDetail key={`${payout.id}-${payout.status}`} payout={payout} onDone={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {query.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          ) : query.error || !payout ? (
+            <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
+          ) : (
+            <PayoutDetail key={`${payout.id}-${payout.status}`} payout={payout} onDone={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

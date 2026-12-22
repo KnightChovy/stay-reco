@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { verificationDecisionSchema, type PlatformHotelRow } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { validateWith } from "@/lib/api-error";
@@ -22,14 +22,16 @@ const templates = [
 export function ReverificationDialog({ hotel, onClose }: { hotel: PlatformHotelRow | undefined; onClose: () => void }) {
   return (
     <Dialog open={!!hotel} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Yêu cầu tái xác minh</DialogTitle>
           <DialogDescription>
             {hotel?.name}: đối tác gửi lại hồ sơ, khách sạn vẫn bán phòng trong lúc chuẩn bị. Lý do được gửi qua email.
           </DialogDescription>
         </DialogHeader>
-        {hotel && <ReverificationForm key={hotel.id} hotel={hotel} onDone={onClose} />}
+        <DialogBody>
+          {hotel && <ReverificationForm key={hotel.id} hotel={hotel} onDone={onClose} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

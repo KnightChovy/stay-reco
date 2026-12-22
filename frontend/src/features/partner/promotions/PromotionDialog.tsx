@@ -11,7 +11,7 @@ import {
 } from "@stayreco/shared";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,14 +40,16 @@ export function PromotionDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent fixedHeader className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{promotion ? `Sửa chiến dịch ${promotion.name}` : "Tạo chiến dịch giảm giá"}</DialogTitle>
           <DialogDescription>
             Giảm giá chỉ trừ vào tiền phòng và do hệ thống tính khi khách đặt; các booking đã giảm giữ nguyên.
           </DialogDescription>
         </DialogHeader>
-        {open && <PromotionForm hotelId={hotelId} promotion={promotion} onSaved={() => onOpenChange(false)} />}
+        <DialogBody>
+          {open && <PromotionForm hotelId={hotelId} promotion={promotion} onSaved={() => onOpenChange(false)} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

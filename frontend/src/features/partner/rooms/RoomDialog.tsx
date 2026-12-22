@@ -14,7 +14,7 @@ import {
   type RoomType,
   type UpdateRoomInput,
 } from "@stayreco/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -65,7 +65,7 @@ export function RoomDialog({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{room ? `Sửa phòng ${room.roomNumber}` : "Thêm phòng"}</DialogTitle>
           <DialogDescription>
@@ -74,31 +74,33 @@ export function RoomDialog({
               : "Số phòng là duy nhất trong khách sạn (không phân biệt hoa thường)."}
           </DialogDescription>
         </DialogHeader>
-        {!room && (
-          <div role="radiogroup" aria-label="Cách thêm phòng" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-            {createModes.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={mode === item.id}
-                onClick={() => setMode(item.id)}
-                className={cn(
-                  "h-10 rounded-md text-sm font-semibold text-muted-foreground transition-colors",
-                  mode === item.id && "bg-card text-foreground shadow-sm",
-                )}
-              >
-                {item.label}
-              </button>
+        <DialogBody>
+          {!room && (
+            <div role="radiogroup" aria-label="Cách thêm phòng" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              {createModes.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === item.id}
+                  onClick={() => setMode(item.id)}
+                  className={cn(
+                    "h-10 rounded-md text-sm font-semibold text-muted-foreground transition-colors",
+                    mode === item.id && "bg-card text-foreground shadow-sm",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {open &&
+            (mode === "bulk" && !room ? (
+              <BulkRoomForm hotelId={hotelId} roomTypes={roomTypes} remaining={remaining} onSaved={close} />
+            ) : (
+              <RoomForm hotelId={hotelId} roomTypes={roomTypes} room={room} onSaved={close} />
             ))}
-          </div>
-        )}
-        {open &&
-          (mode === "bulk" && !room ? (
-            <BulkRoomForm hotelId={hotelId} roomTypes={roomTypes} remaining={remaining} onSaved={close} />
-          ) : (
-            <RoomForm hotelId={hotelId} roomTypes={roomTypes} room={room} onSaved={close} />
-          ))}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -282,7 +283,7 @@ function OffSale({
         }
       />
       <Dialog open={dialog === 'schedule'} onOpenChange={close}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent fixedHeader className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {publishAt ? 'Đổi giờ mở bán' : 'Lên lịch mở bán'}
@@ -292,11 +293,13 @@ function OffSale({
               {HOTEL_PUBLISH_RULES.maxDaysAhead} ngày tới.
             </DialogDescription>
           </DialogHeader>
-          <ScheduleForm
-            hotelId={hotel.id}
-            publishAt={publishAt}
-            onDone={() => setDialog(undefined)}
-          />
+          <DialogBody>
+            <ScheduleForm
+              hotelId={hotel.id}
+              publishAt={publishAt}
+              onDone={() => setDialog(undefined)}
+            />
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </>

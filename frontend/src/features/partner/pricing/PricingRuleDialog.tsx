@@ -15,7 +15,7 @@ import {
 } from "@stayreco/shared";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
@@ -89,7 +89,7 @@ export function PricingRuleDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{rule ? `Sửa giá ${rule.name}` : "Thêm giá đặc biệt"}</DialogTitle>
           <DialogDescription>
@@ -97,15 +97,17 @@ export function PricingRuleDialog({
             booking đã đặt giữ nguyên giá.
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <PricingRuleForm
-            hotelId={hotelId}
-            roomTypes={roomTypes}
-            rule={rule}
-            defaultRoomTypeId={defaultRoomTypeId ?? roomTypes[0]?.id ?? ""}
-            onSaved={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <PricingRuleForm
+              hotelId={hotelId}
+              roomTypes={roomTypes}
+              rule={rule}
+              defaultRoomTypeId={defaultRoomTypeId ?? roomTypes[0]?.id ?? ""}
+              onSaved={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

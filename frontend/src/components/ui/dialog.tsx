@@ -44,9 +44,11 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  fixedHeader = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  fixedHeader?: boolean;
 }) {
   return (
     <DialogPortal>
@@ -54,8 +56,9 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          // no-scrollbar: a long dialog (max-h + overflow-y-auto) still scrolls, without the bar along its rounded edge.
           'no-scrollbar fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overscroll-contain rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          fixedHeader &&
+            'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 *:data-[slot=dialog-header]:shrink-0 *:data-[slot=dialog-header]:border-b *:data-[slot=dialog-header]:p-4 *:data-[slot=dialog-header]:pr-12',
           className,
         )}
         {...props}
@@ -86,6 +89,19 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="dialog-header"
       className={cn('flex flex-col gap-2', className)}
+      {...props}
+    />
+  );
+}
+
+function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        'no-scrollbar grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4',
+        className,
+      )}
       {...props}
     />
   );
@@ -149,6 +165,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

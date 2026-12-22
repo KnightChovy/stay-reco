@@ -2,6 +2,7 @@
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -19,7 +20,7 @@ export function CreateHotelDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Thêm khách sạn mới</DialogTitle>
           <DialogDescription>
@@ -28,12 +29,14 @@ export function CreateHotelDialog({
             được duyệt và bạn mở bán.
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <HotelInfoForm
-            onSaved={() => onOpenChange(false)}
-            onCancel={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <HotelInfoForm
+              onSaved={() => onOpenChange(false)}
+              onCancel={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

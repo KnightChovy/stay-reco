@@ -49,21 +49,22 @@ export function AiSettingsSheet({
 
   return (
     <Sheet open={section !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-xl">
-        <SheetHeader className="sticky top-0 z-10 border-b bg-popover px-5 py-4 pr-12">
+      <SheetContent side="right" className="w-full gap-0 overflow-hidden p-0 data-[side=right]:sm:max-w-xl">
+        {/* Only the sections scroll: the title and the close button (absolute in SheetContent) stay put. */}
+        <SheetHeader className="shrink-0 border-b bg-popover px-5 py-4 pr-12">
           <SheetTitle className="text-base font-bold text-primary">Thiết lập AI viết bài</SheetTitle>
           <SheetDescription>
             Cách AI viết bài cho khách sạn, trang đăng bài và ngân sách. Lưu xong đóng lại là quay về bài đang xem.
           </SheetDescription>
         </SheetHeader>
-        <div className="divide-y">
-          <section id={sectionId("voice")} className="scroll-mt-24 p-5">
+        <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain">
+          <section id={sectionId("voice")} className="p-5">
             <BrandVoicePanel hotelId={hotelId} className={bare} />
           </section>
-          <section id={sectionId("social")} className="scroll-mt-24 p-5">
+          <section id={sectionId("social")} className="p-5">
             <SocialAccountsPanel hotelId={hotelId} className={bare} />
           </section>
-          <section id={sectionId("budget")} className="scroll-mt-24 p-5">
+          <section id={sectionId("budget")} className="p-5">
             <AiBudgetPanel hotelId={hotelId} className={bare} />
           </section>
         </div>
