@@ -62,8 +62,8 @@ export default function ManagerDashboard() {
       ) : (
         <div className={cn("space-y-8", overview.isPlaceholderData && "opacity-60 transition-opacity")}>
           <p className="-mt-2 text-xs text-muted-foreground">
-            Kỳ {formatShortDate(data.period.from)} – {formatShortDate(data.period.to)}, so với{" "}
-            {formatShortDate(data.previous.from)} – {formatShortDate(data.previous.to)} · Cập nhật lúc{" "}
+            Từ {formatShortDate(data.period.from)} đến {formatShortDate(data.period.to)}, so với từ{" "}
+            {formatShortDate(data.previous.from)} đến {formatShortDate(data.previous.to)} · Cập nhật lúc{" "}
             {formatDateTime(data.generatedAt)}
           </p>
 

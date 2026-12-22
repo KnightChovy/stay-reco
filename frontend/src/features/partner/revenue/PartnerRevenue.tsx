@@ -31,7 +31,7 @@ import {
 import { BookingDetailDialog } from '../bookings/BookingDetailDialog';
 import { ExportExcelButton } from '../dashboard/ExportExcelButton';
 import { Delta, formatNumber, formatPercent } from '../dashboard/format';
-import { formatDate, formatDateTime, formatMoney } from '../lib/labels';
+import { formatDate, formatMoney } from '../lib/labels';
 import {
   RevenueChart,
   revenueChartMetrics,
@@ -159,24 +159,24 @@ function RevenueWorkspace({
             />
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          {revenue &&
-            (revenue.period.from === revenue.period.to ? (
+        {revenue && (
+          <p className="text-xs text-muted-foreground">
+            {revenue.period.from === revenue.period.to ? (
               <>
                 {revenue.period.from === today ? 'Hôm nay' : 'Ngày'}{' '}
                 {formatDate(revenue.period.from)}, so với ngày trước{' '}
-                {formatDate(revenue.previous.from)} ·{' '}
+                {formatDate(revenue.previous.from)}
               </>
             ) : (
               <>
-                Kỳ {formatDate(revenue.period.from)} –{' '}
-                {formatDate(revenue.period.to)}, so với{' '}
-                {formatDate(revenue.previous.from)} –{' '}
-                {formatDate(revenue.previous.to)} ·{' '}
+                Từ {formatDate(revenue.period.from)} đến{' '}
+                {formatDate(revenue.period.to)}, so với từ{' '}
+                {formatDate(revenue.previous.from)} đến{' '}
+                {formatDate(revenue.previous.to)}
               </>
-            ))}
-          Giá đã gồm VAT
-        </p>
+            )}
+          </p>
+        )}
       </div>
 
       {preset === 'custom' && (
@@ -291,14 +291,6 @@ function RevenueWorkspace({
               <RevenueChart revenue={revenue} metric={chartMetric} />
             </PartnerPanel>
           )}
-
-          <p className="text-xs text-muted-foreground">
-            Mỗi booking được ghi nhận một lần, trọn vẹn, vào ngày có kết quả:
-            khi khách trả phòng, khi đánh dấu không đến, hoặc khi việc huỷ có
-            hiệu lực mà khách sạn giữ lại phí. Vì vậy số này khác &quot;Doanh
-            thu phòng&quot; ở Tổng quan (chia theo từng đêm lưu trú). Cập nhật
-            lúc {formatDateTime(revenue.generatedAt)}.
-          </p>
         </div>
       )}
 
