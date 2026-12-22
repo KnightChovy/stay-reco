@@ -71,9 +71,9 @@ export function PeriodStats({
           </h2>
           {overview.data && (
             <p className="text-xs text-muted-foreground">
-              {formatDate(overview.data.period.from)} –{" "}
-              {formatDate(overview.data.period.to)}, so với{" "}
-              {formatDate(overview.data.previous.from)} –{" "}
+              Từ {formatDate(overview.data.period.from)} đến{" "}
+              {formatDate(overview.data.period.to)}, so với từ{" "}
+              {formatDate(overview.data.previous.from)} đến{" "}
               {formatDate(overview.data.previous.to)}
             </p>
           )}
@@ -305,11 +305,11 @@ function Kpis({ overview }: { overview: HotelStatsOverview }) {
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Đang chờ</dt>
+                <dt className="text-muted-foreground">Chờ quyết toán</dt>
                 <dd className="tabular-nums">{formatMoney(wallet.pending)}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Tạm giữ</dt>
+                <dt className="text-muted-foreground">Đang rút</dt>
                 <dd className="tabular-nums">{formatMoney(wallet.reserved)}</dd>
               </div>
             </dl>

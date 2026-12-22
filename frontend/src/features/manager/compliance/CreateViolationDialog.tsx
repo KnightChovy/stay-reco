@@ -12,7 +12,7 @@ import {
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
@@ -46,23 +46,25 @@ export function CreateViolationDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Tạo hồ sơ vi phạm</DialogTitle>
           <DialogDescription>
             Ghi nhận vi phạm chính sách của đối tác kèm bằng chứng. Hồ sơ được theo dõi đến khi xử lý hoặc bác bỏ.
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <CreateViolationForm
-            initialTarget={initialTarget}
-            onCancel={() => onOpenChange(false)}
-            onDone={(violation) => {
-              onOpenChange(false);
-              onCreated?.(violation);
-            }}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <CreateViolationForm
+              initialTarget={initialTarget}
+              onCancel={() => onOpenChange(false)}
+              onDone={(violation) => {
+                onOpenChange(false);
+                onCreated?.(violation);
+              }}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

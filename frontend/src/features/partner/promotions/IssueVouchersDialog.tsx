@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Send, TriangleAlert } from "lucide-react";
 import { issueVouchersSchema, type IssueVouchersInput, type Promotion } from "@stayreco/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
@@ -29,7 +29,7 @@ export function IssueVouchersDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent fixedHeader className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Phát mã cho khách cũ</DialogTitle>
           <DialogDescription>
@@ -37,9 +37,11 @@ export function IssueVouchersDialog({
             chọn khách, bạn không cần danh sách khách.
           </DialogDescription>
         </DialogHeader>
-        {open && promotion && (
-          <IssueVouchersForm hotelId={hotelId} promotion={promotion} onDone={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {open && promotion && (
+            <IssueVouchersForm hotelId={hotelId} promotion={promotion} onDone={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

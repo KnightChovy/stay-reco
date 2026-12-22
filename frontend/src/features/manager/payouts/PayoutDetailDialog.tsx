@@ -1,21 +1,26 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Check, Copy, Landmark, X } from "lucide-react";
-import { payoutPaidSchema, payoutRejectSchema, type ManagerPayout } from "@stayreco/shared";
+import { useState, type ChangeEvent, type ReactNode } from "react";
+import { Check, Copy, FileText, FileUp, Landmark, Trash2, X } from "lucide-react";
+import { payoutPaidSchema, payoutRejectSchema, type ManagerPayout, type PayoutPaidInput } from "@stayreco/shared";
+import { ReceiptPreview } from "@/components/common/ReceiptPreview";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { getApiErrorCode, validateWith } from "@/lib/api-error";
+import { getApiErrorCode, getApiErrorDetails, validateWith } from "@/lib/api-error";
 import * as managerService from "@/services/manager.service";
 import { getManagerErrorMessage, managerKeys, useManagerMutation, usePayout } from "../api/manager-queries";
-import { ErrorPanel, StatusBadge } from "../components";
+import { ErrorPanel, StatusBadge, useManagerActions } from "../components";
 import { formatDateTime, formatMoney, formatWaiting, partnerStatusLabels, payoutStatusLabels } from "../lib/labels";
 
 type Mode = "view" | "paid" | "reject";
+
+/** What `POST /payouts/receipts` takes. */
+const RECEIPT_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
 
 const rejectTemplates = [
   "Tài khoản thụ hưởng không nhận được tiền (sai số tài khoản hoặc đã đóng).",
@@ -35,23 +40,25 @@ export function PayoutDetailDialog({
 
   return (
     <Dialog open={!!payoutId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent fixedHeader className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Yêu cầu rút tiền{payout ? ` · ${payout.hotel.name}` : ""}</DialogTitle>
           <DialogDescription>
             Mỗi lần mở chi tiết, số tài khoản đầy đủ được ghi vào nhật ký kiểm toán.
           </DialogDescription>
         </DialogHeader>
-        {query.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-32 w-full" />
-          </div>
-        ) : query.error || !payout ? (
-          <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <PayoutDetail key={`${payout.id}-${payout.status}`} payout={payout} onDone={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {query.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          ) : query.error || !payout ? (
+            <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
+          ) : (
+            <PayoutDetail key={`${payout.id}-${payout.status}`} payout={payout} onDone={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
@@ -62,7 +69,11 @@ function PayoutDetail({ payout, onDone }: { payout: ManagerPayout; onDone: () =>
   const [bankReference, setBankReference] = useState("");
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState<string>();
+  const [receipt, setReceipt] = useState<File>();
+  const [receiptError, setReceiptError] = useState<string>();
+  const [uploading, setUploading] = useState(false);
   const [conflict, setConflict] = useState<string>();
+  const { showNotice } = useManagerActions();
   const status = payoutStatusLabels[payout.status];
   const partnerStatus = partnerStatusLabels[payout.partner.status];
   const pending = payout.status === "PENDING";
@@ -71,29 +82,71 @@ function PayoutDetail({ payout, onDone }: { payout: ManagerPayout; onDone: () =>
   const onError = (error: unknown) => {
     if (getApiErrorCode(error) === "PAYOUT_STATUS_CONFLICT") setConflict(getManagerErrorMessage(error));
   };
-  const markPaid = useManagerMutation(
-    (reference: string) => managerService.markPayoutPaid(payout.id, { bankReference: reference }),
-    {
-      invalidate,
-      successMessage: (data) => `Đã ghi nhận chuyển ${formatMoney(data.amount)} cho ${data.hotel.name}.`,
-      onSuccess: onDone,
-    },
-  );
+  const markPaid = useManagerMutation((input: PayoutPaidInput) => managerService.markPayoutPaid(payout.id, input), {
+    invalidate,
+    successMessage: (data) => `Đã ghi nhận chuyển ${formatMoney(data.amount)} cho ${data.hotel.name}.`,
+    errorNotice: false,
+    onSuccess: onDone,
+  });
   const reject = useManagerMutation((text: string) => managerService.rejectPayout(payout.id, { reason: text }), {
     invalidate,
     successMessage: (data) => `Đã từ chối yêu cầu rút tiền của ${data.hotel.name}. Số tiền đã về số dư khả dụng.`,
     onSuccess: onDone,
   });
-  const busy = markPaid.isPending || reject.isPending;
+  const busy = uploading || markPaid.isPending || reject.isPending;
 
-  function submitPaid() {
+  function pickReceipt(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!RECEIPT_TYPES.includes(file.type) || file.size > RECEIPT_MAX_BYTES) {
+      setReceipt(undefined);
+      setReceiptError("Chỉ nhận JPG, PNG hoặc PDF, tối đa 10 MB.");
+      return;
+    }
+    setReceipt(file);
+    setReceiptError(undefined);
+  }
+
+  /** The receipt fileId the backend refuses (not this manager's upload): the manager picks the file again. */
+  function onPaidError(error: unknown) {
+    const receiptRefused =
+      getApiErrorCode(error) === "VALIDATION_ERROR" &&
+      getApiErrorDetails(error).some((detail) => detail.field === "receipt");
+    if (receiptRefused) {
+      setReceipt(undefined);
+      setReceiptError("Tải lại ảnh bill.");
+      return;
+    }
+    showNotice(getManagerErrorMessage(error), "error");
+    onError(error);
+  }
+
+  async function submitPaid() {
     const result = validateWith(payoutPaidSchema, { bankReference });
     if (result.errors) {
       setFieldError("Nhập mã giao dịch ngân hàng (1–50 ký tự).");
       return;
     }
     setFieldError(undefined);
-    markPaid.mutate(result.data.bankReference, { onError });
+    setReceiptError(undefined);
+    // The receipt is optional: upload it first and send its fileId, or send the reference alone.
+    let fileId: string | undefined;
+    if (receipt) {
+      setUploading(true);
+      try {
+        ({ fileId } = await managerService.uploadPayoutReceipt(receipt));
+      } catch (error) {
+        setReceiptError(getManagerErrorMessage(error));
+        return;
+      } finally {
+        setUploading(false);
+      }
+    }
+    markPaid.mutate(
+      { bankReference: result.data.bankReference, ...(fileId && { receipt: fileId }) },
+      { onError: onPaidError },
+    );
   }
 
   function submitReject() {
@@ -109,6 +162,7 @@ function PayoutDetail({ payout, onDone }: { payout: ManagerPayout; onDone: () =>
   function changeMode(next: Mode) {
     setMode(next);
     setFieldError(undefined);
+    setReceiptError(undefined);
   }
 
   return (
@@ -146,6 +200,15 @@ function PayoutDetail({ payout, onDone }: { payout: ManagerPayout; onDone: () =>
         {payout.decidedAt && <Row label="Xử lý lúc">{formatDateTime(payout.decidedAt)}</Row>}
         {payout.decidedBy && <Row label="Người xử lý">{payout.decidedBy.fullName}</Row>}
         {payout.bankReference && <Row label="Mã giao dịch">{payout.bankReference}</Row>}
+        {payout.hasReceipt && (
+          <Row label="Bill chuyển khoản">
+            <ReceiptPreview
+              className="ml-auto"
+              queryKey={[...managerKeys.payout(payout.id), "receipt"]}
+              load={() => managerService.getPayoutReceiptLink(payout.id)}
+            />
+          </Row>
+        )}
         {payout.reason && <Row label="Lý do từ chối">{payout.reason}</Row>}
       </section>
 
@@ -204,13 +267,43 @@ function PayoutDetail({ payout, onDone }: { payout: ManagerPayout; onDone: () =>
                 />
               </label>
               {fieldError && <p role="alert" className="text-xs text-danger">{fieldError}</p>}
+              <div className="grid gap-1.5">
+                <span className="text-xs font-semibold">
+                  Ảnh bill chuyển khoản <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
+                </span>
+                {receipt ? (
+                  <div className="flex items-center gap-2 rounded-lg border px-3 py-1 text-sm">
+                    <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{receipt.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      aria-label={`Bỏ ${receipt.name}`}
+                      onClick={() => setReceipt(undefined)}
+                      disabled={busy}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                ) : (
+                  <label className="inline-flex h-10 w-fit items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold text-primary hover:bg-muted">
+                    <FileUp className="size-3.5" aria-hidden />
+                    Chọn tệp
+                    <input type="file" accept=".jpg,.jpeg,.png,.pdf" className="sr-only" onChange={pickReceipt} />
+                  </label>
+                )}
+                <p className="text-xs text-muted-foreground">JPG, PNG hoặc PDF, tối đa 10 MB. Đối tác xem được tệp này.</p>
+                {receiptError && <p role="alert" className="text-xs text-danger">{receiptError}</p>}
+              </div>
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={() => changeMode("view")} disabled={busy}>
                   Huỷ
                 </Button>
-                <Button onClick={submitPaid} disabled={busy}>
-                  {markPaid.isPending && <Spinner />}
-                  Xác nhận đã chuyển
+                <Button onClick={() => void submitPaid()} disabled={busy}>
+                  {(uploading || markPaid.isPending) && <Spinner />}
+                  {uploading ? "Đang tải bill…" : "Xác nhận đã chuyển"}
                 </Button>
               </div>
             </>

@@ -9,7 +9,7 @@ import {
   type PolicyViolation,
 } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -63,7 +63,7 @@ export function ViolationDetailDialog({
 
   return (
     <Dialog open={!!violationId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent fixedHeader className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{violation ? violationTypeLabels[violation.type] : "Hồ sơ vi phạm"}</DialogTitle>
           <DialogDescription>
@@ -72,16 +72,18 @@ export function ViolationDetailDialog({
               : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
-        {query.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : query.error || !violation ? (
-          <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
-        ) : (
-          <ViolationDetail key={`${violation.id}-${violation.timeline.length}`} violation={violation} />
-        )}
+        <DialogBody>
+          {query.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : query.error || !violation ? (
+            <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
+          ) : (
+            <ViolationDetail key={`${violation.id}-${violation.timeline.length}`} violation={violation} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

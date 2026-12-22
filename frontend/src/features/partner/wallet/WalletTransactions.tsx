@@ -1,13 +1,11 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Info } from 'lucide-react';
-import { WalletTxnType } from '@stayreco/shared';
+import { Search } from 'lucide-react';
+import { WalletTxnType, type WalletTransaction } from '@stayreco/shared';
 import { TablePagination } from '@/components/common/table/TablePagination';
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from '@/components/ui/native-select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {
   useStatsOverview,
@@ -21,6 +19,7 @@ import {
   settlementSide,
   walletTxnTypeLabels,
 } from '../lib/labels';
+import { toVietnamTime } from '../lib/dates';
 import {
   balancesAfterEachMovement,
   newestFirst,
@@ -69,8 +68,28 @@ const hotelTxnTypes = [
   WalletTxnType.ADJUSTMENT,
 ];
 
+/** Booking codes are typed with or without their dashes and spaces ("SR-2610…", "sr2610…"). */
+function normalizeSearch(value: string) {
+  return value.toLowerCase().replace(/[\s-]/g, '');
+}
+
+/** The API has no search: a movement matches on its booking code or its description. */
+function matchesSearch(txn: WalletTransaction, term: string) {
+  if (!term) return true;
+  return [txn.booking?.code, txn.description].some(
+    (text) => !!text && normalizeSearch(text).includes(term),
+  );
+}
+
+/** `from` / `to` are Vietnam dates, both inclusive, as the API reads them. */
+function inPeriod(txn: WalletTransaction, from: string, to: string) {
+  const date = toVietnamTime(txn.createdAt).date;
+  return (!from || date >= from) && (!to || date <= to);
+}
+
 export function WalletTransactions({ hotelId }: { hotelId: string }) {
   const [type, setType] = useState<WalletTxnType | ''>('');
+  const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
@@ -78,6 +97,7 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
     from && to && to < from
       ? 'Ngày kết thúc phải sau ngày bắt đầu.'
       : undefined;
+  const term = normalizeSearch(search.trim());
 
   const query = useWalletTransactions(hotelId, {
     type: type ? [type] : undefined,
@@ -94,8 +114,6 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
     };
   }
 
-  // The API gives only the total after each movement: the two balances are replayed from the whole ledger and kept
-  // only when they end on the wallet's real balances (wallet-balances.ts).
   const overview = useStatsOverview(hotelId, {});
   const ledger = useWholeWalletLedger(hotelId);
   const wallet = overview.data?.wallet;
@@ -109,42 +127,79 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
   const splitLoading = ledger.isLoading || overview.isLoading;
   const showSplit = split !== null || splitLoading;
 
-  const transactions = newestFirst(query.data?.transactions ?? [], split);
-  const hasSettlement = transactions.some(
-    (txn) => txn.type === WalletTxnType.SETTLEMENT,
+  const periodFrom = rangeError ? '' : from;
+  const periodTo = rangeError ? '' : to;
+  const matching = useMemo(
+    () =>
+      ledger.data?.filter(
+        (txn) =>
+          inPeriod(txn, periodFrom, periodTo) && matchesSearch(txn, term),
+      ) ?? null,
+    [ledger.data, periodFrom, periodTo, term],
   );
-  const meta = query.data?.meta;
+
+  const counts = useMemo(() => {
+    if (!matching) return null;
+    const byType = new Map<WalletTxnType, number>();
+    for (const txn of matching)
+      byType.set(txn.type, (byType.get(txn.type) ?? 0) + 1);
+    return { all: matching.length, byType };
+  }, [matching]);
+  const searchUnavailable = ledger.data === null;
+
+  // While searching the list is filtered and paged here; otherwise the API pages it.
+  const searching = term !== '' && !searchUnavailable;
+  const found = searching
+    ? (matching ?? []).filter((txn) => !type || txn.type === type)
+    : null;
+  const list = found
+    ? {
+        rows: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+        total: found.length,
+        pageSize: PAGE_SIZE,
+        error: ledger.error,
+        isLoading: ledger.isLoading,
+        isFetching: ledger.isFetching,
+        refetch: () => void ledger.refetch(),
+      }
+    : {
+        rows: query.data?.transactions ?? [],
+        total: query.data?.meta.total ?? 0,
+        pageSize: query.data?.meta.pageSize ?? PAGE_SIZE,
+        error: query.error,
+        isLoading: query.isLoading,
+        isFetching: query.isFetching,
+        refetch: () => void query.refetch(),
+      };
+  const transactions = newestFirst(list.rows, split);
   // Numbered on from the earlier pages, so a row keeps its number when the page changes.
-  const firstRowNumber = (page - 1) * (meta?.pageSize ?? PAGE_SIZE) + 1;
+  const firstRowNumber = (page - 1) * list.pageSize + 1;
 
   return (
     <PartnerPanel className="overflow-hidden p-0">
       <div className="space-y-4 p-5">
         <div>
           <h2 className="font-bold text-primary">Lịch sử giao dịch ví</h2>
-          <p className="text-xs text-muted-foreground">
-            {showSplit
-              ? 'Mới nhất trước. Hai cột Khả dụng và Đang chờ là số dư của từng ví ngay sau giao dịch; số in đậm là ví mà giao dịch đó làm thay đổi.'
-              : 'Mới nhất trước. Số dư sau = Khả dụng + Đang chờ.'}
-          </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid w-full gap-1.5 text-xs font-semibold sm:w-60">
-            Loại giao dịch
-            <NativeSelect
-              value={type}
-              onChange={(event) =>
-                update(setType)(event.target.value as WalletTxnType | '')
-              }
-              className="w-full"
-            >
-              <NativeSelectOption value="">Tất cả</NativeSelectOption>
-              {hotelTxnTypes.map((value) => (
-                <NativeSelectOption key={value} value={value}>
-                  {walletTxnTypeLabels[value]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+          <label className="grid w-full gap-1.5 text-xs font-semibold sm:w-72">
+            Tìm giao dịch
+            <span className="relative">
+              <Search
+                size={15}
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                value={search}
+                onChange={(event) => update(setSearch)(event.target.value)}
+                placeholder="Mã đặt phòng hoặc nội dung"
+                disabled={searchUnavailable}
+                maxLength={100}
+                className="w-full pl-8"
+              />
+            </span>
           </label>
           <label className="grid w-[calc(50%-0.375rem)] gap-1.5 text-xs font-semibold sm:w-44">
             Từ ngày
@@ -171,39 +226,70 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
             {rangeError}
           </p>
         )}
-        {hasSettlement && (
-          <p className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
-            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            <span>
-              <strong className="font-semibold">Tiền sẵn sàng để rút</strong>:
-              sau khi khách trả phòng và hết thời gian giữ, tiền thực nhận của
-              đơn (đã trừ hoa hồng và hoàn tiền) được chuyển để bạn rút. Mỗi lần
-              chuyển ghi hai dòng cùng số tiền: một dòng trừ khỏi ví Đang chờ,
-              một dòng cộng vào ví Khả dụng. Tổng ví trước và sau không đổi.
-            </span>
+        {searchUnavailable && (
+          <p className="text-xs text-muted-foreground">
+            Ví có quá nhiều giao dịch để tìm và đếm theo tình trạng; hãy lọc
+            theo tình trạng và ngày.
           </p>
         )}
+        <div
+          role="group"
+          aria-label="Trạng thái giao dịch"
+          className="flex flex-wrap gap-1.5"
+        >
+          {(['', ...hotelTxnTypes] as const).map((value) => {
+            const count = counts
+              ? value
+                ? (counts.byType.get(value) ?? 0)
+                : counts.all
+              : undefined;
+            const active = type === value;
+            return (
+              <Button
+                key={value || 'all'}
+                size="sm"
+                variant={active ? 'outline' : 'ghost'}
+                aria-pressed={active}
+                onClick={() => update(setType)(value)}
+                className={cn(!active && 'text-muted-foreground')}
+              >
+                {value ? walletTxnTypeLabels[value] : 'Tất cả'}
+                {count !== undefined && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 text-xs tabular-nums',
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </Button>
+            );
+          })}
+        </div>
       </div>
 
-      {query.error ? (
+      {list.error ? (
         <div className="p-5">
-          <ErrorPanel
-            error={query.error}
-            onRetry={() => void query.refetch()}
-          />
+          <ErrorPanel error={list.error} onRetry={list.refetch} />
         </div>
-      ) : query.isLoading ? (
+      ) : list.isLoading ? (
         <p className="px-5 pb-5 text-sm text-muted-foreground">Đang tải…</p>
       ) : transactions.length === 0 ? (
         <p className="px-5 pb-5 text-sm text-muted-foreground">
-          Không có giao dịch nào.
+          {searching
+            ? 'Không có giao dịch nào khớp với tìm kiếm.'
+            : 'Không có giao dịch nào.'}
         </p>
       ) : (
         <>
           <div
             className={cn(
               'overflow-x-auto border-t',
-              query.isFetching && 'opacity-60 transition-opacity',
+              list.isFetching && 'opacity-60 transition-opacity',
             )}
           >
             <table className="sr-table-numbered w-full min-w-[720px] text-sm">
@@ -219,7 +305,7 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
                     Mã đặt phòng
                   </th>
                   <th scope="col" className="px-3 py-2 font-semibold">
-                    Loại
+                    Trạng thái
                   </th>
                   <th
                     scope="col"
@@ -239,7 +325,7 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
                         scope="col"
                         className="px-3 py-2 text-right font-semibold"
                       >
-                        Đang chờ
+                        Chờ quyết toán
                       </th>
                     </>
                   ) : (
@@ -317,11 +403,11 @@ export function WalletTransactions({ hotelId }: { hotelId: string }) {
               </tbody>
             </table>
           </div>
-          {meta && meta.total > meta.pageSize && (
+          {list.total > list.pageSize && (
             <TablePagination
               page={page}
-              pageSize={meta.pageSize}
-              total={meta.total}
+              pageSize={list.pageSize}
+              total={list.total}
               onPageChange={setPage}
             />
           )}

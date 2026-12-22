@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import { createPayoutSchema, PAYOUT_PROCESSING_DAYS, type HotelBeneficiary } from "@stayreco/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MoneyInput } from "@/components/common/MoneyInput";
 import { getApiErrorMessage, getApiFieldErrors, validateWith, type FieldErrors } from "@/lib/api-error";
 import * as partnerService from "@/services/partner.service";
@@ -26,7 +26,7 @@ export function PayoutDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent fixedHeader className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Rút tiền về tài khoản</DialogTitle>
           <DialogDescription>
@@ -34,14 +34,16 @@ export function PayoutDialog({
             đang chờ.
           </DialogDescription>
         </DialogHeader>
-        {open && (
-          <PayoutForm
-            hotelId={hotelId}
-            available={available}
-            beneficiary={beneficiary}
-            onSaved={() => onOpenChange(false)}
-          />
-        )}
+        <DialogBody>
+          {open && (
+            <PayoutForm
+              hotelId={hotelId}
+              available={available}
+              beneficiary={beneficiary}
+              onSaved={() => onOpenChange(false)}
+            />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

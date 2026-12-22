@@ -16,6 +16,7 @@ import type {
   CheckOutQuote,
   CreateHotelInput,
   CreatePayoutInput,
+  EvidenceLink,
   HotelBeneficiary,
   HotelLoyaltyProgram,
   HotelLoyaltyProgramInput,
@@ -654,6 +655,12 @@ export async function createPayout(hotelId: string, input: CreatePayoutInput) {
 
 export async function cancelPayout(hotelId: string, payoutId: string) {
   const { data } = await api.post<APIResponse<Payout>>(`/hotels/${hotelId}/payouts/${payoutId}/cancel`);
+  return data.data;
+}
+
+/** A 5-minute link to the transfer receipt the manager attached to a paid withdrawal (`hasReceipt`). */
+export async function getPayoutReceiptLink(hotelId: string, payoutId: string) {
+  const { data } = await api.get<APIResponse<EvidenceLink>>(`/hotels/${hotelId}/payouts/${payoutId}/receipt`);
   return data.data;
 }
 

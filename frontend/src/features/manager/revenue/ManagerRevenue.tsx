@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Building2, Eye, Search, X } from "lucide-react";
+import { useState } from 'react';
+import { Building2, Eye, Search, X } from 'lucide-react';
 import {
   HOTEL_REVENUE_SORTS,
   REGIONS,
@@ -9,15 +9,25 @@ import {
   type Metric,
   type PlatformRevenue,
   type Region,
-} from "@stayreco/shared";
-import { TableCommon, TablePagination, type CommonTableColumn } from "@/components/common/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useDebounce } from "@/hooks/use-debounce";
-import { cn } from "@/lib/utils";
-import { useHotelRevenueList, usePlatformRevenue } from "../api/manager-queries";
+} from '@stayreco/shared';
+import {
+  TableCommon,
+  TablePagination,
+  type CommonTableColumn,
+} from '@/components/common/table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useDebounce } from '@/hooks/use-debounce';
+import { cn } from '@/lib/utils';
+import {
+  useHotelRevenueList,
+  usePlatformRevenue,
+} from '../api/manager-queries';
 import {
   ErrorPanel,
   ExportReportButton,
@@ -27,34 +37,40 @@ import {
   PeriodFilter,
   TableEmpty,
   usePeriodFilter,
-} from "../components";
-import { formatShortDate } from "../lib/dates";
-import { formatMoney, regionLabels } from "../lib/labels";
-import { useUrlSearch } from "../lib/use-url-search";
-import { HotelRevenueDialog } from "./HotelRevenueDialog";
-import { RevenueChart, revenueMetrics, type RevenueMetric } from "./RevenueChart";
+} from '../components';
+import { formatShortDate } from '../lib/dates';
+import { formatMoney, regionLabels } from '../lib/labels';
+import { useUrlSearch } from '../lib/use-url-search';
+import { HotelRevenueDialog } from './HotelRevenueDialog';
+import {
+  RevenueChart,
+  revenueMetrics,
+  type RevenueMetric,
+} from './RevenueChart';
 
 const PAGE_SIZE = 10;
-const countFormat = new Intl.NumberFormat("vi-VN");
-const percentFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+const countFormat = new Intl.NumberFormat('vi-VN');
+const percentFormat = new Intl.NumberFormat('vi-VN', {
+  maximumFractionDigits: 1,
+});
 
 type HotelSort = (typeof HOTEL_REVENUE_SORTS)[number];
 
 const sortLabels: Record<HotelSort, string> = {
-  "gmv-desc": "Tiền khách đặt cao nhất",
-  "commission-desc": "Hoa hồng đã thu cao nhất",
-  "bookings-desc": "Nhiều đơn nhất",
-  "cancellationRate-desc": "Tỷ lệ huỷ cao nhất",
-  "name-asc": "Tên A–Z",
+  'gmv-desc': 'Tiền khách đặt cao nhất',
+  'commission-desc': 'Hoa hồng đã thu cao nhất',
+  'bookings-desc': 'Nhiều đơn nhất',
+  'cancellationRate-desc': 'Tỷ lệ huỷ cao nhất',
+  'name-asc': 'Tên A–Z',
 };
 
 function count(value: number | null) {
-  return value == null ? "—" : countFormat.format(value);
+  return value == null ? '—' : countFormat.format(value);
 }
 
 export default function ManagerRevenue() {
   const period = usePeriodFilter();
-  const [chartMetric, setChartMetric] = useState<RevenueMetric>("gmv");
+  const [chartMetric, setChartMetric] = useState<RevenueMetric>('gmv');
   const [openHotelId, setOpenHotelId] = useState<string>();
   const range = period.range;
   const revenue = usePlatformRevenue(range);
@@ -74,10 +90,11 @@ export default function ManagerRevenue() {
       />
 
       {revenue.error ? (
-        <ErrorPanel error={revenue.error} onRetry={() => void revenue.refetch()} />
+        <ErrorPanel
+          error={revenue.error}
+          onRetry={() => void revenue.refetch()}
+        />
       ) : !data ? (
-        // MGR-10: placeholders for the period line, the totals, the chart and the regions, so the hotel table below
-        // stays where it is when the report arrives.
         <div className="space-y-6" aria-busy="true">
           <Skeleton className="h-4 w-80 max-w-full" />
           <div className="space-y-3">
@@ -98,26 +115,34 @@ export default function ManagerRevenue() {
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Kỳ {formatShortDate(data.period.from)} – {formatShortDate(data.period.to)}, so với{" "}
-            {formatShortDate(data.previous.from)} – {formatShortDate(data.previous.to)}
+            Từ {formatShortDate(data.period.from)} đến{' '}
+            {formatShortDate(data.period.to)}, so với từ{' '}
+            {formatShortDate(data.previous.from)} đến{' '}
+            {formatShortDate(data.previous.to)}
           </p>
           <RevenueTotals totals={data.totals} />
 
           <ManagerPanel className="p-5">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="mr-auto font-bold text-primary">Theo thời gian</h2>
-              <div role="group" aria-label="Chỉ số biểu đồ" className="flex gap-1.5">
-                {(Object.keys(revenueMetrics) as RevenueMetric[]).map((value) => (
-                  <Button
-                    key={value}
-                    size="sm"
-                    variant={chartMetric === value ? "secondary" : "ghost"}
-                    aria-pressed={chartMetric === value}
-                    onClick={() => setChartMetric(value)}
-                  >
-                    {revenueMetrics[value].label}
-                  </Button>
-                ))}
+              <div
+                role="group"
+                aria-label="Chỉ số biểu đồ"
+                className="flex gap-1.5"
+              >
+                {(Object.keys(revenueMetrics) as RevenueMetric[]).map(
+                  (value) => (
+                    <Button
+                      key={value}
+                      size="sm"
+                      variant={chartMetric === value ? 'secondary' : 'ghost'}
+                      aria-pressed={chartMetric === value}
+                      onClick={() => setChartMetric(value)}
+                    >
+                      {revenueMetrics[value].label}
+                    </Button>
+                  ),
+                )}
               </div>
             </div>
             <RevenueChart revenue={data} metric={chartMetric} />
@@ -138,47 +163,72 @@ export default function ManagerRevenue() {
   );
 }
 
-type TotalCard = { label: string; metric: Metric; money?: boolean; good?: "up" | "down"; hint: string };
+type TotalCard = {
+  label: string;
+  metric: Metric;
+  money?: boolean;
+  good?: 'up' | 'down';
+  hint: string;
+};
 
-/**
- * MGR-15: the money chain first, large (GMV → commission → platform revenue, the last one highlighted), then the five
- * figures that explain it in a compact row.
- */
-function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
+function RevenueTotals({ totals }: { totals: PlatformRevenue['totals'] }) {
   const primary: TotalCard[] = [
     {
-      label: "Tổng tiền khách đặt",
+      label: 'Tổng tiền khách đặt phòng',
       metric: totals.gmv,
       money: true,
-      hint: "Đơn thanh toán trong kỳ, tính theo ngày thanh toán (GMV)",
+      hint: 'Đơn thanh toán trong kỳ, tính theo ngày thanh toán (GMV)',
     },
     {
-      label: "Hoa hồng đã thu",
+      label: 'Hoa hồng đã thu',
       metric: totals.commission,
       money: true,
-      hint: "Tính theo ngày thu: khách trả phòng, không đến hoặc huỷ còn giữ phí",
+      hint: 'Tính theo ngày thu: khách trả phòng, không đến hoặc huỷ còn giữ phí',
     },
     {
-      label: "Doanh thu nền tảng",
+      label: 'Doanh thu nền tảng',
       metric: totals.platformRevenue,
       money: true,
       hint: `= Hoa hồng đã thu ${formatMoney(totals.commission.value)} − Chi từ ví StayReco ${formatMoney(totals.platformDebits.value)}`,
     },
   ];
   const secondary: TotalCard[] = [
-    { label: "Đơn đặt phòng", metric: totals.bookings, hint: "Thanh toán trong kỳ" },
-    { label: "Giảm giá", metric: totals.discounts, money: true, good: "down", hint: "Khuyến mãi, voucher của các đơn này" },
-    { label: "Điểm thưởng", metric: totals.pointsUsed, money: true, good: "down", hint: "Giá trị điểm khách đã dùng" },
-    { label: "Hoàn tiền", metric: totals.refunds, money: true, good: "down", hint: "Theo ngày duyệt hoàn" },
     {
-      label: "Chi từ ví StayReco",
+      label: 'Đơn đặt phòng',
+      metric: totals.bookings,
+      hint: 'Thanh toán trong kỳ',
+    },
+    {
+      label: 'Giảm giá',
+      metric: totals.discounts,
+      money: true,
+      good: 'down',
+      hint: 'Khuyến mãi, voucher của các đơn này',
+    },
+    {
+      label: 'Điểm thưởng',
+      metric: totals.pointsUsed,
+      money: true,
+      good: 'down',
+      hint: 'Giá trị điểm khách đã dùng',
+    },
+    {
+      label: 'Hoàn tiền',
+      metric: totals.refunds,
+      money: true,
+      good: 'down',
+      hint: 'Theo ngày duyệt hoàn',
+    },
+    {
+      label: 'Chi từ ví StayReco',
       metric: totals.platformDebits,
       money: true,
-      good: "down",
-      hint: "Mọi khoản StayReco chi ra trong kỳ",
+      good: 'down',
+      hint: 'Mọi khoản StayReco chi ra trong kỳ',
     },
   ];
-  const formatter = (card: TotalCard) => (value: number | null) => (card.money ? formatMoney(value) : count(value));
+  const formatter = (card: TotalCard) => (value: number | null) =>
+    card.money ? formatMoney(value) : count(value);
 
   return (
     <div className="space-y-3">
@@ -187,38 +237,58 @@ function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
           const format = formatter(card);
           const highlight = index === primary.length - 1;
           return (
-            <ManagerPanel key={card.label} className={cn("p-5", highlight && "bg-primary/5 ring-1 ring-primary/30")}>
-              <p className={cn("text-sm font-semibold", highlight ? "text-primary" : "text-muted-foreground")}>
+            <ManagerPanel
+              key={card.label}
+              className={cn(
+                'p-5',
+                highlight && 'bg-primary/5 ring-1 ring-primary/30',
+              )}
+            >
+              <p
+                className={cn(
+                  'text-sm font-semibold',
+                  highlight ? 'text-primary' : 'text-muted-foreground',
+                )}
+              >
                 {card.label}
               </p>
-              <strong title={format(card.metric.value)} className="mt-1 block truncate text-2xl font-bold tabular-nums text-primary">
+              <strong
+                title={format(card.metric.value)}
+                className="mt-1 block truncate text-2xl font-bold tabular-nums text-primary"
+              >
                 {format(card.metric.value)}
               </strong>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                <MetricDelta value={card.metric.deltaPercent} good={card.good} />
-                {card.metric.previous != null && <span>Kỳ trước {format(card.metric.previous)}</span>}
+                <MetricDelta
+                  value={card.metric.deltaPercent}
+                  good={card.good}
+                />
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
             </ManagerPanel>
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Tiền khách đặt và hoa hồng tính theo hai mốc khác nhau, nên đừng chia cho nhau để ra tỷ lệ hoa hồng. Ví dụ, đơn
-        trả tiền cuối kỳ này nhưng trả phòng ở kỳ sau thì hoa hồng của nó được tính vào kỳ sau. Giảm giá do StayReco tài
-        trợ đã được trừ sẵn trong hoa hồng.
-      </p>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {secondary.map((card) => {
           const format = formatter(card);
           return (
             <ManagerPanel key={card.label} className="p-3.5">
-              <p className="text-xs font-semibold text-muted-foreground">{card.label}</p>
-              <strong title={format(card.metric.value)} className="mt-0.5 block truncate text-base font-bold tabular-nums text-foreground">
+              <p className="text-xs font-semibold text-muted-foreground">
+                {card.label}
+              </p>
+              <strong
+                title={format(card.metric.value)}
+                className="mt-0.5 block truncate text-base font-bold tabular-nums text-foreground"
+              >
                 {format(card.metric.value)}
               </strong>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                <MetricDelta value={card.metric.deltaPercent} good={card.good} />
+                <MetricDelta
+                  value={card.metric.deltaPercent}
+                  good={card.good}
+                />
                 <span>{card.hint}</span>
               </p>
             </ManagerPanel>
@@ -229,7 +299,7 @@ function RevenueTotals({ totals }: { totals: PlatformRevenue["totals"] }) {
   );
 }
 
-function RegionTable({ byRegion }: { byRegion: PlatformRevenue["byRegion"] }) {
+function RegionTable({ byRegion }: { byRegion: PlatformRevenue['byRegion'] }) {
   return (
     <ManagerPanel className="overflow-hidden p-0">
       <h2 className="px-5 pt-5 font-bold text-primary">Theo vùng</h2>
@@ -237,20 +307,35 @@ function RegionTable({ byRegion }: { byRegion: PlatformRevenue["byRegion"] }) {
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-y text-left text-xs text-muted-foreground">
-              <th scope="col" className="px-5 py-2 font-semibold">Vùng</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Khách sạn đang bán</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Đơn</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">Tiền khách đặt</th>
-              <th scope="col" className="px-5 py-2 text-right font-semibold">Hoa hồng đã thu</th>
+              <th scope="col" className="px-5 py-2 font-semibold">
+                Vùng
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                Khách sạn đang bán
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                Đơn
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                Tiền khách đặt
+              </th>
+              <th scope="col" className="px-5 py-2 text-right font-semibold">
+                Hoa hồng đã thu
+              </th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             {byRegion.map((row) => (
               <tr key={row.region} className="border-b last:border-0">
-                <th scope="row" className="px-5 py-2.5 text-left font-semibold text-foreground">
+                <th
+                  scope="row"
+                  className="px-5 py-2.5 text-left font-semibold text-foreground"
+                >
                   {regionLabels[row.region]}
                 </th>
-                <td className="px-3 py-2.5 text-right">{countFormat.format(row.hotels)}</td>
+                <td className="px-3 py-2.5 text-right">
+                  {countFormat.format(row.hotels)}
+                </td>
                 <MetricCell metric={row.bookings} format={count} />
                 <MetricCell metric={row.gmv} format={formatMoney} />
                 <MetricCell metric={row.commission} format={formatMoney} last />
@@ -273,16 +358,22 @@ function MetricCell({
   last?: boolean;
 }) {
   return (
-    <td className={cn("py-2.5 text-right", last ? "px-5" : "px-3")}>
+    <td className={cn('py-2.5 text-right', last ? 'px-5' : 'px-3')}>
       <span className="block">{format(metric.value)}</span>
       <MetricDelta value={metric.deltaPercent} />
     </td>
   );
 }
 
-function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: string }; onOpen: (id: string) => void }) {
-  const [region, setRegion] = useState<Region | "">("");
-  const [sort, setSort] = useState<HotelSort>("gmv-desc");
+function HotelRevenueTable({
+  range,
+  onOpen,
+}: {
+  range: { from: string; to: string };
+  onOpen: (id: string) => void;
+}) {
+  const [region, setRegion] = useState<Region | ''>('');
+  const [sort, setSort] = useState<HotelSort>('gmv-desc');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useUrlSearch(() => setPage(1));
   const debouncedSearch = useDebounce(search.trim());
@@ -297,47 +388,78 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
   const meta = query.data?.meta;
   const filtered = !!(debouncedSearch || region);
 
-  const update = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
+  const update =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   const columns: CommonTableColumn<HotelRevenueRow>[] = [
     {
-      id: "hotel",
-      header: "Khách sạn",
+      id: 'hotel',
+      header: 'Khách sạn',
       cell: (row) => (
         <div className="min-w-0">
           <strong className="block text-primary">{row.hotel.name}</strong>
           <span className="text-xs text-muted-foreground">
-            {row.hotel.city} · {regionLabels[row.hotel.region]} · {row.partner.name}
+            {row.hotel.city} · {regionLabels[row.hotel.region]} ·{' '}
+            {row.partner.name}
           </span>
         </div>
       ),
     },
-    { id: "bookings", header: "Đơn", align: "right", cell: (row) => count(row.bookings) },
-    { id: "gmv", header: "Tiền khách đặt", align: "right", cell: (row) => formatMoney(row.gmv) },
-    { id: "commission", header: "Hoa hồng đã thu", align: "right", cell: (row) => formatMoney(row.commission) },
-    { id: "refunds", header: "Hoàn tiền", align: "right", cell: (row) => formatMoney(row.refunds) },
     {
-      id: "cancellation",
-      header: "Tỷ lệ huỷ",
-      align: "right",
+      id: 'bookings',
+      header: 'Đơn',
+      align: 'right',
+      cell: (row) => count(row.bookings),
+    },
+    {
+      id: 'gmv',
+      header: 'Tiền khách đặt',
+      align: 'right',
+      cell: (row) => formatMoney(row.gmv),
+    },
+    {
+      id: 'commission',
+      header: 'Hoa hồng đã thu',
+      align: 'right',
+      cell: (row) => formatMoney(row.commission),
+    },
+    {
+      id: 'refunds',
+      header: 'Hoàn tiền',
+      align: 'right',
+      cell: (row) => formatMoney(row.refunds),
+    },
+    {
+      id: 'cancellation',
+      header: 'Tỷ lệ huỷ',
+      align: 'right',
       cell: (row) =>
         row.cancellationRate == null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <span className={cn(row.cancellationRate >= 20 && "font-semibold text-danger")}>
+          <span
+            className={cn(
+              row.cancellationRate >= 20 && 'font-semibold text-danger',
+            )}
+          >
             {percentFormat.format(row.cancellationRate)}%
           </span>
         ),
     },
     {
-      id: "actions",
+      id: 'actions',
       header: <span className="sr-only">Thao tác</span>,
-      align: "right",
+      align: 'right',
       cell: (row) => (
-        <Button variant="outline" size="sm" onClick={() => onOpen(row.hotel.id)}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onOpen(row.hotel.id)}
+        >
           <Eye />
           Chi tiết
         </Button>
@@ -346,8 +468,8 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
   ];
 
   function clearFilters() {
-    setSearch("");
-    setRegion("");
+    setSearch('');
+    setRegion('');
     setPage(1);
   }
 
@@ -355,7 +477,9 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
     // The header search links here as `#hotels`, so the table scrolls into view (below the sticky navbar).
     <ManagerPanel id="hotels" className="scroll-mt-24 overflow-hidden p-0">
       <div className="flex flex-col gap-3 border-b px-5 py-4 lg:flex-row lg:items-end">
-        <h2 className="font-bold text-primary lg:mr-auto lg:self-center">Theo khách sạn</h2>
+        <h2 className="font-bold text-primary lg:mr-auto lg:self-center">
+          Theo khách sạn
+        </h2>
         <label className="relative block lg:w-72">
           <span className="sr-only">Tìm theo tên khách sạn hoặc đối tác</span>
           <Search
@@ -373,7 +497,9 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
         <NativeSelect
           aria-label="Lọc theo vùng"
           value={region}
-          onChange={(event) => update(setRegion)(event.target.value as Region | "")}
+          onChange={(event) =>
+            update(setRegion)(event.target.value as Region | '')
+          }
           className="h-10 lg:w-40"
         >
           <NativeSelectOption value="">Mọi vùng</NativeSelectOption>
@@ -396,21 +522,24 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
           ))}
         </NativeSelect>
         {filtered && (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+          >
             <X />
             Xoá bộ lọc
           </Button>
         )}
       </div>
-      {/* Commission ÷ GMV of a row read as a wrong rate (4,6% for an 8% hotel): the two columns are different bookings. */}
-      <p className="border-b bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">
-        Tiền khách đặt tính theo ngày thanh toán, hoa hồng tính theo ngày khách trả phòng. Hai cột này thuộc hai nhóm đơn
-        khác nhau, nên lấy hoa hồng chia tiền khách đặt sẽ không ra mức hoa hồng của khách sạn. Mức hoa hồng của từng
-        khách sạn xem trong “Chi tiết”.
-      </p>
+
       {query.error ? (
         <div className="p-5">
-          <ErrorPanel error={query.error} onRetry={() => void query.refetch()} />
+          <ErrorPanel
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          />
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -433,7 +562,12 @@ function HotelRevenueTable({ range, onOpen }: { range: { from: string; to: strin
         </div>
       )}
       {meta && meta.total > 0 && (
-        <TablePagination page={meta.page} pageSize={meta.pageSize} total={meta.total} onPageChange={setPage} />
+        <TablePagination
+          page={meta.page}
+          pageSize={meta.pageSize}
+          total={meta.total}
+          onPageChange={setPage}
+        />
       )}
     </ManagerPanel>
   );

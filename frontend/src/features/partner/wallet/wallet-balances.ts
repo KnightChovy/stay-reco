@@ -106,15 +106,45 @@ export function balancesAfterEachMovement(
   return matches ? result : null;
 }
 
+/** The two legs of one settlement: same booking, same amount, opposite signs. */
+function isSettlementPair(a: WalletTransaction, b: WalletTransaction): boolean {
+  return (
+    a.type === WalletTxnType.SETTLEMENT &&
+    b.type === WalletTxnType.SETTLEMENT &&
+    !!a.booking?.id &&
+    a.booking.id === b.booking?.id &&
+    Math.abs(a.amount + b.amount) < EPSILON
+  );
+}
+
+/**
+ * Puts the available +X leg of each settlement right above its pending −X leg: the backend takes the money out of
+ * pending first and then credits available, so newest first the credit is on top. Needed when the page keeps the
+ * API's order, which sorts the two legs of one instant by id.
+ */
+function settlementCreditOnTop(transactions: WalletTransaction[]): WalletTransaction[] {
+  const rows = [...transactions];
+  for (let index = 0; index < rows.length - 1; index++) {
+    const [first, second] = [rows[index], rows[index + 1]];
+    if (isSettlementPair(first, second) && first.amount < 0) {
+      rows[index] = second;
+      rows[index + 1] = first;
+      index++;
+    }
+  }
+  return rows;
+}
+
 /**
  * A page of the ledger newest first in the order the movements were written, so each row's balances follow from the
- * row below it. The page is left as the API sent it when a row is missing from the replay.
+ * row below it: a settlement's +X leg (available) sits above its −X leg (pending). When a row is missing from the
+ * replay the page keeps the API's order, with only the settlement pairs put the same way.
  */
 export function newestFirst(
   transactions: WalletTransaction[],
   balances: Map<string, BalancesAfter> | null,
 ): WalletTransaction[] {
-  if (!balances || transactions.some((txn) => !balances.has(txn.id))) return transactions;
+  if (!balances || transactions.some((txn) => !balances.has(txn.id))) return settlementCreditOnTop(transactions);
   const sequence = (txn: WalletTransaction) => balances.get(txn.id)?.sequence ?? 0;
   return [...transactions].sort((a, b) => sequence(b) - sequence(a));
 }

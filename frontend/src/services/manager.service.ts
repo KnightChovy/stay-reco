@@ -289,6 +289,23 @@ export async function markPayoutPaid(payoutId: string, input: PayoutPaidInput) {
   return data.data;
 }
 
+/** A photo or PDF of the transfer receipt; send the returned `fileId` as `receipt` to `markPayoutPaid`. */
+export async function uploadPayoutReceipt(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post<APIResponse<UploadedEvidence>>("/payouts/receipts", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 60_000,
+  });
+  return data.data;
+}
+
+/** A 5-minute link to the receipt of a paid withdrawal (`hasReceipt`). */
+export async function getPayoutReceiptLink(payoutId: string) {
+  const { data } = await api.get<APIResponse<EvidenceLink>>(`/payouts/${payoutId}/receipt`);
+  return data.data;
+}
+
 export async function rejectPayout(payoutId: string, input: PayoutRejectInput) {
   const { data } = await api.post<APIResponse<ManagerPayout>>(`/payouts/${payoutId}/reject`, input);
   return data.data;

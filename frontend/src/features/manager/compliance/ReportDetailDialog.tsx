@@ -6,7 +6,7 @@ import Link from "next/link";
 import { EyeOff, Hand, ShieldCheck, Star, X } from "lucide-react";
 import type { ContentReport, DecideReportInput } from "@stayreco/shared";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,14 +25,16 @@ const ratingFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }
 export function ReportDetailDialog({ report, onClose }: { report: ContentReport | undefined; onClose: () => void }) {
   return (
     <Dialog open={!!report} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{report?.imageUrl ? "Báo cáo ảnh đánh giá" : "Báo cáo đánh giá"}</DialogTitle>
           <DialogDescription>
             {report ? `${report.hotelName} · gửi ${formatDateTime(report.createdAt)}` : ""}
           </DialogDescription>
         </DialogHeader>
-        {report && <ReportDetail key={`${report.id}-${report.status}`} report={report} onDone={onClose} />}
+        <DialogBody>
+          {report && <ReportDetail key={`${report.id}-${report.status}`} report={report} onDone={onClose} />}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

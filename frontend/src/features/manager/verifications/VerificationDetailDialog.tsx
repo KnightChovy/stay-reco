@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -126,7 +126,7 @@ export function VerificationDetailDialog({
 
   return (
     <Dialog open={!!requestId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent fixedHeader className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{request?.hotelName ?? "Hồ sơ xác minh"}</DialogTitle>
           <DialogDescription>
@@ -135,16 +135,18 @@ export function VerificationDetailDialog({
               : "Đang tải..."}
           </DialogDescription>
         </DialogHeader>
-        {requestQuery.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        ) : requestQuery.error || !request ? (
-          <ErrorPanel error={requestQuery.error} onRetry={() => void requestQuery.refetch()} />
-        ) : (
-          <VerificationDetail key={request.id} request={request} onDecided={() => onOpenChange(false)} />
-        )}
+        <DialogBody>
+          {requestQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : requestQuery.error || !request ? (
+            <ErrorPanel error={requestQuery.error} onRetry={() => void requestQuery.refetch()} />
+          ) : (
+            <VerificationDetail key={request.id} request={request} onDecided={() => onOpenChange(false)} />
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );
