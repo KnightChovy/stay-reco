@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Payout } from "@stayreco/shared";
+import { ReceiptPreview } from "@/components/common/ReceiptPreview";
 import { TablePagination } from "@/components/common/table/TablePagination";
 import { Button } from "@/components/ui/button";
 import {
@@ -152,6 +153,7 @@ export function PayoutList({ hotelId }: { hotelId: string }) {
       )}
 
       <PayoutDetailDialog
+        hotelId={hotelId}
         payout={opened}
         onOpenChange={(open) => !open && setOpened(undefined)}
         onCancel={setToCancel}
@@ -176,10 +178,12 @@ export function PayoutList({ hotelId }: { hotelId: string }) {
  * which carries every field of `Payout`.
  */
 function PayoutDetailDialog({
+  hotelId,
   payout,
   onOpenChange,
   onCancel,
 }: {
+  hotelId: string;
   payout: Payout | undefined;
   onOpenChange: (open: boolean) => void;
   onCancel: (payout: Payout) => void;
@@ -202,6 +206,17 @@ function PayoutDetailDialog({
                 <>
                   <DetailRow label="Chuyển tiền lúc" value={formatDateTime(payout.decidedAt)} />
                   <DetailRow label="Mã giao dịch ngân hàng" value={payout.bankReference ?? "—"} mono />
+                  {payout.hasReceipt && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-muted-foreground">Bill chuyển khoản</dt>
+                      <dd>
+                        <ReceiptPreview
+                          queryKey={[...partnerKeys.walletOf(hotelId), "payout-receipt", payout.id]}
+                          load={() => partnerService.getPayoutReceiptLink(hotelId, payout.id)}
+                        />
+                      </dd>
+                    </div>
+                  )}
                 </>
               )}
               {payout.status === "REJECTED" && (

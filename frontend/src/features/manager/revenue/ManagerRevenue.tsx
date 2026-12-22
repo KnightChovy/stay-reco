@@ -95,8 +95,6 @@ export default function ManagerRevenue() {
           onRetry={() => void revenue.refetch()}
         />
       ) : !data ? (
-        // MGR-10: placeholders for the period line, the totals, the chart and the regions, so the hotel table below
-        // stays where it is when the report arrives.
         <div className="space-y-6" aria-busy="true">
           <Skeleton className="h-4 w-80 max-w-full" />
           <div className="space-y-3">

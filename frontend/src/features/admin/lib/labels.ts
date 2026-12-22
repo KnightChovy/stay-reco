@@ -208,6 +208,7 @@ export const detailKeyLabels: Record<string, string> = {
   amount: "Số tiền",
   transactionId: "Mã giao dịch",
   bankReference: "Mã tham chiếu ngân hàng",
+  receipt: "Ảnh bill chuyển khoản",
   commission: "Hoa hồng nền tảng",
   refundAmount: "Số tiền hoàn",
   fee: "Phí",
