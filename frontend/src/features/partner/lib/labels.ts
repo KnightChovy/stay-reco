@@ -175,7 +175,7 @@ export const walletTxnTypeLabels: Record<WalletTxnType, string> = {
  */
 export function settlementSide(type: WalletTxnType, amount: number): string | undefined {
   if (type !== 'SETTLEMENT') return undefined;
-  return amount < 0 ? 'Trừ khỏi ví Đang chờ' : 'Cộng vào ví Khả dụng';
+  return amount < 0 ? 'Trừ khỏi Chờ quyết toán' : 'Cộng vào Khả dụng';
 }
 
 export const payoutStatusLabels: Record<PayoutStatus, Labelled> = {
