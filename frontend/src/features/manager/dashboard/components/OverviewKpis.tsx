@@ -153,26 +153,6 @@ export function OverviewKpis({ overview }: { overview: PlatformOverview }) {
       {diverging && (
         <p className="flex gap-2 rounded-xl bg-info-soft px-4 py-3 text-sm text-foreground">
           <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
-          <span>
-            <strong>
-              Tổng tiền khách đặt tăng nhưng doanh thu giảm không có nghĩa là
-              doanh thu đang giảm thật.
-            </strong>{' '}
-            Tiền khách đặt tính theo ngày thanh toán, còn hoa hồng chỉ được thu
-            khi khách trả phòng. Các đơn đã thanh toán trong kỳ sẽ mang về{' '}
-            <strong>{formatMoney(revenue.expectedCommission.value)}</strong> hoa
-            hồng dự kiến
-            {revenue.expectedCommission.deltaPercent != null && (
-              <>
-                {' '}
-                (<MetricDelta
-                  value={revenue.expectedCommission.deltaPercent}
-                />{' '}
-                so với kỳ trước)
-              </>
-            )}
-            .
-          </span>
         </p>
       )}
       <ManagerPanel className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">

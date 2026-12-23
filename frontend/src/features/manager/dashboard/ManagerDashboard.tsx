@@ -37,7 +37,7 @@ export default function ManagerDashboard() {
     <div className="space-y-6">
       <ManagerTitle
         title="Trung tâm điều hành StayReco"
-        description="Việc đang chờ nền tảng, hiệu quả kinh doanh và những khách sạn cần chú ý trên toàn mạng lưới."
+        description=""
         action={
           <div className="flex flex-wrap items-center gap-2">
             <PeriodFilter period={period} />

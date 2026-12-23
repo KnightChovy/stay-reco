@@ -53,7 +53,7 @@ export function Delta({ metric, good = "up" }: { metric: Metric | RateMetric; go
       <Icon size={12} aria-hidden />
       <span className="sr-only">{delta > 0 ? "Tăng" : delta < 0 ? "Giảm" : "Không đổi"}</span>
       {numberFormat.format(Math.abs(delta))}
-      {isRate ? " điểm" : "%"}
+      {isRate ? " điểm %" : "%"}
     </span>
   );
 }

@@ -535,8 +535,7 @@
     "active": "Active",
     "tokenExpired": "Token expired",
     "expiresAt": "Expires {{time}}",
-    "noExpiry": "Token does not expire",
-    "ownerOnly": "Only the hotel owner can connect or disconnect pages. TikTok only accepts video, so posting there is not supported yet."
+    "noExpiry": "Token does not expire"
   },
   "marketingAnalytics": {
     "viewOnPlatform": "View the post on {{platform}}",

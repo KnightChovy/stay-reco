@@ -74,10 +74,6 @@ export function CashflowReport() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-sm text-muted-foreground">
-          Tiền khách chuyển qua SePay trong kỳ đang nằm ở đâu, và số dư ngân
-          hàng có khớp tổng các ví hay không.
-        </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <PeriodFilter period={period} />
           <ExportReportButton report="cashflow" range={range} />
@@ -159,7 +155,7 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
 
       <div className="grid gap-4 md:grid-cols-3">
         <Stat
-          label="Nhận qua SePay"
+          label="Nhận chuyển khoản (SePay)"
           value={formatMoney(received.sepay)}
           hint={`${countFormat.format(received.transfers)} lượt chuyển khoản`}
           strong
@@ -179,7 +175,7 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
 
       <ManagerPanel className="p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-bold text-primary">Phân bổ tiền thu qua SePay</h2>
+          <h2 className="font-bold text-primary">Tình trạng tiền khách chuyển khoản (SePay)</h2>
           <span className="text-sm text-muted-foreground">
             Tổng thu: {formatMoney(received.sepay)}
           </span>
@@ -262,7 +258,7 @@ function CashflowBody({ data }: { data: PlatformCashflow }) {
         <div className="min-w-0 flex-1">
           <h2 className="font-bold text-primary">Chuyển khoản chưa khớp</h2>
           <p className="text-xs text-muted-foreground">
-            Tiền SePay không xác nhận được booking nào hoặc đến muộn sau khi giữ
+            Tiền chuyển khoản không khớp booking nào hoặc đến muộn sau khi giữ
             chỗ hết hạn; cần hoàn tay cho khách.
             {/* MGR-04: say who acts on it; the refund is done in the admin portal, not here. */}
             {unmatched.count > 0 &&

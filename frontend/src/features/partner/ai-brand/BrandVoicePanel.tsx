@@ -33,10 +33,10 @@ import {
 import { formatDateTime } from "../lib/labels";
 
 const voiceFields = [
-  { key: "summary", label: "Giọng văn", hint: "Ví dụ: ấm áp, xưng \"mình\", câu ngắn.", max: 2000, rows: 3 },
-  { key: "audience", label: "Khách hướng tới", hint: "Ví dụ: gia đình trẻ đi nghỉ cuối tuần.", max: 1000, rows: 2 },
-  { key: "highlights", label: "Điểm nổi bật nên nhắc", hint: "Ví dụ: hướng biển, bữa sáng, gần chợ đêm.", max: 1000, rows: 2 },
-  { key: "forbiddenWords", label: "Từ không được dùng", hint: "Cách nhau bằng dấu phẩy.", max: 1000, rows: 2 },
+  { key: "summary", label: "Cách viết", placeholder: "VD: thân thiện, câu ngắn", max: 2000, rows: 3 },
+  { key: "audience", label: "Viết cho ai", placeholder: "VD: gia đình trẻ", max: 1000, rows: 2 },
+  { key: "highlights", label: "Điều muốn nhắc tới", placeholder: "VD: view biển, gần chợ", max: 1000, rows: 2 },
+  { key: "forbiddenWords", label: "Từ không dùng", placeholder: "VD: rẻ nhất, số 1", max: 1000, rows: 2 },
 ] as const;
 type VoiceKey = (typeof voiceFields)[number]["key"];
 type VoiceDraft = Record<VoiceKey, string>;
@@ -67,13 +67,13 @@ export function BrandVoicePanel({
         <div>
           <h2 className="font-bold text-primary">Văn phong bài viết</h2>
           <p className="text-xs text-muted-foreground">
-            Cách AI viết khi soạn bài cho khách sạn: giọng điệu, khách hướng tới, điểm nổi bật, từ cần tránh. Dùng chung cho mọi khách sạn của bạn.
+            AI dựa vào đây để viết bài đăng. Áp dụng cho tất cả khách sạn của bạn.
           </p>
         </div>
         {canEdit && (
           <Button variant="outline" className="shrink-0" onClick={() => setLearnOpen(true)}>
             <Sparkles />
-            Học từ bài mẫu
+            Học từ bài cũ
           </Button>
         )}
       </div>
@@ -144,18 +144,18 @@ function VoiceForm({ hotelId, voice, canEdit }: { hotelId: string; voice: BrandV
     <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-4">
       {!voice.summary && (
         <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-          Chưa thiết lập văn phong: AI đang viết theo giọng ấm áp mặc định. Dán 2–5 bài bạn ưng ý vào “Học từ bài mẫu” để
-          AI tự mô tả giọng văn.
+          Chưa có văn phong. Tự điền hoặc bấm “Học từ bài cũ”.
         </p>
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {voiceFields.map((field) => (
-          <FormField key={field.key} label={field.label} hint={field.hint} error={errors[field.key]}>
+          <FormField key={field.key} label={field.label} error={errors[field.key]}>
             <Textarea
               value={draft[field.key]}
               onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
               rows={field.rows}
               maxLength={field.max}
+              placeholder={field.placeholder}
               disabled={!canEdit}
             />
           </FormField>
@@ -193,9 +193,9 @@ export function LearnVoiceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent fixedHeader className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Học giọng văn từ bài mẫu</DialogTitle>
+          <DialogTitle>Cho AI học từ bài cũ</DialogTitle>
           <DialogDescription>
-            Dán 2–5 bài đăng bạn ưng ý (mỗi bài từ 40 ký tự). AI đọc và viết lại mô tả giọng văn, thay cho mô tả hiện tại.
+            Dán 2–5 bài bạn đã đăng và thấy ưng (mỗi bài ít nhất 40 ký tự). AI sẽ điền lại văn phong theo các bài này.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -215,7 +215,7 @@ function LearnVoiceForm({ hotelId, onDone }: { hotelId: string; onDone: () => vo
     (input: LearnBrandVoiceInput) => marketingService.learnBrandVoice(hotelId, input),
     {
       invalidate: () => [marketingKeys.voice(hotelId), marketingKeys.budget(hotelId)],
-      successMessage: "AI đã cập nhật văn phong từ bài mẫu.",
+      successMessage: "AI đã cập nhật văn phong.",
       errorNotice: false,
       onSuccess: onDone,
     },
@@ -241,7 +241,7 @@ function LearnVoiceForm({ hotelId, onDone }: { hotelId: string; onDone: () => vo
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3">
       {samples.map((text, index) => (
-        <FormField key={index} label={`Bài mẫu ${index + 1}`} error={errors[`samples.${index}`]}>
+        <FormField key={index} label={`Bài ${index + 1}`} error={errors[`samples.${index}`]}>
           <div className="flex gap-2">
             <Textarea
               value={text}
@@ -256,7 +256,7 @@ function LearnVoiceForm({ hotelId, onDone }: { hotelId: string; onDone: () => vo
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Bỏ bài mẫu ${index + 1}`}
+                aria-label={`Bỏ bài ${index + 1}`}
                 onClick={() => setSamples((current) => current.filter((_, i) => i !== index))}
               >
                 <Trash2 />
@@ -269,14 +269,14 @@ function LearnVoiceForm({ hotelId, onDone }: { hotelId: string; onDone: () => vo
       {samples.length < 5 && (
         <Button type="button" variant="outline" size="sm" onClick={() => setSamples((current) => [...current, ""])}>
           <Plus />
-          Thêm bài mẫu
+          Thêm bài
         </Button>
       )}
       <FormAlert message={formError} />
       <div className="flex justify-end">
         <SubmitButton pending={mutation.isPending}>
           <Sparkles />
-          {mutation.isPending ? "AI đang đọc…" : "Học giọng văn"}
+          {mutation.isPending ? "AI đang đọc…" : "Bắt đầu học"}
         </SubmitButton>
       </div>
     </form>

@@ -284,9 +284,6 @@ export default function StaffMarketingCalendarPage() {
                 ))}
               </ul>
             )}
-            <p className="text-xs text-muted-foreground">
-              {t("marketingCalendar.ownerOnly")}
-            </p>
           </aside>
         </div>
       )}
