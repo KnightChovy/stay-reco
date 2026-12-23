@@ -73,7 +73,7 @@ function RoomTypeTable({ data }: { data: HotelStatsBreakdown }) {
               <th scope="col" className="px-3 py-2 text-right font-semibold">Đêm đã bán</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">Lấp đầy</th>
               <th scope="col" className="px-3 py-2 text-right font-semibold">Doanh thu phòng</th>
-              <th scope="col" className="py-2 pl-3 text-right font-semibold">ADR</th>
+              <th scope="col" className="py-2 pl-3 text-right font-semibold">Giá TB/đêm</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">

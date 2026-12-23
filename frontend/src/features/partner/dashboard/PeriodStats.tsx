@@ -228,26 +228,30 @@ function Kpis({ overview }: { overview: HotelStatsOverview }) {
           label="Thực nhận"
           metric={cash.netEarnings}
           format={formatMoney}
-          hint="Tiền vào ví, sau hoa hồng nền tảng và hoàn tiền"
+          hint={
+            (cash.netEarnings.value ?? 0) < 0
+              ? "Kỳ này tiền bị trừ (hoa hồng, hoàn tiền) nhiều hơn tiền vào"
+              : "Tiền vào ví, sau hoa hồng nền tảng và hoàn tiền"
+          }
         />
         <KpiCard
           label="Tỉ lệ lấp đầy"
           metric={performance.occupancyRate}
           format={formatPercent}
-          hint={`Đã bán ${formatNumber(performance.roomNightsSold.value)}/${formatNumber(performance.roomNightsAvailable.value)} đêm phòng`}
+          hint={`${formatNumber(performance.roomNightsSold.value)}/${formatNumber(performance.roomNightsAvailable.value)} phòng có khách (tính theo đêm)`}
         />
         {/* ADR and RevPAR side by side: the hint says what sets them apart (empty rooms counted or not). */}
         <KpiCard
           label="Giá bán TB/đêm"
           metric={performance.adr}
           format={formatMoney}
-          hint="Chỉ tính phòng đã bán (ADR)"
+          hint="Chỉ tính phòng có khách"
         />
         <KpiCard
           label="Doanh thu TB mỗi phòng"
           metric={performance.revpar}
           format={formatMoney}
-          hint="1 đêm, tính cả phòng trống (RevPAR)"
+          hint="Mỗi phòng mỗi đêm, tính cả phòng trống"
         />
         <KpiCard
           label="Booking mới"

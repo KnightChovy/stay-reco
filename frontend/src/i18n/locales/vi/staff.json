@@ -534,8 +534,7 @@
     "active": "Đang hoạt động",
     "tokenExpired": "Token hết hạn",
     "expiresAt": "Hết hạn {{time}}",
-    "noExpiry": "Không có hạn token",
-    "ownerOnly": "Chỉ chủ khách sạn mới kết nối hoặc ngắt kết nối trang. TikTok chỉ nhận video nên chưa hỗ trợ đăng bài."
+    "noExpiry": "Không có hạn token"
   },
   "marketingAnalytics": {
     "viewOnPlatform": "Xem bài trên {{platform}}",
