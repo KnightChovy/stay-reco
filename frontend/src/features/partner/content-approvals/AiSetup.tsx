@@ -211,7 +211,7 @@ export function SetupChecklist({ hotelId, onOpen }: { hotelId: string; onOpen: (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button size="sm" variant="outline" onClick={() => setLearnOpen(true)}>
                 <Sparkles />
-                Dán bài mẫu
+                Học từ bài cũ
               </Button>
               <button type="button" onClick={() => onOpen("voice")} className="text-xs font-semibold text-primary hover:underline">
                 hoặc tự mô tả

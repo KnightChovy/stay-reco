@@ -137,7 +137,8 @@ export function verificationFieldLabel(path: string) {
 const moneyFormat = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
-  maximumFractionDigits: 2,
+  // The dong has no subunit: averages such as ADR come with decimals and are rounded to the dong.
+  maximumFractionDigits: 0,
 });
 
 export function formatMoney(amount: number | null | undefined) {
@@ -161,7 +162,7 @@ export const bookingStatusLabels: Record<BookingStatus, Labelled> = {
 
 export const walletTxnTypeLabels: Record<WalletTxnType, string> = {
   BOOKING_PAYMENT: 'Khách thanh toán',
-  COMMISSION: 'Hoa hồng',
+  COMMISSION: 'Đã trừ Hoa hồng',
   REFUND: 'Hoàn tiền khách',
   SETTLEMENT: 'Quyết toán',
   PAYOUT: '	Rút tiền',

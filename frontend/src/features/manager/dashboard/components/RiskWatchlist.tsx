@@ -100,7 +100,7 @@ export function RiskWatchlist({ risks }: { risks: Risks }) {
         <span className="text-sm text-muted-foreground">
           {flagged === 0
             ? 'Không có khách sạn nào chạm ngưỡng'
-            : 'Theo dõi trước khi thành khiếu nại hoặc vi phạm'}
+            : 'Theo dõi khiếu nại hoặc vi phạm'}
         </span>
       </div>
       <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
