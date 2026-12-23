@@ -176,6 +176,8 @@ function Evaluation({ data }: { data: RecommenderEvaluation }) {
   const maxRecall = Math.max(...data.methods.map((m) => m.recall ?? 0));
   // Cold start first: a new guest who answered onboarding, then one who did not, then guests with stays.
   const groups = Object.keys(GROUP_LABELS).filter((group) => served?.byGroup.some((g) => g.group === group));
+  const newGuest = served?.byGroup.find((g) => g.group === "0-prefs");
+  const newGuestPopular = popular?.byGroup.find((g) => g.group === "0-prefs");
   const maxGroup = Math.max(
     ...GROUP_SERIES.flatMap((key) => (by[key]?.byGroup ?? []).map((g) => g.recall)),
     0,
@@ -244,7 +246,11 @@ function Evaluation({ data }: { data: RecommenderEvaluation }) {
 
       <Section
         title="Theo từng nhóm khách"
-        description="Khách càng ở nhiều, gợi ý càng trúng. Khách mới chưa ở lần nào, nhờ trả lời câu hỏi sở thích, vẫn được gợi ý trúng hơn gợi ý chung."
+        description={
+          newGuest && newGuestPopular
+            ? `Khách mới chưa ở lần nào nhưng đã trả lời câu hỏi sở thích: StayReco đoán trúng ${outOf10Exact(newGuest.recall)}, gợi ý chung ${outOf10Exact(newGuestPopular.recall)}.`
+            : "Mức đoán trúng theo số lần khách đã ở."
+        }
       >
         <Legend items={GROUP_SERIES.map((key, i) => ({ label: METHOD_LABELS[key].name, color: SERIES[i] }))} />
         <div className="grid gap-5 md:grid-cols-2">
